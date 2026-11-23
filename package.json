@@ -9,9 +9,11 @@
     "dev": "npm --workspace=apps/hub-web run dev",
     "build": "npm --workspace=apps/hub-web run build",
     "start": "npm --workspace=apps/hub-web run start",
-    "test:permissions": "node tests/permissions/build.mjs && node tests/permissions/test.mjs"
+    "test:permissions": "node tests/permissions/build.mjs && node tests/permissions/test.mjs",
+    "visual:capture": "node scripts/visual/capture.mjs"
   },
   "devDependencies": {
-    "esbuild": "^0.25.12"
+    "esbuild": "^0.25.12",
+    "playwright": "^1.49.1"
   }
 }

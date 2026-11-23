@@ -5,3 +5,6 @@ node_modules/
 .next/
 out/
 .DS_Store
+# WP0: مخرجات الالتقاط البصري المحلية وأدوات المتصفح (لا تُدفع — تُراجع عند بوابة المالك)
+artifacts/
+.playwright-browsers/
