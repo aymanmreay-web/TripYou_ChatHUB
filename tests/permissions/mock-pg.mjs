@@ -18,6 +18,19 @@ export async function q(sql, p = []) {
     const st = D.staff.find((x) => x.id === p[0]); return (D.rolePerms[st?.role] || []).map((permission_key) => ({ permission_key }));
   }
   if (s.includes('from hub.staff_permission_overrides')) return D.overrides[p[0]] || [];
+  // ASSIGN-FIX: استعلام حقائق الرؤية الموحد (lib/conversationAccess) —
+  // يُنمذج من نفس تجهيزات السيناريو (D.assignee / D.grants / D.lineAccess).
+  if (s.includes('count(*)::int as rows_n')) {
+    return [{
+      rows_n: 1,
+      is_assignee: (D.assignee ?? null) === p[1],
+      assignee: D.assignee ?? null,
+      has_grant: (D.grants || []).some((g) => g.staff_id === p[1] && g.chat_jid === p[0]),
+      is_supervisor: false,
+      line_read: (D.lineAccess || []).some((r) => r.staff_id === p[1] && r.can_read),
+      inbox_member: false,
+    }];
+  }
   if (s.includes('from hub.line_access la')) {
     return D.lineAccess.filter((r) => r.staff_id === p[0] && r.instance === p[1]).map((r) => ({ can_read: r.can_read, can_send: r.can_send }));
   }

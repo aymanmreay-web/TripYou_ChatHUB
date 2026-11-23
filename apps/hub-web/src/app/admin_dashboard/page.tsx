@@ -88,11 +88,13 @@ function StatCard({ icon, label, value, sub, tone = 'purple' }: {
   );
 }
 
-/** C4 — بطاقة طلبات إذن الرد من خطوط (للمشرفين): موافقة تُفعّل الخط للطالب / رفض يلزمه بخط الوارد */
+/** بطاقة الطلبات المعلقة (للمشرفين): كل الأنواع تُقرَّر عبر المحرك الموحد —
+ *  موافقة الإسناد تُسند فعلاً، ولا منح دائم من البطاقات (ASSIGN-FIX). */
 function LineGrantRequestsCard() {
   const { user } = useApp();
   const [requests, setRequests] = useState<any[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const isManager = user?.role === 'super_admin' || user?.role === 'sales_lead';
 
   const load = useCallback(async () => {
@@ -114,14 +116,21 @@ function LineGrantRequestsCard() {
 
   const decide = async (requestId: string, decision: 'approved' | 'rejected') => {
     setBusyId(requestId);
+    setError(null);
     try {
-      const res = await fetch('/api/line-grants', {
+      // المسار الموحد الوحيد للقرار (ASSIGN-FIX) — لا مسار الخطوط الموازي
+      const res = await fetch('/api/permission-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'decide', request_id: requestId, decision, decided_by: user?.id }),
+        body: JSON.stringify({ action: 'decide', request_id: requestId, decision }),
       });
-      if (res.ok) setRequests((prev) => prev.filter((r) => r.id !== requestId));
-    } catch { /* صامت */ }
+      if (res.ok) {
+        setRequests((prev) => prev.filter((r) => r.id !== requestId));
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setError(json.error || 'تعذّر تنفيذ القرار — بقي الطلب معلقاً');
+      }
+    } catch { setError('تعذّر الاتصال — بقي الطلب معلقاً'); }
     finally { setBusyId(null); }
   };
 
@@ -131,10 +140,13 @@ function LineGrantRequestsCard() {
     <div className="rounded-2xl bg-[var(--card-bg)] border border-amber-500/40 overflow-hidden" dir="rtl">
       <div className="p-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
         <h3 className="text-sm font-bold text-[var(--text-main)] flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-amber-400" /> طلبات إذن الرد من خطوط أخرى
+          <ShieldAlert className="w-4 h-4 text-amber-400" /> طلبات بانتظار القرار
         </h3>
         <span className="text-[10px] px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 font-bold">{requests.length}</span>
       </div>
+      {error && (
+        <div className="px-4 py-2 text-[11px] font-bold text-red-300 bg-red-500/10 border-b border-red-500/30">{error}</div>
+      )}
       <div className="divide-y divide-[var(--border-subtle)]">
         {requests.map((r) => (
           <div key={r.id} className="px-4 py-3 flex items-center justify-between gap-3 flex-wrap">

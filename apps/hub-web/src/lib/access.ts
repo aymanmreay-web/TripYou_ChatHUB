@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { q } from './pg';
 import { Caller, can } from './serverAuth';
+import { computeConversationAccess } from './conversationAccess';
 
 /**
  * فحص النطاق على الخادم: تصريح الخط + ملكية المحادثة.
@@ -41,8 +42,11 @@ export async function readableInstances(caller: Caller): Promise<string[] | 'all
 }
 
 /**
- * وصول لمحادثة محددة: تصريح الخط، ثم الملكية.
- * المحادثة المسندة لزميل لا يراها إلا من يملك «رؤية جميع المحادثات» أو من مُنح طلباً معتمداً عليها.
+ * وصول لمحادثة محددة: تصريح الخط أولاً (بوابة الدخول)، ثم نموذج الرؤية
+ * الواحد على الخادم (lib/conversationAccess — ASSIGN-FIX): المسند إليه،
+ * صاحب المنح المعتمد (ومنها نوع assignment نفسه)، مشرف الصندوق المسجل،
+ * وحامل «رؤية جميع المحادثات» يرون المحتوى كاملاً. المحادثة غير المسندة
+ * تمر (للاقتناص) كما كانت، والمسندة لزميل بلا منح تُحجب.
  */
 export async function denyConversation(
   caller: Caller,
@@ -54,20 +58,8 @@ export async function denyConversation(
   if (line) return line;
   if (caller.isSuper || can(caller, 'inbox.view_all')) return null;
 
-  const rows = await q<{ assigned_staff_id: string | null }>(
-    `select c.assigned_staff_id
-       from hub.conversations c join hub.lines l on l.id = c.line_id
-      where c.chat_jid = $1 and l.instance_name = $2 limit 1`,
-    [chatJid, instance]
-  );
-  const owner = rows[0]?.assigned_staff_id ?? null;
-  if (!owner || owner === caller.staffId) return null; // غير مسندة (للاقتناص) أو مسندة له
-
-  const grant = await q(
-    `select 1 from hub.line_send_requests
-      where staff_id = $1 and chat_jid = $2 and status = 'approved'
-        and type in ('read','read_write','line_reply') limit 1`,
-    [caller.staffId, chatJid]
-  );
-  return grant.length ? null : FORBID('هذه المحادثة مسندة لموظف آخر — اطلب صلاحية القراءة');
+  const access = await computeConversationAccess(caller, chatJid, instance);
+  if (access.level === 'full') return null;
+  if (!access.assignedStaffId) return null; // غير مسندة (للاقتناص) أو لا صف لها بعد
+  return FORBID('هذه المحادثة مسندة لموظف آخر — اطلب صلاحية القراءة');
 }

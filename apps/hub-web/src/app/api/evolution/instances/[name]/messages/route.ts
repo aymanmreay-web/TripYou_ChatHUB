@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { requirePermission } from '../../../../../../lib/serverAuth';
-import { denyLine } from '../../../../../../lib/access';
+import { denyLine, denyConversation } from '../../../../../../lib/access';
 const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://evo.69.62.122.89.sslip.io';
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || 'bc6075e9f95967407faae5d0fa9ac875a8d88a94782172db';
 
@@ -17,7 +17,11 @@ export async function GET(req: Request, { params }: { params: { name: string } }
   if (!chatId) {
     return NextResponse.json({ error: 'chatId is required' }, { status: 400 });
   }
-  
+
+  // ASSIGN-FIX: قراءة محتوى محادثة بعينها تخضع لنموذج الرؤية الواحد —
+  // محادثة زميل بلا منح لا تُقرأ رسائلها من هنا أيضاً (الإرسال لم يُلمس).
+  { const d = await denyConversation(auth, chatId, params.name, 'read'); if (d) return d; }
+
   try {
     const { name } = params;
     const res = await fetch(`${EVOLUTION_URL}/chat/findMessages/${name}`, {
