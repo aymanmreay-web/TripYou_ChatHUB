@@ -47,17 +47,28 @@ import { ImportModal } from '../../../components/contacts/ImportModal';
 import { MergePreviewModal } from '../../../components/contacts/MergePreviewModal';
 import { notify } from '../../../components/overlay/notify';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
+// FIX-TAGS: المنتقي المصنّف الموحّد (نفس مكوّن صندوق الوارد وصفحة الوسوم)
+import { TagPicker } from '../../../components/tags/TagPicker';
+import {
+  groupTagsByCategory, DEFAULT_CATEGORY,
+  type TagCategoryDef, type CategorizedTag,
+} from '../../../lib/tags/grouping';
+
+export interface ContactTagOption extends CategorizedTag {
+  key: string;
+}
 
 /* ═══════════════════════════════════════════════════════════
    مكوّن محرر وسوم جهة الاتصال — قابل للاستدعاء من البطاقة
    ═══════════════════════════════════════════════════════════ */
 interface TagPickerProps {
   contactId: string;
-  allTags: { id: string; key: string; name_ar: string; color: string }[];
+  allTags: ContactTagOption[];
+  categories?: TagCategoryDef[];
   onTagsChanged?: (newTags: { id: string; name_ar: string; color: string }[]) => void;
 }
 
-function ContactTagPicker({ contactId, allTags, onTagsChanged }: TagPickerProps) {
+function ContactTagPicker({ contactId, allTags, categories, onTagsChanged }: TagPickerProps) {
   const [open, setOpen] = useState(false);
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -124,7 +135,7 @@ function ContactTagPicker({ contactId, allTags, onTagsChanged }: TagPickerProps)
 
       {open && (
         <div
-          className="absolute z-50 bottom-full mb-2 right-0 w-56 bg-[var(--card-bg)] border border-purple-500/30 rounded-2xl shadow-2xl p-2"
+          className="absolute z-50 bottom-full mb-2 right-0 w-72 max-h-80 overflow-y-auto bg-[var(--card-bg)] border border-purple-500/30 rounded-2xl shadow-2xl p-2"
           dir="rtl"
         >
           <div className="px-2 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
@@ -139,28 +150,14 @@ function ContactTagPicker({ contactId, allTags, onTagsChanged }: TagPickerProps)
               لا وسوم متاحة — أضفها من صفحة الوسوم
             </div>
           ) : (
-            allTags.map((t) => {
-              const on = activeTags.includes(t.id);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => toggle(t.id)}
-                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                    on
-                      ? 'bg-purple-600/20 text-purple-200'
-                      : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
-                  }`}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ background: t.color || '#8b5cf6' }}
-                  />
-                  <span className="flex-1 text-right">{t.name_ar}</span>
-                  {on && <Check className="w-3.5 h-3.5 text-purple-400" />}
-                </button>
-              );
-            })
+            /* FIX-TAGS: المنتقي المصنّف الموحّد بدل القائمة المسطّحة */
+            <TagPicker
+              tags={allTags}
+              categories={categories || [DEFAULT_CATEGORY]}
+              selectedIds={activeTags}
+              onToggle={(tag) => { void toggle(tag.id); }}
+              scope="contact"
+            />
           )}
         </div>
       )}
@@ -289,12 +286,13 @@ function formatJidDisplay(jid?: string | null): string {
 interface BulkTagModalProps {
   selectedCount: number;
   selectedIds: string[];
-  availableTags: { id: string; key: string; name_ar: string; color: string }[];
+  availableTags: ContactTagOption[];
+  categories?: TagCategoryDef[];
   onClose: () => void;
   onDone: (message: string) => void;
 }
 
-function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDone }: BulkTagModalProps) {
+function BulkTagModal({ selectedCount, selectedIds, availableTags, categories, onClose, onDone }: BulkTagModalProps) {
   const [selectedTagId, setSelectedTagId] = useState('');
   const [tagAction, setTagAction] = useState<'add' | 'remove'>('add');
   const [loading, setLoading] = useState(false);
@@ -373,7 +371,7 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
             </div>
           </div>
 
-          {/* اختيار الوسم */}
+          {/* اختيار الوسم — FIX-TAGS: المنتقي المصنّف الموحّد (اختيار مفرد) */}
           <div>
             <label className="block text-xs text-n-300 font-medium mb-2">اختر الوسم</label>
             {availableTags.length === 0 ? (
@@ -381,25 +379,14 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
                 لا توجد وسوم متاحة. أنشئها أولاً من صفحة إدارة الوسوم.
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
-                {availableTags.map((tag) => (
-                  <button
-                    key={tag.id}
-                    onClick={() => setSelectedTagId(tag.id)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border text-right transition-all ${
-                      selectedTagId === tag.id
-                        ? 'border-purple-500/60 bg-purple-600/20 text-purple-200'
-                        : 'border-[var(--border-subtle)] bg-[var(--card-elevated)] text-n-300 hover:border-n-500'
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ background: tag.color || '#8b5cf6' }}
-                    />
-                    <span className="truncate">{tag.name_ar}</span>
-                    {selectedTagId === tag.id && <Check className="w-3 h-3 text-purple-400 shrink-0 mr-auto" />}
-                  </button>
-                ))}
+              <div className="max-h-56 overflow-y-auto rounded-xl border border-[var(--border-subtle)] p-2">
+                <TagPicker
+                  tags={availableTags}
+                  categories={categories || [DEFAULT_CATEGORY]}
+                  selectedIds={selectedTagId ? [selectedTagId] : []}
+                  onToggle={(tag) => setSelectedTagId((prev) => (prev === tag.id ? '' : tag.id))}
+                  scope="contact"
+                />
               </div>
             )}
           </div>
@@ -563,7 +550,9 @@ function ContactsPageContent() {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [showLids, setShowLids] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
-  const [availableTags, setAvailableTags] = useState<{ id: string; key: string; name_ar: string; color: string }[]>([]);
+  const [availableTags, setAvailableTags] = useState<ContactTagOption[]>([]);
+  // FIX-TAGS: تعريفات التصنيفات لمنتقي الوسوم المصنّف
+  const [tagCategories, setTagCategories] = useState<TagCategoryDef[]>([DEFAULT_CATEGORY]);
 
   // ===== التحديد الجماعي =====
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -615,21 +604,31 @@ function ContactsPageContent() {
     tags: '',
   });
 
-  // جلب الوسوم المتاحة (من API الموحد الجديد مع دعم scope)
+  // جلب الوسوم المتاحة + التصنيفات (FIX-TAGS: من /api/contacts/tags التي تعيد
+  // category_key والعدادات — المنتقي المصنّف يعتمد عليها)
   const fetchTags = async () => {
     try {
-      // استخدام API الجديد الذي يدعم scope + عداد الاستخدام
-      const res = await fetch('/api/tags?scope=contact');
+      const res = await fetch('/api/contacts/tags');
       if (res.ok) {
         const data = await res.json();
-        const allList: { id: string; key: string; name_ar: string; color: string }[] =
-          (data.tags || []).map((t: any) => ({
-            id: t.id,
-            key: t.key,
-            name_ar: t.name_ar,
-            color: t.color || '#8b5cf6',
-          }));
+        const allList: ContactTagOption[] = (data.tags || []).map((t: any) => ({
+          id: t.id,
+          key: t.key,
+          name: t.name_ar,
+          name_ar: t.name_ar,
+          color: t.color || '#8b5cf6',
+          scope: t.scope || 'both',
+          category_key: t.category_key ?? null,
+          count: t.count ?? 0,
+        }));
         setAvailableTags(allList);
+      }
+      const catRes = await fetch('/api/tags/categories');
+      if (catRes.ok) {
+        const catData = await catRes.json();
+        if (Array.isArray(catData.categories) && catData.categories.length > 0) {
+          setTagCategories(catData.categories);
+        }
       }
     } catch (e) {
       console.error('Failed to load tags:', e);
@@ -1438,15 +1437,16 @@ function ContactsPageContent() {
                   <option value="excel_import">📊 استيراد إكسل</option>
                   <option value="contacts_file">📁 ملف جهات (VCF)</option>
                 </optgroup>
-                {availableTags.length > 0 && (
-                  <optgroup label="وسوم مخصصة">
-                    {availableTags.map((t) => (
-                      <option key={t.id} value={t.name_ar || t.key}>
-                        🏷️ {t.name_ar || t.key}
+                {/* FIX-TAGS: الوسوم المخصصة مجمّعة بتصنيفاتها */}
+                {groupTagsByCategory(availableTags, tagCategories).map((g) => (
+                  <optgroup key={g.category.key} label={g.category.name_ar}>
+                    {g.tags.map((t) => (
+                      <option key={t.id} value={t.name}>
+                        🏷️ {t.name}
                       </option>
                     ))}
                   </optgroup>
-                )}
+                ))}
               </select>
             </div>
 
@@ -1714,10 +1714,11 @@ function ContactsPageContent() {
                   </a>
 
                   <div className="flex items-center gap-1">
-                    {/* محرر الوسوم المدمج في البطاقة */}
+                    {/* محرر الوسوم المدمج في البطاقة — FIX-TAGS: يمرّر التصنيفات للمنتقي المصنّف */}
                     <ContactTagPicker
                       contactId={contact.id}
                       allTags={availableTags}
+                      categories={tagCategories}
                     />
                     <button
                       onClick={() => openEditModal(contact)}
@@ -2188,6 +2189,7 @@ function ContactsPageContent() {
           selectedCount={selectedIds.size}
           selectedIds={Array.from(selectedIds)}
           availableTags={availableTags}
+          categories={tagCategories}
           onClose={() => setBulkTagModalOpen(false)}
           onDone={(msg) => {
             setBulkTagModalOpen(false);
