@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * سكربت الالتقاط والقياس البصري — WP0 (خطة التنفيذ v2، القسمان 3-ب و3-ج).
+ * سكربت الالتقاط والقياس البصري — WP0، مع إصلاحات محددات WP1
+ * (خطة التنفيذ v2، القسمان 3-ب و3-ج).
  *
  * - يشغّل بناء الإنتاج محلياً مع PREVIEW_FIXTURES=1 على المنفذ 3100.
  * - يلتقط كل مشهد × المقاسات السبعة × الثيمات الثلاثة إلى
@@ -106,18 +107,27 @@ const MEASURE_FN = () => {
   const html = document.documentElement;
   out.baseFontPx = num(parseFloat(getComputedStyle(html).fontSize));
 
-  // عمود القائمة: جدّ مدخل البحث
-  const search = document.querySelector('input[placeholder*="بحث"]');
+  // عمود القائمة (إصلاح WP1): المرساة هي بحث المحادثات تحديداً —
+  // محدد WP0 العام («بحث») كان يلتقط مدخل بحث الشريط الجانبي أولاً
+  // فأعطى عرض 287 وصفوفاً فارغة. نصعد من المدخل إلى أول جدّ يحوي
+  // زر صف محادثة فعلياً، وهو عمود القائمة نفسه.
+  const search = document.querySelector('input[placeholder*="بحث في المحادثات"]');
+  const isRowBtn = (b) => {
+    const r = rect(b);
+    return r && r.height >= 40 && r.width > 200;
+  };
   let listCol = search;
-  while (listCol && rect(listCol).width < 280) listCol = listCol.parentElement;
+  while (listCol && ![...listCol.querySelectorAll('button')].some(isRowBtn)) {
+    listCol = listCol.parentElement;
+  }
   out.listWidthPx = num(rect(listCol)?.width);
 
-  // صف محادثة: أول زر عريض داخل عمود القائمة
-  const rowBtns = listCol
-    ? [...listCol.querySelectorAll('button')].filter((b) => rect(b).height >= 48 && rect(b).width > 200)
-    : [];
+  // صف محادثة: أزرار الصفوف داخل عمود القائمة
+  const rowBtns = listCol ? [...listCol.querySelectorAll('button')].filter(isRowBtn) : [];
   out.rowHeightPx = num(rect(rowBtns[0])?.height);
-  const nameEl = rowBtns[0]?.querySelector('.font-bold, .font-semibold');
+  const nameEl =
+    rowBtns[0]?.querySelector('span.font-semibold') ||
+    rowBtns[0]?.querySelector('.font-semibold, .font-bold');
   out.listFontPx = num(nameEl ? parseFloat(getComputedStyle(nameEl).fontSize) : null);
 
   // الشريط الجانبي والترويسة العريضة
@@ -168,10 +178,14 @@ const MEASURE_FN = () => {
   out.gapSameSenderPx = num(inGroupGap);
   out.gapDirectionChangePx = num(betweenGap);
 
-  // عناصر التحكم: زر إجراء في ترويسة المحادثة + حقل الإدخال
-  const headerBtn = document.querySelector('[data-preview-scene] .lucide-phone')?.closest('button');
+  // عناصر التحكم (إصلاح WP1): زر «تحديد» في ترويسة المحادثة —
+  // محدد WP0 كان يبحث عن أيقونة هاتف (.lucide-phone) غير موجودة
+  // في الترويسة الحالية فأعطى null.
+  const headerBtn = document.querySelector('[data-preview-scene] button[title*="تحديد رسائل"]');
   out.headerControlHeightPx = num(rect(headerBtn)?.height);
-  const composer = document.querySelector('textarea');
+  // حقل الإدخال (إصلاح WP1): ComposerInput يرسم <input> لا
+  // <textarea> — محدد WP0 كان يبحث عن textarea فأعطى null.
+  const composer = document.querySelector('[data-preview-scene] input[placeholder*="اكتب رسالتك"]');
   out.composerHeightPx = num(rect(composer)?.height);
 
   // الرسائل المرئية داخل حاوية الرسائل
@@ -184,8 +198,25 @@ const MEASURE_FN = () => {
     }).length;
   }
 
-  // العناصر المتحركة آنياً
-  out.runningAnimations = document.getAnimations().filter((a) => a.playState === 'running').length;
+  // العناصر المتحركة آنياً (إصلاح WP1 — طريقة موثقة): تُعدّ فقط
+  // العناصر ذات رسوم CSS المتحركة الفعلية (CSSAnimation) الجارية
+  // الآن، مفرَّدة بحسب العنصر الهدف (العناصر الزائفة ::before/::after
+  // تُنسب إلى عنصرها الأصلي)، وبشرط أن يكون العنصر مرسوماً ومرئياً.
+  // تُستبعد انتقالات CSS (CSSTransition) عمداً: هي تغيّرات حالة
+  // عابرة عند التحميل/التحويم وليست «عناصر متحركة» بالمعنى التصميمي
+  // في §3-ج (سقف 3: الشعار/الحلقة/المؤشر) — عدُّ getAnimations الخام
+  // في WP0 خلطها فأعطى 477.
+  const animatedEls = new Set();
+  for (const a of document.getAnimations()) {
+    if (a.constructor.name !== 'CSSAnimation' || a.playState !== 'running') continue;
+    const t = a.effect && a.effect.target;
+    if (!(t instanceof Element) || animatedEls.has(t)) continue;
+    const r = t.getBoundingClientRect();
+    const cs = getComputedStyle(t);
+    if (r.width === 0 || r.height === 0 || cs.display === 'none' || cs.visibility === 'hidden') continue;
+    animatedEls.add(t);
+  }
+  out.runningAnimations = animatedEls.size;
   return out;
 };
 
@@ -300,23 +331,33 @@ async function main() {
     const page = await openScene('shell-inbox', 'google-d', 1920, 1080);
     const m = await page.evaluate(MEASURE_FN);
 
-    // الشريط مطوياً: زر الطي في الشريط الجانبي
-    try {
-      await page.locator('aside button[title="طي القائمة"]').first().click();
-      await page.waitForTimeout(450);
-      m.railCollapsedPx = await page.evaluate(() => {
+    // الشريط مطوياً: زر الطي في الشريط الجانبي.
+    // (إصلاح WP1: انتظار استقرار العرض قبل القراءة — انتقال الطي
+    // أبطأ من 450ms عملياً، وقراءة WP1 الأولى 90.4 كانت منتصف حركة.)
+    const readAsideWidth = () =>
+      page.evaluate(() => {
         const a = document.querySelector('aside');
         return a ? Math.round(a.getBoundingClientRect().width * 10) / 10 : null;
       });
+    const waitWidthStable = async () => {
+      let prev = null;
+      for (let i = 0; i < 30; i++) {
+        const w = await readAsideWidth();
+        if (w !== null && w === prev) return w;
+        prev = w;
+        await page.waitForTimeout(120);
+      }
+      return prev;
+    };
+    try {
+      await page.locator('aside button[title="طي القائمة"]').first().click();
+      m.railCollapsedPx = await waitWidthStable();
       // التمرير فوق الشريط المطوي (توسيع عائم مطلوب في الخطة)
       const box = await page.locator('aside').first().boundingBox();
       if (box) {
         await page.mouse.move(box.x + box.width / 2, box.y + 200);
         await page.waitForTimeout(500);
-        m.railHoverPx = await page.evaluate(() => {
-          const a = document.querySelector('aside');
-          return a ? Math.round(a.getBoundingClientRect().width * 10) / 10 : null;
-        });
+        m.railHoverPx = await waitWidthStable();
       }
     } catch {
       m.railCollapsedPx = null;
@@ -338,7 +379,7 @@ async function main() {
 
     const metrics = {
       generated_at: new Date().toISOString(),
-      harness: 'WP0 preview harness (PREVIEW_FIXTURES=1, production build)',
+      harness: 'WP1 preview harness (PREVIEW_FIXTURES=1, production build)',
       measure_context: { scene: 'shell-inbox', viewport: '1920x1080', theme: 'google-d', density: 'comfortable' },
       lines: evaluateMetrics(m, m.conversationWidthPx),
     };
@@ -362,7 +403,7 @@ async function main() {
       .join('\n');
     fs.writeFileSync(
       path.join(outDir, 'contact-sheet.html'),
-      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>WP0 — ورقة التواصل والقياسات المرجعية</title><style>body{font-family:system-ui;background:#111;color:#eee;margin:24px}img{max-width:100%;border:1px solid #444}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0}figcaption{font-size:12px;color:#aaa;margin-top:4px}table{border-collapse:collapse;width:100%;margin-bottom:32px}td,th{border:1px solid #444;padding:6px 10px;text-align:right}tr.fail td{color:#fda4af}tr.pass td{color:#86efac}</style></head><body><h1>WP0 — الخط المرجعي: الحالي مقابل لوحات v3</h1><h2>جدول القياسات (القسم 3-ج)</h2><table><tr><th>القياس</th><th>المطلوب</th><th>الفعلي</th><th></th></tr>${metricRows}</table>${rows}</body></html>`
+      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>ورقة التواصل والقياسات المرجعية — الحالي مقابل v3</title><style>body{font-family:system-ui;background:#111;color:#eee;margin:24px}img{max-width:100%;border:1px solid #444}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0}figcaption{font-size:12px;color:#aaa;margin-top:4px}table{border-collapse:collapse;width:100%;margin-bottom:32px}td,th{border:1px solid #444;padding:6px 10px;text-align:right}tr.fail td{color:#fda4af}tr.pass td{color:#86efac}</style></head><body><h1>الخط المرجعي: الحالي مقابل لوحات v3</h1><h2>جدول القياسات (القسم 3-ج)</h2><table><tr><th>القياس</th><th>المطلوب</th><th>الفعلي</th><th></th></tr>${metricRows}</table>${rows}</body></html>`
     );
     console.log('[visual] contact-sheet.html جاهزة');
     await browser.close();
