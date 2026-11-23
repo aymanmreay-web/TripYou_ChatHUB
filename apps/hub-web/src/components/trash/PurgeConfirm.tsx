@@ -2,13 +2,14 @@
 
 /**
  * نافذة الحذف النهائي على خطوتين (HUB-103، القسم 16-هـ).
- * تستخدم Modal الموجود في المشروع (components/inbox/Modal) — لا نظام تراكب
- * بديل. عند وصول components/overlay من المنسق تُنقل هذه النافذة إلى
- * useOverlay/ask({ typedConfirm }) دون تغيير منطق الخطوتين (انظر HANDOFF).
+ * رُحّلت في المرحلة 2 إلى Dialog الموحّد (components/overlay) بدل
+ * Modal الصندوق، دون أي تغيير في منطق الخطوتين أو الرمز أو الكلمة
+ * المكتوبة. لم تُبنَ على ask() لأن خطوتها الأولى تصدر رمزاً من الخادم
+ * قبل التأكيد، وهو تدفق أغنى من تأكيد ask القياسي (انظر HANDOFF المرحلة 2).
  */
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Trash2, X } from 'lucide-react';
-import { Modal } from '../inbox/Modal';
+import { AlertTriangle, Trash2 } from 'lucide-react';
+import { Dialog } from '../overlay/Dialog';
 import { trashApi } from '../../lib/trash/trashApi';
 import { PURGE_TYPED_WORD, type TrashItem } from '../../lib/trash/types';
 import { toast } from '../common/Toaster';
@@ -68,17 +69,18 @@ export function PurgeConfirm({ item, onClose, onPurged }: Props) {
   };
 
   return (
-    <Modal open={!!item} onClose={onClose} ariaLabel="تأكيد الحذف النهائي" panelClassName="max-w-md rounded-3xl p-5">
-      <div className="flex items-start justify-between gap-3">
+    <Dialog
+      open={!!item}
+      onClose={() => onClose()}
+      ariaLabel="تأكيد الحذف النهائي"
+      panelClassName="max-w-md rounded-3xl p-5"
+      title={
         <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--text-main)]">
           <AlertTriangle className="h-5 w-5 text-[var(--bad)]" aria-hidden />
           حذف نهائي لا رجعة فيه
         </h2>
-        <button type="button" onClick={onClose} aria-label="إغلاق" className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-[var(--text-muted)]">
-          <X className="h-5 w-5" aria-hidden />
-        </button>
-      </div>
-
+      }
+    >
       <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
         العنصر: <b className="text-[var(--text-main)]">{item.title_snapshot || item.entity_id}</b>
         <br />
@@ -123,6 +125,6 @@ export function PurgeConfirm({ item, onClose, onPurged }: Props) {
           </div>
         </div>
       )}
-    </Modal>
+    </Dialog>
   );
 }

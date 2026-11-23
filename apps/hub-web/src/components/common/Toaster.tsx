@@ -52,7 +52,7 @@ export function Toaster() {
   if (items.length === 0) return null;
 
   return (
-    <div className="fixed top-4 left-4 z-[100] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)]" dir="rtl">
+    <div className="fixed top-4 left-4 flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)]" style={{ zIndex: 'var(--z-toast)' }} dir="rtl">
       {items.map((t) => {
         const style = KIND_STYLES[t.kind || 'info'] || KIND_STYLES.info;
         return (

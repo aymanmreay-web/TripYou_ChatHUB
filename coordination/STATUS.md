@@ -47,3 +47,9 @@
 - بُني مركز الإعدادات `/settings` (عام بهوية الشركة عبر hubDb نفسها، المظهر والثيمات/الخطوط/التواقيع روابط لأصحابها، مساحتي والتحفيز، سلة المحذوفات، سجل التدقيق)، وواجهات /api/trash (قائمة/استعادة/حذف نهائي بخطوتين برمز + كتابة «حذف») و/api/audit و/api/settings/gamification — كلها بفرض المدير الأعلى في الخادم (isSuper) للسلة والتحفيز.
 - hub.audit_log كان موجوداً أصلاً (0006+0012) فلم يُنشأ؛ جداول السلة مقترح SQL إضافي فقط في coordination/proposals/HUB-103.md وسطر Q-009 في QUESTIONS.md بانتظار تنفيذ المنسق — والواجهات ترد 503 عربياً واضحاً عند غياب الجداول، بلا بيانات مختلقة.
 - الاختبارات: tests/trash ‏18/18 ناجحة. التفاصيل الكاملة: coordination/HANDOFFS/2026-11-23-HUB-103.md
+
+## تحديث المرحلة 2 — الأساس: التراكبات الموحدة والثيمات (2026-11-23، فرع coordinator/phase2-foundation)
+- بُني نظام التراكبات الموحد (القسم 15): components/overlay (OverlayProvider/useOverlay/ask الوعدية، Dialog/Panel/Menu، حبس تركيز وEscape وإرجاع تركيز) فوق منطق نقي مختبر في lib/overlay، ورُحّل PurgeConfirm إليه دون تغيير منطق الخطوتين؛ HUB-101 بلا confirm أصلاً (undo) فلا ترحيل لها.
+- رموز globals.css: مدد --d-fast/--d-normal/--d-slow وسلم طبقات --z-*، واستهلكتها التراكبات وToaster وSegmented. وnotify() نقطة دخول واحدة فوق Toaster القائم دون كسر مواقع toast().
+- إصلاح المنسق للثيمات: مفاتيح AppContext/layout صارت أسماء globals.css الحقيقية (theme-purple/theme-blue بدل violet/ocean الوهميتين) عبر lib/themes.ts مع ترحيل القيم المخزنة القديمة — الثيمات السبعة كلها تصل كتلها الآن، مثبّت باختبار يقرأ globals.css.
+- الاختبارات: tests/overlay ‏22/22 جديدة، والباقي كما هو (مهام 20، تواقيع 38، سلة 18، صلاحيات 134)، البناء ناجح وtsc نظيف. التفاصيل: coordination/HANDOFFS/2026-11-23-PHASE2.md
