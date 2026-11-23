@@ -18,12 +18,7 @@ export default function LoginPage() {
   const [brand, setBrand] = useState<{ name: string; logo: string | null }>({ name: '', logo: null });
 
   useEffect(() => {
-    try {
-      const cached = JSON.parse(localStorage.getItem('hub_company_branding') || 'null');
-      if (cached) setBrand({ name: cached.platform_title || '', logo: cached.logo_url || null });
-    } catch {
-      // ignore
-    }
+    // الهوية من hub.company_settings فقط (توحيد الهوية 2026-11-24)
     fetchCompany()
       .then((c) => c && setBrand({ name: c.platform_title, logo: c.logo_url }))
       .catch(() => {});

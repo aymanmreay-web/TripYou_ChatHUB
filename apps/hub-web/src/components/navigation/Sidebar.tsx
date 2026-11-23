@@ -154,18 +154,11 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
       });
     }
     async function loadBranding() {
-      try {
-        const cached = localStorage.getItem('hub_company_branding');
-        if (cached) applyBranding(JSON.parse(cached));
-      } catch (e) {}
+      // هوية الشركة مصدرها الوحيد hub.company_settings عبر fetchCompany
+      // (توحيد الهوية 2026-11-24): لا مخزن محلياً موازياً بعد اليوم.
       try {
         const fresh = await fetchCompany();
-        if (fresh) {
-          applyBranding(fresh);
-          try {
-            localStorage.setItem('hub_company_branding', JSON.stringify(fresh));
-          } catch (e) {}
-        }
+        if (fresh) applyBranding(fresh);
       } catch (e) {}
     }
     loadBranding();
