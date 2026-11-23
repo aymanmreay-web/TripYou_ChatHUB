@@ -10,6 +10,17 @@
  *      فلا يتعطل شيء اليوم ولا يتغير السلوك عند الترحيل.
  *
  * كل قراءة/كتابة تفحص الخطأ فعلياً — لا نجاح صامت (إصلاح مشكلة 17-أ/2).
+ *
+ * SIG-FIX (2026-11-24): الجداول الجديدة مطبّقة حياً منذ سكربت Phase-3
+ * رقم 03 (تحقّق مباشر من القاعدة)، فالمسار الأول هو العامل فعلياً
+ * والسقوط للقديم احتياط بيئات لم يُطبَّق عليها السكربت. إصلاحان:
+ *   1. loadRoles() هنا هي نقطة قراءة الأدوار الوحيدة لمسارات التواقيع:
+ *      name_ar (يضيفه DB-FIX حياً بأمر المالك) ← title_ar ← خريطة
+ *      AR.roles، مع إعادة محاولة بلا name_ar إن لم يكن قد هبط بعد —
+ *      بدل استعلام name_ar الأعمى الذي أسقط صفحة السياسة أصلاً.
+ *   2. كل أخطاء القاعدة تُرمى عبر throwSignatureError برسائل عربية
+ *      نظيفة ثابتة؛ النص الخام يُسجَّل في سجل الخادم فقط ولا يصل
+ *      الواجهة أبداً.
  */
 import { getSupabaseAdmin } from '../supabase';
 import { composeSignature, ComposedSignature } from './composeSignature';
@@ -21,6 +32,8 @@ import {
   DEFAULT_PREFS,
   DEFAULT_PERMS,
 } from './types';
+import { isMissingNameArColumn, mapRoleRows, RoleDbRow, SignatureRole } from './roles';
+import { throwSignatureError } from './errors';
 
 type SupabaseLike = ReturnType<typeof getSupabaseAdmin>;
 
@@ -29,6 +42,31 @@ export function isMissingRelation(error: any, name?: string): boolean {
   const msg = String(error?.message || error || '');
   if (name && !msg.includes(name)) return false;
   return /does not exist|schema cache|Could not find/i.test(msg);
+}
+
+/* ───────────────────────── الأدوار (SIG-FIX) ───────────────────────── */
+
+/**
+ * قراءة الأدوار — نقطة القراءة الوحيدة لمسارات التواقيع.
+ * المحاولة الأولى بالأعمدة الكاملة (id, key, name_ar, title_ar)؛ إن لم
+ * يكن عمود name_ar قد هبط بعد (إصلاح DB-FIX الحيّ) أو لم تُحدَّث
+ * واجهة public.roles، تعيد المحاولة بدونه بدل إسقاط القراءة كلها،
+ * والاسم يُشتق بسلسلة السقوط في roles.ts. أي خطأ آخر: رسالة نظيفة.
+ */
+export async function loadRoles(sb: SupabaseLike): Promise<SignatureRole[]> {
+  const full = await sb
+    .from('roles')
+    .select('id, key, name_ar, title_ar')
+    .order('key', { ascending: true });
+  if (!full.error) return mapRoleRows((full.data ?? []) as RoleDbRow[]);
+  if (!isMissingNameArColumn(full.error)) throwSignatureError('roles', full.error);
+
+  const fallback = await sb
+    .from('roles')
+    .select('id, key, title_ar')
+    .order('key', { ascending: true });
+  if (fallback.error) throwSignatureError('roles', fallback.error);
+  return mapRoleRows((fallback.data ?? []) as RoleDbRow[]);
 }
 
 /* ───────────────────────── السياسة ───────────────────────── */
@@ -75,7 +113,7 @@ export async function loadPolicy(sb: SupabaseLike): Promise<LoadedPolicy> {
     };
   }
   if (error && !isMissingRelation(error, 'signature_policy')) {
-    throw new Error(`تعذر قراءة سياسة التوقيع: ${error.message}`);
+    throwSignatureError('policy', error);
   }
   // تراجع للجدول الحي الحالي
   const legacy = await sb
@@ -108,7 +146,7 @@ export async function savePolicy(
   const { error } = await sb.from('signature_policy').upsert(row, { onConflict: 'scope' });
   if (!error) return { storage: 'signature_policy', pending: [] };
   if (!isMissingRelation(error, 'signature_policy')) {
-    throw new Error(`تعذر حفظ سياسة التوقيع: ${error.message}`);
+    throwSignatureError('policySave', error);
   }
   // تراجع: ترجمة جزئية إلى send_mode القديم؛ إلزام الأدوار لا يُخزَّن قبل الترحيل
   const sendMode = !policy.enabled
@@ -122,7 +160,7 @@ export async function savePolicy(
       { scope_type: 'system', scope_id: 'default', send_mode: sendMode, updated_at: new Date().toISOString() },
       { onConflict: 'scope_type,scope_id' }
     );
-  if (legacy.error) throw new Error(`تعذر حفظ سياسة التوقيع: ${legacy.error.message}`);
+  if (legacy.error) throwSignatureError('policySave', legacy.error);
   const pending = policy.enforcement === 'by_role' ? ['role_enforcement'] : [];
   return { storage: 'legacy', pending };
 }
@@ -155,7 +193,7 @@ export async function loadPrefs(sb: SupabaseLike, staffId: string): Promise<Load
     };
   }
   if (error && !isMissingRelation(error, 'staff_signature_prefs')) {
-    throw new Error(`تعذر قراءة تفضيلات التوقيع: ${error.message}`);
+    throwSignatureError('prefs', error);
   }
   const legacy = await sb
     .from('staff_signatures')
@@ -202,7 +240,7 @@ export async function savePrefs(
   );
   if (!error) return { storage: 'staff_signature_prefs', pending: [] };
   if (!isMissingRelation(error, 'staff_signature_prefs')) {
-    throw new Error(`تعذر حفظ تفضيلات التوقيع: ${error.message}`);
+    throwSignatureError('prefsSave', error);
   }
   const legacyRow: Record<string, unknown> = {
     staff_id: staffId,
@@ -211,7 +249,7 @@ export async function savePrefs(
   if (prefs.displayName !== null) legacyRow.custom_part1 = prefs.displayName;
   if (prefs.enabled !== null) legacyRow.is_active = prefs.enabled;
   const legacy = await sb.from('staff_signatures').upsert(legacyRow, { onConflict: 'staff_id' });
-  if (legacy.error) throw new Error(`تعذر حفظ تفضيلات التوقيع: ${legacy.error.message}`);
+  if (legacy.error) throwSignatureError('prefsSave', legacy.error);
   const pending: string[] = [];
   if (prefs.dotColor !== null) pending.push('dot_color');
   if (prefs.showLine !== null) pending.push('show_line');
@@ -231,7 +269,7 @@ export async function loadPerms(sb: SupabaseLike, staffId: string): Promise<Sign
     };
   }
   if (error && !isMissingRelation(error, 'staff_signature_perms')) {
-    throw new Error(`تعذر قراءة صلاحيات التوقيع: ${error.message}`);
+    throwSignatureError('perms', error);
   }
   const legacy = await sb
     .from('staff_signatures')
@@ -261,7 +299,7 @@ export async function savePerms(
   );
   if (!error) return { storage: 'staff_signature_perms' };
   if (!isMissingRelation(error, 'staff_signature_perms')) {
-    throw new Error(`تعذر حفظ صلاحيات التوقيع: ${error.message}`);
+    throwSignatureError('permsSave', error);
   }
   const legacy = await sb.from('staff_signatures').upsert(
     {
@@ -272,8 +310,37 @@ export async function savePerms(
     },
     { onConflict: 'staff_id' }
   );
-  if (legacy.error) throw new Error(`تعذر حفظ صلاحيات التوقيع: ${legacy.error.message}`);
+  if (legacy.error) throwSignatureError('permsSave', legacy.error);
   return { storage: 'legacy' };
+}
+
+/**
+ * تراكب صلاحيات النموذج الجديد فوق خريطة أساس (من النموذج القديم عادة)
+ * — دفعة واحدة لكل الموظفين (SIG-FIX). مصدر الحقيقة للصلاحيات الفردية
+ * هو staff_signature_perms (ما تكتبه صفحة السياسة وبطاقة «توقيعي» عبر
+ * loadPerms/savePerms)؛ ما غاب عنه يسقط لقيمة الأساس. يستخدمه المسار
+ * القديم /api/signatures حتى تعكس قائمته الصلاحيات الفعلية لا نسخة
+ * الجدول القديم وحدها. غياب الجدول الجديد كلياً يعيد الأساس كما هو.
+ */
+export async function overlayNewPerms(
+  sb: SupabaseLike,
+  base: Map<string, SignaturePerms>
+): Promise<Map<string, SignaturePerms>> {
+  const out = new Map(base);
+  const { data, error } = await sb
+    .from('staff_signature_perms')
+    .select('staff_id, allow_custom_edit, can_disable');
+  if (error) {
+    if (isMissingRelation(error, 'staff_signature_perms')) return out;
+    throwSignatureError('perms', error);
+  }
+  for (const row of (data ?? []) as any[]) {
+    out.set(String(row.staff_id), {
+      allowCustomEdit: row.allow_custom_edit ?? true,
+      canDisable: row.can_disable ?? false,
+    });
+  }
+  return out;
 }
 
 /* ───────────────────────── الخط والمفتاح والسياق الكامل ───────────────────────── */
