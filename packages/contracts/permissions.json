@@ -170,6 +170,13 @@
       "super_only": false
     },
     {
+      "key": "signature.view",
+      "group": "signature",
+      "label_ar": "عرض سياسة التواقيع",
+      "desc_ar": "عرض سياسة التواقيع والأدوار دون تعديل.",
+      "super_only": false
+    },
+    {
       "key": "tasks.view",
       "group": "tasks",
       "label_ar": "عرض المهام",
