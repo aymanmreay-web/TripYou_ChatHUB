@@ -7,6 +7,7 @@ import { Sidebar } from '../navigation/Sidebar';
 import { Header } from '../navigation/Header';
 import { MobileNav } from '../navigation/MobileNav';
 import { Toaster } from '../common/Toaster';
+import { OverlayProvider } from '../overlay/OverlayProvider';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -24,6 +25,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
+    <OverlayProvider>
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
       {/* Sidebar (Desktop & Mobile Drawer) */}
       <Sidebar
@@ -54,5 +56,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Toasts (إشعارات منبثقة عالمية) */}
       <Toaster />
     </div>
+    </OverlayProvider>
   );
 }

@@ -23,17 +23,15 @@ const SWATCH = ['#1A73E8', '#EA4335', '#F9AB00', '#188038', '#7C3AED', '#0369A1'
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 /**
- * محاذاة HUB-103 (بند الثيمات): فئات globals.css الحقيقية هي
- * theme-google / theme-purple / theme-blue / theme-emerald / theme-sunset /
- * theme-glow / theme-graphite × (light|dark). أما مفاتيح AppContext فتسمّي
- * purple→violet وblue→ocean (migrateTheme يرحّل القديم). هذه الخريطة تعرض
- * الفئة الحقيقية في globals.css بجانب كل ثيم حتى لا يضيع التطابق؛
- * لا تُعاد تسمية أي فئة CSS هنا — إصلاح التسمية في AppContext/layout بيد المنسق.
+ * محاذاة الثيمات (إصلاح المنسق، المرحلة 2): مفاتيح AppContext أصبحت هي
+ * أسماء فئات globals.css الحقيقية نفسها (theme-purple/theme-blue بدل
+ * violet/ocean)، فهذه الخريطة صارت مطابقة للهوية وتُبقي عرض الفئة الحقيقية
+ * بجانب كل ثيم كما هو.
  */
 const GLOBALS_CLASS: Record<string, string> = {
   'theme-google': 'theme-google',
-  'theme-violet': 'theme-purple',
-  'theme-ocean': 'theme-blue',
+  'theme-purple': 'theme-purple',
+  'theme-blue': 'theme-blue',
   'theme-emerald': 'theme-emerald',
   'theme-sunset': 'theme-sunset',
   'theme-graphite': 'theme-graphite',
@@ -239,7 +237,7 @@ function AdminAppearanceContent() {
       {tab === 'themes' && (
         <Card className="p-4">
           <p className="text-[0.85em] text-[var(--text-muted)] mb-3">اختر الثيم — هوية جوجل المتحركة (الشريط، الحلقات، الهالات) تعمل في كل الثيمات بألوانه.</p>
-          <p className="text-[0.85em] text-[var(--text-muted)] mb-3">الثيمات السبعة كما هي في globals.css × الوضعان (فاتح/داكن). تُعرض تحت كل ثيم فئته الحقيقية في globals.css؛ لاحظ أن «بنفسجي ملكي» يقابل theme-purple و«محيط» يقابل theme-blue في ملف الأنماط، بينما مفاتيح التطبيق تسمّيهما violet/ocean (محاذاة HUB-103 — انظر HANDOFF).</p>
+          <p className="text-[0.85em] text-[var(--text-muted)] mb-3">الثيمات السبعة كما هي في globals.css × الوضعان (فاتح/داكن). تُعرض تحت كل ثيم فئته الحقيقية في globals.css؛ مفاتيح التطبيق تطابق أسماء فئات globals.css نفسها منذ إصلاح المرحلة 2 (purple/blue).</p>
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
             {THEMES.map((t) => {
               const active = theme === t.key;

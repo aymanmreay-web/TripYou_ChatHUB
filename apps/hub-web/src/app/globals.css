@@ -693,7 +693,29 @@ html {
   --amb: running;
   --r: var(--radius-ui, 22px);
   --blur: var(--glass-blur, 30px);
+  /* مدد الحركة الموحدة (المرحلة 2): تستهلكها التراكبات والمكونات بدل مدد مبعثرة.
+     ملاحظة: --d وحدها (أعلاه في قسم الاستوديو) هي كثافة العرض، وليست مدة. */
+  --d-fast: 120ms;
+  --d-normal: 220ms;
+  --d-slow: 380ms;
+  /* سلم طبقات التراكبات الموحد (القسم 15): درج/لوحة، نافذة، قائمة، عارض، تنبيهات */
+  --z-drawer: 40;
+  --z-modal: 60;
+  --z-menu: 70;
+  --z-lightbox: 80;
+  --z-toast: 100;
 }
+
+/* حركات دخول التراكبات الموحدة (المرحلة 2، القسم 15) — تحترم تقليل الحركة عبر html[data-motion] أعلاه */
+@keyframes overlay-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes overlay-panel-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (min-width: 640px) {
+  @keyframes overlay-panel-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+}
+.overlay-backdrop { background: rgb(0 0 0 / 0.8); backdrop-filter: blur(4px); animation: overlay-fade-in var(--d-fast) var(--ease); }
+.overlay-dialog-in { animation: overlay-dialog-in var(--d-normal) var(--ease); }
+.overlay-panel-in { animation: overlay-panel-in var(--d-normal) var(--ease); }
 
 /* ألوان الهوية الأربعة لكل ثيم (من إعدادات v1 المعتمدة) */
 html.theme-google   { --g1: #4285F4; --g2: #EA4335; --g3: #FBBC04; --g4: #34A853; --accent-l: #1A73E8; --accent-d: #8AB4F8; }
