@@ -163,5 +163,23 @@ await C('agent', 'GET', 'favorites', 'ALLOW'); await C('obs', 'POST', 'favorites
 await C('agent', 'GET', 'inboxes', 'ALLOW'); await C('trainee', 'GET', 'inboxes', 'ALLOW');
 await C('agent', 'POST', 'pins', 'ALLOW', { body: { chat_jid: 'x', message_id: '1' } });
 
+// ── التواقيع: السياسة للمدير فقط، «توقيعي» للذات، التركيب للموظفين (SIG-FIX)
+for (const r of ['signatures/policy', 'signatures/me']) await C(null, 'GET', r, 401);
+await C(null, 'POST', 'signatures/compose', 401, { body: { signature_mode: 'auto', text: 'x' }, label: '(تركيب بلا جلسة)' });
+await C('agent', 'GET', 'signatures/policy', 403, { label: '(سياسة بلا signature.manage)' });
+await C('lead', 'GET', 'signatures/policy', 403, { label: '(قائد فريق بلا signature.manage)' });
+await C('obs', 'GET', 'signatures/policy', 403);
+await C('trainee', 'GET', 'signatures/policy', 403);
+await C('super', 'GET', 'signatures/policy', 'ALLOW', { label: '(المدير الأعلى يقرأ السياسة والأدوار)' });
+await C('agent', 'PUT', 'signatures/policy', 403, { body: { policy: { enforcement: 'optional' } } });
+await C('lead', 'PUT', 'signatures/policy', 403, { body: { policy: { enforcement: 'optional' } } });
+await C('super', 'PUT', 'signatures/policy', 'ALLOW', { body: { policy: { enforcement: 'optional', roleEnforcement: {} } } });
+await C('agent', 'GET', 'signatures/me', 'ALLOW', { label: '(توقيعي للموظف نفسه)' });
+await C('trainee', 'GET', 'signatures/me', 'ALLOW', { label: '(توقيعي للمتدرب نفسه)' });
+await C('super', 'GET', 'signatures/me', 'ALLOW');
+await C('agent', 'POST', 'signatures/me', 'ALLOW', { body: { displayName: 'اسم' }, label: '(حفظ توقيعي)' });
+await C('agent', 'POST', 'signatures/compose', 'ALLOW', { body: { signature_mode: 'auto', text: 'مرحبا' }, label: '(تركيب — العلم مطفأ فيعيد النص كما هو)' });
+await C('agent', 'POST', 'signatures/compose', 'ALLOW', { body: { text: 'مرحبا' }, label: '(بلا وضع توقيع — توافق خلفي)' });
+
 console.log(`\nنجح ${pass} / فشل ${fail}`);
 if (fail) { console.log(failures.join('\n')); process.exit(1); }

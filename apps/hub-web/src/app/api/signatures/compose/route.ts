@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabase';
 import { requireStaff } from '../../../../lib/serverAuth';
 import { resolveSignature, isAutoComposeEnabled } from '../../../../lib/signatures/server';
+import { signatureErrorMessage } from '../../../../lib/signatures/errors';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -61,6 +62,15 @@ export async function POST(req: NextRequest) {
       text: text ? `${text}\n\n${signature}` : signature,
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('[signatures/compose] POST:', err);
+    const known: string[] = [
+      signatureErrorMessage('policy'),
+      signatureErrorMessage('prefs'),
+      signatureErrorMessage('perms'),
+    ];
+    return NextResponse.json(
+      { error: known.includes(err?.message) ? err.message : signatureErrorMessage('generic') },
+      { status: 500 }
+    );
   }
 }

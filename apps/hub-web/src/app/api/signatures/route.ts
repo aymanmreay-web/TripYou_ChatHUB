@@ -2,12 +2,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../lib/supabase';
 
 import { requireStaff, can } from '../../../lib/serverAuth';
+import { loadPerms, loadRoles, overlayNewPerms } from '../../../lib/signatures/server';
+import { signatureErrorMessage } from '../../../lib/signatures/errors';
+import { SignaturePerms } from '../../../lib/signatures/types';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 /**
  * GET /api/signatures
  * استرجاع إعدادات التوقيع العامة وتواقيع الموظفين من قاعدة البيانات
+ *
+ * SIG-FIX (2026-11-24): الأدوار تُقرأ عبر loadRoles() من طبقة خدمة
+ * التواقيع (name_ar بعد إصلاح DB-FIX ← title_ar ← خريطة AR.roles)
+ * بدل استعلام name_ar الأعمى السابق الذي كان خطؤه يُبتلع بصمت فتظهر
+ * كل الأدوار «موظف». وحقول الصلاحيات في الرد هي الفعلية (تراكب
+ * staff_signature_perms فوق staff_signatures) لا نسخة النموذج القديم
+ * وحدها. أخطاء القاعدة تصل العميل عربية نظيفة فقط.
  */
 export async function GET(req: Request) {
   const auth = await requireStaff(req);
@@ -21,13 +31,19 @@ export async function GET(req: Request) {
       .select('*')
       .eq('scope_type', 'system')
       .maybeSingle();
-    if (cfgErr) throw new Error(`تعذر قراءة إعدادات التوقيع: ${cfgErr.message}`);
+    if (cfgErr) {
+      console.error('[signatures] settings:', cfgErr);
+      throw new Error(signatureErrorMessage('settings'));
+    }
 
     // 2. جلب الموظفين الفعليين
     const { data: staffList, error: staffErr } = await supabase
       .from('staff')
       .select('id, full_name, email, role_id, status, default_line_id');
-    if (staffErr) throw new Error(`تعذر قراءة الموظفين: ${staffErr.message}`);
+    if (staffErr) {
+      console.error('[signatures] staff:', staffErr);
+      throw new Error(signatureErrorMessage('staff'));
+    }
 
     // 3. جلب التواقيع المخصصة للموظفين
     // جدول staff_signatures لا تعريف له في SQL المستودع (17-أ/2): غيابه محتمل،
@@ -36,21 +52,35 @@ export async function GET(req: Request) {
     const staffSignaturesAvailable = !sigRes.error;
     const staffSignatures = sigRes.data;
 
-    // دمج الأدوار
-    const { data: roles } = await supabase.from('roles').select('id, name_ar, key');
-    const roleMap = new Map((roles || []).map((r: any) => [r.id, r.name_ar || r.key]));
+    // دمج الأدوار — عبر طبقة الخدمة (SIG-FIX): مصدر واحد وسلسلة سقوط
+    // موثّقة، وأي خطأ حقيقي يُبلَّغ بدل ابتلاعه بصمت كما كان يحدث.
+    const roles = await loadRoles(supabase);
+    const roleMap = new Map(roles.map((r) => [r.id, r.name]));
     const sigMap = new Map((staffSignatures || []).map((s: any) => [s.staff_id, s]));
 
+    // الصلاحيات الفعلية لكل موظف: أساس النموذج القديم ثم تراكب الجديد
+    const basePerms = new Map<string, SignaturePerms>();
+    for (const st of (staffList || []) as any[]) {
+      const sig = sigMap.get(st.id);
+      basePerms.set(String(st.id), {
+        allowCustomEdit: sig?.allow_custom_edit ?? true,
+        canDisable: sig?.can_disable_signature ?? false,
+      });
+    }
+    const effectivePerms = await overlayNewPerms(supabase, basePerms);
+
     // القسم الذي يعمل به الموظف (لتوقيع القسم — قرار المالك)
-    const { data: deptRows } = await supabase
+    const { data: deptRows, error: deptErr } = await supabase
       .from('staff')
       .select('id, department_id, departments(title_ar)')
       .not('department_id', 'is', null);
+    if (deptErr) console.error('[signatures] departments:', deptErr);
     const deptMap = new Map((deptRows || []).map((d: any) => [d.id, d.departments?.title_ar || null]));
 
     const formattedStaff = (staffList || []).map((st: any) => {
         const department = deptMap.get(st.id) || null;
       const sig = sigMap.get(st.id);
+      const perms = effectivePerms.get(String(st.id));
       return {
         id: st.id,
         name: st.full_name || st.email,
@@ -58,8 +88,8 @@ export async function GET(req: Request) {
         role: roleMap.get(st.role_id) || 'موظف',
         default_line: st.default_line_id || 'الرئيسي (Master)',
         department,
-        allow_custom_edit: sig?.allow_custom_edit ?? true,
-        can_disable_signature: sig?.can_disable_signature ?? false,
+        allow_custom_edit: perms?.allowCustomEdit ?? sig?.allow_custom_edit ?? true,
+        can_disable_signature: perms?.canDisable ?? sig?.can_disable_signature ?? false,
         custom_part1: sig?.custom_part1 || `*${st.full_name || 'الموظف'}* (${roleMap.get(st.role_id) || 'فريق العمل'})`,
         custom_part2: sig?.custom_part2 || 'قسم خدمة العملاء',
         custom_part3: sig?.custom_part3 || 'TripYou للسياحة والسفر ✈️',
@@ -80,13 +110,28 @@ export async function GET(req: Request) {
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     );
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('[signatures] GET:', err);
+    const clean = [
+      signatureErrorMessage('settings'),
+      signatureErrorMessage('staff'),
+      signatureErrorMessage('roles'),
+      signatureErrorMessage('perms'),
+    ].includes(err?.message);
+    return NextResponse.json(
+      { error: clean ? err.message : signatureErrorMessage('generic') },
+      { status: 500 }
+    );
   }
 }
 
 /**
  * POST /api/signatures
  * حفظ إعدادات التوقيع العامة وتواقيع الموظفين في قاعدة البيانات
+ *
+ * SIG-FIX: بوابة الحفظ الذاتي لغير المدير تقرأ الصلاحية الفعلية عبر
+ * loadPerms() من طبقة الخدمة (staff_signature_perms أولاً) — كانت
+ * تقرأ جدول النموذج القديم وحده فلا تحترم ما يضبطه المدير من صفحة
+ * السياسة الجديدة. رسائل الأخطاء عربية نظيفة بلا نص خام.
  */
 export async function POST(req: NextRequest) {
   const auth = await requireStaff(req);
@@ -103,8 +148,8 @@ export async function POST(req: NextRequest) {
       if (global) return NextResponse.json({ error: 'لا تملك صلاحية تعديل إعدادات التواقيع العامة' }, { status: 403 });
       const mine = Array.isArray(staff) ? staff.find((s: any) => s?.id === auth.staffId) : null;
       if (!mine) return NextResponse.json({ error: 'لا تملك صلاحية تعديل توقيع غيرك' }, { status: 403 });
-      const cur = await supabase.from('staff_signatures').select('allow_custom_edit').eq('staff_id', auth.staffId).maybeSingle();
-      if (cur.data && cur.data.allow_custom_edit === false) {
+      const perms = await loadPerms(supabase, auth.staffId);
+      if (perms.allowCustomEdit === false) {
         return NextResponse.json({ error: 'تعديل توقيعك الشخصي غير مسموح لك' }, { status: 403 });
       }
       const selfSave = await supabase
@@ -115,7 +160,8 @@ export async function POST(req: NextRequest) {
         );
       // فحص الخطأ فعلياً (HUB-102، إصلاح 17-أ/2): لا success:true عند فشل الحفظ
       if (selfSave.error) {
-        return NextResponse.json({ error: `تعذر حفظ توقيعك: ${selfSave.error.message}` }, { status: 500 });
+        console.error('[signatures] self save:', selfSave.error);
+        return NextResponse.json({ error: 'تعذّر حفظ توقيعك' }, { status: 500 });
       }
       return NextResponse.json({ success: true });
     }
@@ -150,7 +196,8 @@ export async function POST(req: NextRequest) {
           { onConflict: 'scope_type,scope_id' }
         );
       if (globalSave.error) {
-        return NextResponse.json({ error: `تعذر حفظ إعدادات التوقيع العامة: ${globalSave.error.message}` }, { status: 500 });
+        console.error('[signatures] global save:', globalSave.error);
+        return NextResponse.json({ error: 'تعذّر حفظ إعدادات التوقيع العامة' }, { status: 500 });
       }
     }
 
@@ -174,8 +221,9 @@ export async function POST(req: NextRequest) {
             { onConflict: 'staff_id' }
           );
         if (staffSave.error) {
+          console.error('[signatures] staff save:', staffSave.error);
           return NextResponse.json(
-            { error: `تعذر حفظ توقيع الموظف ${st.id}: ${staffSave.error.message}` },
+            { error: 'تعذّر حفظ توقيع الموظف' },
             { status: 500 }
           );
         }
@@ -184,7 +232,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('[signatures] POST:', err);
+    const clean = err?.message === signatureErrorMessage('perms');
+    return NextResponse.json(
+      { error: clean ? err.message : signatureErrorMessage('generic') },
+      { status: 500 }
+    );
   }
 }
-
