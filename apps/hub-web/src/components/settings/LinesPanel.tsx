@@ -15,6 +15,7 @@ import {
   Users, MessageSquare, Clock, Plus, ShieldCheck, X, CheckCircle2, Sparkles, Edit3, Tag
 } from 'lucide-react';
 import { notify } from '../overlay/notify';
+import { LineDiagnosticsPanel } from '../lines/LineDiagnosticsPanel';
 
 interface EvolutionInstance {
   id?: string;
@@ -187,6 +188,7 @@ export function LinesPanel() {
   return (
     <>
       <div dir="rtl" className="text-right p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+        <LineDiagnosticsPanel />
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--border-subtle)]">
           <div>
