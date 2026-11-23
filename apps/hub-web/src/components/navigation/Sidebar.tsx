@@ -16,6 +16,11 @@
  *     انتقلت كلها إلى هنا من الترويسة العريضة المحذوفة.
  * الحركة: حلقة الشعار + حلقة أفاتار المستخدم فقط (سقف §5-WP2)،
  * وتحترم prefers-reduced-motion وتتوقف عند إخفاء التبويب.
+ *
+ * FIX-OPS: قائمة الجرس تعرض أزرار «موافقة/رفض» عاملة على طلبات
+ * الصلاحيات المعلّقة فعلاً (من /api/permission-requests) — قبل الإصلاح
+ * كان النقر على الإشعار يعلّمه مقروءاً وينقل المدير إلى صفحة إشعارات
+ * لا تعرف request_id، فتضيع إمكانية القرار نهائياً.
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -26,7 +31,8 @@ import {
   Users2, UserCheck, Shield, PenTool, Contact, Share2,
   FileSpreadsheet, History, Building2, Activity, Megaphone,
   Search, Tags, Star, MessageSquareQuote, Palette,
-  Sun, Moon, LogOut, CheckCheck, ShieldAlert, ChevronLeft
+  Sun, Moon, LogOut, CheckCheck, ShieldAlert, ChevronLeft,
+  CheckCircle, XCircle, Loader2
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ModuleContract } from '../../types';
@@ -37,6 +43,16 @@ import { isQuietHoursNow } from '../../lib/inbox/time';
 import { toast } from '../common/Toaster';
 import { NotificationItem, kindIcon, timeAgo } from '../../lib/notificationsUi';
 import { Menu } from '../overlay/Menu';
+import { useOverlay } from '../overlay';
+import { notify } from '../overlay/notify';
+import {
+  PendingRequest,
+  decidePermissionRequest,
+  fetchPendingRequests,
+  isNotificationActionable,
+  notificationRequestId,
+  pendingIdSet,
+} from '../../lib/notifications/pendingRequests';
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -76,6 +92,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, userModules, adminModules, mode, toggleMode, logout } = useApp();
+  const { ask } = useOverlay();
   const [searchTerm, setSearchTerm] = useState('');
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -189,13 +206,25 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
     } catch { /* صامت */ }
   }, [staffId]);
 
+  // ─── FIX-OPS: الطلبات المعلّقة الحقيقية (للمعتمِدين فقط — الخادم يقرر) ───
+  const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
+  const [decidingRequestId, setDecidingRequestId] = useState<string | null>(null);
+  const pendingIds = pendingIdSet(pendingRequests);
+
+  const loadPending = useCallback(async () => {
+    const rows = await fetchPendingRequests();
+    // null = المستخدم ليس معتمِداً (403) أو خطأ — لا سطح قرار في الجرس
+    setPendingRequests(rows ?? []);
+  }, []);
+
   // تحميل أولي + تحديث دوري
   useEffect(() => {
     if (!staffId) return;
     loadNotifications();
-    const interval = setInterval(loadNotifications, 45000);
+    loadPending();
+    const interval = setInterval(() => { loadNotifications(); loadPending(); }, 45000);
     return () => clearInterval(interval);
-  }, [staffId, loadNotifications]);
+  }, [staffId, loadNotifications, loadPending]);
 
   // Realtime: إشعار جديد يصل فوراً (الجرس + توست)
   useEffect(() => {
@@ -210,6 +239,8 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
           if (!n || n.staff_id !== staffId) return;
           setNotifications((prev) => [n, ...prev].slice(0, 30));
           setUnreadCount((c) => c + 1);
+          // طلب صلاحية جديد = طلب معلّق جديد محتمل — حدّث أزرار القرار
+          if (n.kind === 'permission_request') loadPending();
           if (!notificationsRef.current) {
             toast({ title: n.title, body: n.body || undefined, kind: 'notification' });
           }
@@ -219,7 +250,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [staffId]);
+  }, [staffId, loadPending]);
 
   const markRead = useCallback(async (id?: string) => {
     if (!staffId) return;
@@ -246,6 +277,45 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
     setUnreadCount(0);
     setNotifications((prev) => prev.map((x) => ({ ...x, read_at: x.read_at || new Date().toISOString() })));
     await markRead();
+  };
+
+  // ═══ FIX-OPS: قرار موافقة/رفض من الجرس مباشرة ═══
+  // الخادم (action=decide) يطبّق الأثر — إسناد المحادثة عند الموافقة على
+  // طلب إسناد — ويُشعر الطالب بالنتيجة. التأكيد عبر ask() والإشعار عبر notify().
+  const handleBellDecide = async (requestId: string, decision: 'approved' | 'rejected', label: string) => {
+    const ok = await ask({
+      title: decision === 'approved' ? `الموافقة على ${label}؟` : `رفض ${label}؟`,
+      body: decision === 'approved'
+        ? 'سيُفعَّل القرار فوراً لهذه المحادثة فقط، وسيصل الطالب إشعار بالنتيجة.'
+        : 'سيصل الطالب إشعار بالرفض، ويبقى وضع المحادثة كما هو.',
+      confirmLabel: decision === 'approved' ? 'موافقة' : 'رفض',
+      danger: decision === 'rejected',
+    });
+    if (!ok) return;
+
+    setDecidingRequestId(requestId);
+    const result = await decidePermissionRequest(requestId, decision);
+    setDecidingRequestId(null);
+
+    if (result.ok) {
+      notify({
+        title: decision === 'approved' ? 'تمت الموافقة — أُشعر الموظف فوراً' : 'تم رفض الطلب — أُشعر الموظف',
+        kind: decision === 'approved' ? 'success' : 'info',
+      });
+      setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
+      // الإشعار المرتبط بالطلب يُعلَّم مقروءاً محلياً كما في صفحة الإشعارات
+      setNotifications((prev) =>
+        prev.map((x) =>
+          notificationRequestId(x) === requestId
+            ? { ...x, read_at: x.read_at || new Date().toISOString() }
+            : x
+        )
+      );
+      loadPending();
+    } else {
+      notify({ title: result.error, kind: 'error' });
+      loadPending();
+    }
   };
 
   // ─── قائمة الحساب الموحّد ───
@@ -281,7 +351,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
     const r = e.currentTarget.getBoundingClientRect();
     setBellPos({ bottom: window.innerHeight - r.bottom, right: window.innerWidth - r.left + 8 });
     setAccountMenuOpen(false);
-    if (!notificationsOpen) loadNotifications();
+    if (!notificationsOpen) { loadNotifications(); loadPending(); }
     setNotificationsOpen(!notificationsOpen);
   };
 
@@ -327,6 +397,26 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         {companyBranding.platform_title.slice(0, 2).toUpperCase()}
       </div>
     </div>
+  );
+
+  // جسم إشعار واحد (أيقونة + نصوص) — مشترك بين زر الإشعار العادي وبطاقة
+  // الإشعار القابل للقرار في قائمة الجرس (FIX-OPS)
+  const renderNotificationBody = (n: NotificationItem) => (
+    <>
+      <div className="mt-0.5 shrink-0">
+        {kindIcon(n.kind)}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className={`text-xs leading-relaxed ${!n.read_at ? 'font-bold text-[var(--text-main)]' : 'text-[var(--text-main)]'}`}>
+          {n.title}
+        </div>
+        {n.body && (
+          <div className="text-[11px] text-[var(--text-muted)] line-clamp-2 mt-0.5 leading-relaxed">{n.body}</div>
+        )}
+        <div className="text-[10px] text-[var(--text-muted)] mt-1">{timeAgo(n.created_at)}</div>
+      </div>
+      {!n.read_at && <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0 mt-1" />}
+    </>
   );
 
   return (
@@ -550,6 +640,15 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                 )}
               </span>
               {showLabels && <span className="text-xs font-semibold">الإشعارات</span>}
+              {/* FIX-OPS: شارة الطلبات المعلّقة بانتظار قرار المدير */}
+              {showLabels && pendingRequests.length > 0 && (
+                <span className="mr-auto min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center" title="طلبات بانتظار قرارك">
+                  {pendingRequests.length}
+                </span>
+              )}
+              {!showLabels && pendingRequests.length > 0 && (
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="طلبات بانتظار قرارك" />
+              )}
             </button>
 
             {/* الوضع الليلي — صف مستقل عن الحساب (G5) */}
@@ -626,35 +725,81 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             </button>
           )}
         </div>
+        {/* FIX-OPS: مدخل مباشر إلى تبويب القرار بعدّاده الحقيقي */}
+        {pendingRequests.length > 0 && (
+          <Link
+            href="/module/notifications?tab=actionable"
+            onClick={() => setNotificationsOpen(false)}
+            className="flex items-center justify-between px-3 py-2 bg-amber-400/10 border-b border-[var(--border-subtle)] text-[11px] font-bold text-amber-300 hover:bg-amber-400/15 transition-colors"
+          >
+            <span>طلبات بانتظار قرارك</span>
+            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
+              {pendingRequests.length}
+            </span>
+          </Link>
+        )}
         <div className="max-h-96 overflow-y-auto">
           {notifications.length === 0 ? (
             <div className="p-6 text-center text-xs text-[var(--text-muted)]">
               لا توجد إشعارات بعد — ستصلك تنبيهات الرسائل الجديدة هنا فوراً
             </div>
           ) : (
-            notifications.map((n) => (
-              <button
-                key={n.id}
-                onClick={() => handleNotificationClick(n)}
-                className={`w-full text-right flex items-start gap-2.5 px-3 py-3 border-b border-[var(--border-subtle)] last:border-b-0 hover:bg-[var(--card-elevated)] transition-colors ${
-                  !n.read_at ? 'bg-purple-500/5' : ''
-                }`}
-              >
-                <div className="mt-0.5 shrink-0">
-                  {kindIcon(n.kind)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className={`text-xs leading-relaxed ${!n.read_at ? 'font-bold text-[var(--text-main)]' : 'text-[var(--text-main)]'}`}>
-                    {n.title}
+            notifications.map((n) => {
+              const reqId = notificationRequestId(n);
+              const req = reqId ? pendingRequests.find((r) => r.id === reqId) : undefined;
+              // قابل للقرار فقط إذا كان الطلب المرتبط ما زال معلّقاً فعلاً —
+              // حالة قراءة الإشعار لا تُلغي القرار (FIX-OPS)
+              if (!req || !isNotificationActionable(n, pendingIds)) {
+                return (
+                  <button
+                    key={n.id}
+                    onClick={() => handleNotificationClick(n)}
+                    className={`w-full text-right flex items-start gap-2.5 px-3 py-3 border-b border-[var(--border-subtle)] last:border-b-0 hover:bg-[var(--card-elevated)] transition-colors ${
+                      !n.read_at ? 'bg-purple-500/5' : ''
+                    }`}
+                  >
+                    {renderNotificationBody(n)}
+                  </button>
+                );
+              }
+              const isDeciding = decidingRequestId === req.id;
+              return (
+                <div
+                  key={n.id}
+                  className={`px-3 py-3 border-b border-[var(--border-subtle)] last:border-b-0 ${
+                    !n.read_at ? 'bg-purple-500/5' : ''
+                  }`}
+                >
+                  <button
+                    onClick={() => handleNotificationClick(n)}
+                    className="w-full text-right flex items-start gap-2.5 hover:opacity-80 transition-opacity"
+                  >
+                    {renderNotificationBody(n)}
+                  </button>
+                  <div className="flex items-center gap-2 mt-2 mr-7">
+                    <button
+                      type="button"
+                      disabled={isDeciding}
+                      onClick={() => handleBellDecide(req.id, 'approved', req.type_label || 'الطلب')}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition-colors disabled:opacity-60"
+                    >
+                      {isDeciding ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3" />}
+                      موافقة
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeciding}
+                      onClick={() => handleBellDecide(req.id, 'rejected', req.type_label || 'الطلب')}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-300 text-xs font-bold transition-colors disabled:opacity-60"
+                    >
+                      {isDeciding ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3" />}
+                      رفض
+                    </button>
+                    <span className="text-[10px] text-[var(--text-muted)]">بانتظار قرارك</span>
                   </div>
-                  {n.body && (
-                    <div className="text-[11px] text-[var(--text-muted)] line-clamp-2 mt-0.5 leading-relaxed">{n.body}</div>
-                  )}
-                  <div className="text-[10px] text-[var(--text-muted)] mt-1">{timeAgo(n.created_at)}</div>
                 </div>
-                {!n.read_at && <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0 mt-1" />}
-              </button>
-            ))
+              );
+            })
           )}
         </div>
         <Link

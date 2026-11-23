@@ -8,6 +8,13 @@
  * قائمة المصدر المدمجة نفسها التي تُعرَض (قرار المالك 1 + القسم 4-4:
  * «كل العدّادات من قائمة واحدة مفرَّدة»)، وبنفس مسندات التبويبات تماماً
  * حتى يطابق العدّاد ما يظهر عند فتح التبويب.
+ *
+ * تعديل FIX-OPS (2026-11-23، بأمر المالك المتكرر): تبويبات طوابير العمل
+ * (غير مسندة / غير مقروء / رادار الاقتناص) تستبعد المحادثات المحلولة —
+ * المحادثة المحلولة ليست عملاً معلّقاً، وبقاؤها في هذه العدّادات هو ما
+ * جعل المحادثات القديمة المنظّفة من «مفتوحة» تعود إلى العدّادات.
+ * تبويبا الجرد (الكل / العملاء / المجموعات) و«المسندة لي» و«المصعدة»
+ * بلا تغيير.
  */
 import { ConversationItem } from '../../types';
 
@@ -171,6 +178,9 @@ export function matchesSearch(c: ConversationItem, searchQuery: string): boolean
 /**
  * مسند التبويب — نقل حرفي من سلسلة شروط filteredConversations.
  * يُستخدَم للتصفية وللعدّادات معاً حتى يطابق العدّاد المحادثات الظاهرة.
+ *
+ * استثناء FIX-OPS الموثّق في ترويسة الملف: طوابير العمل الثلاثة
+ * (unassigned/unread/rescue) تستبعد status='resolved'.
  */
 export function matchesFilterTab(
   c: ConversationItem,
@@ -179,9 +189,10 @@ export function matchesFilterTab(
   now: number
 ): boolean {
   if (filterTab === 'mine') return c.assigned_staff_name === user?.full_name || (c as any).assigned_staff_id === user?.id;
-  if (filterTab === 'unassigned') return !(c as any).assigned_staff_id && (!c.assigned_staff_name || c.assigned_staff_name === 'غير مسند');
-  if (filterTab === 'unread') return c.unread_count > 0;
+  if (filterTab === 'unassigned') return c.status !== 'resolved' && !(c as any).assigned_staff_id && (!c.assigned_staff_name || c.assigned_staff_name === 'غير مسند');
+  if (filterTab === 'unread') return c.status !== 'resolved' && c.unread_count > 0;
   if (filterTab === 'rescue') {
+    if (c.status === 'resolved') return false;
     const delay = now - (c.last_customer_message_timestamp || 0);
     return delay >= 15 * 60 * 1000;
   }
