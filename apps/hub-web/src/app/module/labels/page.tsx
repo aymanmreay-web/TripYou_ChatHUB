@@ -21,14 +21,21 @@ import {
   ArrowUp, 
   ArrowDown, 
   SlidersHorizontal, 
-  ExternalLink 
+  ExternalLink,
+  Archive,
+  ArchiveRestore,
+  FolderPlus
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import {
-  fetchTags, createTag, updateTag, deleteTag,
+  fetchTags, createTag, updateTag, deleteTag, setTagActive,
   fetchStatuses, saveStatus, deleteStatus, reorderStatuses,
 } from '../../../lib/hubDb';
 import { ModernColorPicker } from '../../../components/common/ModernColorPicker';
+import {
+  groupTagsByCategory, filterTagGroups,
+  DEFAULT_CATEGORY, type TagCategoryDef,
+} from '../../../lib/tags/grouping';
 
 interface TagItem {
   id: string;
@@ -36,6 +43,9 @@ interface TagItem {
   hex_color: string;
   count: number;
   scope?: 'contact' | 'conversation' | 'both';
+  category_key?: string | null;
+  description?: string | null;
+  is_active: boolean;
 }
 
 interface StatusDef {
@@ -49,18 +59,39 @@ interface StatusDef {
   is_custom?: boolean;
 }
 
+interface WaLabelItem {
+  id: string;
+  name_ar: string;
+  color: string;
+  whatsapp_label_id: string | null;
+  chats_count: number;
+}
 
+/**
+ * FIX-TAGS (العيب 2): حقول الإدخال كانت bg-n-900 + text-white — تحت الثيمات
+ * الفاتحة (google) تنقلب n-900 فاتحة فيصير النص الأبيض غير مرئي أثناء
+ * الكتابة رغم أن الوسم يُنشأ فعلياً. كل الحقول الآن بمتغيرات الثيم.
+ */
+const inputCls =
+  'w-full bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:border-purple-500 focus:outline-none';
 
 export default function LabelsAndTagsPage() {
   const [activeTab, setActiveTab] = useState<'tags' | 'statuses' | 'evolution_labels'>('tags');
   const [tags, setTags] = useState<TagItem[]>([]);
   const [statuses, setStatuses] = useState<StatusDef[]>([]);
 
+  // FIX-TAGS: تصنيفات الوسوم (من /api/tags/categories — available=false قبل تطبيق مقترح القاعدة)
+  const [categories, setCategories] = useState<TagCategoryDef[]>([DEFAULT_CATEGORY]);
+  const [taxonomyAvailable, setTaxonomyAvailable] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+
   // New & Edit Tag
   const [newTagName, setNewTagName] = useState('');
   const [newTagHex, setNewTagHex] = useState('#8b5cf6');
   // م8: نطاق الوسم — يحدد أين يظهر (جهات / محادثات / كلاهما)
   const [newTagScope, setNewTagScope] = useState<'contact' | 'conversation' | 'both'>('both');
+  const [newTagCategory, setNewTagCategory] = useState<string>('');
+  const [newTagDescription, setNewTagDescription] = useState('');
   const [editingTag, setEditingTag] = useState<TagItem | null>(null);
   const [editingTagScope, setEditingTagScope] = useState<'contact' | 'conversation' | 'both'>('both');
 
@@ -70,8 +101,11 @@ export default function LabelsAndTagsPage() {
 
   // Search & Loading
   const [searchQuery, setSearchQuery] = useState('');
-  const [loadingEvoLabels, setLoadingEvoLabels] = useState(false);
-  const [evoLabels, setEvoLabels] = useState<any[]>([]);
+  // FIX-TAGS (العيب 4): تسميات واتساب الحقيقية من القاعدة — كانت بيانات وهمية مكتوبة في الكود
+  const [waLabels, setWaLabels] = useState<WaLabelItem[]>([]);
+  const [loadingWaLabels, setLoadingWaLabels] = useState(false);
+  const [syncingWa, setSyncingWa] = useState(false);
+  const [waSyncSummary, setWaSyncSummary] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -90,6 +124,28 @@ export default function LabelsAndTagsPage() {
   const reloadTags = async () => setTags(await fetchTags());
   const reloadStatuses = async () => setStatuses(await fetchStatuses());
 
+  const reloadCategories = async () => {
+    try {
+      const res = await fetch('/api/tags/categories');
+      const j = await res.json();
+      setTaxonomyAvailable(!!j.available);
+      if (Array.isArray(j.categories) && j.categories.length > 0) setCategories(j.categories);
+    } catch { /* التصنيفات غير متاحة — يبقى التجميع تحت «عام» */ }
+  };
+
+  const loadWaLabels = async () => {
+    setLoadingWaLabels(true);
+    try {
+      const res = await fetch('/api/tags/whatsapp');
+      const j = await res.json();
+      setWaLabels(Array.isArray(j.labels) ? j.labels : []);
+    } catch {
+      setWaLabels([]);
+    } finally {
+      setLoadingWaLabels(false);
+    }
+  };
+
   useEffect(() => {
     (async () => {
       try {
@@ -98,7 +154,8 @@ export default function LabelsAndTagsPage() {
         showError(`تعذّر تحميل البيانات: ${e.message}`);
       }
     })();
-    fetchEvolutionLabels();
+    reloadCategories();
+    loadWaLabels();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -106,9 +163,15 @@ export default function LabelsAndTagsPage() {
   const handleAddTag = async () => {
     if (!newTagName.trim()) return;
     try {
-      await createTag(newTagName, newTagHex, tags.length + 1, newTagScope);
+      await createTag(
+        newTagName, newTagHex, tags.length + 1, newTagScope,
+        taxonomyAvailable ? (newTagCategory || null) : undefined,
+        taxonomyAvailable ? (newTagDescription.trim() || null) : undefined
+      );
       setNewTagName('');
       setNewTagScope('both');
+      setNewTagCategory('');
+      setNewTagDescription('');
       await reloadTags();
       showNotification('تمت إضافة الوسم');
     } catch (e: any) {
@@ -120,7 +183,14 @@ export default function LabelsAndTagsPage() {
   const handleSaveEditTag = async () => {
     if (!editingTag || !editingTag.name.trim()) return;
     try {
-      await updateTag(editingTag.id, editingTag.name, editingTag.hex_color, editingTagScope);
+      await updateTag(
+        editingTag.id, editingTag.name, editingTag.hex_color, editingTagScope,
+        taxonomyAvailable ? (editingTag.category_key ?? null) : undefined,
+        {
+          description: taxonomyAvailable ? (editingTag.description ?? null) : undefined,
+          isActive: editingTag.is_active !== false,
+        }
+      );
       setEditingTag(null);
       await reloadTags();
       showNotification('تم تعديل الوسم');
@@ -137,6 +207,36 @@ export default function LabelsAndTagsPage() {
       showNotification('تم حذف الوسم');
     } catch (e: any) {
       showError(`تعذّر حذف الوسم: ${e.message}`);
+    }
+  };
+
+  // Archive / Restore Tag (FIX-TAGS) — الأرشفة تُخفي الوسم من المنتقيات دون حذف ارتباطاته
+  const handleToggleTagActive = async (t: TagItem) => {
+    try {
+      await setTagActive(t.id, t.is_active === false);
+      await reloadTags();
+      showNotification(t.is_active === false ? 'تمت استعادة الوسم' : 'تمت أرشفة الوسم');
+    } catch (e: any) {
+      showError(`تعذّر تغيير حالة الوسم: ${e.message}`);
+    }
+  };
+
+  // Add Category (FIX-TAGS)
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) return;
+    try {
+      const res = await fetch('/api/tags/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name_ar: newCategoryName.trim(), scope: 'both' }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || 'تعذّر إنشاء التصنيف');
+      setNewCategoryName('');
+      await reloadCategories();
+      showNotification('تمت إضافة التصنيف');
+    } catch (e: any) {
+      showError(`تعذّر إضافة التصنيف: ${e.message}`);
     }
   };
 
@@ -196,25 +296,29 @@ export default function LabelsAndTagsPage() {
     }
   };
 
-  // Fetch WhatsApp Labels
-  const fetchEvolutionLabels = async () => {
-    setLoadingEvoLabels(true);
+  // FIX-TAGS (العيب 4): مزامنة حقيقية — تجلب التسميات من Evolution وتخزّنها
+  // وتربطها بمحادثاتها في hub.conversation_tags فتظهر في صندوق الوارد فعلياً
+  const handleSyncWaLabels = async () => {
+    setSyncingWa(true);
+    setWaSyncSummary(null);
     try {
-      setEvoLabels([
-        { id: '1', name: 'عميل جديد (New)', hexColor: '#22c55e', chatsCount: 14 },
-        { id: '2', name: 'طلب معلق (Pending)', hexColor: '#eab308', chatsCount: 8 },
-        { id: '3', name: 'VIP عملاء مميزين', hexColor: '#a855f7', chatsCount: 22 },
-        { id: '4', name: 'مكتمل الحجز (Booked)', hexColor: '#3b82f6', chatsCount: 45 },
-      ]);
-    } catch (e) {
+      const res = await fetch('/api/tags/whatsapp', { method: 'POST' });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || 'فشلت المزامنة');
+      const t = j.totals || { labels: 0, associations: 0, lines_ok: 0, lines_failed: 0 };
+      setWaSyncSummary(
+        `تمت مزامنة ${t.labels} تسمية وربطها بـ ${t.associations} محادثة — خطوط ناجحة: ${t.lines_ok}${t.lines_failed ? ` · فاشلة: ${t.lines_failed}` : ''}`
+      );
+      await loadWaLabels();
+    } catch (e: any) {
+      showError(`تعذّرت مزامنة تسميات واتساب: ${e.message}`);
     } finally {
-      setLoadingEvoLabels(false);
+      setSyncingWa(false);
     }
   };
 
-  const filteredTags = tags.filter((t) =>
-    t.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // FIX-TAGS: التجميع المصنّف — نفس دالة المنتقي الموحّد، والبحث يحافظ على البنية
+  const tagGroups = filterTagGroups(groupTagsByCategory(tags, categories), searchQuery);
 
   return (
     <AppShell>
@@ -250,7 +354,7 @@ export default function LabelsAndTagsPage() {
           {[
             { key: 'tags', label: 'وسوم المحادثات', icon: Tag, count: tags.length },
             { key: 'statuses', label: 'دورة الحالات ومهل الاستجابة', icon: Activity, count: statuses.length },
-            { key: 'evolution_labels', label: 'تسميات واتساب المزامنة', icon: ExternalLink, count: evoLabels.length },
+            { key: 'evolution_labels', label: 'تسميات واتساب المزامنة', icon: ExternalLink, count: waLabels.length },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.key;
@@ -294,7 +398,7 @@ export default function LabelsAndTagsPage() {
                     value={newTagName}
                     onChange={(e) => setNewTagName(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleAddTag()}
-                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-n-500 focus:border-purple-500 focus:outline-none"
+                    className={inputCls}
                   />
                 </div>
 
@@ -318,7 +422,7 @@ export default function LabelsAndTagsPage() {
                         className={`py-2 rounded-xl text-[11px] font-bold transition-all ${
                           newTagScope === val
                             ? 'bg-purple-600 text-white shadow-md'
-                            : 'bg-n-900 border border-n-700 text-n-400 hover:text-white'
+                            : 'bg-[var(--card-bg)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                         }`}
                       >
                         {label}
@@ -326,6 +430,35 @@ export default function LabelsAndTagsPage() {
                     ))}
                   </div>
                 </div>
+
+                {/* FIX-TAGS: التصنيف والوصف — يظهران عند تفعيل مقترح التصنيفات */}
+                {taxonomyAvailable && (
+                  <>
+                    <div className="sm:col-span-3 space-y-1">
+                      <label className="text-xs text-n-300">التصنيف:</label>
+                      <select
+                        value={newTagCategory}
+                        onChange={(e) => setNewTagCategory(e.target.value)}
+                        className={inputCls}
+                      >
+                        <option value="">عام (بدون تصنيف)</option>
+                        {categories.filter((c) => c.key !== DEFAULT_CATEGORY.key).map((c) => (
+                          <option key={c.key} value={c.key}>{c.name_ar}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-3 space-y-1">
+                      <label className="text-xs text-n-300">وصف الوسم (اختياري):</label>
+                      <input
+                        type="text"
+                        placeholder="متى يُستخدم هذا الوسم؟"
+                        value={newTagDescription}
+                        onChange={(e) => setNewTagDescription(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                  </>
+                )}
 
                 <div className="sm:col-span-6">
                   <button
@@ -337,6 +470,37 @@ export default function LabelsAndTagsPage() {
                   </button>
                 </div>
               </div>
+
+              {/* FIX-TAGS: إدارة التصنيفات */}
+              {taxonomyAvailable ? (
+                <div className="flex flex-wrap items-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                  <div className="space-y-1 flex-1 min-w-[200px]">
+                    <label className="text-xs text-n-300">تصنيف جديد:</label>
+                    <input
+                      type="text"
+                      placeholder="مثال: مرحلة الحجز"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleAddCategory()}
+                      className={inputCls}
+                    />
+                  </div>
+                  <button
+                    onClick={handleAddCategory}
+                    className="px-4 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-main)] flex items-center gap-2 hover:border-purple-500 transition-all"
+                  >
+                    <FolderPlus className="w-3.5 h-3.5" />
+                    إضافة تصنيف
+                  </button>
+                  <span className="text-[10px] text-n-400 pb-2">
+                    التصنيفات الحالية: {categories.map((c) => c.name_ar).join(' · ')}
+                  </span>
+                </div>
+              ) : (
+                <p className="text-[10px] text-n-400 pt-2 border-t border-[var(--border-subtle)]">
+                  تصنيفات الوسوم تُفعَّل بتطبيق مقترح قاعدة البيانات FIX-TAGS — حتى ذلك الحين تظهر كل الوسوم تحت «عام» وتبقى قابلة للإسناد في كل الأسطح.
+                </p>
+              )}
             </div>
 
             {/* شريط البحث */}
@@ -345,10 +509,10 @@ export default function LabelsAndTagsPage() {
                 <Search className="w-4 h-4 text-n-400 absolute right-3 top-2.5" />
                 <input
                   type="text"
-                  placeholder="بحث في الوسوم..."
+                  placeholder="بحث في الوسوم أو التصنيفات..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-n-900/60 border border-n-800 rounded-xl pr-9 pl-3 py-1.5 text-xs text-white placeholder-n-500 focus:border-purple-500 focus:outline-none"
+                  className="w-full bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-xl pr-9 pl-3 py-1.5 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:border-purple-500 focus:outline-none"
                 />
               </div>
               <span className="text-xs text-n-400">
@@ -356,55 +520,89 @@ export default function LabelsAndTagsPage() {
               </span>
             </div>
 
-            {/* شبكة الوسوم */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
-              {filteredTags.map((t) => (
-                <div
-                  key={t.id}
-                  className="p-3.5 rounded-2xl border border-white/5 bg-n-900/60 transition-all hover:scale-[1.02] flex items-center justify-between shadow-sm"
-                  style={{ borderRightWidth: '4px', borderRightColor: t.hex_color }}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="w-3.5 h-3.5 rounded-lg shadow-sm"
-                      style={{ backgroundColor: t.hex_color }}
-                    />
-                    <div>
-                      <span className="text-xs font-bold text-[var(--text-main)]">{t.name}</span>
-                      <div className="text-[10px] text-n-400 font-mono mt-0.5">
-                        {t.count} استخدام
-                      </div>
-                      {t.scope && t.scope !== 'both' && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-n-800 text-n-400 mt-1 inline-block">
-                          {t.scope === 'contact' ? '🏷 جهات' : '💬 محادثات'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => {
-                        setEditingTag(t);
-                        setEditingTagScope(t.scope || 'both');
-                      }}
-                      className="p-1.5 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10 transition-colors"
-                      title="تعديل"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      onClick={() => handleDeleteTag(t.id)}
-                      className="p-1.5 rounded-lg text-n-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
-                      title="حذف"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+            {/* FIX-TAGS: شبكة الوسوم مجمّعة بالتصنيفات — نفس بنية المنتقي الموحّد */}
+            {tagGroups.map((group) => (
+              <div key={group.category.key} className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full"
+                    style={{ backgroundColor: group.category.color || '#8b5cf6' }}
+                  />
+                  <h3 className="text-xs font-extrabold text-[var(--text-main)]">{group.category.name_ar}</h3>
+                  <span className="text-[10px] text-n-400 font-mono">({group.tags.length})</span>
+                  <div className="flex-1 h-px bg-[var(--border-subtle)]" />
                 </div>
-              ))}
-            </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+                  {group.tags.map((t) => (
+                    <div
+                      key={t.id}
+                      className={`p-3.5 rounded-2xl border border-white/5 bg-n-900/60 transition-all hover:scale-[1.02] flex items-center justify-between shadow-sm ${t.is_active === false ? 'opacity-55' : ''}`}
+                      style={{ borderRightWidth: '4px', borderRightColor: t.hex_color }}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="w-3.5 h-3.5 rounded-lg shadow-sm"
+                          style={{ backgroundColor: t.hex_color }}
+                        />
+                        <div>
+                          <span className="text-xs font-bold text-[var(--text-main)]">{t.name}</span>
+                          <div className="text-[10px] text-n-400 font-mono mt-0.5">
+                            {t.count} استخدام
+                          </div>
+                          {t.description && (
+                            <div className="text-[9px] text-n-400 mt-0.5 max-w-[140px] truncate" title={t.description}>
+                              {t.description}
+                            </div>
+                          )}
+                          {t.scope && t.scope !== 'both' && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-n-800 text-n-400 mt-1 inline-block">
+                              {t.scope === 'contact' ? '🏷 جهات' : '💬 محادثات'}
+                            </span>
+                          )}
+                          {t.is_active === false && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 mt-1 inline-block mr-1">
+                              مؤرشف
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => {
+                            setEditingTag({ ...t, is_active: t.is_active !== false });
+                            setEditingTagScope(t.scope || 'both');
+                          }}
+                          className="p-1.5 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10 transition-colors"
+                          title="تعديل"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          onClick={() => handleToggleTagActive(t)}
+                          className="p-1.5 rounded-lg text-n-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors"
+                          title={t.is_active === false ? 'استعادة من الأرشيف' : 'أرشفة (إخفاء من المنتقيات دون حذف الارتباطات)'}
+                        >
+                          {t.is_active === false ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
+                        </button>
+
+                        <button
+                          onClick={() => handleDeleteTag(t.id)}
+                          className="p-1.5 rounded-lg text-n-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                          title="حذف"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {tagGroups.length === 0 && (
+              <p className="text-xs text-n-400 text-center py-6">لا وسوم مطابقة — جرّب بحثاً آخر أو أضف وسماً جديداً.</p>
+            )}
 
             {/* Modal تعديل الوسم مع منتقي الألوان العصري */}
             {editingTag && (
@@ -423,7 +621,7 @@ export default function LabelsAndTagsPage() {
                       type="text"
                       value={editingTag.name}
                       onChange={(e) => setEditingTag({ ...editingTag, name: e.target.value })}
-                      className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                      className={inputCls}
                     />
                   </div>
 
@@ -447,7 +645,7 @@ export default function LabelsAndTagsPage() {
                           className={`py-1.5 rounded-xl text-[10px] font-bold transition-all ${
                             editingTagScope === val
                               ? 'bg-purple-600 text-white'
-                              : 'bg-n-900 border border-n-700 text-n-400 hover:text-white'
+                              : 'bg-[var(--card-bg)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                           }`}
                         >
                           {label}
@@ -455,6 +653,44 @@ export default function LabelsAndTagsPage() {
                       ))}
                     </div>
                   </div>
+
+                  {/* FIX-TAGS: التصنيف والوصف والأرشفة */}
+                  {taxonomyAvailable && (
+                    <>
+                      <div className="space-y-1.5">
+                        <label className="text-xs text-n-300">التصنيف:</label>
+                        <select
+                          value={editingTag.category_key || ''}
+                          onChange={(e) => setEditingTag({ ...editingTag, category_key: e.target.value || null })}
+                          className={inputCls}
+                        >
+                          <option value="">عام (بدون تصنيف)</option>
+                          {categories.filter((c) => c.key !== DEFAULT_CATEGORY.key).map((c) => (
+                            <option key={c.key} value={c.key}>{c.name_ar}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs text-n-300">وصف الوسم:</label>
+                        <input
+                          type="text"
+                          value={editingTag.description || ''}
+                          onChange={(e) => setEditingTag({ ...editingTag, description: e.target.value })}
+                          placeholder="متى يُستخدم هذا الوسم؟"
+                          className={inputCls}
+                        />
+                      </div>
+                    </>
+                  )}
+                  <label className="flex items-center gap-2 text-xs text-n-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editingTag.is_active === false}
+                      onChange={(e) => setEditingTag({ ...editingTag, is_active: !e.target.checked })}
+                      className="accent-rose-500"
+                    />
+                    مؤرشف (لا يظهر في منتقيات الإسناد)
+                  </label>
 
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-purple-900/30">
                     <button
@@ -621,7 +857,7 @@ export default function LabelsAndTagsPage() {
                         placeholder="مثال: حجز موسمي"
                         value={editingStatus.title_ar}
                         onChange={(e) => setEditingStatus({ ...editingStatus, title_ar: e.target.value })}
-                        className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                        className={inputCls}
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -631,7 +867,7 @@ export default function LabelsAndTagsPage() {
                         placeholder="SEASONAL"
                         value={editingStatus.title_en}
                         onChange={(e) => setEditingStatus({ ...editingStatus, title_en: e.target.value.toUpperCase() })}
-                        className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
+                        className={`${inputCls} font-mono`}
                       />
                     </div>
                   </div>
@@ -643,7 +879,7 @@ export default function LabelsAndTagsPage() {
                       value={editingStatus.description_ar}
                       onChange={(e) => setEditingStatus({ ...editingStatus, description_ar: e.target.value })}
                       placeholder="متى يتم تطبيق هذه الحالة وما الهدف منها..."
-                      className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                      className={inputCls}
                     />
                   </div>
 
@@ -655,7 +891,7 @@ export default function LabelsAndTagsPage() {
                         min={0}
                         value={editingStatus.sla_max_minutes}
                         onChange={(e) => setEditingStatus({ ...editingStatus, sla_max_minutes: parseInt(e.target.value) || 0 })}
-                        className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
+                        className={`${inputCls} font-mono`}
                       />
                       <span className="text-[10px] text-n-400">0 تعني بدون عداد مهلة</span>
                     </div>
@@ -691,7 +927,7 @@ export default function LabelsAndTagsPage() {
           </div>
         )}
 
-        {/* ═══ TAB 3: تسميات واتساب بيزنس ═══ */}
+        {/* ═══ TAB 3: تسميات واتساب بيزنس — بيانات حقيقية من القاعدة (FIX-TAGS) ═══ */}
         {activeTab === 'evolution_labels' && (
           <div className="p-6 rounded-2xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-purple-900/30">
@@ -701,41 +937,58 @@ export default function LabelsAndTagsPage() {
                   تسميات WhatsApp Business
                 </h2>
                 <p className="text-xs text-n-300 mt-1">
-                  تتم قراءة ومزامنة هذه التسميات مباشرة من حساب واتساب بزنس
+                  تُزامَن من حسابات واتساب بزنس عبر Evolution وتُربط بمحادثاتها هنا — الأعداد أدناه هي ارتباطات فعلية في قاعدة البيانات، وتظهر التسمية على محادثاتها في صندوق الوارد.
                 </p>
               </div>
 
               <button
-                onClick={fetchEvolutionLabels}
-                disabled={loadingEvoLabels}
-                className="px-4 py-2 rounded-xl bg-purple-950 hover:bg-purple-900 text-purple-200 text-xs font-semibold flex items-center gap-2 border border-purple-800 transition-all"
+                onClick={handleSyncWaLabels}
+                disabled={syncingWa}
+                className="px-4 py-2 rounded-xl bg-purple-950 hover:bg-purple-900 text-purple-200 text-xs font-semibold flex items-center gap-2 border border-purple-800 transition-all disabled:opacity-50"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingEvoLabels ? 'animate-spin' : ''}`} />
-                مزامنة التسميات
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingWa ? 'animate-spin' : ''}`} />
+                مزامنة التسميات الآن
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-              {evoLabels.map((lbl) => (
-                <div
-                  key={lbl.id}
-                  className="p-4 rounded-xl bg-purple-950/30 border border-purple-900/40 flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-3">
-                    <span 
-                      className="w-3.5 h-3.5 rounded-full shadow-md"
-                      style={{ backgroundColor: lbl.hexColor }}
-                    />
-                    <div>
-                      <div className="text-sm font-bold text-[var(--text-main)]">{lbl.name}</div>
-                      <div className="text-[11px] text-purple-300/60 mt-0.5">
-                        {lbl.chatsCount} محادثة
+            {waSyncSummary && (
+              <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+                <CheckCircle2 className="w-4 h-4" />
+                {waSyncSummary}
+              </div>
+            )}
+
+            {loadingWaLabels ? (
+              <p className="text-xs text-n-400 text-center py-6">جارٍ تحميل التسميات المزامنة…</p>
+            ) : waLabels.length === 0 ? (
+              <p className="text-xs text-n-400 text-center py-6 leading-relaxed">
+                لا توجد تسميات مزامنة بعد في قاعدة البيانات.
+                <br />
+                اضغط «مزامنة التسميات الآن» لجلب تسميات واتساب بزنس وربطها بمحادثاتها.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                {waLabels.map((lbl) => (
+                  <div
+                    key={lbl.id}
+                    className="p-4 rounded-xl bg-purple-950/30 border border-purple-900/40 flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span 
+                        className="w-3.5 h-3.5 rounded-full shadow-md"
+                        style={{ backgroundColor: lbl.color }}
+                      />
+                      <div>
+                        <div className="text-sm font-bold text-[var(--text-main)]">{lbl.name_ar}</div>
+                        <div className="text-[11px] text-purple-300/60 mt-0.5">
+                          {lbl.chats_count} محادثة مرتبطة
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

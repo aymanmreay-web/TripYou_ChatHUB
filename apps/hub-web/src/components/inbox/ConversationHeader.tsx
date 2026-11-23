@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
-import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
+import { statusBadge, statusBadgeStyle, statusLabel } from '../../lib/inbox/uiMaps';
 import { toast } from '../common/Toaster';
 import { SlaTimer } from './SlaTimer';
 import { Button, IconButton } from '../ui';
@@ -158,8 +158,11 @@ export function ConversationHeader({
               </span>
             )}
 
-            {/* وسم الحالة الناعم بجانب العنوان (نمط v1) */}
-            <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${statusBadge(activeConversation.status)}`}>
+            {/* وسم الحالة الناعم بجانب العنوان (نمط v1) — FIX-TAGS: لون الحالات المخصّصة من تعريفها */}
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${statusBadge(activeConversation.status)}`}
+              style={statusBadgeStyle(activeConversation.status)}
+            >
               {statusLabel(activeConversation.status)}
             </span>
 

@@ -2,13 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 
 import { requirePermission } from '../../../../lib/serverAuth';
+import { taxonomyAvailable } from '../../../../lib/tags/serverTaxonomy';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 /**
  * PATCH /api/tags/[id]
  * تعديل وسم موجود
- * Body: { name?, color?, scope? }
+ * Body: { name?, color?, scope?, sort_order?, is_active?, category_key?, description? }
+ * category_key/description تُحفظ فقط بعد تطبيق مقترح التصنيفات (فحص قدرة)؛
+ * is_active عمود حي — الأرشفة (إلغاء التفعيل) تعمل فوراً.
  */
 export async function PATCH(
   req: NextRequest,
@@ -19,7 +22,7 @@ export async function PATCH(
   try {
     const tagId = params.id;
     const body = await req.json();
-    const { name, color, scope } = body;
+    const { name, color, scope, sort_order, is_active } = body;
 
     if (!tagId) {
       return NextResponse.json({ error: 'معرف الوسم مطلوب' }, { status: 400 });
@@ -39,6 +42,27 @@ export async function PATCH(
     if (scope !== undefined) {
       vals.push(scope);
       setParts.push(`scope = $${vals.length}`);
+    }
+    if (sort_order !== undefined) {
+      vals.push(sort_order);
+      setParts.push(`sort_order = $${vals.length}`);
+    }
+    if (is_active !== undefined) {
+      vals.push(!!is_active);
+      setParts.push(`is_active = $${vals.length}`);
+    }
+    if (
+      (body.category_key !== undefined || body.description !== undefined) &&
+      (await taxonomyAvailable())
+    ) {
+      if (body.category_key !== undefined) {
+        vals.push(body.category_key || null);
+        setParts.push(`category_key = $${vals.length}`);
+      }
+      if (body.description !== undefined) {
+        vals.push(body.description || null);
+        setParts.push(`description = $${vals.length}`);
+      }
     }
 
     if (setParts.length === 0) {
