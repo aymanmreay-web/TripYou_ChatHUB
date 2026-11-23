@@ -14,6 +14,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { ModuleContract } from '../../types';
 import { fetchCompany } from '../../lib/hubDb';
+import { moduleHref, isSettingsPath } from '../../lib/navigation/moduleHref';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -76,7 +77,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       pathname.startsWith('/module/inboxes') ||
       pathname.startsWith('/module/labels') ||
       pathname.startsWith('/module/staff') ||
-      pathname.startsWith('/module/settings') ||
+      isSettingsPath(pathname) ||
       pathname.startsWith('/module/signature') ||
       pathname.startsWith('/module/groups_admin') ||
       pathname.startsWith('/module/roles');
@@ -150,15 +151,9 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const filteredUserModules = filterModules(userModules);
   const filteredAdminModules = filterModules(adminModules);
 
-  const getModuleHref = (m: ModuleContract) => {
-    if (m.key === 'inbox') return '/inbox';
-    if (m.key === 'favorites') return '/module/favorites';
-    if (m.key === 'profile') return '/profile';
-    if (m.key === 'admin_dashboard') return '/admin_dashboard';
-    if (m.key === 'appearance') return '/admin_appearance';
-    if (m.key === 'contacts_admin') return '/module/contacts';
-    return `/module/${m.key}`;
-  };
+  // مسارات الوحدات من lib/navigation/moduleHref (مثبّتة بالاختبارات؛
+  // «الإعدادات» تشير إلى مركز الإعدادات الموحّد /settings — المرحلة 11)
+  const getModuleHref = (m: ModuleContract) => moduleHref(m.key);
 
   const isModuleActive = (m: ModuleContract) => {
     const href = getModuleHref(m);

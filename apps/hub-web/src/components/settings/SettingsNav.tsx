@@ -2,18 +2,22 @@
 
 import React from 'react';
 import { Building2, Palette, PenLine, Send, Sparkles, Trash2, ScrollText } from 'lucide-react';
+import {
+  visibleSettingsSections,
+  type SettingsSectionKey,
+} from '../../lib/settings/centre';
 
-export const SETTINGS_SECTIONS = [
-  { key: 'general', label: 'عام', icon: Building2 },
-  { key: 'appearance', label: 'المظهر والثيمات', icon: Palette },
-  { key: 'lines', label: 'الخطوط والإرسال', icon: Send },
-  { key: 'signatures', label: 'التواقيع', icon: PenLine },
-  { key: 'gamification', label: 'مساحتي والتحفيز', icon: Sparkles },
-  { key: 'trash', label: 'سلة المحذوفات', icon: Trash2, superOnly: true },
-  { key: 'audit', label: 'سجل التدقيق', icon: ScrollText, superOnly: true },
-] as const;
+export type { SettingsSectionKey };
 
-export type SettingsSectionKey = (typeof SETTINGS_SECTIONS)[number]['key'];
+const SECTION_ICONS: Record<SettingsSectionKey, any> = {
+  general: Building2,
+  appearance: Palette,
+  lines: Send,
+  signatures: PenLine,
+  gamification: Sparkles,
+  trash: Trash2,
+  audit: ScrollText,
+};
 
 interface Props {
   value: SettingsSectionKey;
@@ -21,19 +25,19 @@ interface Props {
   isSuper: boolean;
 }
 
-/** تنقّل أقسام مركز الإعدادات (HUB-103، القسم 15-ج: مركز إعدادات واحد بأقسام جانبية) */
+/** تنقّل أقسام مركز الإعدادات (HUB-103، القسم 15-ج) — تعريف الأقسام وحجبها في lib/settings/centre */
 export function SettingsNav({ value, onChange, isSuper }: Props) {
   return (
     <nav aria-label="أقسام الإعدادات" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-      {SETTINGS_SECTIONS.filter((s) => !('superOnly' in s && s.superOnly) || isSuper).map((s) => {
-        const Icon = s.icon;
+      {visibleSettingsSections(isSuper).map((s) => {
+        const Icon = SECTION_ICONS[s.key];
         const active = value === s.key;
         return (
           <button
             key={s.key}
             type="button"
             aria-current={active ? 'page' : undefined}
-            onClick={() => onChange(s.key as SettingsSectionKey)}
+            onClick={() => onChange(s.key)}
             className={`flex min-h-[44px] flex-none items-center gap-2 rounded-full px-4 text-sm lg:rounded-2xl ${
               active
                 ? 'bg-[var(--accent-soft)] font-bold text-[var(--text-main)]'
@@ -42,7 +46,7 @@ export function SettingsNav({ value, onChange, isSuper }: Props) {
           >
             <Icon className="h-4 w-4" aria-hidden />
             {s.label}
-            {'superOnly' in s && s.superOnly && (
+            {s.superOnly && (
               <small className="text-[0.75em] text-[var(--text-muted)]">للمدير الأعلى</small>
             )}
           </button>
