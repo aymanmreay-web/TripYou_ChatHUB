@@ -52,6 +52,10 @@ interface AppContextType {
   mode: AppMode;
   setMode: (mode: AppMode) => void;
   toggleMode: () => void;
+  // تثبيت القائمة الجانبية (NAV-FIX): مثبّتة = تبقى متمددة ويحجز
+  // التخطيط عرضها؛ غير مثبّتة = سلوك التحويم الطافي (WP2).
+  railPinned: boolean;
+  setRailPinned: (pinned: boolean) => void;
 }
 
 /**
@@ -67,6 +71,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [selectedLineId, setSelectedLineId] = useState<string>('line-01');
   const [theme, setThemeState] = useState<AppTheme>(DEFAULT_THEME);
   const [mode, setModeState] = useState<AppMode>('dark');
+  const [railPinned, setRailPinnedState] = useState<boolean>(false);
   const [dbLines, setDbLines] = useState<WhatsAppLine[]>([]);
 
   // تحميل الخطوط الفعلية المعتمدة من سوبابيز
@@ -111,6 +116,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       setThemeState(savedTheme);
       setModeState(savedMode);
+      setRailPinnedState(localStorage.getItem('tripyou_rail_pinned') === '1');
 
       // Synchronize <html> classes immediately
       const root = document.documentElement;
@@ -150,6 +156,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleMode = () => {
     const nextMode = mode === 'dark' ? 'light' : 'dark';
     setMode(nextMode);
+  };
+
+  const setRailPinned = (pinned: boolean) => {
+    setRailPinnedState(pinned);
+    try {
+      localStorage.setItem('tripyou_rail_pinned', pinned ? '1' : '0');
+    } catch {
+      // ignore
+    }
   };
 
   const handleSetLineId = (id: string) => {
@@ -248,6 +263,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         mode,
         setMode,
         toggleMode,
+        railPinned,
+        setRailPinned,
       }}
     >
       {children}
