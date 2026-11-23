@@ -9,14 +9,14 @@ import { fileURLToPath, pathToFileURL } from "url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "out");
 fs.rmSync(OUT, { recursive: true, force: true });
-fs.mkdirSync(OUT, { recursive: true });
+fs.rmSync(path.join(HERE, "test.bundle.mjs"), { force: true });
 
 await build({
   entryPoints: [path.join(HERE, "test.ts")],
-  outfile: path.join(OUT, "test.mjs"),
+  outfile: path.join(HERE, "test.bundle.mjs"),
   bundle: true,
   format: "esm",
   platform: "node",
   logLevel: "error",
 });
-await import(pathToFileURL(path.join(OUT, "test.mjs")).href);
+await import(pathToFileURL(path.join(HERE, "test.bundle.mjs")).href);

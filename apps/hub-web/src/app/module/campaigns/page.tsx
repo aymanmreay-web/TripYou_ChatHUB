@@ -135,7 +135,7 @@ function buildFilter(f: Flt): Record<string, unknown> {
   return out;
 }
 
-export default function CampaignsPage() {
+function CampaignsPageContent() {
   const { ask } = useOverlay();
   const { user } = useApp();
   const staffName = (user as any)?.display_name || (user as any)?.name || undefined;
@@ -440,7 +440,6 @@ export default function CampaignsPage() {
   };
 
   return (
-    <AppShell>
       <div dir="rtl" className="mx-auto max-w-6xl space-y-5 p-4 text-right sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
           <div>
@@ -841,6 +840,13 @@ export default function CampaignsPage() {
           </section>
         )}
       </div>
+  );
+}
+
+export default function CampaignsPage() {
+  return (
+    <AppShell>
+      <CampaignsPageContent />
     </AppShell>
   );
 }
