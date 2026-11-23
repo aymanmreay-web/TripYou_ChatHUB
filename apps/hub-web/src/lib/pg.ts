@@ -5,16 +5,25 @@
  */
 const globalForPg = globalThis as any;
 
-const DB_URL =
-  process.env.DATABASE_URL ||
-  'postgresql://postgres.aypnxljvudjtasofiuhp:gkaYY9j%2B2M%25Z%26BD@aws-0-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true';
+const DB_URL = process.env.DATABASE_URL;
+
+function requireDbUrl(): string {
+  if (!DB_URL) {
+    const message =
+      'DATABASE_URL is not set — database connection is unavailable. Set DATABASE_URL in the server environment.';
+    console.error('[pg] ' + message);
+    throw new Error(message);
+  }
+  return DB_URL;
+}
 
 export async function getPool(): Promise<any> {
+  requireDbUrl();
   if (!globalForPg.__hubPgPool) {
     // @ts-ignore — pg بدون أنواع (نفس نمط api/contacts/stats)
     const { Pool } = await import('pg');
     const pool = new Pool({
-      connectionString: DB_URL,
+      connectionString: requireDbUrl(),
       ssl: { rejectUnauthorized: false },
       max: 5,
       idleTimeoutMillis: 30_000,
