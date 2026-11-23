@@ -35,10 +35,13 @@ check('legacy module hrefs unchanged', () => {
   assert.equal(moduleHref('profile'), '/profile');
   assert.equal(moduleHref('favorites'), '/module/favorites');
   assert.equal(moduleHref('admin_dashboard'), '/admin_dashboard');
-  assert.equal(moduleHref('appearance'), '/admin_appearance');
   assert.equal(moduleHref('contacts_admin'), '/module/contacts');
   assert.equal(moduleHref('tasks'), '/module/tasks');
-  assert.equal(moduleHref('signature'), '/module/signature');
+});
+check('moved modules deep-link into the settings centre (WP-IA-1)', () => {
+  assert.equal(moduleHref('appearance'), '/settings?section=appearance');
+  assert.equal(moduleHref('lines'), '/settings?section=lines');
+  assert.equal(moduleHref('signature'), '/settings?section=signatures');
 });
 check('isSettingsPath covers centre + legacy path only', () => {
   assert.equal(isSettingsPath('/settings'), true);

@@ -129,7 +129,7 @@ check('zero native dialog call sites across apps/hub-web/src', () => {
 const contacts = read('apps/hub-web/src/app/module/contacts/page.tsx');
 const mergeModal = read('apps/hub-web/src/components/contacts/MergePreviewModal.tsx');
 const canned = read('apps/hub-web/src/app/module/canned/page.tsx');
-const lines = read('apps/hub-web/src/app/module/lines/page.tsx');
+const lines = read('apps/hub-web/src/components/settings/LinesPanel.tsx');
 const roles = read('apps/hub-web/src/app/module/roles/page.tsx');
 const staff = read('apps/hub-web/src/app/module/staff/page.tsx');
 
@@ -196,7 +196,7 @@ check('all migrated files consume the unified overlay system', () => {
   assert.ok(contacts.includes("from '../../../components/overlay/OverlayProvider'"));
   assert.ok(mergeModal.includes("from '../overlay/notify'"));
   assert.ok(canned.includes("from '../../../components/overlay/OverlayProvider'"));
-  assert.ok(lines.includes("from '../../../components/overlay/notify'"));
+  assert.ok(lines.includes("from '../overlay/notify'"));
   assert.ok(roles.includes("from '../../../components/overlay/OverlayProvider'"));
   assert.ok(staff.includes("from '../../../components/overlay/OverlayProvider'"));
 });
