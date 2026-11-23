@@ -5,13 +5,19 @@
  * (القسم 14: استخراج ConversationList). البحث + تبويبات التصفية + منطقة
  * التمرير بالصفوف. العدّادات تأتي من useConversationList محسوبةً من قائمة
  * المصدر المدمجة (إصلاح الخطة المقرر)، وبقية السلوك كما كان تماماً.
+ *
+ * WP4 (خطة التنفيذ v2، ‏§5-WP4): تبويبات التصفية صارت FilterChip الموحّدة
+ * (تبنّي مؤجل من WP3 عمداً إلى هنا) بنفس دلالات الاختيار والعدّادات،
+ * وقسم «المثبتة» يتصدّر القائمة عند وجود محادثات مثبتة (بيانات WP8 —
+ * لا يُرسم أبداً بلا مثبتات)، وحالات الفراغ/التحميل/الخطأ بنصوص AR.
  */
 import React from 'react';
-import { Search, Loader2, ShieldAlert, ChevronDown } from 'lucide-react';
+import { Search, Loader2, ShieldAlert, ChevronDown, CloudOff, Crosshair, Pin } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import type { ConversationFilterTab, ConversationCounts } from '../../lib/inbox/conversationList';
+import { AR } from '../../lib/i18n/ar';
 import { ConversationRow } from './ConversationRow';
-import { Button } from '../ui';
+import { Button, FilterChip } from '../ui';
 
 interface ConversationListProps {
   /** على الجوال: هل لوحة المحادثة مفتوحة (تُخفى القائمة)؟ */
@@ -22,6 +28,9 @@ interface ConversationListProps {
   onFilterTabChange: (tab: ConversationFilterTab) => void;
   counts: ConversationCounts;
   loadingChats: boolean;
+  /** فشل تحميل المحادثات (WP4: حالة الخطأ مع إعادة المحاولة) */
+  loadError?: boolean;
+  onRetry?: () => void;
   /** هل توجد أي محادثات خام أصلاً (لشرط الدوّار كما كان)؟ */
   hasAnyConversations: boolean;
   isStaffWithoutInboxes: boolean;
@@ -32,6 +41,8 @@ interface ConversationListProps {
   onSelect: (id: string) => void;
   getLineDisplayTitle: (id: string) => string;
   multiLine: boolean;
+  /** لون شارة الخط على ركن صورة الصف (من نوع الخط عبر uiMaps) */
+  getLineBadgeColor?: (conv: ConversationItem) => string | undefined;
 }
 
 export function ConversationList({
@@ -42,6 +53,8 @@ export function ConversationList({
   onFilterTabChange,
   counts,
   loadingChats,
+  loadError = false,
+  onRetry,
   hasAnyConversations,
   isStaffWithoutInboxes,
   conversations,
@@ -51,7 +64,31 @@ export function ConversationList({
   onSelect,
   getLineDisplayTitle,
   multiLine,
+  getLineBadgeColor,
 }: ConversationListProps) {
+  // WP4: المثبتة أولاً (قسم مستقل بعنوان «المثبتة · n من 10») ثم الباقي،
+  // والتقطيع التدريجي يعمل على القائمة المرتبة كلها كما كان.
+  const pinned = conversations.filter((c) => c.is_pinned);
+  const ordered =
+    pinned.length > 0
+      ? [...pinned, ...conversations.filter((c) => !c.is_pinned)]
+      : conversations;
+  const visible = ordered.slice(0, visibleCount);
+  const visiblePinned = visible.filter((c) => c.is_pinned);
+  const visibleRest = visible.filter((c) => !c.is_pinned);
+
+  const renderRow = (conv: ConversationItem) => (
+    <ConversationRow
+      key={conv.id}
+      conv={conv}
+      isSelected={conv.id === activeConvId}
+      onSelect={onSelect}
+      getLineDisplayTitle={getLineDisplayTitle}
+      multiLine={multiLine}
+      lineBadgeColor={getLineBadgeColor ? getLineBadgeColor(conv) : undefined}
+    />
+  );
+
   return (
     <div
       className={`w-full md:w-list flex flex-col flex-1 min-h-0 border-l border-[var(--border-subtle)] bg-[var(--card-bg)] shrink-0 ${
@@ -67,93 +104,76 @@ export function ConversationList({
             placeholder="بحث في المحادثات أو الأرقام..."
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
-            className="w-full bg-[var(--card-elevated)] text-xs text-[var(--text-main)] pr-9 pl-3 py-2 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)]"
+            className="w-full bg-[var(--card-elevated)] text-list text-[var(--text-main)] pr-9 pl-3 py-2 rounded-2xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none placeholder:text-[var(--text-muted)]"
           />
         </div>
 
-        {/* Filter Tabs - سلايد تبويبات متحرك بنمط شريط تمرير ناعم وأنيق */}
-        <div className="flex items-center gap-1.5 text-[11px] overflow-x-auto pb-1 scrollbar-none snap-x" dir="rtl">
-          <Button variant="ghost"
+        {/* Filter Tabs — WP4: رقائق FilterChip الموحّدة (WP3) بنفس العدّادات والدلالات */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none snap-x" dir="rtl">
+          <FilterChip
+            selected={filterTab === 'all'}
+            count={counts.all}
             onClick={() => onFilterTabChange('all')}
-            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-              filterTab === 'all'
-                ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
-            }`}
+            className="snap-start"
           >
-            الكل ({counts.all})
-          </Button>
-          <Button variant="ghost"
+            الكل
+          </FilterChip>
+          <FilterChip
+            selected={filterTab === 'mine'}
             onClick={() => onFilterTabChange('mine')}
-            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-              filterTab === 'mine'
-                ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
-            }`}
+            className="snap-start"
           >
             المسندة لي
-          </Button>
-          <Button variant="ghost"
+          </FilterChip>
+          <FilterChip
+            selected={filterTab === 'unassigned'}
+            count={counts.unassigned}
             onClick={() => onFilterTabChange('unassigned')}
-            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-              filterTab === 'unassigned'
-                ? 'bg-amber-600 text-white font-bold shadow-sm shadow-amber-900/30'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
-            }`}
+            className="snap-start"
           >
-            غير مسندة ({counts.unassigned})
-          </Button>
-          <Button variant="ghost"
+            غير مسندة
+          </FilterChip>
+          <FilterChip
+            selected={filterTab === 'unread'}
+            count={counts.unread}
             onClick={() => onFilterTabChange('unread')}
-            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-              filterTab === 'unread'
-                ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
-            }`}
+            className="snap-start"
           >
-            غير مقروء ({counts.unread})
-          </Button>
-          <Button variant="ghost"
+            غير مقروء
+          </FilterChip>
+          <FilterChip
+            selected={filterTab === 'rescue'}
             onClick={() => onFilterTabChange('rescue')}
-            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] flex items-center gap-1 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-              filterTab === 'rescue'
-                ? 'bg-gradient-to-r from-amber-600 to-rose-600 text-white font-bold shadow-md shadow-amber-900/40'
-                : 'text-amber-400 hover:text-amber-300 bg-amber-950/30 border border-amber-800/40'
-            }`}
+            className="snap-start"
             title="محادثات تأخر الرد عليها أكثر من 15 دقيقة تنتظر الإسعاف والاقتناص"
           >
-            <span>🎯 رادار الاقتناص السريع</span>
-          </Button>
-          <Button variant="ghost"
+            <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+            رادار الاقتناص السريع
+          </FilterChip>
+          <FilterChip
+            selected={filterTab === 'direct'}
+            count={counts.direct}
             onClick={() => onFilterTabChange('direct')}
-            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
-              filterTab === 'direct'
-                ? 'bg-purple-600/30 text-purple-300 font-semibold border border-purple-500/50'
-                : 'text-n-400 hover:text-white bg-n-800/30'
-            }`}
+            className="snap-start"
           >
-            العملاء ({counts.direct})
-          </Button>
-          <Button variant="ghost"
+            العملاء
+          </FilterChip>
+          <FilterChip
+            selected={filterTab === 'groups'}
+            count={counts.groups}
             onClick={() => onFilterTabChange('groups')}
-            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
-              filterTab === 'groups'
-                ? 'bg-purple-600/30 text-purple-300 font-semibold border border-purple-500/50'
-                : 'text-n-400 hover:text-white bg-n-800/30'
-            }`}
+            className="snap-start"
           >
-            المجموعات ({counts.groups})
-          </Button>
-          <Button variant="ghost"
+            المجموعات
+          </FilterChip>
+          <FilterChip
+            selected={filterTab === 'escalated'}
+            count={counts.escalated}
             onClick={() => onFilterTabChange('escalated')}
-            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
-              filterTab === 'escalated'
-                ? 'bg-rose-600/30 text-rose-300 font-semibold border border-rose-500/50'
-                : 'text-n-400 hover:text-white bg-n-800/30'
-            }`}
+            className="snap-start"
           >
-            المصعدة ({counts.escalated})
-          </Button>
+            المصعدة
+          </FilterChip>
         </div>
       </div>
 
@@ -165,12 +185,23 @@ export function ConversationList({
             onLoadMore();
           }
         }}
-        className="flex-1 overflow-y-auto divide-y divide-purple-900/20"
+        className="flex-1 overflow-y-auto divide-y divide-[var(--border-subtle)]"
       >
         {loadingChats && !hasAnyConversations ? (
           <div className="p-8 text-center text-n-400 flex flex-col items-center justify-center gap-2">
-            <Loader2 className="w-6 h-6 text-purple-400 animate-spin" />
+            <Loader2 className="w-6 h-6 text-[var(--accent)] animate-spin" />
             <span className="text-xs">جاري تحميل المحادثات الحقيقية من واتساب...</span>
+          </div>
+        ) : loadError && conversations.length === 0 ? (
+          <div className="p-8 text-center text-xs flex flex-col items-center justify-center gap-2">
+            <CloudOff className="w-8 h-8 text-[var(--bad)]/80 mb-1" />
+            <span className="font-bold text-sm text-[var(--text-main)]">{AR.list.loadError}</span>
+            <span className="text-[11px] text-n-400 max-w-[220px]">{AR.list.loadErrorHint}</span>
+            {onRetry && (
+              <Button variant="secondary" size="sm" onClick={onRetry} className="mt-1">
+                {AR.common.retry}
+              </Button>
+            )}
           </div>
         ) : isStaffWithoutInboxes ? (
           <div className="p-8 text-center text-amber-400 text-xs flex flex-col items-center justify-center gap-2">
@@ -182,26 +213,27 @@ export function ConversationList({
           </div>
         ) : conversations.length === 0 ? (
           <div className="p-8 text-center text-n-500 text-xs">
-            {searchQuery ? 'لا توجد محادثات مطابقة للبحث' : 'لا توجد محادثات على هذا الخط حتى الآن'}
+            {searchQuery ? AR.list.emptySearch : AR.list.empty}
           </div>
         ) : (
           <>
-            {conversations.slice(0, visibleCount).map((conv) => (
-              <ConversationRow
-                key={conv.id}
-                conv={conv}
-                isSelected={conv.id === activeConvId}
-                onSelect={onSelect}
-                getLineDisplayTitle={getLineDisplayTitle}
-                multiLine={multiLine}
-              />
-            ))}
+            {visiblePinned.length > 0 && (
+              <>
+                <div className="flex items-center gap-1.5 px-3 pt-2.5 pb-1 text-micro font-semibold text-[var(--text-muted)]">
+                  <Pin className="h-3 w-3" aria-hidden="true" />
+                  <span>{`${AR.list.pinned} · ${visiblePinned.length} من 10`}</span>
+                </div>
+                {visiblePinned.map(renderRow)}
+              </>
+            )}
+            {visibleRest.map(renderRow)}
 
             {conversations.length > visibleCount && (
               <div className="p-3 text-center">
-                <Button variant="ghost"
+                <Button
+                  variant="secondary"
                   onClick={onLoadMore}
-                  className="w-full h-auto py-2 px-3 rounded-xl bg-purple-950/50 hover:bg-purple-900/60 border border-purple-500/30 text-purple-200 text-xs font-semibold gap-1.5 shadow-sm"
+                  className="w-full h-auto py-2 px-3 text-xs font-semibold gap-1.5"
                 >
                   <span>عرض المزيد من المحادثات (المتبقي: <bdi dir="ltr">{conversations.length - visibleCount}</bdi>)</span>
                   <ChevronDown className="w-3.5 h-3.5" />

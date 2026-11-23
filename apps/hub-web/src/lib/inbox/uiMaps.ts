@@ -71,3 +71,26 @@ export const SLA_PILL_CLASS: Record<SlaLevel, string> = {
 export function slaAppliesTo(status: ConversationStatus): boolean {
   return status === 'open' || status === 'in_progress' || status === 'escalated';
 }
+
+/* ── لون شارة الخط على ركن صورة المحادثة في صف القائمة (WP4) ── */
+
+/**
+ * لون نقطة الخط بحسب نوعه (hub.lines.kind): الألوان من درجات Google
+ * ‏--g1..g4 في متغيرات الثيم نفسه، والنوع المجهول/الغائب محايد n-400.
+ * تُرسم كنقطة لون على ركن صورة الصف لتمييز خط المحادثة بنظرة سريعة.
+ */
+export function lineKindBadgeColor(kind?: string | null): string {
+  switch (kind) {
+    case 'main':
+    case 'primary':
+      return 'var(--g1)';
+    case 'sales':
+      return 'var(--g2)';
+    case 'support':
+      return 'var(--g3)';
+    case 'promo':
+      return 'var(--g4)';
+    default:
+      return 'rgb(var(--n-400-rgb))';
+  }
+}

@@ -108,9 +108,14 @@ check('line filter pills scroll horizontally instead of clipping', () => {
   // WP3: حبوب التصفية تعيش في ConversationList منذ استخراج المرحلة 6،
   // لا في NativeChatInbox — يُوجَّه الفحص إلى موطنها الفعلي (السلوك
   // نفسه قائم: تمرير أفقي بلا شريط + عدم التفاف/انكماش).
+  // WP4: التبويبات صارت مكوّن FilterChip الموحّد (WP3) — خاصية عدم
+  // الالتفاف/الانكماش انتقلت إلى المكوّن نفسه، فيُعاد توجيه الفحص
+  // إليه (العقد نفسه، موطنه الجديد) مع تثبيت استخدام المكوّن.
   const list = read(`${SRC}/components/inbox/ConversationList.tsx`);
   assert.ok(list.includes('overflow-x-auto') && list.includes('scrollbar-none'));
-  assert.ok(list.includes('whitespace-nowrap shrink-0'));
+  assert.ok(list.includes('FilterChip'), 'tabs render through the shared FilterChip component');
+  const chip = read(`${SRC}/components/ui/FilterChip.tsx`);
+  assert.ok(chip.includes('whitespace-nowrap shrink-0'));
 });
 
 // ── أهداف لمس 44px للعناصر الأساسية ──

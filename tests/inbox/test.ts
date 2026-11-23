@@ -12,12 +12,12 @@ import {
   buildSourceList,
   filterConversationList,
   matchesFilterTab,
-  countUniqueChats,
   computeConversationCounts,
   countConversationsByLine,
   type ConversationFilterTab,
 } from '../../apps/hub-web/src/lib/inbox/conversationList';
 import type { ConversationItem } from '../../apps/hub-web/src/types';
+import { FIXTURE_CONVERSATIONS } from '../../apps/hub-web/src/app/dev/preview/fixtures/conversations';
 
 let passed = 0;
 let failed = 0;
@@ -195,13 +195,56 @@ const staffUser = { id: 'staff-1', full_name: 'سارة', assigned_instances: nu
   ok(matchesFilterTab(conv({ status: 'escalated' as ConversationItem['status'] }), 'escalated', staffUser, NOW), 'tab escalated');
 }
 
-/* ── العدّ الفريد وعدّ الخطوط ── */
+/* ── عدّ الخطوط ── */
 {
   const a = conv({ chat_jid: 'x@s.whatsapp.net', line_id: 'L1' });
   const b = conv({ chat_jid: 'x@s.whatsapp.net', line_id: 'L2' });
   const c = conv({ chat_jid: 'y@s.whatsapp.net', line_id: 'L2' });
-  eq(countUniqueChats([a, b, c]), 2, 'unique: deduped by chat_jid across lines');
   eq(countConversationsByLine([a, b, c]), { L1: 1, L2: 2 }, 'byLine counts');
+}
+
+/* ── WP4 (G12): تكافؤ العدّادات — كل عدّاد يساوي ما يظهر عند فتح تبويبه/خطّه ──
+   (حُذف countUniqueChats: كان مسار عدّ ثانياً من إزالة تكرار chat_jid
+   الخام يختلف عن عدّاد «الكل» في قائمة الخطوط — مصدر واحد الآن.) */
+{
+  const gOld = conv({ is_group: true, chat_jid: 'g@g.us', line_id: 'L1', unread_count: 2, last_customer_message_timestamp: 500 });
+  const gNew = conv({ is_group: true, chat_jid: 'g@g.us', line_id: 'L2', unread_count: 0, last_customer_message_timestamp: 900 });
+  const esc = conv({ status: 'escalated' as ConversationItem['status'], line_id: 'L2' });
+  const plain = conv({ unread_count: 1, line_id: 'L1' });
+  const scoped = [gOld, gNew, esc, plain];
+  const source = buildSourceList(scoped, 'all', title);
+  const counts = computeConversationCounts(source, staffUser, NOW);
+  const tabs: ConversationFilterTab[] = ['all', 'mine', 'unassigned', 'unread', 'rescue', 'direct', 'groups', 'escalated'];
+  for (const tab of tabs) {
+    eq(
+      counts[tab],
+      filterConversationList(source, { searchQuery: '', filterTab: tab, user: staffUser, now: NOW }).length,
+      `parity: counts.${tab} equals what its tab shows`
+    );
+  }
+  eq(counts.all, source.length, 'parity: counts.all equals merged source length');
+  const byLine = countConversationsByLine(scoped);
+  for (const line of Object.keys(byLine)) {
+    eq(byLine[line], buildSourceList(scoped, line, title).length, `parity: line ${line} count equals its source list`);
+  }
+  eq(buildSourceList(scoped, 'all', title).length, counts.all, 'parity: all-lines menu count equals counts.all (single source)');
+}
+
+/* ── WP4: التكافؤ نفسه على بيانات حزام المعاينة (الثوابت الفعلية) ── */
+{
+  const user = { id: 'preview-staff-1', full_name: 'م. أيمن مريعي' };
+  const now = Date.now();
+  const source = buildSourceList(FIXTURE_CONVERSATIONS, 'all', title);
+  const counts = computeConversationCounts(source, user, now);
+  eq(counts.all, 12, 'fixtures: counts.all is the 12 fixture conversations');
+  const tabs: ConversationFilterTab[] = ['all', 'mine', 'unassigned', 'unread', 'rescue', 'direct', 'groups', 'escalated'];
+  for (const tab of tabs) {
+    eq(
+      counts[tab],
+      filterConversationList(source, { searchQuery: '', filterTab: tab, user, now }).length,
+      `fixtures parity: counts.${tab} equals what its tab shows`
+    );
+  }
 }
 
 /* ── العدّادات الجديدة: من قائمة المصدر المدمجة وبمسندات التصفية ── */

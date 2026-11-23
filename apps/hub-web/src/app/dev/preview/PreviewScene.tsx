@@ -39,7 +39,8 @@ import {
   fixtureLineDisplayTitle,
 } from './fixtures/conversations';
 import { FIXTURE_GROUP_MESSAGES, FIXTURE_DIRECT_MESSAGES } from './fixtures/messages';
-import { buildFixtureContextValue, FIXTURE_USER } from './fixtures/context';
+import { buildFixtureContextValue, FIXTURE_USER, FIXTURE_LINES } from './fixtures/context';
+import { lineKindBadgeColor } from '../../../lib/inbox/uiMaps';
 
 import type { PreviewSceneName } from './scenes';
 export type { PreviewSceneName } from './scenes';
@@ -302,6 +303,7 @@ export function PreviewScene({
       onSelect={(id) => { setActiveConvId(id); setShowMobileChat(true); }}
       getLineDisplayTitle={fixtureLineDisplayTitle}
       multiLine={true}
+      getLineBadgeColor={(conv) => lineKindBadgeColor(FIXTURE_LINES.find((l) => l.id === conv.line_id)?.kind)}
     />
   );
 

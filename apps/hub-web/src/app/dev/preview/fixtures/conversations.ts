@@ -6,10 +6,12 @@
  * الحقيقية (مصعّدة / محلولة / مؤجلة / بلا إسناد / وسوم).
  *
  * ملاحظتان صدق (لا بيانات مختلقة عن قدرات غير موجودة):
- * - «المثبتة»: لا يوجد حقل تثبيت محادثات في الإنتاج بعد (الفجوة G28 —
- *   جداول WP8). نحمل نية التثبيت في الحقل الإضافي `is_pinned` الذي
- *   تتجاهله المكوّنات الحالية، فيُظهر الخط المرجعي الحقيقة: لا مؤشر
- *   تثبيت مرئياً اليوم.
+ * - «المثبتة»: لا توجد بيانات تثبيت في الإنتاج بعد (الفجوة G28 —
+ *   جداول WP8). WP4 صار يرسم قسم «المثبتة» في القائمة من حقل
+ *   `is_pinned`، فيظهر القسم في الحزام بهذه الثوابت؛ في الإنتاج يبقى
+ *   القسم مخفياً حتى تصل بيانات WP8 (لا يُرسم أبداً بلا مثبتات).
+ * - حقول `last_message_kind`/`last_message_from_me` (WP4) تحاكي ما
+ *   يبنيه رسم Evolution في الإنتاج لمعاينة القائمة.
  * - أوقات «آخر رسالة» سلاسل عرض كما يمرّرها useConversationList فعلياً.
  */
 import type { ConversationItem } from '../../../../types';
@@ -32,6 +34,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-02',
     line_title: 'واتساب المبيعات 1',
     last_message_text: 'تمام، سأتحقق من توفر الغرف وأرد عليكم خلال دقائق',
+    last_message_kind: 'text',
+    last_message_from_me: true,
     last_message_at: '14:32',
     unread_count: 0,
     tags: ['حجوزات'],
@@ -50,6 +54,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-01',
     line_title: 'الرقم الرئيسي (الاستقبال)',
     last_message_text: 'شكراً لكم، وصلني العرض وسأراجعه الليلة',
+    last_message_kind: 'text',
+    last_message_from_me: false,
     last_message_at: '14:05',
     unread_count: 0,
     status: 'open',
@@ -67,6 +73,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-01',
     line_title: 'الرقم الرئيسي (الاستقبال)',
     last_message_text: 'هل يمكن تغيير موعد الرحلة إلى الخميس؟',
+    last_message_kind: 'text',
+    last_message_from_me: false,
     last_message_at: '14:28',
     unread_count: 3,
     status: 'open',
@@ -84,6 +92,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-02',
     line_title: 'واتساب المبيعات 1',
     last_message_text: 'أرسلت صورة الجواز، هل وصلتكم؟',
+    last_message_kind: 'image',
+    last_message_from_me: false,
     last_message_at: '14:14',
     unread_count: 1,
     status: 'open',
@@ -92,7 +102,7 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     last_customer_message_timestamp: Date.now() - 18 * 60 * 1000,
   },
   {
-    // 5) «مثبتة» (نية التثبيت — لا حقل إنتاج بعد، G28)
+    // 5) «مثبتة» — WP4 يرسم قسم «المثبتة» من is_pinned (بيانات الإنتاج: WP8، G28)
     id: 'conv-pinned',
     chat_jid: '966541112233@s.whatsapp.net',
     title: 'شركة الأفق للسياحة',
@@ -102,6 +112,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-01',
     line_title: 'الرقم الرئيسي (الاستقبال)',
     last_message_text: 'اعتمدنا عرض المجموعة، بانتظار الفاتورة',
+    last_message_kind: 'text',
+    last_message_from_me: false,
     last_message_at: '12:47',
     unread_count: 0,
     status: 'in_progress',
@@ -120,6 +132,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-04',
     line_title: 'واتساب العروض والترويج',
     last_message_text: 'لم يصلني رابط الدفع بعد',
+    last_message_kind: 'text',
+    last_message_from_me: false,
     last_message_at: 'أمس',
     unread_count: 2,
     status: 'open',
@@ -138,6 +152,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-03',
     line_title: 'واتساب الدعم الفني',
     last_message_text: 'تم تأكيد استقبال رحلة الغد الساعة 09:00',
+    last_message_kind: 'text',
+    last_message_from_me: true,
     last_message_at: '11:20',
     unread_count: 0,
     tags: ['عمليات', 'مطار'],
@@ -156,6 +172,7 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-02',
     line_title: 'واتساب المبيعات 1',
     last_message_text: 'أحتاج حلاً اليوم، الحجز بعد غد',
+    last_message_from_me: false,
     last_message_at: '10:02',
     unread_count: 1,
     status: 'escalated',
@@ -174,9 +191,11 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-01',
     line_title: 'الرقم الرئيسي (الاستقبال)',
     last_message_text: 'مرحباً، أستفسر عن رحلات ديسمبر',
+    last_message_from_me: false,
     last_message_at: '09:41',
     unread_count: 1,
     status: 'open',
+    last_customer_message_timestamp: Date.now() - 35 * 60 * 1000,
   },
   {
     // 10) محلولة
@@ -189,6 +208,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     line_id: 'line-03',
     line_title: 'واتساب الدعم الفني',
     last_message_text: 'تم استلام التذاكر، شكراً جزيلاً',
+    last_message_kind: 'text',
+    last_message_from_me: false,
     last_message_at: 'أمس',
     unread_count: 0,
     status: 'resolved',
@@ -205,7 +226,9 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     is_group: false,
     line_id: 'line-02',
     line_title: 'واتساب المبيعات 1',
-    last_message_text: 'سأعود لكم بعد اجتماعي الساعة 6',
+    last_message_text: '🎵 تسجيل صوتي',
+    last_message_kind: 'audio',
+    last_message_from_me: false,
     last_message_at: 'أمس',
     unread_count: 0,
     status: 'snoozed',
@@ -222,7 +245,9 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     is_group: false,
     line_id: 'line-01',
     line_title: 'الرقم الرئيسي (الاستقبال)',
-    last_message_text: 'أرسلوا برنامج الرحلة بصيغة PDF من فضلكم',
+    last_message_text: 'عقد-الحجز-النهائي.pdf',
+    last_message_kind: 'document',
+    last_message_from_me: false,
     last_message_at: 'الاثنين',
     unread_count: 0,
     tags: ['VIP', 'شركات'],

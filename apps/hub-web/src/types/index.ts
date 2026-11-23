@@ -105,6 +105,11 @@ export interface ConversationItem {
   assigned_staff_name?: string;
   last_customer_message_timestamp?: number;
   locked_line_id?: string;
+  /** WP4: نوع آخر رسالة واتجاهها لمعاينة القائمة (أيقونة النوع + علامة الصادرة) — حقول عرض تُبنى في رسم Evolution */
+  last_message_kind?: 'text' | 'image' | 'audio' | 'document' | 'video' | 'sticker' | 'poll';
+  last_message_from_me?: boolean;
+  /** WP4: تثبيت المحادثة — بيانات WP8 (conversation_pins)؛ غائب حتى تصل، وقسم «المثبتة» لا يُرسم بلا مثبتات */
+  is_pinned?: boolean;
 }
 
 export interface RoadmapInfo {
