@@ -28,12 +28,14 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { fetchStaffAll, fetchRoles, fetchLines, fetchInboxes, saveStaffMember, setStaffStatus, StaffRow, RoleRow, LineOption, InboxRow } from '../../../lib/hubDb';
 import { useEffect as _useEffect } from 'react';
 
 type StaffMember = StaffRow;
 
-export default function StaffManagementPage() {
+function StaffManagementPageContent() {
+  const { ask } = useOverlay();
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [lines, setLines] = useState<LineOption[]>([]);
@@ -221,7 +223,7 @@ export default function StaffManagementPage() {
       if (s.department_id) deptCounts.set(s.department_id, (deptCounts.get(s.department_id) || 0) + 1);
     }
     return (
-      <AppShell>
+      <>
         <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6" dir="rtl">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
             <div>
@@ -318,8 +320,12 @@ export default function StaffManagementPage() {
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => {
-                              if (confirm(`حذف قسم «${d.title_ar}»؟ سيتم فك ارتباط ${deptCounts.get(d.id) || 0} موظف به.`)) {
+                            onClick={async () => {
+                              const res = await ask({
+                                title: `حذف قسم «${d.title_ar}»؟ سيتم فك ارتباط ${deptCounts.get(d.id) || 0} موظف به.`,
+                                danger: true,
+                              });
+                              if (res.confirmed) {
                                 deptCall({ action: 'dept_delete', id: d.id });
                               }
                             }}
@@ -373,7 +379,7 @@ export default function StaffManagementPage() {
             )}
           </div>
         </div>
-      </AppShell>
+      </>
     );
   }
 
@@ -388,7 +394,7 @@ export default function StaffManagementPage() {
   });
 
   return (
-    <AppShell>
+    <>
       <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
 
         {/* Header */}
@@ -1087,6 +1093,14 @@ export default function StaffManagementPage() {
         )}
 
       </div>
+    </>
+  );
+}
+
+export default function StaffManagementPage() {
+  return (
+    <AppShell>
+      <StaffManagementPageContent />
     </AppShell>
   );
 }

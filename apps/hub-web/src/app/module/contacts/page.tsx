@@ -45,6 +45,8 @@ import { ContactsStats } from '../../../components/contacts/ContactsStats';
 import { useApp } from '../../../context/AppContext';
 import { ImportModal } from '../../../components/contacts/ImportModal';
 import { MergePreviewModal } from '../../../components/contacts/MergePreviewModal';
+import { notify } from '../../../components/overlay/notify';
+import { useOverlay } from '../../../components/overlay/OverlayProvider';
 
 /* ═══════════════════════════════════════════════════════════
    مكوّن محرر وسوم جهة الاتصال — قابل للاستدعاء من البطاقة
@@ -299,7 +301,7 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
 
   const handleApply = async () => {
     if (!selectedTagId) {
-      alert('يرجى اختيار وسم أولاً');
+      notify({ title: 'يرجى اختيار وسم أولاً', kind: 'info' });
       return;
     }
     setLoading(true);
@@ -317,10 +319,10 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
       if (res.ok && data.success) {
         onDone(data.message);
       } else {
-        alert(data.error || 'حدث خطأ أثناء تعيين الوسوم');
+        notify({ title: data.error || 'حدث خطأ أثناء تعيين الوسوم', kind: 'error' });
       }
     } catch (err: any) {
-      alert(err.message);
+      notify({ title: err.message, kind: 'error' });
     } finally {
       setLoading(false);
     }
@@ -444,7 +446,7 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
 
   const handleCreate = async () => {
     if (!title.trim()) {
-      alert('يرجى إدخال اسم للقائمة');
+      notify({ title: 'يرجى إدخال اسم للقائمة', kind: 'info' });
       return;
     }
     setLoading(true);
@@ -462,10 +464,10 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
       if (res.ok && data.success) {
         onDone(data.message);
       } else {
-        alert(data.error || 'فشل إنشاء القائمة');
+        notify({ title: data.error || 'فشل إنشاء القائمة', kind: 'error' });
       }
     } catch (err: any) {
-      alert(err.message);
+      notify({ title: err.message, kind: 'error' });
     } finally {
       setLoading(false);
     }
@@ -540,7 +542,8 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
   );
 }
 
-export default function ContactsPage() {
+function ContactsPageContent() {
+  const { ask } = useOverlay();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [page, setPage] = useState<number>(1);
@@ -787,7 +790,7 @@ export default function ContactsPage() {
   const handleSaveContact = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.display_name && !formData.primary_phone) {
-      alert('يرجى إدخال الاسم أو رقم الهاتف');
+      notify({ title: 'يرجى إدخال الاسم أو رقم الهاتف', kind: 'info' });
       return;
     }
 
@@ -810,7 +813,7 @@ export default function ContactsPage() {
           fetchGlobalStats();
         } else {
           const err = await res.json();
-          alert(`فشل التعديل: ${err.error}`);
+          notify({ title: `فشل التعديل: ${err.error}`, kind: 'error' });
         }
       } else {
         const res = await fetch('/api/contacts', {
@@ -824,11 +827,11 @@ export default function ContactsPage() {
           fetchGlobalStats();
         } else {
           const err = await res.json();
-          alert(`فشل الإنشاء: ${err.error}`);
+          notify({ title: `فشل الإنشاء: ${err.error}`, kind: 'error' });
         }
       }
     } catch (err: any) {
-      alert(`خطأ: ${err.message}`);
+      notify({ title: `خطأ: ${err.message}`, kind: 'error' });
     } finally {
       setIsSubmitting(false);
     }
@@ -853,7 +856,8 @@ export default function ContactsPage() {
 
   // حذف جهة اتصال مفردة
   const handleDeleteContact = async (id: string, name: string) => {
-    if (!confirm(`هل أنت متأكد من حذف جهة الاتصال "${name}"؟`)) return;
+    const del = await ask({ title: `هل أنت متأكد من حذف جهة الاتصال "${name}"؟`, danger: true });
+    if (!del.confirmed) return;
     try {
       const res = await fetch(`/api/contacts/${id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -861,7 +865,7 @@ export default function ContactsPage() {
         setTotalCount((prev) => Math.max(0, prev - 1));
         fetchGlobalStats();
       } else {
-        alert('فشل الحذف');
+        notify({ title: 'فشل الحذف', kind: 'error' });
       }
     } catch (err) {
       console.error(err);
@@ -1134,7 +1138,7 @@ export default function ContactsPage() {
   };
 
   return (
-    <AppShell>
+    <>
       <div className="max-w-7xl mx-auto py-4 px-2 sm:px-4 space-y-4" dir="rtl">
         {/* الرأس الرئيسي */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-[var(--border-subtle)]">
@@ -2207,6 +2211,14 @@ export default function ContactsPage() {
           }}
         />
       )}
+    </>
+  );
+}
+
+export default function ContactsPage() {
+  return (
+    <AppShell>
+      <ContactsPageContent />
     </AppShell>
   );
 }

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Shield, Loader2, Building2, Users, Lock, CheckCircle2, XCircle, Search, ShieldX } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { toast } from '../../../components/common/Toaster';
+import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { useApp } from '../../../context/AppContext';
 import { apiFetch } from '../../../lib/apiFetch';
 import { GROUP_AR, SENSITIVE_PERMISSIONS } from '../../../lib/permissionLabels';
@@ -37,6 +38,7 @@ const ROLE_TAG: Record<string, { label: string; cls: string }> = {
 };
 
 function RolesPageContent() {
+  const { ask } = useOverlay();
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [permissions, setPermissions] = useState<PermRow[]>([]);
   const [matrix, setMatrix] = useState<MatrixRow[]>([]);
@@ -97,10 +99,11 @@ function RolesPageContent() {
     if (!activeRole || isSuperAdminRole) return;
     const perm = permissions.find((p) => p.key === permKey);
     if (on && SENSITIVE_PERMISSIONS.has(permKey)) {
-      const ok = window.confirm(
-        `تفعيل «${perm?.label_ar || ''}» لدور «${activeRole.title_ar}» صلاحية حساسة.\nهل أنت متأكد؟`
-      );
-      if (!ok) return;
+      const res = await ask({
+        title: `تفعيل «${perm?.label_ar || ''}» لدور «${activeRole.title_ar}» صلاحية حساسة.`,
+        body: 'هل أنت متأكد؟',
+      });
+      if (!res.confirmed) return;
     }
     const k = `${activeRole.id}:${permKey}`;
     setSavingKey(k);
