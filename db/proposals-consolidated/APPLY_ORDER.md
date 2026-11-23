@@ -1,11 +1,15 @@
-# Phase 3 — Consolidated SQL Application Package (PARTIALLY APPLIED — see §7)
+# Phase 3 — Consolidated SQL Application Package (APPLIED — see §7)
 
-> Status: **partially applied 2026-11-23** after the user's explicit approval
-> of D1–D7 ("اعتمد الحزمة كاملة ونفّذها على القاعدة الحية"). Scripts 01, 02 and
-> the new 02b were applied and verified live. Script 03 FAILED and was rolled
-> back in full by the database (root cause: live `public.company_settings`
-> is a VIEW, not a table — see §7). Scripts 04 and 05 were NOT run, per the
-> stop-on-error protocol. Full record in §7 (Execution log).
+> Status: **fully applied 2026-11-23** after the user's explicit approval
+> of D1–D7 ("اعتمد الحزمة كاملة ونفّذها على القاعدة الحية"). Scripts 01, 02
+> and the new 02b were applied and verified live in the first run. Script
+> 03 v1 FAILED and was rolled back in full by the database (root cause:
+> live `public.company_settings` is a VIEW, not a table — see §7); it was
+> then rewritten as v2 under coordinator decision D-03-fix (flag column
+> on the base table `hub.company_settings` + append-only view extension)
+> and applied and verified, followed by scripts 04 and 05 as packaged.
+> Only script 06 remains unapplied, by design (separate approval).
+> Full record in §7 (Execution log).
 > Sources: `coordination/proposals/HUB-101.md` (Q-008), `HUB-102.md` (Q-010),
 > `HUB-103.md` (Q-009), `db/migrations/0005_work.sql`, `0008_integrations_settings_rls.sql`.
 > Target: Supabase project **TripYou_ChatHUB**, ref `aypnxljvudjtasofiuhp`,
@@ -122,7 +126,7 @@ select count(*) from hub.permissions where key like 'trash.%';
 - **02**: `drop index if exists hub.tasks_assignee_due_idx; alter table hub.tasks drop column if exists completed_at, drop column if exists completed_by;`
   (Only before the app records completions; afterwards prefer keeping the
   nullable columns — they are inert.)
-- **03**: `drop table public.staff_signature_prefs, public.staff_signature_perms, public.signature_policy; alter table public.company_settings drop column if exists signature_auto_compose;`
+- **03** (v2): `drop table public.staff_signature_prefs, public.staff_signature_perms, public.signature_policy;` then restore the original view (`create or replace view public.company_settings as select id, company_name, platform_name, logo_url, tagline, primary_color, timezone, contact_email, contact_phone, updated_at from hub.company_settings;`) and only then `alter table hub.company_settings drop column if exists signature_auto_compose;` (the view must stop referencing the column before it can be dropped).
   Legacy tables were never modified, so rollback loses only the copied rows.
 - **04**: `delete from hub.role_permissions where permission_key like 'trash.%'; delete from hub.permissions where key like 'trash.%'; drop table hub.trash_registry, hub.trash_chat_hidden, hub.trash_message_hidden; drop index if exists hub.audit_log_target_idx;`
   (Check trash row counts first — a non-empty registry is operational data.)
@@ -139,7 +143,7 @@ row.** Every exception is listed here; there are no others.
 |---|---|---|---|---|
 | 01 | 12 new empty tables | none | none | ⚠️ **Not idempotent** (verbatim migration, no IF NOT EXISTS). Safe exactly once, gated by pre-check P1. Also creates tables **without RLS policies** (the tasks/notifications policies live in 0008) — see D7 |
 | 02 | 1 partial index | adds 2 nullable columns to hub.tasks (created by 01, empty) | none | FK on completed_by is added with the column; a re-run after a manual column add would not retro-add the FK (documented in the script header) |
-| 03 | 3 new tables | ⚠️ adds `signature_auto_compose boolean not null default false` to **existing** `public.company_settings` — the existing row gains the value **false** (feature OFF) | inserts copied rows into the **new** tables only (≤6 prefs, ≤6 perms, 1 policy) | Legacy `staff_signatures`/`signature_settings` are read-only sources. Mapping send_mode 'always' → enforcement 'required' is semantic, and the new policy only governs the new code path; the flag stays OFF (D5) |
+| 03 | 3 new tables | ⚠️ **v2 (as applied):** adds `signature_auto_compose boolean not null default false` to the **base table** `hub.company_settings` (the existing row gains the value **false**, feature OFF) and replaces the `public.company_settings` VIEW with an append-only extension exposing the flag (v1 targeted the view directly and failed — §7) | inserts copied rows into the **new** tables only (≤6 prefs, ≤6 perms, 1 policy) | Legacy `staff_signatures`/`signature_settings` are read-only sources. Mapping send_mode 'always' → enforcement 'required' is semantic, and the new policy only governs the new code path; the flag stays OFF (D5) |
 | 04 | 3 new tables, 6 RLS policies, 1 index on existing hub.audit_log | enables RLS on the 3 **new** tables only | ⚠️ inserts 3 permission rows + 3 role grants (all new rows) | ⚠️ The permissions insert uses `ON CONFLICT DO UPDATE` (verbatim from Q-009): on re-run it would overwrite grp/label_ar/super_only of the three trash.* rows themselves (forcing super_only=true by design). No other row can be affected. `hub.messages` is never touched |
 | 05 | 1 new empty table (hub.app_settings) | none | none | **New coordinator finding**, not an agent proposal — needs its own approval (D2). Mirrors 0008's definition exactly; no RLS (same posture as live public.app_settings and as 0008 wrote it) |
 
@@ -278,3 +282,68 @@ statement splitting was needed and no SQL content was improvised.
 - Pre-existing data integrity re-verified after the run:
   staff_signatures 6 rows, signature_settings 1 row, hub.tasks 0 rows,
   tasks.manage_all present with its super_admin grant.
+
+### Continuation run — script 03 v2 fix + scripts 04, 05 (2026-11-23)
+
+Coordinator decision **D-03-fix** (inside the user's full-package
+approval): the flag column goes on the BASE table `hub.company_settings`,
+and the `public.company_settings` view is extended ADDITIVELY (CREATE OR
+REPLACE VIEW preserving every existing column name/order/type, appending
+`signature_auto_compose` last), because the merged HUB-102 code reads
+the flag through the public view. Scripts 04 and 05 then run as packaged.
+
+Recon (read-only, before touching anything):
+- `pg_get_viewdef('public.company_settings')` live: `SELECT id,
+  company_name, platform_name, logo_url, tagline, primary_color,
+  timezone, contact_email, contact_phone, updated_at FROM
+  hub.company_settings;` — no WHERE, no aliases.
+- `hub.company_settings` columns verified: exactly those 10, in that
+  order (id smallint … updated_at timestamptz); no flag column yet.
+- Code read path: `lib/signatures/server.ts` `isAutoComposeEnabled()`
+  does `.from('company_settings').select('signature_auto_compose')` on
+  the client passed by `app/api/signatures/compose/route.ts`, which is
+  `getSupabaseAdmin()` from `lib/supabase.ts` — a default-schema
+  PostgREST client (no `db.schema` override), i.e. it reads
+  **public.company_settings (the view)**. The view extension is
+  therefore required, exactly as D-03-fix prescribes.
+
+Script 03 rewritten as **v2** in place: sections 1 (three CREATE TABLEs)
+and 3 (legacy copy inserts) unchanged; section 2 replaced by
+`alter table hub.company_settings add column if not exists
+signature_auto_compose boolean not null default false;` + the
+append-only `create or replace view public.company_settings` built from
+the captured live viewdef. Header marked v2 with the reason. Fully
+idempotent.
+
+- **Script 03 v2 — ✅ APPLIED** (HTTP 201). Post-checks:
+  `signature_auto_compose` = **false** for the existing row, read both
+  through the view and on the base table; view row count 1; new viewdef
+  = original 10 columns in order + `signature_auto_compose` appended;
+  `staff_signature_prefs` = 6 rows, `staff_signature_perms` = 6 rows
+  (both ≤ 6 as specified); `signature_policy` 'system' row: enabled=true,
+  enforcement='required' (from live send_mode='always'); legacy tables
+  unchanged: staff_signatures 6, signature_settings 1.
+- **Script 04 — `04_hub103_trash.sql` — ✅ APPLIED as packaged**
+  (HTTP 201). Post-checks: `hub.trash_registry`, `hub.trash_chat_hidden`,
+  `hub.trash_message_hidden` exist with RLS **enabled** and **6 policies**
+  total (2 per table); exactly **3** `trash.*` permissions
+  (trash.view, trash.restore, trash.purge), all `super_only=true`;
+  exactly **3** role grants, all to **super_admin** (verified via join
+  on `hub.roles` — `role_permissions.role_id` is a uuid); index
+  `audit_log_target_idx` present on hub.audit_log (target_type,
+  target_id, at DESC); all three trash tables empty (0 rows);
+  `hub.messages` untouched (script 04 never references it for writes).
+- **Script 05 — `05_app_settings_dependency.sql` — ✅ APPLIED as
+  packaged** (HTTP 201). Post-check: `hub.app_settings` exists with
+  columns (key text, value jsonb, updated_at timestamptz) and **0 rows**.
+
+### Final state after the continuation run
+- Applied and verified live: **01, 02, 02b, 03 (v2), 04, 05** — the full
+  approved package.
+- Not applied: **06 only** (0008 remainder proposal; separate approval,
+  unchanged).
+- `SIGNATURE_AUTO_COMPOSE` remains **OFF** (flag = false; enabling is a
+  separate launch decision after inbox wiring + a real send test).
+- Integrity spot-checks after the run: hub.tasks 0 rows,
+  hub.permissions total 59 (= 55 at backup + tasks.manage_all + 3
+  trash.*), legacy signature tables unchanged (6 / 1 rows).
