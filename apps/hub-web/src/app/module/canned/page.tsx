@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { toast } from '../../../components/common/Toaster';
+import { useOverlay } from '../../../components/overlay/OverlayProvider';
 
 interface CannedRow {
   id: string;
@@ -30,6 +31,7 @@ const CATEGORIES = [
 const EMPTY_FORM = { title: '', body: '', shortcut: '', category: 'general' };
 
 function CannedPageContent() {
+  const { ask } = useOverlay();
   const [items, setItems] = useState<CannedRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -96,7 +98,8 @@ function CannedPageContent() {
   };
 
   const handleDelete = async (row: CannedRow) => {
-    if (!confirm(`حذف "${row.title}" نهائياً؟`)) return;
+    const del = await ask({ title: `حذف "${row.title}" نهائياً؟`, danger: true });
+    if (!del.confirmed) return;
     try {
       const res = await fetch(`/api/canned-responses?id=${row.id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('فشل الحذف');

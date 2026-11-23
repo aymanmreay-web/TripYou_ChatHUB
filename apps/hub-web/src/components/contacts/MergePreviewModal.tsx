@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { GitMerge, X, AlertCircle, CheckCircle2, RefreshCw, ChevronLeft } from 'lucide-react';
+import { notify } from '../overlay/notify';
 
 interface MergePreviewModalProps {
   isOpen: boolean;
@@ -52,10 +53,10 @@ export const MergePreviewModal: React.FC<MergePreviewModalProps> = ({ isOpen, on
         onSuccess();
         onClose();
       } else {
-        alert(resData.error || 'فشلت عملية الدمج');
+        notify({ title: resData.error || 'فشلت عملية الدمج', kind: 'error' });
       }
     } catch (e: any) {
-      alert(`خطأ: ${e.message}`);
+      notify({ title: `خطأ: ${e.message}`, kind: 'error' });
     } finally {
       setIsMerging(false);
     }

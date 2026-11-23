@@ -6,6 +6,7 @@ import {
   Users, MessageSquare, Clock, Plus, ShieldCheck, X, CheckCircle2, Sparkles, Edit3, Tag
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { notify } from '../../../components/overlay/notify';
 
 interface EvolutionInstance {
   id?: string;
@@ -169,7 +170,7 @@ export default function LinesPage() {
       setTimeout(() => setSaveSuccessMsg(null), 4000);
       setEditingInstance(null);
     } catch (e: any) {
-      alert(`خطأ: ${e.message}`);
+      notify({ title: `خطأ: ${e.message}`, kind: 'error' });
     } finally {
       setSavingTitle(false);
     }
