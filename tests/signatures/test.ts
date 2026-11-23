@@ -183,5 +183,117 @@ const GREEN = '#34A853';
   eq(extractSignatureFromBody(null), null, 'null body');
 }
 
+/* ── SIG-FIX: أسماء الأدوار والأخطاء النظيفة وطبقة الخدمة ── */
+import { roleDisplayName, mapRoleRows, isMissingNameArColumn } from '../../apps/hub-web/src/lib/signatures/roles';
+import { signatureErrorMessage } from '../../apps/hub-web/src/lib/signatures/errors';
+import { loadRoles, overlayNewPerms } from '../../apps/hub-web/src/lib/signatures/server';
+
+{
+  // سلسلة سقوط الاسم: name_ar ← title_ar ← خريطة AR.roles ← المفتاح
+  eq(roleDisplayName('sales_lead', 'اسم رسمي', 'عنوان'), 'اسم رسمي', 'sigfix roles: name_ar wins');
+  eq(roleDisplayName('sales_lead', null, 'عنوان بديل'), 'عنوان بديل', 'sigfix roles: title_ar second');
+  eq(roleDisplayName('sales_lead', '   ', null), 'مدير المبيعات', 'sigfix roles: AR map fallback');
+  eq(roleDisplayName('super_admin', null, null), 'مدير النظام الأعلى', 'sigfix roles: AR map super_admin');
+  eq(roleDisplayName('unknown_role', null, null), 'unknown_role', 'sigfix roles: key last resort');
+  eq(
+    mapRoleRows([
+      { id: '2', key: 'trainee', title_ar: 'متدرب' },
+      { id: '1', key: 'observer', name_ar: 'مراقب الجودة' },
+    ]).map((r) => r.key),
+    ['observer', 'trainee'],
+    'sigfix roles: mapRoleRows sorts by key'
+  );
+  eq(
+    mapRoleRows([{ id: '1', key: 'observer', name_ar: 'مراقب الجودة', title_ar: 'مراقب' }])[0].name,
+    'مراقب الجودة',
+    'sigfix roles: mapRoleRows prefers name_ar'
+  );
+  ok(isMissingNameArColumn({ message: 'column roles.name_ar does not exist' }), 'sigfix roles: missing name_ar detected');
+  ok(isMissingNameArColumn({ message: 'name_ar', code: '42703' }), 'sigfix roles: pg 42703 detected');
+  eq(isMissingNameArColumn({ message: 'column roles.other does not exist' }), false, 'sigfix roles: other column not matched');
+  eq(isMissingNameArColumn(null), false, 'sigfix roles: null error safe');
+}
+
+{
+  // الرسائل النظيفة: ثابتة عربية، بلا أي نص خام من القاعدة
+  eq(signatureErrorMessage('roles'), 'تعذّر قراءة الأدوار', 'sigfix errors: roles message');
+  const contexts = ['policy', 'policySave', 'prefs', 'prefsSave', 'perms', 'permsSave', 'settings', 'settingsSave', 'staff', 'staffSave', 'generic'] as const;
+  for (const c of contexts) {
+    const m = signatureErrorMessage(c);
+    ok(m.length > 0 && !/does not exist|column|postgrest|postgres/i.test(m), `sigfix errors: ${c} clean`);
+  }
+}
+
+/** عميل Supabase وهمي: handler يقرر نتيجة كل استعلام بحسب الجدول والأعمدة */
+function fakeSb(handler: (table: string, cols: string) => { data: any; error: any }) {
+  const from = (table: string) => {
+    let cols = '';
+    const b: any = {
+      select(c: string) { cols = c; return b; },
+      order() { return Promise.resolve(handler(table, cols)); },
+      then(res: any, rej: any) { return Promise.resolve(handler(table, cols)).then(res, rej); },
+    };
+    return b;
+  };
+  return { from } as any;
+}
+
+{
+  // loadRoles: المحاولة الأولى تنجح بـ name_ar (بعد هبوط DB-FIX)
+  const sb = fakeSb(() => ({
+    data: [
+      { id: '1', key: 'super_admin', name_ar: 'مدير النظام الأعلى', title_ar: 'عنوان قديم' },
+      { id: '2', key: 'trainee', name_ar: null, title_ar: 'متدرب' },
+    ],
+    error: null,
+  }));
+  const roles = await loadRoles(sb);
+  eq(roles.map((r) => r.name), ['مدير النظام الأعلى', 'متدرب'], 'sigfix loadRoles: name_ar primary, title_ar fallback');
+}
+{
+  // loadRoles: العمود لم يهبط بعد ← إعادة محاولة بلا name_ar
+  let calls = 0;
+  const sb = fakeSb((_t: string, cols: string) => {
+    calls++;
+    if (cols.includes('name_ar')) {
+      return { data: null, error: { message: 'column roles.name_ar does not exist', code: '42703' } };
+    }
+    return { data: [{ id: '3', key: 'sales_lead', title_ar: null }], error: null };
+  });
+  const roles = await loadRoles(sb);
+  eq(calls, 2, 'sigfix loadRoles: retried without name_ar');
+  eq(roles[0].name, 'مدير المبيعات', 'sigfix loadRoles: AR map covers missing titles');
+}
+{
+  // loadRoles: خطأ حقيقي آخر ← رسالة نظيفة فقط، بلا نص خام
+  const sb = fakeSb(() => ({ data: null, error: { message: 'connection reset by peer 10.0.0.1' } }));
+  let thrown = '';
+  try { await loadRoles(sb); } catch (e: any) { thrown = e.message; }
+  eq(thrown, 'تعذّر قراءة الأدوار', 'sigfix loadRoles: clean error on real failure');
+}
+{
+  // overlayNewPerms: الجديد يعلو الأساس، والغائب يبقى أساساً
+  const base = new Map<string, { allowCustomEdit: boolean; canDisable: boolean }>([
+    ['a', { allowCustomEdit: true, canDisable: false }],
+    ['b', { allowCustomEdit: true, canDisable: false }],
+  ]);
+  const sb = fakeSb(() => ({ data: [{ staff_id: 'a', allow_custom_edit: false, can_disable: true }], error: null }));
+  const out = await overlayNewPerms(sb, base);
+  eq(out.get('a'), { allowCustomEdit: false, canDisable: true }, 'sigfix perms overlay: new wins');
+  eq(out.get('b'), { allowCustomEdit: true, canDisable: false }, 'sigfix perms overlay: base kept');
+}
+{
+  // overlayNewPerms: غياب الجدول الجديد ← الأساس كما هو؛ خطأ حقيقي ← رسالة نظيفة
+  const base = new Map<string, { allowCustomEdit: boolean; canDisable: boolean }>([
+    ['a', { allowCustomEdit: false, canDisable: true }],
+  ]);
+  const sbMissing = fakeSb(() => ({ data: null, error: { message: 'relation "staff_signature_perms" does not exist' } }));
+  eq((await overlayNewPerms(sbMissing, base)).get('a'), { allowCustomEdit: false, canDisable: true }, 'sigfix perms overlay: missing table keeps base');
+  const sbBad = fakeSb(() => ({ data: null, error: { message: 'boom raw detail' } }));
+  let thrown = '';
+  try { await overlayNewPerms(sbBad, base); } catch (e: any) { thrown = e.message; }
+  eq(thrown, 'تعذّر قراءة صلاحيات التوقيع', 'sigfix perms overlay: clean error');
+}
+
 console.log(`signatures tests: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
