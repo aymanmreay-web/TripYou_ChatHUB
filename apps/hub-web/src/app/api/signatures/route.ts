@@ -15,22 +15,26 @@ export async function GET(req: Request) {
   try {
     const supabase = getSupabaseAdmin();
 
-    // 1. جلب إعدادات التوقيع العامة
-    const { data: globalConfig } = await supabase
+    // 1. جلب إعدادات التوقيع العامة — مع فحص الخطأ فعلياً (HUB-102)
+    const { data: globalConfig, error: cfgErr } = await supabase
       .from('signature_settings')
       .select('*')
       .eq('scope_type', 'system')
       .maybeSingle();
+    if (cfgErr) throw new Error(`تعذر قراءة إعدادات التوقيع: ${cfgErr.message}`);
 
     // 2. جلب الموظفين الفعليين
-    const { data: staffList } = await supabase
+    const { data: staffList, error: staffErr } = await supabase
       .from('staff')
       .select('id, full_name, email, role_id, status, default_line_id');
+    if (staffErr) throw new Error(`تعذر قراءة الموظفين: ${staffErr.message}`);
 
     // 3. جلب التواقيع المخصصة للموظفين
-    const { data: staffSignatures } = await supabase
-      .from('staff_signatures')
-      .select('*');
+    // جدول staff_signatures لا تعريف له في SQL المستودع (17-أ/2): غيابه محتمل،
+    // فنتحمل خطأه ونبلّغ عنه بدل إسقاط المسار كله — دون اختلاق صفوف.
+    const sigRes = await supabase.from('staff_signatures').select('*');
+    const staffSignaturesAvailable = !sigRes.error;
+    const staffSignatures = sigRes.data;
 
     // دمج الأدوار
     const { data: roles } = await supabase.from('roles').select('id, name_ar, key');
@@ -63,10 +67,15 @@ export async function GET(req: Request) {
       };
     });
 
+    // الخصوصية (HUB-102، 17-أ/6): القائمة الكاملة للمدير فقط (signature.manage).
+    // غير المدير يتلقى صفه وحده — وهو كل ما تحتاجه «ملفي» والصندوق فعلياً،
+    // فيبقى التوافق مع الواجهات الحالية دون كشف تواقيع بقية الموظفين.
+    const isManager = can(auth, 'signature.manage');
     return NextResponse.json(
       {
         global: globalConfig || null,
-        staff: formattedStaff,
+        staff: isManager ? formattedStaff : formattedStaff.filter((s: any) => s.id === auth.staffId),
+        staffSignaturesAvailable,
       },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     );
@@ -98,18 +107,22 @@ export async function POST(req: NextRequest) {
       if (cur.data && cur.data.allow_custom_edit === false) {
         return NextResponse.json({ error: 'تعديل توقيعك الشخصي غير مسموح لك' }, { status: 403 });
       }
-      await supabase
+      const selfSave = await supabase
         .from('staff_signatures')
         .upsert(
           { staff_id: auth.staffId, custom_part1: mine.custom_part1, custom_part2: mine.custom_part2, updated_at: new Date().toISOString() },
           { onConflict: 'staff_id' }
         );
+      // فحص الخطأ فعلياً (HUB-102، إصلاح 17-أ/2): لا success:true عند فشل الحفظ
+      if (selfSave.error) {
+        return NextResponse.json({ error: `تعذر حفظ توقيعك: ${selfSave.error.message}` }, { status: 500 });
+      }
       return NextResponse.json({ success: true });
     }
 
     // 1. حفظ الإعدادات العامة
     if (global) {
-      await supabase
+      const globalSave = await supabase
         .from('signature_settings')
         .upsert(
           {
@@ -136,13 +149,16 @@ export async function POST(req: NextRequest) {
           },
           { onConflict: 'scope_type,scope_id' }
         );
+      if (globalSave.error) {
+        return NextResponse.json({ error: `تعذر حفظ إعدادات التوقيع العامة: ${globalSave.error.message}` }, { status: 500 });
+      }
     }
 
     // 2. حفظ تواقيع الموظفين الفردية
     if (Array.isArray(staff)) {
       for (const st of staff) {
         if (!st.id) continue;
-        await supabase
+        const staffSave = await supabase
           .from('staff_signatures')
           .upsert(
             {
@@ -157,6 +173,12 @@ export async function POST(req: NextRequest) {
             },
             { onConflict: 'staff_id' }
           );
+        if (staffSave.error) {
+          return NextResponse.json(
+            { error: `تعذر حفظ توقيع الموظف ${st.id}: ${staffSave.error.message}` },
+            { status: 500 }
+          );
+        }
       }
     }
 

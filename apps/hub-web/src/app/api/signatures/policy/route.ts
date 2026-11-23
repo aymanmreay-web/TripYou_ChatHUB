@@ -1,0 +1,87 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getSupabaseAdmin } from '../../../../lib/supabase';
+import { requireStaff, can, writeAudit } from '../../../../lib/serverAuth';
+import { loadPolicy, savePolicy } from '../../../../lib/signatures/server';
+import { SignaturePolicy, RoleEnforcement } from '../../../../lib/signatures/types';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+const noStore = { headers: { 'Cache-Control': 'no-store, max-age=0' } };
+
+function deny() {
+  return NextResponse.json({ error: 'لا تملك صلاحية إدارة التواقيع' }, { status: 403 });
+}
+
+/**
+ * GET /api/signatures/policy — للمدير (signature.manage) فقط.
+ * السياسة العامة الحالية + قائمة الأدوار (لشاشة «الأدوار والاستثناءات»).
+ */
+export async function GET(req: Request) {
+  const auth = await requireStaff(req);
+  if (auth instanceof NextResponse) return auth;
+  if (!can(auth, 'signature.manage')) return deny();
+  try {
+    const supabase = getSupabaseAdmin();
+    const loaded = await loadPolicy(supabase);
+    const { data: roles, error } = await supabase.from('roles').select('id, key, name_ar');
+    if (error) throw new Error(`تعذر قراءة الأدوار: ${error.message}`);
+    return NextResponse.json(
+      {
+        policy: loaded.policy,
+        storage: loaded.storage,
+        roles: (roles || []).map((r: any) => ({ id: r.id, key: r.key, name: r.name_ar || r.key })),
+      },
+      noStore
+    );
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+/**
+ * PUT /api/signatures/policy — حفظ السياسة العامة (إلزام، سماحات، إلزام الأدوار).
+ * الحفظ يفحص خطأ القاعدة فعلياً ويعيد 500 عند الفشل — لا نجاح وهمي.
+ */
+export async function PUT(req: NextRequest) {
+  const auth = await requireStaff(req);
+  if (auth instanceof NextResponse) return auth;
+  if (!can(auth, 'signature.manage')) return deny();
+  try {
+    const body = await req.json().catch(() => null);
+    const p = body?.policy;
+    if (!p || typeof p !== 'object') {
+      return NextResponse.json({ error: 'جسم الطلب غير صالح' }, { status: 400 });
+    }
+    const enforcements = ['optional', 'required', 'by_role'];
+    if (!enforcements.includes(p.enforcement)) {
+      return NextResponse.json({ error: 'قيمة الإلزام غير صالحة' }, { status: 400 });
+    }
+    const roleEnforcement: Record<string, RoleEnforcement> = {};
+    if (p.roleEnforcement && typeof p.roleEnforcement === 'object') {
+      for (const [k, v] of Object.entries(p.roleEnforcement)) {
+        if (v === 'required' || v === 'optional' || v === 'exempt') {
+          roleEnforcement[String(k).slice(0, 64)] = v;
+        }
+      }
+    }
+    const policy: SignaturePolicy = {
+      enabled: p.enabled !== false,
+      enforcement: p.enforcement,
+      allowNameEdit: p.allowNameEdit !== false,
+      allowColorChange: p.allowColorChange !== false,
+      showLineDefault: p.showLineDefault !== false,
+      roleEnforcement,
+    };
+    const supabase = getSupabaseAdmin();
+    const result = await savePolicy(supabase, policy);
+    await writeAudit(auth.staffId, 'signature.policy.update', 'signature_policy', 'system', {
+      enforcement: policy.enforcement,
+      storage: result.storage,
+      pending: result.pending,
+    });
+    return NextResponse.json({ success: true, policy, ...result }, noStore);
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}

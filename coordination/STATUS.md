@@ -31,3 +31,12 @@
 - hub.tasks كان موجوداً أصلاً (0005) — لم يُنشأ جديداً. مقترح SQL إضافي فقط في coordination/proposals/HUB-101.md وسطر Q-008 في QUESTIONS.md بانتظار تنفيذ المنسق.
 - الاختبارات: tests/tasks ‏20/20 ناجحة، وtest:permissions ‏134/134. البناء: npm run build ناجح. lint: ‏next lint يطلب إعداد ESLint تفاعلياً (لا يوجد .eslintrc في المستودع أصلاً — قائم قبل HUB-101).
 - التفاصيل الكاملة: coordination/HANDOFFS/2026-11-23-HUB-101.md
+
+---
+
+## HUB-102 — إصلاح التواقيع (الوكيل 2، 2026-11-23)
+- فرع `agent/signatures/HUB-102`: دالة نقية واحدة `composeSignature` (lib/signatures) تُستخدم في الخادم والمعاينة، بشكل «الاسم · نقطة اللون · واتساب اسم-الخط».
+- مسارات جديدة: `GET/POST /api/signatures/me` (توقيع المستدعي فقط)، `GET/PUT /api/signatures/policy` (للمدير)، `POST /api/signatures/compose` (تركيب الخادم خلف مفتاح SIGNATURE_AUTO_COMPOSE عند signature_mode='auto').
+- إصلاح `/api/signatures`: فحص أخطاء فعلي عند الحفظ (لا success:true وهمي)، والقائمة الكاملة للمدير فقط وغير المدير يرى صفه وحده.
+- واجهات: بطاقة «توقيعي» جديدة في ملفي (مكوّن مشترك)، وصفحة إدارة التواقيع أُعيد بناؤها كلوحة سياسة (حُذفت بيانات INITIAL_STAFF الوهمية).
+- اختبارات التواقيع 38/38، اختبارات الصلاحيات 134/134، البناء ناجح، tsc نظيف. مقترح SQL إضافي فقط في proposals/HUB-102.md (Q-010) — بانتظار تحقق المنسق الحي من وجود staff_signatures واعتماد الترحيل.

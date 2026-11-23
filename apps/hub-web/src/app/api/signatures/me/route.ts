@@ -1,0 +1,94 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getSupabaseAdmin } from '../../../../lib/supabase';
+import { requireStaff } from '../../../../lib/serverAuth';
+import { resolveSignature, savePrefs, loadPerms } from '../../../../lib/signatures/server';
+import { SignaturePrefs } from '../../../../lib/signatures/types';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+const noStore = { headers: { 'Cache-Control': 'no-store, max-age=0' } };
+
+/**
+ * GET /api/signatures/me?line=<مرجع الخط اختياري>
+ * يعيد التوقيع الفعّال للمستدعي نفسه فقط — بعد تطبيق السياسة والصلاحيات —
+ * مركَّباً بنفس composeSignature التي يستخدمها الإرسال والمعاينة.
+ * لا يرى أي موظف توقيع غيره من هذا المسار (إصلاح مشكلة 17-أ/6).
+ */
+export async function GET(req: Request) {
+  const auth = await requireStaff(req);
+  if (auth instanceof NextResponse) return auth;
+  try {
+    const supabase = getSupabaseAdmin();
+    const lineRef = new URL(req.url).searchParams.get('line');
+    // الخط الافتراضي للموظف (لاسم الخط في المعاينة عند غياب المرجع)
+    const { data: me } = await supabase
+      .from('staff')
+      .select('default_line_id')
+      .eq('id', auth.staffId)
+      .maybeSingle();
+    const resolved = await resolveSignature(supabase, {
+      staffId: auth.staffId,
+      staffName: auth.fullName,
+      roleKey: auth.roleKey,
+      lineRef,
+      defaultLineId: me?.default_line_id,
+    });
+    return NextResponse.json(
+      {
+        staff: { id: auth.staffId, name: auth.fullName, roleKey: auth.roleKey },
+        policy: resolved.policy,
+        policyStorage: resolved.policyStorage,
+        prefs: resolved.prefs,
+        prefsStorage: resolved.prefsStorage,
+        perms: resolved.perms,
+        lineLabel: resolved.lineLabel,
+        readOnlyReason: resolved.readOnlyReason,
+        signature: resolved.composed,
+      },
+      noStore
+    );
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+/**
+ * POST /api/signatures/me
+ * حفظ تفضيلات المستدعي نفسه فقط: { displayName, dotColor, showLine, enabled }.
+ * يُرفض الحفظ كلياً إن منعت الإدارة التعديل (allow_custom_edit = false) —
+ * الفحص في الخادم، والواجهة للإيضاح فقط.
+ */
+export async function POST(req: NextRequest) {
+  const auth = await requireStaff(req);
+  if (auth instanceof NextResponse) return auth;
+  try {
+    const supabase = getSupabaseAdmin();
+    const perms = await loadPerms(supabase, auth.staffId);
+    if (!perms.allowCustomEdit) {
+      return NextResponse.json(
+        { error: 'منعك المدير من تعديل توقيعك — الحقول للقراءة فقط' },
+        { status: 403 }
+      );
+    }
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'جسم الطلب غير صالح' }, { status: 400 });
+    }
+    const prefs: SignaturePrefs = {
+      displayName:
+        body.displayName === undefined ? null : body.displayName === null ? null : String(body.displayName).slice(0, 120),
+      dotColor:
+        body.dotColor === undefined ? null : body.dotColor === null ? null : String(body.dotColor).slice(0, 32),
+      showLine: body.showLine === undefined ? null : body.showLine === null ? null : Boolean(body.showLine),
+      enabled: body.enabled === undefined ? null : body.enabled === null ? null : Boolean(body.enabled),
+    };
+    if (prefs.dotColor && !/^#[0-9a-fA-F]{6}$/.test(prefs.dotColor)) {
+      return NextResponse.json({ error: 'لون النقطة غير صالح' }, { status: 400 });
+    }
+    const result = await savePrefs(supabase, auth.staffId, prefs);
+    return NextResponse.json({ success: true, prefs, ...result }, noStore);
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
