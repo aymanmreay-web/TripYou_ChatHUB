@@ -1,23 +1,22 @@
-#!/usr/bin/env node
-/** تجميع وتشغيل اختبارات الحملات C-1 (esbuild كسائر حزم الاختبارات). */
-import { buildSync } from 'esbuild';
-import { spawnSync } from 'node:child_process';
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// يشغّل اختبارات الحملات C-1: يبني ملف الاختبار بـ esbuild ثم ينفّذه بـ node.
+// نفس نمط tests/inbox: حزمة ESM تُكتب داخل مجلد الاختبارات نفسه حتى يعمل
+// حلّ SRC المعتمد على import.meta.url في test.ts على جذر المستودع.
+import { build } from "esbuild";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath, pathToFileURL } from "url";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'campaigns-'));
-const outfile = path.join(tmp, 'test.cjs');
-buildSync({
-  entryPoints: [path.join(here, 'test.ts')],
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const OUT = path.join(HERE, "out");
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(OUT, { recursive: true });
+
+await build({
+  entryPoints: [path.join(HERE, "test.ts")],
+  outfile: path.join(OUT, "test.mjs"),
   bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  outfile,
-  logLevel: 'silent',
+  format: "esm",
+  platform: "node",
+  logLevel: "error",
 });
-const res = spawnSync(process.execPath, [outfile], { stdio: 'inherit' });
-fs.rmSync(tmp, { recursive: true, force: true });
-process.exit(res.status ?? 1);
+await import(pathToFileURL(path.join(OUT, "test.mjs")).href);

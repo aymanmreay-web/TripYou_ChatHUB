@@ -46,8 +46,8 @@ export function expandTemplate(text: string, vars: TemplateVars): string {
 /** استخراج أسماء المتغيرات المعلنة في نص قالب (لعرضها في الواجهة) */
 export function extractVariables(text: string): string[] {
   const found = new Set<string>();
-  for (const m of (text || '').matchAll(/\{([a-z_]+)\}/gi)) found.add(m[1].toLowerCase());
-  return [...found];
+  Array.from((text || '').matchAll(/\{([a-z_]+)\}/gi)).forEach((m) => found.add(m[1].toLowerCase()));
+  return Array.from(found);
 }
 
 /**

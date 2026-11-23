@@ -169,7 +169,7 @@ async function processCampaign(camp: CampaignRow, ctx: {
     const targets = new Set<string>();
     if (camp.created_by) targets.add(camp.created_by);
     (await server.staffIdsWithPermission(q, 'campaigns.manage')).forEach((s) => targets.add(s));
-    await notifyStaff([...targets], 'campaign', `⏸ أُوقفت حملة «${camp.title}» عند بوابة الإطلاق`, gate.reason || '');
+    await notifyStaff(Array.from(targets), 'campaign', `⏸ أُوقفت حملة «${camp.title}» عند بوابة الإطلاق`, gate.reason || '');
     console.warn(`[campaignRunner] gate blocked campaign ${camp.id}: ${gate.reason}`);
     return;
   }
@@ -227,7 +227,7 @@ async function processCampaign(camp: CampaignRow, ctx: {
     const targets = new Set<string>();
     if (camp.created_by) targets.add(camp.created_by);
     (await server.staffIdsWithPermission(q, 'campaigns.manage')).forEach((s) => targets.add(s));
-    await notifyStaff([...targets], 'campaign', `🛑 قاطع حماية أوقف حملة «${camp.title}»`, campCheck.reason || '');
+    await notifyStaff(Array.from(targets), 'campaign', `🛑 قاطع حماية أوقف حملة «${camp.title}»`, campCheck.reason || '');
     return;
   }
   if (campBreaker?.tripped) return; // ما زال متعثّراً — الاستئناف اليدوي وحده يعيد الضبط
@@ -328,7 +328,7 @@ async function processCampaign(camp: CampaignRow, ctx: {
         if (!byLine.has(inst)) byLine.set(inst, []);
         byLine.get(inst)!.push(r);
       }
-      for (const [inst, rows] of byLine) {
+      for (const [inst, rows] of Array.from(byLine)) {
         const offsets = pure.pacing.planSchedule(rows.length, pacing, pure.pacing.seededRng(hashSeed(camp.id + inst)));
         for (let i = 0; i < rows.length; i++) {
           const sets: string[] = [];
@@ -404,7 +404,7 @@ async function processCampaign(camp: CampaignRow, ctx: {
 
   const attempted = new Set<string>();
 
-  for (const [inst, lineRowsForSend] of byLine) {
+  for (const [inst, lineRowsForSend] of Array.from(byLine)) {
     const pacerKey = `${camp.id}:${inst}`;
     let pacer = linePacer.get(pacerKey) || { nextAt: 0, inBatch: 0 };
     const lineBreakerState = () => pure.breaker.normalizeBreaker(breakers[inst]);
@@ -480,7 +480,7 @@ async function processCampaign(camp: CampaignRow, ctx: {
           if (camp.created_by) targets.add(camp.created_by);
           (await server.staffIdsWithPermission(q, 'campaigns.manage')).forEach((s) => targets.add(s));
           await notifyStaff(
-            [...targets],
+            Array.from(targets),
             'campaign',
             `🛑 قاطع حماية عطّل خط ${inst} في حملة «${camp.title}»`,
             `${rec.trip_reason}. أُوقف الإرسال من هذا الخط حتى يعيد مدير ضبط القاطع من تشخيص الخطوط.`
