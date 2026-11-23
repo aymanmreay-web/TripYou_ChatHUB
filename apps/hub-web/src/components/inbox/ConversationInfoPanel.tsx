@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
-import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
+import { statusBadge, statusBadgeStyle, statusLabel } from '../../lib/inbox/uiMaps';
 import { SlaTimer } from './SlaTimer';
 import { IconButton } from '../ui';
 
@@ -97,7 +97,10 @@ export function ConversationInfoPanel({
                 {conv.is_group ? `مجموعة واتساب${conv.participant_count ? ` · ${conv.participant_count} عضو` : ''}` : 'محادثة فردية'}
               </small>
               <div className="flex items-center justify-center gap-1.5 mt-2 flex-wrap">
-                <span className={`text-[0.7em] px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}>
+                <span
+                  className={`text-[0.7em] px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
+                  style={statusBadgeStyle(conv.status)}
+                >
                   {statusLabel(conv.status)}
                 </span>
                 <SlaTimer since={conv.last_customer_message_timestamp} status={conv.status} showLabel />

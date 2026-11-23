@@ -69,7 +69,7 @@ export function ModernColorPicker({ value, onChange, label }: ModernColorPickerP
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-n-900 border border-n-700/80 hover:border-purple-500/60 transition-all text-xs"
+        className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--border-subtle)] hover:border-purple-500/60 transition-all text-xs"
       >
         <div className="flex items-center gap-2.5">
           <span
@@ -117,7 +117,7 @@ export function ModernColorPicker({ value, onChange, label }: ModernColorPickerP
 
           {/* Custom Hex & Native Color Wheel */}
           <div className="pt-2 border-t border-purple-900/40 flex items-center gap-2">
-            <div className="relative w-8 h-8 rounded-xl overflow-hidden border border-n-700 shrink-0 cursor-pointer shadow-sm">
+            <div className="relative w-8 h-8 rounded-xl overflow-hidden border border-[var(--border-subtle)] shrink-0 cursor-pointer shadow-sm">
               <input
                 type="color"
                 value={customHex.startsWith('#') && customHex.length === 7 ? customHex : '#8b5cf6'}
@@ -126,12 +126,13 @@ export function ModernColorPicker({ value, onChange, label }: ModernColorPickerP
                 title="افتح لوحة الألوان الحرة"
               />
             </div>
+            {/* FIX-TAGS (العيب 2): كان bg-n-900 + text-white — نص غير مرئي تحت الثيمات الفاتحة */}
             <input
               type="text"
               value={customHex}
               onChange={(e) => handleCustomHexChange(e.target.value)}
               placeholder="#8B5CF6"
-              className="flex-1 bg-n-900 border border-n-700 rounded-xl px-2.5 py-1.5 text-xs text-white font-mono uppercase focus:border-purple-500 focus:outline-none"
+              className="flex-1 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--text-main)] font-mono uppercase focus:border-purple-500 focus:outline-none"
             />
           </div>
         </div>
@@ -139,4 +140,3 @@ export function ModernColorPicker({ value, onChange, label }: ModernColorPickerP
     </div>
   );
 }
-
