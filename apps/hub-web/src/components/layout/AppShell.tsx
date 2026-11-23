@@ -14,11 +14,14 @@ import { InboxAppearanceLoader } from '../settings/InboxAppearanceLoader';
  * النظام وحارس المخاطر والحساب انتقلت كلها إلى الشريط الجانبي.
  * المحتوى يأخذ العرض الكامل بهامش يساوي عرض الشريط المطوي فقط
  * (--rail-w)، والشريط الممتد يطفو فوق المحتوى دون تغيير تخطيطه.
+ * NAV-FIX: عند تثبيت الشريط (railPinned) يحجز التخطيط عرض الشريط
+ * المتمدد كاملاً (--rail-w-open) فلا يغطي الشريط المحتوى أبداً؛
+ * وبلا تثبيت يبقى هامش WP2 كما هو حرفياً.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
-  const { authStatus } = useApp();
+  const { authStatus, railPinned } = useApp();
 
   useEffect(() => {
     if (authStatus === 'anonymous') {
@@ -52,7 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onCloseMobile={() => setMobileOpen(false)}
       />
 
-      <div className="flex-1 flex flex-col lg:mr-rail">
+      <div className={`flex-1 flex flex-col transition-[margin] duration-300 ${railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
         <main className="flex-1 p-2 sm:p-5 pb-20 lg:pb-6 overflow-x-hidden">{children}</main>
       </div>
 
