@@ -6,14 +6,16 @@
  * (رابط لمركز التحكم بالمظهر)، الخطوط والإرسال (رابط فقط)، التواقيع
  * (رابط فقط)، مساحتي والتحفيز، سلة المحذوفات، سجل التدقيق.
  * الأقسام الأخيرة للمدير الأعلى فقط في الواجهة، والفرض الحقيقي في الخادم.
- * ملاحظة التوفيق مع صفحة الإعدادات القديمة /module/settings: انظر HANDOFF HUB-103.
+ * التوفيق (المرحلة 11): هذا المركز هو سطح الإعدادات الوحيد؛ صفحة
+ * /module/settings القديمة صارت إعادة توجيه إلى هنا، وقدرتها الوحيدة
+ * الزائدة (رفع الشعار) نُقلت إلى قسم «عام» أعلاه.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Building2, Palette, PenLine, Save, Send } from 'lucide-react';
+import { ArrowLeft, Building2, Image as ImageIcon, Palette, PenLine, Save, Send, Upload } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { useApp } from '../../context/AppContext';
-import { fetchCompany, saveCompany, type CompanyRow } from '../../lib/hubDb';
+import { fetchCompany, saveCompany, uploadLogo, type CompanyRow } from '../../lib/hubDb';
 import { SettingsNav, type SettingsSectionKey } from '../../components/settings/SettingsNav';
 import { GamificationToggles } from '../../components/settings/GamificationToggles';
 import { AuditTable } from '../../components/settings/AuditTable';
@@ -65,12 +67,19 @@ export default function SettingsCentrePage() {
   const [companyLoading, setCompanyLoading] = useState(true);
   const [companyError, setCompanyError] = useState<string | null>(null);
   const [savingCompany, setSavingCompany] = useState(false);
+  // شعار الشركة: كان يُدار من الصفحة القديمة /module/settings وحدها؛
+  // نُقل هنا (المرحلة 11) حتى لا يفقد المركز الموحّد أي قدرة عند تقاعدها.
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
         const data = await fetchCompany();
-        if (data) setCompany(data);
+        if (data) {
+          setCompany(data);
+          setLogoPreview(data.logo_url);
+        }
       } catch (e: any) {
         setCompanyError(e?.message || 'تعذر تحميل بيانات الشركة');
       } finally {
@@ -83,7 +92,22 @@ export default function SettingsCentrePage() {
     setSavingCompany(true);
     setCompanyError(null);
     try {
-      await saveCompany(company);
+      let next = company;
+      if (logoFile) {
+        const logoUrl = await uploadLogo(logoFile);
+        next = { ...company, logo_url: logoUrl };
+      }
+      await saveCompany(next);
+      setCompany(next);
+      setLogoFile(null);
+      setLogoPreview(next.logo_url);
+      // تحديث هوية القائمة الجانبية فوراً (السلوك نفسه من الصفحة القديمة)
+      try {
+        localStorage.setItem('hub_company_branding', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      window.dispatchEvent(new Event('branding-updated'));
       toast({ title: 'تم حفظ إعدادات الشركة', kind: 'success' });
     } catch (e: any) {
       setCompanyError(e?.message || 'تعذر حفظ إعدادات الشركة');
@@ -168,6 +192,48 @@ export default function SettingsCentrePage() {
                   <p className="mt-3 text-sm text-[var(--text-muted)]">جارٍ التحميل…</p>
                 ) : (
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div className="flex items-center gap-4 sm:col-span-2">
+                      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-3xl border border-dashed border-[var(--border-subtle)] bg-[var(--card-surface)]">
+                        {logoPreview ? (
+                          <img src={logoPreview} alt="شعار الشركة" className="h-full w-full object-contain p-2" />
+                        ) : (
+                          <ImageIcon className="h-8 w-8 text-[var(--text-muted)]" aria-hidden />
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <span className="block text-sm font-semibold">شعار الشركة</span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full bg-[var(--card-surface)] px-4 text-sm font-semibold text-[var(--text-main)]">
+                            <Upload className="h-4 w-4" aria-hidden /> تغيير الشعار
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  setLogoFile(f);
+                                  setLogoPreview(URL.createObjectURL(f));
+                                }
+                              }}
+                            />
+                          </label>
+                          {logoPreview && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLogoFile(null);
+                                setLogoPreview(null);
+                                setCompany({ ...company, logo_url: null });
+                              }}
+                              className="min-h-[44px] text-sm font-semibold text-[var(--bad)]"
+                            >
+                              إزالة الشعار
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                     <label className="block space-y-1.5">
                       <span className="text-sm font-semibold">اسم الشركة</span>
                       <input className={fieldCls} value={company.company_name} onChange={(e) => setCompany({ ...company, company_name: e.target.value })} />
@@ -227,7 +293,7 @@ export default function SettingsCentrePage() {
               />
             )}
 
-            {section === 'gamification' && <GamificationToggles />}
+            {section === 'gamification' && <GamificationToggles isSuper={isSuper} />}
 
             {section === 'trash' && isSuper && (
               <>

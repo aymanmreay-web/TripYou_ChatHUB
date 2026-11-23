@@ -15,8 +15,9 @@ const ROWS: { key: keyof GamificationSettings; title: string; desc: string }[] =
   { key: 'show_badges', title: 'إظهار الأوسمة', desc: 'شارات الإنجاز في «مساحتي»' },
 ];
 
-/** مفاتيح «مساحتي والتحفيز» (9ب): للمدير الأعلى، والثلاثة معطّلة افتراضياً */
-export function GamificationToggles() {
+/** مفاتيح «مساحتي والتحفيز» (9ب): التحكم للمدير الأعلى فقط، والثلاثة معطّلة افتراضياً.
+ *  لغير المدير الأعلى تظهر الحالة قراءةً فقط (الفرض الحقيقي في الخادم). */
+export function GamificationToggles({ isSuper = false }: { isSuper?: boolean }) {
   const [value, setValue] = useState<GamificationSettings>(DEFAULT_GAMIFICATION);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -54,6 +55,9 @@ export function GamificationToggles() {
     <section aria-label="مساحتي والتحفيز" className="rounded-3xl bg-[var(--card-bg)] p-4 shadow-sm">
       <h3 className="font-bold text-[var(--text-main)]">مساحتي والتحفيز</h3>
       <p className="mt-1 text-sm text-[var(--text-muted)]">ثلاثة مفاتيح للمدير الأعلى فقط، وكلها معطّلة افتراضياً.</p>
+      {!isSuper && (
+        <p className="mt-1 text-sm text-[var(--text-muted)]">عرض للقراءة فقط — التحكم في هذه المفاتيح للمدير الأعلى.</p>
+      )}
       {loading ? (
         <p className="mt-3 text-sm text-[var(--text-muted)]">جارٍ التحميل…</p>
       ) : (
@@ -67,7 +71,7 @@ export function GamificationToggles() {
               <Switch
                 ariaLabel={row.title}
                 checked={value[row.key]}
-                disabled={saving}
+                disabled={saving || !isSuper}
                 onChange={(v) => save({ ...value, [row.key]: v })}
               />
             </div>
