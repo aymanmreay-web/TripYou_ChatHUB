@@ -74,7 +74,8 @@ export function ConversationInfoPanel({
               >
                 <X className="w-4 h-4" />
               </button>
-              <div className="w-16 h-16 mx-auto rounded-full avatar-ring p-[2.5px]">
+              {/* WP2: حلقة ثابتة — سقف الحركة §5-WP2 */}
+              <div className="w-16 h-16 mx-auto rounded-full avatar-ring-static p-[2.5px]">
                 <div className={`w-full h-full rounded-full flex items-center justify-center font-bold overflow-hidden border ${
                   conv.is_group
                     ? 'bg-purple-600/20 text-purple-300 border-purple-500/30'

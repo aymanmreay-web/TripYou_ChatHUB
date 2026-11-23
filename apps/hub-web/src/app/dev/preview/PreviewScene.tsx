@@ -3,19 +3,19 @@
 /**
  * مشاهد حزام المعاينة WP0 (خطة التنفيذ v2، القسم 3-أ).
  *
- * يركّب مكوّنات الإنتاج الحقيقية نفسها — AppShell (Sidebar/Header/
+ * يركّب مكوّنات الإنتاج الحقيقية نفسها — AppShell (Sidebar/
  * MobileNav) + ConversationList + ConversationHeader + MessageList +
  * Composer + ConversationInfoPanel — على البيانات الثابتة في fixtures/,
  * عبر سياق AppContext الحقيقي بقيم ثابتة (بلا Supabase).
  *
- * ما ليس مكوّناً مستخرجاً في الإنتاج بعد: الشريط العلوي داخل
- * NativeChatInbox (اختيار الصندوق/الخطوط/الوسوم) — يُرسم هنا كبديل
- * ثابت بنفس الفئات والبنية حتى تُقاس أبعاده في الخط المرجعي، وهو
- * موثّق كذلك في تقرير WP0. NativeChatInbox نفسه منسّق بيانات حية
+ * ما ليس مكوّناً مستخرجاً في الإنتاج بعد: الصف العلوي المدمج داخل
+ * NativeChatInbox (اختيار الصندوق/الخطوط/الوسوم/جديدة) — يُرسم هنا
+ * كبديل ثابت بنفس الفئات والبنية (44px فوق عمود القائمة، WP2) حتى
+ * تُقاس أبعاده. NativeChatInbox نفسه منسّق بيانات حية
  * (Supabase/Evolution) فلا يُرسم مباشرة؛ مكوّناته المستخرجة هي السطح.
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
+import { PhoneCall, Tags, Plus } from 'lucide-react';
 import { AppContext, type AppTheme, type AppMode } from '../../../context/AppContext';
 import { THEME_KEYS } from '../../../lib/themes';
 import { AppShell } from '../../../components/layout/AppShell';
@@ -306,44 +306,55 @@ export function PreviewScene({
         <AppShell>
           {/* جذر صندوق الوارد بنفس فئات NativeChatInbox */}
           <div className="flex flex-col inbox-root-h rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
-            {/* الشريط العلوي — بديل ثابت عن منطقة NativeChatInbox غير المستخرجة (نفس الفئات) */}
-            <div className="bg-[var(--card-bg)] border-b border-[var(--border-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold text-[var(--text-muted)]">الصندوق:</span>
-                  <select
-                    className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-3 py-1.5 outline-none font-bold"
-                    defaultValue="all"
-                  >
-                    <option value="all">كل الصناديق (عرض مجمّع للإشراف)</option>
-                  </select>
-                </div>
-                <span className="text-slate-600 hidden sm:inline">|</span>
-                <div className="flex items-center gap-1 bg-[var(--card-elevated)] p-1 rounded-xl border border-[var(--border-subtle)] text-xs max-w-full overflow-x-auto scrollbar-none">
-                  <button type="button" className="px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 bg-[var(--primary)] text-white shadow">
-                    جميع الخطوط ({FIXTURE_CONVERSATIONS.length})
-                  </button>
-                  <button type="button" className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 text-[var(--text-muted)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <bdi dir="ltr">الرئيسي</bdi>
-                    <span className="text-[10px] opacity-70 font-mono">(5)</span>
-                  </button>
-                  <button type="button" className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 text-[var(--text-muted)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <bdi dir="ltr">المبيعات 1</bdi>
-                    <span className="text-[10px] opacity-70 font-mono">(4)</span>
-                  </button>
-                </div>
-                <span className="hidden lg:flex items-center gap-1 text-[10px] text-[var(--text-muted)] bg-[var(--card-elevated)] border border-[var(--border-subtle)] px-2 py-0.5 rounded-full">
-                  <ShieldAlert className="w-3 h-3 text-purple-400" />
-                  <span>حارس المخاطر: تسخين آمن (50 رسالة/يوم)</span>
-                </span>
-              </div>
-            </div>
-
-            {/* مساحة العمل الرئيسية — نفس بنية NativeChatInbox */}
+            {/* مساحة العمل الرئيسية — نفس بنية NativeChatInbox بعد WP2:
+                عمود قائمة يعلوه الصف المدمج، ثم عمود المحادثة */}
             <div className="flex flex-1 min-h-0 overflow-hidden relative">
-              {scene !== 'conversation-only' && listColumn}
+              {scene !== 'conversation-only' && (
+                <div
+                  className={`w-full md:w-list flex flex-col shrink-0 ${
+                    showMobileChat ? 'hidden md:flex' : 'flex'
+                  }`}
+                >
+                  {/* الصف العلوي المدمج — بديل ثابت بنفس فئات الإنتاج (WP2) */}
+                  <div
+                    data-inbox-top-row
+                    className="h-[44px] shrink-0 flex items-center gap-1.5 px-2 bg-[var(--card-bg)] border-b border-l border-[var(--border-subtle)]"
+                  >
+                    <select
+                      className="min-w-0 flex-1 bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2.5 h-9 outline-none font-bold"
+                      defaultValue="all"
+                    >
+                      <option value="all">كل الصناديق (عرض مجمّع للإشراف)</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="relative w-9 h-9 shrink-0 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] flex items-center justify-center"
+                      title="تصفية حسب الخط"
+                      aria-label="تصفية حسب الخط"
+                    >
+                      <PhoneCall className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="relative w-9 h-9 shrink-0 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] flex items-center justify-center"
+                      title="فلترة المحادثات حسب الوسم"
+                      aria-label="فلترة حسب الوسم"
+                    >
+                      <Tags className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      className="h-9 shrink-0 px-3 rounded-xl bg-[var(--primary)] text-white text-xs font-bold flex items-center gap-1.5 opacity-60 cursor-not-allowed"
+                      title="تُفعَّل مع حزمة المحادثة الجديدة (WP9)"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>جديدة</span>
+                    </button>
+                  </div>
+                  {listColumn}
+                </div>
+              )}
               {scene !== 'list-only' && chatColumn}
               {scene !== 'list-only' && (
                 <ConversationInfoPanel

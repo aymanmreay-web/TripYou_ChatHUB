@@ -114,7 +114,8 @@ export function SlaTimer({ since, status, isGroup = false, showLabel = false, cl
       className={`inline-flex items-center gap-0.5 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-full border ${SLA_PILL_CLASS[level]} ${className}`}
       title={`انتظار: ${displayClock} ${isGroup ? '(س:د)' : '(د:ث)'}`}
     >
-      <span className={level === 'critical' ? 'animate-pulse' : ''}>⏱</span>
+      {/* WP2: بلا نبض في الحالة الحرجة — سقف الحركة §5-WP2 */}
+      <span>⏱</span>
       <bdi dir="ltr">{displayClock}</bdi>
     </span>
   );

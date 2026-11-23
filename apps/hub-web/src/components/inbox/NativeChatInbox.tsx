@@ -52,6 +52,7 @@ import {
   ChevronLeft,
   ChevronRight,
   PhoneCall,
+  Plus,
   Ban
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -268,6 +269,9 @@ export function NativeChatInbox() {
   const [forwardBulkTargetOpen, setForwardBulkTargetOpen] = useState(false);
   // طلب المالك: قائمة خيارات لكل مرسل داخل المجموعة
   const [senderMenu, setSenderMenu] = useState<{ msgId: string; name: string; jid: string; rawLid?: string; altJid?: string; x: number; y: number } | null>(null);
+  // WP2 — قوائم الصف العلوي المدمج (اختيار الخط / فلتر الوسوم)
+  const [lineMenuPos, setLineMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const [tagMenuPos, setTagMenuPos] = useState<{ x: number; y: number } | null>(null);
 
   // ─── C4: قواعد الرد عبر الخطوط ───
   // منح المدير: خطوط يُسمح للموظف الرد منها رغم أنها ليست خط الوارد (بعد موافقة صريحة)
@@ -2936,19 +2940,28 @@ export function NativeChatInbox() {
         </div>
       )}
 
-      {/* Top Bar: Inboxes, Multi-Line Filter & Live Status */}
-      <div className="bg-[var(--card-bg)] border-b border-[var(--border-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* اختيار الصندوق المشترك */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">الصندوق:</span>
+      {/* Main Chat Workspace */}
+      <div className="flex flex-1 min-h-0 overflow-hidden relative">
+        {/* عمود القائمة — WP2: صف علوي مدمج واحد (44px) فوق القائمة يضم
+            الصندوق والخط والوسوم وزر محادثة جديدة؛ لا شريط بعرض الشاشة */}
+        <div
+          className={`w-full md:w-list flex flex-col shrink-0 ${
+            showMobileChat ? 'hidden md:flex' : 'flex'
+          }`}
+        >
+          <div
+            data-inbox-top-row
+            className="h-[44px] shrink-0 flex items-center gap-1.5 px-2 bg-[var(--card-bg)] border-b border-l border-[var(--border-subtle)]"
+          >
+            {/* اختيار الصندوق — نص فقط، بلا تسمية «الصندوق:» وفواصل */}
             <select
               value={selectedInboxId}
               onChange={(e) => {
                 setSelectedInboxId(e.target.value);
                 setLineFilter('all');
               }}
-              className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-3 py-1.5 outline-none focus:border-[var(--primary)] font-bold transition-colors"
+              className="min-w-0 flex-1 bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2.5 h-9 outline-none focus:border-[var(--primary)] font-bold transition-colors"
+              title="اختيار الصندوق"
             >
               {user?.role === 'super_admin' ? (
                 <option value="all">كل الصناديق (عرض مجمّع للإشراف)</option>
@@ -2961,78 +2974,166 @@ export function NativeChatInbox() {
                 </option>
               ))}
             </select>
-          </div>
 
-          <span className="text-slate-600 hidden sm:inline">|</span>
-
-          {/* تبويبات فلترة الخطوط السريعة المقيدة بنطاق الصندوق فقط */}
-          <div className="flex items-center gap-1 bg-[var(--card-elevated)] p-1 rounded-xl border border-[var(--border-subtle)] text-xs max-w-full overflow-x-auto scrollbar-none">
+            {/* اختيار الخط — قائمة تراكب: الخطوط المتصلة فقط (قرار
+                المالك) وبنقطة حالة ثابتة بلا نبض (سقف الحركة WP2) */}
             <button
               type="button"
-              onClick={() => setLineFilter('all')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
-                lineFilter === 'all'
-                  ? 'bg-[var(--primary)] text-white shadow'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              onClick={(e) => setLineMenuPos({ x: e.clientX, y: e.clientY + 8 })}
+              className={`relative w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors ${
+                lineFilter !== 'all'
+                  ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
+                  : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+              title="تصفية حسب الخط"
+              aria-label="تصفية حسب الخط"
+            >
+              <PhoneCall className="w-4 h-4" />
+              {lineFilter !== 'all' && (
+                <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+              )}
+            </button>
+
+            {/* فلتر الوسوم — قائمة تراكب */}
+            {dbTags.length > 0 && (
+              <button
+                type="button"
+                onClick={(e) => setTagMenuPos({ x: e.clientX, y: e.clientY + 8 })}
+                className={`relative w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors ${
+                  tagFilter
+                    ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
+                    : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+                title="فلترة المحادثات حسب الوسم"
+                aria-label="فلترة حسب الوسم"
+              >
+                <Tags className="w-4 h-4" />
+                {tagFilter && (
+                  <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+                )}
+              </button>
+            )}
+
+            {/* محادثة جديدة — الزر موجود في موضعه من لوحة v3 لكنه معطّل
+                حتى حزمة WP9 التي تربط إذن chat.start وتدفق الإنشاء؛
+                لا تدفق مخترع هنا (قرار الحزمة) */}
+            <button
+              type="button"
+              disabled
+              className="h-9 shrink-0 px-3 rounded-xl bg-[var(--primary)] text-white text-xs font-bold flex items-center gap-1.5 opacity-60 cursor-not-allowed"
+              title="تُفعَّل مع حزمة المحادثة الجديدة (WP9)"
+            >
+              <Plus className="w-4 h-4" />
+              <span>جديدة</span>
+            </button>
+          </div>
+
+          {/* قائمة اختيار الخط */}
+          <Menu
+            open={!!lineMenuPos}
+            onClose={() => setLineMenuPos(null)}
+            ariaLabel="اختيار الخط"
+            className="w-60"
+            style={
+              lineMenuPos
+                ? {
+                    left: Math.max(8, Math.min(lineMenuPos.x, window.innerWidth - 248)),
+                    top: Math.min(lineMenuPos.y, window.innerHeight - 280),
+                  }
+                : undefined
+            }
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setLineFilter('all');
+                setLineMenuPos(null);
+              }}
+              className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right text-xs transition-colors hover:bg-[var(--card-elevated)] ${
+                lineFilter === 'all' ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
               }`}
             >
-              جميع الخطوط ({allUniqueCount})
+              <span className="flex-1">جميع الخطوط</span>
+              <span className="text-[10px] opacity-70 font-mono">({allUniqueCount})</span>
+              {lineFilter === 'all' && <Check className="w-3.5 h-3.5" />}
             </button>
             {availableInstances.map((inst) => {
+              // قرار المالك: الخط غير المتصل فعلياً لا يظهر إطلاقاً
+              if (inst.connectionStatus !== 'open') return null;
               const count = lineCounts[inst.name] || 0;
-              const isOpen = inst.connectionStatus === 'open';
               const active = lineFilter === inst.name;
-              const displayTitle = getLineDisplayTitle(inst.name);
-              // قرار المالك: الخط غير المتصل فعلياً لا يظهر في الشريط العلوي إطلاقاً
-              if (!isOpen) return null;
               return (
                 <button
                   key={inst.name}
                   type="button"
-                  onClick={() => setLineFilter(inst.name)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--border-glow)] font-bold'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  onClick={() => {
+                    setLineFilter(inst.name);
+                    setLineMenuPos(null);
+                  }}
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right text-xs transition-colors hover:bg-[var(--card-elevated)] ${
+                    active ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
                   }`}
-                  title={`${displayTitle} — ${isOpen ? 'متصل' : 'معلق'}`}
+                  title={`${getLineDisplayTitle(inst.name)} — متصل`}
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
-                  <bdi dir="ltr">{displayTitle}</bdi>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  <bdi dir="ltr" className="flex-1 truncate">{getLineDisplayTitle(inst.name)}</bdi>
                   <span className="text-[10px] opacity-70 font-mono">({count})</span>
+                  {active && <Check className="w-3.5 h-3.5" />}
                 </button>
               );
             })}
-          </div>
+          </Menu>
 
-          {/* م3: فلتر الوسوم الحقيقية من القاعدة */}
-          {dbTags.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <Tags className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-              <select
-                value={tagFilter}
-                onChange={(e) => setTagFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2.5 py-1.5 outline-none focus:border-[var(--primary)] font-semibold transition-colors"
-                title="فلترة المحادثات حسب الوسم"
+          {/* قائمة فلتر الوسوم */}
+          <Menu
+            open={!!tagMenuPos}
+            onClose={() => setTagMenuPos(null)}
+            ariaLabel="فلترة حسب الوسم"
+            className="w-56"
+            style={
+              tagMenuPos
+                ? {
+                    left: Math.max(8, Math.min(tagMenuPos.x, window.innerWidth - 232)),
+                    top: Math.min(tagMenuPos.y, window.innerHeight - 280),
+                  }
+                : undefined
+            }
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setTagFilter('');
+                setTagMenuPos(null);
+              }}
+              className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right text-xs transition-colors hover:bg-[var(--card-elevated)] ${
+                !tagFilter ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
+              }`}
+            >
+              <span className="flex-1">كل الوسوم</span>
+              {!tagFilter && <Check className="w-3.5 h-3.5" />}
+            </button>
+            {dbTags.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setTagFilter(t.name);
+                  setTagMenuPos(null);
+                }}
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right text-xs transition-colors hover:bg-[var(--card-elevated)] ${
+                  tagFilter === t.name ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
+                }`}
               >
-                <option value="">كل الوسوم</option>
-                {dbTags.map((t) => (
-                  <option key={t.id} value={t.name}>🏷 {t.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ background: t.hex_color || 'var(--primary)' }}
+                />
+                <span className="flex-1 truncate">{t.name}</span>
+                {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
+              </button>
+            ))}
+          </Menu>
 
-          {/* شارة تسخين الأرقام وحارس المخاطر */}
-          <span className="hidden lg:flex items-center gap-1 text-[10px] text-[var(--text-muted)] bg-[var(--card-elevated)] border border-[var(--border-subtle)] px-2 py-0.5 rounded-full">
-            <ShieldAlert className="w-3 h-3 text-purple-400" />
-            <span>حارس المخاطر: تسخين آمن (50 رسالة/يوم)</span>
-          </span>
-        </div>
-      </div>
-
-      {/* Main Chat Workspace */}
-      <div className="flex flex-1 min-h-0 overflow-hidden relative">
         {/* Right Pane: Real Conversations List */}
         <ConversationList
           mobileChatOpen={showMobileChat}
@@ -3052,6 +3153,7 @@ export function NativeChatInbox() {
           getLineDisplayTitle={getLineDisplayTitle}
           multiLine={lineFilter === 'all'}
         />
+        </div>
 
         {/* Left/Center Pane: Active Chat */}
         <div

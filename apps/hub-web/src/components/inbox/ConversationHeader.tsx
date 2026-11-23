@@ -51,7 +51,9 @@ export function ConversationHeader({
           <ArrowRight className="w-5 h-5" />
         </button>
 
-        <div className="w-11 h-11 rounded-2xl avatar-ring p-[2px] shrink-0 shadow-sm">
+        {/* WP2: حلقة ثابتة هنا — الدوّارة محفوظة لشعار الشريط وأفاتار
+            المستخدم فقط (سقف الحركة §5-WP2)؛ WP5-G14 يعيد تقييمها */}
+        <div className="w-11 h-11 rounded-2xl avatar-ring-static p-[2px] shrink-0 shadow-sm">
           <div
             className={`w-full h-full rounded-[14px] flex items-center justify-center font-bold text-sm overflow-hidden border ${
               activeConversation.is_group

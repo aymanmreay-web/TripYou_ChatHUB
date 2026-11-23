@@ -4,21 +4,39 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '../../context/AppContext';
 import { Sidebar } from '../navigation/Sidebar';
-import { Header } from '../navigation/Header';
 import { MobileNav } from '../navigation/MobileNav';
 import { Toaster } from '../common/Toaster';
 import { OverlayProvider } from '../overlay/OverlayProvider';
 
+/**
+ * هيكل التطبيق — WP2: أُزيلت الترويسة العريضة نهائياً؛ الإشعارات وحالة
+ * النظام وحارس المخاطر والحساب انتقلت كلها إلى الشريط الجانبي.
+ * المحتوى يأخذ العرض الكامل بهامش يساوي عرض الشريط المطوي فقط
+ * (--rail-w)، والشريط الممتد يطفو فوق المحتوى دون تغيير تخطيطه.
+ */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
   const { authStatus } = useApp();
 
   useEffect(() => {
-    if (authStatus === 'anonymous') router.replace('/login');
-    else if (authStatus === 'pending' || authStatus === 'blocked') router.replace('/pending-approval');
+    if (authStatus === 'anonymous') {
+      router.replace('/login');
+    } else if (authStatus === 'pending') {
+      router.replace('/pending-approval');
+    }
   }, [authStatus, router]);
+
+  // WP2 — إيقاف الحركات المحيطة عند إخفاء التبويب (سقف الحركة §5-WP2):
+  // سمة على <html> توقف دوران الحلقات عبر CSS بينما التبويب مخفي.
+  useEffect(() => {
+    const sync = () => {
+      document.documentElement.dataset.tabHidden = document.hidden ? '1' : '0';
+    };
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
 
   if (authStatus !== 'active') {
     return <div className="min-h-screen bg-[var(--bg-main)]" />;
@@ -27,33 +45,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <OverlayProvider>
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
-      {/* Sidebar (Desktop & Mobile Drawer) */}
       <Sidebar
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed(!collapsed)}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
       />
 
-      {/* Main Content Area */}
-      <div
-        className={`flex-1 flex flex-col transition-all duration-300 ${
-          collapsed ? 'lg:mr-20' : 'lg:mr-72'
-        }`}
-      >
-        {/* Header */}
-        <Header onOpenMobile={() => setMobileOpen(true)} />
-
-        {/* Page Body */}
-        <main className="flex-1 p-2 sm:p-5 pb-20 lg:pb-6 overflow-x-hidden">
-          {children}
-        </main>
+      <div className="flex-1 flex flex-col lg:mr-rail">
+        <main className="flex-1 p-2 sm:p-5 pb-20 lg:pb-6 overflow-x-hidden">{children}</main>
       </div>
 
-      {/* Mobile Floating Bottom Navigation Bar */}
       <MobileNav onOpenSidebar={() => setMobileOpen(true)} />
-
-      {/* Toasts (إشعارات منبثقة عالمية) */}
       <Toaster />
     </div>
     </OverlayProvider>

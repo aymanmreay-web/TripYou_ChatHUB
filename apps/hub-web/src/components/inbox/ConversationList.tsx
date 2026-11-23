@@ -53,7 +53,7 @@ export function ConversationList({
 }: ConversationListProps) {
   return (
     <div
-      className={`w-full md:w-80 lg:w-96 flex flex-col border-l border-[var(--border-subtle)] bg-[var(--card-bg)] shrink-0 ${
+      className={`w-full md:w-list flex flex-col flex-1 min-h-0 border-l border-[var(--border-subtle)] bg-[var(--card-bg)] shrink-0 ${
         mobileChatOpen ? 'hidden md:flex' : 'flex'
       }`}
     >
@@ -116,7 +116,7 @@ export function ConversationList({
             onClick={() => onFilterTabChange('rescue')}
             className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
               filterTab === 'rescue'
-                ? 'bg-gradient-to-r from-amber-600 to-rose-600 text-white font-bold shadow-md shadow-amber-900/40 animate-pulse'
+                ? 'bg-gradient-to-r from-amber-600 to-rose-600 text-white font-bold shadow-md shadow-amber-900/40'
                 : 'text-amber-400 hover:text-amber-300 bg-amber-950/30 border border-amber-800/40'
             }`}
             title="محادثات تأخر الرد عليها أكثر من 15 دقيقة تنتظر الإسعاف والاقتناص"

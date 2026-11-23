@@ -33,7 +33,7 @@ export const STATUS_META: Record<ConversationStatus, StatusMeta> = {
   },
   escalated: {
     label: 'مصعدة',
-    badge: 'bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse',
+    badge: 'bg-rose-500/20 text-rose-300 border border-rose-500/30', // WP2: بلا نبض — سقف الحركة §5-WP2 (اللون والنص يكفيان للتنبيه)
   },
 };
 
@@ -63,7 +63,7 @@ export function slaLevelFor(minutes: number, status?: ConversationStatus): SlaLe
 export const SLA_PILL_CLASS: Record<SlaLevel, string> = {
   normal: 'text-purple-300 bg-purple-500/10 border-purple-500/30',
   warning: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
-  critical: 'text-rose-400 bg-rose-500/10 border-rose-500/30 animate-pulse',
+  critical: 'text-rose-400 bg-rose-500/10 border-rose-500/30', // WP2: بلا نبض — سقف الحركة §5-WP2
   resolved: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
 };
 
