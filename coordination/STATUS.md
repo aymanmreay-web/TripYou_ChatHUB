@@ -24,3 +24,10 @@
 | **Traefik + n8n** | ✅ متصل ويعمل | `https://69.62.122.89.sslip.io` (Port 5678) |
 | **Chatwoot** | 🛑 متوقف بالكامل | تم إيقافه لتوفير موارد السيرفر (HUB-009) |
 | **Supabase Cloud** | ✅ متصل ومفحوص | `eu-west-1` Ireland |
+
+---
+## تحديث HUB-101 — وحدة المهام (2026-11-23، فرع agent/tasks/HUB-101)
+- بُنيت وحدة المهام بالنطاق المصحّح: API كاملة (قائمة/إنشاء/تعديل/إلغاء منطقي) بصلاحيات خادم ورؤية مفروضة في SQL، مكتبة lib/tasks (تواريخ واعية بمنطقة المستخدم + تحقق + صلاحيات + عميل)، مكوّنات components/tasks (TaskList/TaskForm/TaskChip/DueBadge/TaskQuickCreate/UpcomingTasksCard)، وصفحة /module/tasks (قائمة + لوحة أسبوع + تفاصيل + تراجع عن الإتمام).
+- hub.tasks كان موجوداً أصلاً (0005) — لم يُنشأ جديداً. مقترح SQL إضافي فقط في coordination/proposals/HUB-101.md وسطر Q-008 في QUESTIONS.md بانتظار تنفيذ المنسق.
+- الاختبارات: tests/tasks ‏20/20 ناجحة، وtest:permissions ‏134/134. البناء: npm run build ناجح. lint: ‏next lint يطلب إعداد ESLint تفاعلياً (لا يوجد .eslintrc في المستودع أصلاً — قائم قبل HUB-101).
+- التفاصيل الكاملة: coordination/HANDOFFS/2026-11-23-HUB-101.md
