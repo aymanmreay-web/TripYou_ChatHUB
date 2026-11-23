@@ -40,7 +40,7 @@ export async function listCategories(): Promise<TagCategoryDef[]> {
      where coalesce(is_active, true)
      order by sort_order asc, name_ar asc`
   );
-  const cats = rows.map((r) => ({
+  const cats: TagCategoryDef[] = rows.map((r) => ({
     key: r.key,
     name_ar: r.name_ar,
     color: r.color,
