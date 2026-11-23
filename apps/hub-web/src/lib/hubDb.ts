@@ -158,6 +158,12 @@ export interface TagRow {
   count: number;
   /** نطاق التطبيق: contact | conversation | both (م8: الوسوم الموسعة) */
   scope?: 'contact' | 'conversation' | 'both';
+  /** تصنيف الوسم (FIX-TAGS) — null قبل تطبيق مقترح التصنيفات أو بلا تصنيف صريح ⇒ «عام» */
+  category_key?: string | null;
+  /** وصف الوسم (FIX-TAGS) — يأتي مع مقترح التصنيفات؛ قبله null */
+  description?: string | null;
+  /** نشط/مؤرشف — عمود حي في hub_tags؛ المؤرشف لا يظهر في المنتقيات */
+  is_active: boolean;
 }
 
 export async function fetchTags(): Promise<TagRow[]> {
@@ -180,6 +186,10 @@ export async function fetchTags(): Promise<TagRow[]> {
     name: t.name_ar || t.name || t.key || '',
     hex_color: t.color || t.hex_color || '#8b5cf6',
     scope: (t.scope as TagRow['scope']) || 'both',
+    // select * يعيد category_key/description بعد تطبيق مقترح FIX-TAGS؛ قبلهما undefined ⇒ null
+    category_key: (t.category_key as string | null | undefined) ?? null,
+    description: (t.description as string | null | undefined) ?? null,
+    is_active: t.is_active !== false,
     count:
       (usedConv ?? []).filter((u) => u.tag_id === t.id).length +
       (usedContact ?? []).filter((u) => u.tag_id === t.id).length,
@@ -190,12 +200,25 @@ export async function createTag(
   name: string,
   hex: string,
   sortOrder = 0,
-  scope: 'contact' | 'conversation' | 'both' = 'both'
+  scope: 'contact' | 'conversation' | 'both' = 'both',
+  categoryKey?: string | null,
+  description?: string | null
 ): Promise<void> {
+  const payload: Record<string, any> = {
+    key: `tag_${Date.now().toString(36)}`,
+    name_ar: name.trim(),
+    color: hex,
+    kind: 'custom',
+    sort_order: sortOrder,
+    scope,
+  };
+  // لا نرسل category_key/description إلا عندما يمرّرهما المستدعي صراحة (التصنيفات مفعّلة)
+  if (categoryKey !== undefined) payload.category_key = categoryKey;
+  if (description !== undefined) payload.description = description;
   check(
     await supabase
       .from('hub_tags')
-      .insert({ key: `tag_${Date.now().toString(36)}`, name_ar: name.trim(), color: hex, kind: 'custom', sort_order: sortOrder, scope })
+      .insert(payload)
       .select('id')
   );
 }
@@ -204,12 +227,26 @@ export async function updateTag(
   id: string,
   name: string,
   hex: string,
-  scope?: 'contact' | 'conversation' | 'both'
+  scope?: 'contact' | 'conversation' | 'both',
+  categoryKey?: string | null,
+  opts?: { description?: string | null; isActive?: boolean }
 ): Promise<void> {
   const payload: Record<string, any> = { name_ar: name.trim(), color: hex };
   if (scope) payload.scope = scope;
+  if (categoryKey !== undefined) payload.category_key = categoryKey;
+  if (opts?.description !== undefined) payload.description = opts.description;
+  // is_active عمود حي — الأرشفة/الاستعادة تعمل قبل مقترح التصنيفات وبعده
+  if (opts?.isActive !== undefined) payload.is_active = opts.isActive;
   const rows = check(
     await supabase.from('hub_tags').update(payload).eq('id', id).select('id')
+  ) as any[];
+  if (!rows || rows.length === 0) throw new Error('الوسم غير موجود');
+}
+
+/** أرشفة وسم أو استعادته (FIX-TAGS) — بديل الحذف الآمن: الارتباطات تبقى */
+export async function setTagActive(id: string, isActive: boolean): Promise<void> {
+  const rows = check(
+    await supabase.from('hub_tags').update({ is_active: isActive }).eq('id', id).select('id')
   ) as any[];
   if (!rows || rows.length === 0) throw new Error('الوسم غير موجود');
 }
@@ -232,18 +269,27 @@ export interface StatusRow {
 }
 
 export async function fetchStatuses(): Promise<StatusRow[]> {
-  const rows = check(await supabase.from('status_definitions').select('*').order('sort_order').order('ordinal').order('created_at')) as any[];
+  // FIX-TAGS + تنسيق DB-FIX: عند الفحص الحي الأخير (2026-11-24) أعمدة
+  // status_definitions الحية هي: code, title_ar, description, color,
+  // sla_minutes, sort_order, is_system, is_active — بلا ordinal.
+  // الترتيب القديم بـ .order('ordinal') كان يولّد خطأ SQL
+  // "column status_definitions.ordinal does not exist" ويُسقط تحميل الصفحة.
+  // التصميم الآمن في العالمين: لا نطلب ordinal في استعلام الترتيب أبداً
+  // (نرتّب بـ sort_order + created_at)، لكن إن أضاف DB-FIX عمود ordinal
+  // وعبّأه، تفضّله قيمة ordinal هنا ويُعاد الفرز محلياً على القيمة الفعّالة
+  // (ordinal ?? sort_order) — شبكة أمان تعمل قبل إضافة العمود وبعدها.
+  const rows = check(await supabase.from('status_definitions').select('*').order('sort_order').order('created_at')) as any[];
   return (rows ?? []).map((s) => ({
-    // دعم كلا البنيتين: القديمة (key/ordinal) والجديدة (code/sort_order/is_system)
-    key: String(s.code || s.key || '').toLowerCase(),
+    key: String(s.code || '').toLowerCase(),
     title_ar: s.title_ar || '',
-    title_en: s.code || s.title_en || s.key || '',
-    description_ar: s.description || s.description_ar || '',
-    hex_color: s.color || s.hex_color || '#64748b',
-    sla_max_minutes: s.sla_minutes ?? s.sla_max_minutes ?? 0,
-    ordinal: s.sort_order ?? s.ordinal ?? 0,
-    is_custom: s.is_system === false || s.is_custom === true,
-  })).filter((s) => s.key); // استبعاد الصفوف الفارغة
+    title_en: s.code || '',
+    description_ar: s.description || '',
+    hex_color: s.color || '#64748b',
+    sla_max_minutes: s.sla_minutes ?? 0,
+    ordinal: s.ordinal ?? s.sort_order ?? 0,
+    is_custom: s.is_system === false,
+  })).filter((s) => s.key) // استبعاد الصفوف الفارغة
+    .sort((a, b) => a.ordinal - b.ordinal);
 }
 
 export async function saveStatus(s: StatusRow, isNew: boolean): Promise<void> {
@@ -255,25 +301,29 @@ export async function saveStatus(s: StatusRow, isNew: boolean): Promise<void> {
     sla_minutes: s.sla_max_minutes > 0 ? s.sla_max_minutes : null,
     sort_order: s.ordinal,
   };
+  // FIX-TAGS (تدقيق انحراف المخطط + تنسيق DB-FIX): حُذفت مسارات الرجوع
+  // القديمة — كانت ترجع إلى عمودَي key و is_custom غير الموجودَين في
+  // المخطط الحي عند فحصَين حيَّين (2026-11-23 و2026-11-24؛ بقايا الشكل
+  // القديم في db/supabase_master_setup.sql)، فلا تنفجر إلا بعد فشل المسار
+  // الأساسي أصلاً، وحينها تُخفي الخطأ الحقيقي بخطأ عمود وهمي. منطقها كان
+  // خاطئاً حتى لو وُجد العمودان (إعادة محاولة عند أي خطأ يحوي "code"،
+  // وإخفاء أخطاء التحديث الحقيقية). الكود هنا لا يلمس العمودَين إطلاقاً،
+  // فيبقى صحيحاً إن أضافهما DB-FIX لاحقاً أو لم يفعل. المسار الأساسي
+  // يستخدم الأعمدة الحية فقط، وأي خطأ فيه يظهر كما هو.
   if (isNew) {
     // إنشاء حالة مخصصة جديدة
-    const res = await supabase.from('status_definitions').insert({
-      ...payload,
-      code,
-      is_system: false,
-    }).select('id');
-    // إذا فشل بسبب عمود code غير موجود، جرّب بدونه
-    if (res.error && res.error.message?.includes('code')) {
-      check(await supabase.from('status_definitions').insert({ ...payload, key: s.key, is_custom: true }).select('id'));
-    } else {
-      check(res);
-    }
+    check(
+      await supabase.from('status_definitions').insert({
+        ...payload,
+        code,
+        is_system: false,
+      }).select('id')
+    );
   } else {
-    // تحديث موجود — جرب بـ code أولاً ثم key
-    let rows = (await supabase.from('status_definitions').update(payload).eq('code', code).select('id')).data as any[];
-    if (!rows || rows.length === 0) {
-      rows = (await supabase.from('status_definitions').update(payload).eq('key', s.key).select('id')).data as any[];
-    }
+    // تحديث موجود — بمطابقة code فقط (العمود الحي الوحيد للمفتاح)
+    const rows = check(
+      await supabase.from('status_definitions').update(payload).eq('code', code).select('id')
+    ) as any[];
     if (!rows || rows.length === 0) throw new Error('الحالة غير موجودة أو لا توجد صلاحية للتعديل');
   }
 }

@@ -3,14 +3,15 @@
  * تحل محل الخرائط الثلاث المتضاربة (صف القائمة، ترويسة المحادثة، القائمة المنسدلة).
  * الألوان من نظام v1 المعتمد: مفتوحة أزرق · معالجة كهرماني · محلولة أخضر · مؤجلة سماوي · مصعدة أحمر نابض.
  */
-import { ConversationStatus } from '../../types';
+import type { CSSProperties } from 'react';
+import { ConversationStatus, SystemConversationStatus } from '../../types';
 
 export interface StatusMeta {
   label: string;
   badge: string;
 }
 
-export const STATUS_META: Record<ConversationStatus, StatusMeta> = {
+export const STATUS_META: Record<SystemConversationStatus, StatusMeta> = {
   open: {
     label: 'مفتوحة',
     badge: 'bg-purple-500/20 text-purple-300 border border-purple-500/30',
@@ -37,12 +38,79 @@ export const STATUS_META: Record<ConversationStatus, StatusMeta> = {
   },
 };
 
+/* ───────────────────────── FIX-TAGS: سجل الحالات الديناميكي ─────────────────────────
+ * تعريفات hub.status_definitions (بما فيها الحالات المخصّصة التي ينشئها المدير
+ * في صفحة «الوسوم والحالات») تصل عبر GET /api/statuses وتُسجَّل هنا عند إقلاع
+ * صندوق الوارد (setDynamicStatuses في NativeChatInbox). بعدها تعرض كل الأسطح
+ * (صف القائمة، الترويسة، قائمة اختيار الحالة) العنوان واللون الحقيقيين لأي
+ * حالة مخصّصة بدل الرجوع الصامت إلى «مفتوحة».
+ * حالات النظام تحتفظ بعناوين التعريفات إن وُجدت (المدير قد يعيد تسميتها)
+ * وبألوان لوحة v1 الثابتة؛ الحالة المخصّصة تأخذ لون تعريفها عبر نمط inline.
+ */
+
+export interface DynamicStatusDef {
+  /** مفتاح الحالة كما يُحفظ في hub.conversations.status (code بأحرف صغيرة) */
+  key: string;
+  title_ar: string;
+  color: string;
+  sla_minutes?: number | null;
+  sort_order: number;
+  is_system: boolean;
+}
+
+const dynamicByKey = new Map<string, DynamicStatusDef>();
+let dynamicList: DynamicStatusDef[] = [];
+
+export function setDynamicStatuses(defs: DynamicStatusDef[]): void {
+  dynamicByKey.clear();
+  dynamicList = [...defs]
+    .filter((d) => d && d.key)
+    .map((d) => ({ ...d, key: String(d.key).toLowerCase() }))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  for (const d of dynamicList) dynamicByKey.set(d.key, d);
+}
+
+export function getDynamicStatuses(): DynamicStatusDef[] {
+  return dynamicList;
+}
+
+export function dynamicStatusDef(status: string | undefined): DynamicStatusDef | undefined {
+  if (!status) return undefined;
+  return dynamicByKey.get(String(status).toLowerCase());
+}
+
+const isSystemStatus = (status: string): status is SystemConversationStatus =>
+  status in STATUS_META;
+
+/** نمط شارة من لون hex — للحالات المخصّصة فقط (خلفية/حدّ بشفافية من نفس اللون) */
+export function badgeStyleFromHex(hex: string | undefined): CSSProperties | undefined {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex.trim())) return undefined;
+  const c = hex.trim();
+  return {
+    backgroundColor: `${c}33`,
+    color: c,
+    borderColor: `${c}66`,
+  };
+}
+
 export function statusLabel(status: ConversationStatus | undefined): string {
-  return (status && STATUS_META[status]?.label) || 'مفتوحة';
+  const def = dynamicStatusDef(status as string | undefined);
+  if (def) return def.title_ar;
+  return (status && STATUS_META[status as SystemConversationStatus]?.label) || 'مفتوحة';
 }
 
 export function statusBadge(status: ConversationStatus | undefined): string {
-  return (status && STATUS_META[status]?.badge) || STATUS_META.open.badge;
+  if (status && !isSystemStatus(String(status)) && dynamicStatusDef(String(status))) {
+    return 'border'; // اللون الفعلي يأتي من statusBadgeStyle
+  }
+  return (status && STATUS_META[status as SystemConversationStatus]?.badge) || STATUS_META.open.badge;
+}
+
+/** نمط inline لشارة الحالة — يُمرَّر بجانب statusBadge في صف القائمة والترويسة */
+export function statusBadgeStyle(status: ConversationStatus | undefined): CSSProperties | undefined {
+  if (!status || isSystemStatus(String(status))) return undefined;
+  const def = dynamicStatusDef(String(status));
+  return def ? badgeStyleFromHex(def.color) : undefined;
 }
 
 /* ── مستويات مهلة الاستجابة (نظام v1): أخضر < 5 د · كهرماني < 10 د · أحمر نابض بعدها ── */

@@ -81,7 +81,15 @@ export interface ChatMessage {
   };
 }
 
-export type ConversationStatus = 'open' | 'in_progress' | 'pending' | 'resolved' | 'snoozed' | 'escalated';
+/** حالات النظام الست المعروفة */
+export type SystemConversationStatus = 'open' | 'in_progress' | 'pending' | 'resolved' | 'snoozed' | 'escalated';
+/**
+ * حالة المحادثة: إحدى حالات النظام، أو مفتاح حالة مخصّصة يعرّفها المدير في
+ * hub.status_definitions (FIX-TAGS — المفتاح هو code بأحرف صغيرة، ويُحفظ في
+ * hub.conversations.status كنص). السجل الديناميكي في lib/inbox/uiMaps
+ * يعطيها عنوانها ولونها في كل الأسطح.
+ */
+export type ConversationStatus = SystemConversationStatus | (string & {});
 
 export interface ConversationItem {
   id: string;
