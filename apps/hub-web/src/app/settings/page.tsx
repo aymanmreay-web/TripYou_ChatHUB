@@ -2,22 +2,30 @@
 
 /**
  * مركز الإعدادات (HUB-103، القسم 15-ج) — صفحة واحدة بأقسام جانبية:
- * عام (هوية الشركة عبر lib/hubDb نفسها — لا تخزين مكرر)، المظهر والثيمات
- * (رابط لمركز التحكم بالمظهر)، الخطوط والإرسال (رابط فقط)، التواقيع
- * (رابط فقط)، مساحتي والتحفيز، رضا العملاء (CSAT-1: مكتبة قوالب
+ * عام (هوية الشركة عبر lib/hubDb نفسها — لا تخزين مكرر)، المظهر والثيمات،
+ * الخطوط والإرسال، التواقيع، مساحتي والتحفيز، رضا العملاء (CSAT-1: مكتبة قوالب
  * التقييم)، سلة المحذوفات، سجل التدقيق.
  * الأقسام الأخيرة للمدير الأعلى فقط في الواجهة، والفرض الحقيقي في الخادم.
  * التوفيق (المرحلة 11): هذا المركز هو سطح الإعدادات الوحيد؛ صفحة
  * /module/settings القديمة صارت إعادة توجيه إلى هنا، وقدرتها الوحيدة
  * الزائدة (رفع الشعار) نُقلت إلى قسم «عام» أعلاه.
+ * WP-IA-1: لا بطاقات روابط بعد اليوم — شاشات المظهر والخطوط والتواقيع
+ * الحقيقية مُضمَّنة هنا نفسها (AppearancePanel / LinesPanel /
+ * SignaturePolicyPanel)، ودخلات الشريط الجانبي الثلاث حُذفت من
+ * RAW_MODULES، والمسارات القديمة (/admin_appearance و/module/lines
+ * و/module/signature) صارت تحويلات دائمة إلى أقسام هذا المركز عبر
+ * /settings?section=…
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Building2, Image as ImageIcon, Palette, PenLine, Save, Send, Upload } from 'lucide-react';
+import { Building2, Image as ImageIcon, Save, Upload } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { useApp } from '../../context/AppContext';
 import { fetchCompany, saveCompany, uploadLogo, type CompanyRow } from '../../lib/hubDb';
 import { SettingsNav, type SettingsSectionKey } from '../../components/settings/SettingsNav';
+import { SETTINGS_SECTIONS_META } from '../../lib/settings/centre';
+import { AppearancePanel } from '../../components/settings/AppearancePanel';
+import { LinesPanel } from '../../components/settings/LinesPanel';
+import { SignaturePolicyPanel } from '../../components/signatures/SignaturePolicyPanel';
 import { GamificationToggles } from '../../components/settings/GamificationToggles';
 import { CsatTemplates } from '../../components/settings/CsatTemplates';
 import { AuditTable } from '../../components/settings/AuditTable';
@@ -41,28 +49,30 @@ const EMPTY_COMPANY: CompanyRow = {
   support_phone: '',
 };
 
-function LinkCard({ href, title, desc, icon: Icon }: { href: string; title: string; desc: string; icon: any }) {
-  return (
-    <Link
-      href={href}
-      className="flex min-h-[44px] items-center gap-3 rounded-3xl bg-[var(--card-bg)] p-4 shadow-sm"
-    >
-      <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-        <Icon className="h-5 w-5" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <b className="block">{title}</b>
-        <small className="text-[var(--text-muted)]">{desc}</small>
-      </span>
-      <ArrowLeft className="h-4 w-4 text-[var(--text-muted)]" aria-hidden />
-    </Link>
-  );
-}
-
 export default function SettingsCentrePage() {
   const { user } = useApp();
   const isSuper = user?.role === 'super_admin';
   const [section, setSection] = useState<SettingsSectionKey>('general');
+
+  // WP-IA-1: روابط عميقة /settings?section=… — تفتح القسم مباشرة (المسارات
+  // القديمة /admin_appearance و/module/lines و/module/signature تُحوِّل إلى
+  // هنا). تُقرأ عند التحميل، وتُحدَّث عند التنقّل داخل المركز دون إعادة تحميل.
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('section');
+      const meta = SETTINGS_SECTIONS_META.find((s) => s.key === q);
+      if (meta && (!meta.superOnly || isSuper)) setSection(meta.key);
+    } catch { /* يبقى القسم الافتراضي */ }
+  }, [isSuper]);
+
+  const changeSection = (key: SettingsSectionKey) => {
+    setSection(key);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('section', key);
+      window.history.replaceState(null, '', url.toString());
+    } catch { /* لا شيء */ }
+  };
 
   // ── عام: هوية الشركة ──
   const [company, setCompany] = useState<CompanyRow>(EMPTY_COMPANY);
@@ -103,12 +113,9 @@ export default function SettingsCentrePage() {
       setCompany(next);
       setLogoFile(null);
       setLogoPreview(next.logo_url);
-      // تحديث هوية القائمة الجانبية فوراً (السلوك نفسه من الصفحة القديمة)
-      try {
-        localStorage.setItem('hub_company_branding', JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      // تحديث هوية القائمة الجانبية فوراً: الحدث وحده يكفي — الشريط يعيد
+      // الجلب من hub.company_settings نفسه (توحيد الهوية 2026-11-24:
+      // لا مخزن محلياً موازياً).
       window.dispatchEvent(new Event('branding-updated'));
       toast({ title: 'تم حفظ إعدادات الشركة', kind: 'success' });
     } catch (e: any) {
@@ -182,7 +189,7 @@ export default function SettingsCentrePage() {
         </header>
 
         <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
-          <SettingsNav value={section} onChange={setSection} isSuper={isSuper} />
+          <SettingsNav value={section} onChange={changeSection} isSuper={isSuper} />
 
           <div className="min-w-0 space-y-4">
             {section === 'general' && (
@@ -268,31 +275,22 @@ export default function SettingsCentrePage() {
               </section>
             )}
 
-            {section === 'appearance' && (
-              <LinkCard
-                href="/admin_appearance"
-                title="المظهر والثيمات"
-                desc="مركز التحكم بالمظهر: الثيمات السبعة × فاتح/داكن، الخطوط، الاستدارة والزجاج، وصلاحيات الموظفين"
-                icon={Palette}
-              />
-            )}
+            {section === 'appearance' && <AppearancePanel />}
 
-            {section === 'lines' && (
-              <LinkCard
-                href="/module/lines"
-                title="الخطوط والإرسال"
-                desc="إدارة خطوط واتساب وحدود الإرسال وساعات الهدوء من صفحة الخطوط — لا إعدادات مكررة هنا"
-                icon={Send}
-              />
-            )}
+            {section === 'lines' && <LinesPanel />}
 
             {section === 'signatures' && (
-              <LinkCard
-                href="/module/signature"
-                title="التواقيع"
-                desc="سياسة التواقيع تُدار من وحدة التواقيع (HUB-102) — هذا القسم رابط فقط"
-                icon={PenLine}
-              />
+              <div className="max-w-3xl space-y-6">
+                <div>
+                  <h1 className="text-xl font-bold" style={{ color: 'var(--text-main)' }}>
+                    التواقيع
+                  </h1>
+                  <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                    سياسة المدير الأعلى — الإلزام والسماحات والأدوار والاستثناءات.
+                  </p>
+                </div>
+                <SignaturePolicyPanel />
+              </div>
             )}
 
             {section === 'gamification' && <GamificationToggles isSuper={isSuper} />}

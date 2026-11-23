@@ -7,6 +7,8 @@
  * التشغيل من جذر المستودع: node tests/space-settings/run.mjs
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { moduleHref, isSettingsPath } from '../../apps/hub-web/src/lib/navigation/moduleHref';
 import {
   SETTINGS_SECTIONS_META,
@@ -37,10 +39,13 @@ check('legacy module hrefs unchanged', () => {
   assert.equal(moduleHref('profile'), '/profile');
   assert.equal(moduleHref('favorites'), '/module/favorites');
   assert.equal(moduleHref('admin_dashboard'), '/admin_dashboard');
-  assert.equal(moduleHref('appearance'), '/admin_appearance');
   assert.equal(moduleHref('contacts_admin'), '/module/contacts');
   assert.equal(moduleHref('tasks'), '/module/tasks');
-  assert.equal(moduleHref('signature'), '/module/signature');
+});
+check('moved modules deep-link into the settings centre (WP-IA-1)', () => {
+  assert.equal(moduleHref('appearance'), '/settings?section=appearance');
+  assert.equal(moduleHref('lines'), '/settings?section=lines');
+  assert.equal(moduleHref('signature'), '/settings?section=signatures');
 });
 check('isSettingsPath covers centre + legacy path only', () => {
   assert.equal(isSettingsPath('/settings'), true);
@@ -119,6 +124,43 @@ check('zoom shrinks the side and stays inside', () => {
 check('clampCropState normalizes out-of-range input', () => {
   assert.deepEqual(clampCropState({ scale: 99, offsetX: 5, offsetY: -5 }), { scale: 4, offsetX: 1, offsetY: -1 });
   assert.deepEqual(clampCropState({ scale: 0, offsetX: NaN, offsetY: 0.5 }), { scale: 1, offsetX: 0, offsetY: 0.5 });
+});
+
+
+// ── توحيد الهوية (بأمر المالك، 2026-11-24): مصدر واحد فقط ──
+// هوية الشركة (الاسم/المنصة/الشعار) تُحرَّر فقط في قسم «عام» بمركز
+// الإعدادات عبر hub.company_settings؛ تبويب «الهوية» في لوحة المظهر
+// والمخزن المحلي الموازي أُزيلا نهائياً.
+const SRC_ROOT = path.join(process.cwd(), 'apps/hub-web/src');
+const readSrc = (rel: string) => fs.readFileSync(path.join(SRC_ROOT, rel), 'utf8');
+
+check('appearance panel has no identity tab or local brand editor', () => {
+  const panel = readSrc('components/settings/AppearancePanel.tsx');
+  assert.ok(!panel.includes("'brand'"), 'brand tab key must be gone');
+  assert.ok(!panel.includes('saveBrand'), 'local brand saver must be gone');
+  assert.ok(!panel.includes('platform_title'), 'identity fields must not be edited in the panel');
+  assert.ok(!panel.includes('hub_company_branding'), 'no local identity store in the panel');
+});
+check('no local identity store remains anywhere in src', () => {
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+  const offenders = walk(SRC_ROOT).filter(
+    (f) => /\.(ts|tsx)$/.test(f) && fs.readFileSync(f, 'utf8').includes('hub_company_branding'));
+  assert.deepEqual(offenders, []);
+});
+check('identity editing lives only in the settings centre (DB-backed)', () => {
+  const centre = readSrc('app/settings/page.tsx');
+  assert.ok(centre.includes('fetchCompany'), 'centre loads identity from company_settings');
+  assert.ok(centre.includes('saveCompany'), 'centre saves identity to company_settings');
+  assert.ok(centre.includes('uploadLogo'), 'centre uploads the logo via the DB-backed path');
+});
+check('rail and login read identity from the DB source only', () => {
+  const sidebar = readSrc('components/navigation/Sidebar.tsx');
+  assert.ok(sidebar.includes('fetchCompany'), 'rail loads identity from company_settings');
+  assert.ok(sidebar.includes('branding-updated'), 'rail refreshes on the centre save event');
+  const login = readSrc('app/login/page.tsx');
+  assert.ok(login.includes('fetchCompany'), 'login loads identity from company_settings');
 });
 
 console.log(`tests/space-settings: ${passed} passed`);

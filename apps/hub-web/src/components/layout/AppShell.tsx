@@ -7,6 +7,7 @@ import { Sidebar } from '../navigation/Sidebar';
 import { MobileNav } from '../navigation/MobileNav';
 import { Toaster } from '../common/Toaster';
 import { OverlayProvider } from '../overlay/OverlayProvider';
+import { InboxAppearanceLoader } from '../settings/InboxAppearanceLoader';
 
 /**
  * هيكل التطبيق — WP2: أُزيلت الترويسة العريضة نهائياً؛ الإشعارات وحالة
@@ -45,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <OverlayProvider>
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
+      <InboxAppearanceLoader />
       <Sidebar
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}

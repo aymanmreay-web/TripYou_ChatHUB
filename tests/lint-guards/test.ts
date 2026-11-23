@@ -98,9 +98,9 @@ const HEX_WHITELIST: Record<string, { max: number; reason: string }> = {
     max: 41,
     reason: 'منتقي ألوان: القيم هي بيانات اللون المُحرَّرة نفسها (لوحة جاهزة + قيمة افتراضية + نص العرض)',
   },
-  'app/admin_appearance/page.tsx': {
+  'components/settings/AppearancePanel.tsx': {
     max: 15,
-    reason: 'بيانات تخصيص المظهر: عينات ألوان + ألوان شعار Google الرباعية في منتقي مخصص + قيمة/تلميح لون أساسي يُحفَظ في الإعدادات',
+    reason: 'بيانات تخصيص المظهر: عينات ألوان + ألوان شعار Google الرباعية في منتقي مخصص + قيمة/تلميح لون أساسي يُحفَظ في الإعدادات (كانت في app/admin_appearance قبل نقلها إلى مركز الإعدادات في WP-IA-1)',
   },
   'app/design-kit/page.tsx': {
     max: 12,
