@@ -1,0 +1,200 @@
+'use client';
+
+/**
+ * ترويسة المحادثة — مستخرجة حرفياً من NativeChatInbox (المرحلة 8، القسم 14).
+ * نقل شكلي فقط: نفس العناصر والسلوك، والحالة والمنطق بقيا في الأب ويُمرَّران
+ * كخصائص بنفس الأسماء الأصلية حتى لا يتغير أي سلوك.
+ */
+import React from 'react';
+import {
+  ArrowRight, CheckCircle2, CheckSquare, ChevronDown, Copy,
+  SlidersHorizontal, Star, Tags, UserPlus, Users,
+} from 'lucide-react';
+import type { ConversationItem } from '../../types';
+import { initialsOrLetter } from '../../lib/nameUtils';
+import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
+import { toast } from '../common/Toaster';
+import { SlaTimer } from './SlaTimer';
+
+export interface ConversationHeaderProps {
+  activeConversation: ConversationItem;
+  contactMenuOpen: boolean;
+  setContactMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  isContactSaved: boolean;
+  handleQuickSaveContact: () => void;
+  handleToggleFavorite: (...args: any[]) => any;
+  selectedInstanceName: string;
+  msgSelectionMode: boolean;
+  setMsgSelectionMode: React.Dispatch<React.SetStateAction<boolean>>;
+  setSelectedMsgIds: React.Dispatch<React.SetStateAction<Set<string>>>;
+  infoPanelOpen: boolean;
+  setInfoPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowMobileChat: React.Dispatch<React.SetStateAction<boolean>>;
+  setTagMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+export function ConversationHeader({
+  activeConversation, contactMenuOpen, setContactMenuOpen, isContactSaved,
+  handleQuickSaveContact, handleToggleFavorite, selectedInstanceName,
+  msgSelectionMode, setMsgSelectionMode, setSelectedMsgIds, infoPanelOpen,
+  setInfoPanelOpen, setShowMobileChat, setTagMenuOpen,
+}: ConversationHeaderProps) {
+  return (
+    <>
+    {/* Chat Header with Assignment Cycle & SLA Timers */}
+    <div className="bg-[var(--card-bg)] border-b border-[var(--border-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => setShowMobileChat(false)}
+          className="md:hidden p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+        >
+          <ArrowRight className="w-5 h-5" />
+        </button>
+
+        <div className="w-11 h-11 rounded-2xl avatar-ring p-[2px] shrink-0 shadow-sm">
+          <div
+            className={`w-full h-full rounded-[14px] flex items-center justify-center font-bold text-sm overflow-hidden border ${
+              activeConversation.is_group
+                ? 'bg-[var(--card-elevated)] text-[var(--text-main)] border-[var(--border-subtle)]'
+                : 'bg-[var(--card-surface)] text-[var(--text-main)] border-[var(--border-subtle)]'
+            }`}
+          >
+            {activeConversation.avatar_url ? (
+              <img src={activeConversation.avatar_url} alt={activeConversation.title} className="w-full h-full object-cover" />
+            ) : activeConversation.is_group ? (
+              <Users className="w-5 h-5" />
+            ) : (
+              initialsOrLetter(activeConversation.title, activeConversation.avatar_letter)
+            )}
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center gap-2">
+            {/* م8-ج3: اسم المحادثة قابل للضغط — قائمة خيارات سريعة */}
+            <div className="relative">
+              <button
+                onClick={() => setContactMenuOpen((v) => !v)}
+                className="font-bold text-sm text-[var(--text-main)] hover:text-purple-300 transition-colors flex items-center gap-1"
+                title="خيارات هذه الجهة"
+              >
+                {activeConversation.title}
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              </button>
+
+              {contactMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setContactMenuOpen(false)} />
+                  <div className="absolute right-0 mt-2 w-56 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 p-1.5" dir="rtl">
+                    <button
+                      onClick={() => {
+                        setContactMenuOpen(false);
+                        if (!isContactSaved) handleQuickSaveContact();
+                      }}
+                      className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                        isContactSaved ? 'text-emerald-300 bg-emerald-500/10 cursor-default' : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
+                      }`}
+                    >
+                      {isContactSaved ? <CheckCircle2 className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
+                      {isContactSaved ? 'جهة اتصال مسجلة ✓' : 'حفظ كجهة اتصال'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setContactMenuOpen(false);
+                        handleToggleFavorite(
+                          {
+                            id: activeConversation.id,
+                            title: activeConversation.title,
+                            subtitle: activeConversation.phone_or_jid,
+                            meta: { chat_jid: activeConversation.chat_jid, instance_name: activeConversation.line_id || selectedInstanceName, is_group: activeConversation.is_group },
+                          },
+                          activeConversation.is_group ? 'group' : 'direct_chat'
+                        );
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-amber-300 transition-colors"
+                    >
+                      <Star className="w-3.5 h-3.5" />
+                      إضافة للمفضلة
+                    </button>
+                    <button
+                      onClick={() => {
+                        setContactMenuOpen(false);
+                        navigator.clipboard.writeText(activeConversation.phone_or_jid || activeConversation.chat_jid);
+                        toast({ title: 'تم نسخ الرقم/المعرف', kind: 'success' });
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)] transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      نسخ الرقم / المعرف
+                    </button>
+                    <button
+                      onClick={() => {
+                        setContactMenuOpen(false);
+                        setTagMenuOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-cyan-300 transition-colors"
+                    >
+                      <Tags className="w-3.5 h-3.5" />
+                      وسوم المحادثة
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+            {/* وسم أعضاء المجموعة بنمط ناعم */}
+            {activeConversation.is_group && activeConversation.participant_count && (
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/25 font-semibold shrink-0 flex items-center gap-1">
+                <Users className="w-3 h-3 opacity-70" />
+                <span>{activeConversation.participant_count}</span>
+              </span>
+            )}
+
+            {/* وسم الحالة الناعم بجانب العنوان (نمط v1) */}
+            <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${statusBadge(activeConversation.status)}`}>
+              {statusLabel(activeConversation.status)}
+            </span>
+
+            {/* عداد SLA النبّاض المختصر في سطر العنوان */}
+            <SlaTimer
+              since={activeConversation.last_customer_message_timestamp}
+              status={activeConversation.status}
+              isGroup={activeConversation.is_group}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* زر التحكم بالمحادثة المصمم بأناقة التطبيقات الاحترافية */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => { setMsgSelectionMode((v) => !v); setSelectedMsgIds(new Set()); }}
+          className={`h-8 px-2.5 rounded-xl border text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+            msgSelectionMode
+              ? 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--border-glow)]'
+              : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          }`}
+          title="تحديد رسائل — نسخ/تحويل/حذف للجميع"
+        >
+          <CheckSquare className="w-3.5 h-3.5" />
+          <span>تحديد</span>
+        </button>
+
+        <button
+          onClick={() => setInfoPanelOpen((v) => !v)}
+          aria-pressed={infoPanelOpen}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-sm ${
+            infoPanelOpen
+              ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-transparent ring-2 ring-purple-400/40 shadow-purple-900/30'
+              : 'bg-gradient-to-r from-purple-950/40 to-indigo-950/40 hover:from-purple-900/50 hover:to-indigo-900/50 text-purple-200 border-purple-500/30 hover:border-purple-400/60'
+          }`}
+          title="لوحة التحكم بالمحادثة: الإسناد، الحالة، الوسوم، المفضلة، القفل، وتفاصيل جهة الاتصال"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+          <span>التحكم بالمحادثة</span>
+        </button>
+      </div>
+    </div>
+    </>
+  );
+}

@@ -1,0 +1,541 @@
+'use client';
+
+/**
+ * صينية الكتابة (شريط إدخال المحادثة مع طبقات الحُرّاس) — مستخرجة حرفياً
+ * من NativeChatInbox (المرحلة 8، القسم 14: Composer). نقل شكلي فقط:
+ * أشرطة التحديد والوصول وتحذير خط الإرسال والرد المقتبس والتسجيل الصوتي
+ * ومنتقيات الردود الجاهزة والإيموجي وخط الإرسال وحقل الإدخال كما هي،
+ * والحالة والمنطق في الأب يُمرَّران كخصائص بنفس الأسماء الأصلية.
+ */
+import React from 'react';
+import {
+  Ban, Check, ChevronDown, Loader2, Mic, Paperclip, PhoneCall,
+  Reply, Send, ShieldAlert, Smile, Trash2, X, Zap,
+} from 'lucide-react';
+import { Button } from '@tripyou/ui';
+import type { ChatMessage, ConversationItem } from '../../types';
+import { toast } from '../common/Toaster';
+import { ComposerInput, ComposerInputHandle } from './ComposerInput';
+import { RecordingClock } from './RecordingClock';
+
+/** شكل عنصر الرد الجاهز كما في حالة الأب (CannedQuick) */
+export interface ComposerCannedItem {
+  id: string;
+  title: string;
+  body: string;
+  shortcut: string | null;
+  category: string | null;
+}
+
+export interface ComposerProps {
+  msgSelectionMode: boolean;
+  selectedMsgIds: Set<string>;
+  selectedMessages: ChatMessage[];
+  can: (perm: string) => boolean;
+  handleBulkShare: () => any;
+  handleBulkDelete: () => any;
+  setForwardBulkTargetOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setMsgSelectionMode: React.Dispatch<React.SetStateAction<boolean>>;
+  setSelectedMsgIds: React.Dispatch<React.SetStateAction<Set<string>>>;
+  activeConversation: ConversationItem | null;
+  contentAccess: string;
+  ownsConversationLine: boolean;
+  reqSentType: string;
+  submitPermissionRequest: (type: 'assignment' | 'read' | 'read_write' | 'line_reply' | 'group_join', lineName?: string) => any;
+  isManager: boolean;
+  user: any;
+  currentInbox: { id: string } | null | undefined;
+  sendLineStatus: Map<string, { allowed: boolean; reason: string }>;
+  effectiveSendInstance: string;
+  lineIdMap: Record<string, string>;
+  grantRequestState: 'none' | 'sending' | 'sent';
+  setGrantRequestState: React.Dispatch<React.SetStateAction<'none' | 'sending' | 'sent'>>;
+  replyingToMessage: ChatMessage | null;
+  setReplyingToMessage: React.Dispatch<React.SetStateAction<ChatMessage | null>>;
+  isRecordingVoice: boolean;
+  handleCancelVoiceRecording: () => void;
+  handleStopAndSendVoiceRecording: () => any;
+  isSendingMedia: boolean;
+  handleSendMessage: (e?: React.FormEvent) => void;
+  fileInputRef: React.MutableRefObject<HTMLInputElement | null>;
+  handleMultiFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => any;
+  cannedOpen: boolean;
+  setCannedOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  cannedSearch: string;
+  setCannedSearch: React.Dispatch<React.SetStateAction<string>>;
+  cannedList: ComposerCannedItem[];
+  handleInsertCanned: (item: ComposerCannedItem) => any;
+  expandCannedBody: (body: string) => string;
+  showEmojiPicker: boolean;
+  setShowEmojiPicker: React.Dispatch<React.SetStateAction<boolean>>;
+  handleInsertEmoji: (emoji: string) => void;
+  sendLineMenuOpen: boolean;
+  setSendLineMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  allowedSendInstances: { name: string }[];
+  handleChooseSendLine: (lineName: string) => void;
+  getLineDisplayTitle: (id: string) => string;
+  composerRef: React.MutableRefObject<ComposerInputHandle | null>;
+  handleComposerTextChange: (v: string) => void;
+  handleComposerKeyDown: (e: React.KeyboardEvent) => void;
+  isSending: boolean;
+  isBreakerTripped: boolean;
+  hasText: boolean;
+  handleStartVoiceRecording: () => any;
+}
+
+export function Composer({
+  msgSelectionMode, selectedMsgIds, selectedMessages, can, handleBulkShare,
+  handleBulkDelete, setForwardBulkTargetOpen, setMsgSelectionMode,
+  setSelectedMsgIds, activeConversation, contentAccess, ownsConversationLine,
+  reqSentType, submitPermissionRequest, isManager, user, currentInbox,
+  sendLineStatus, effectiveSendInstance, lineIdMap, grantRequestState,
+  setGrantRequestState, replyingToMessage, setReplyingToMessage,
+  isRecordingVoice, handleCancelVoiceRecording, handleStopAndSendVoiceRecording,
+  isSendingMedia, handleSendMessage, fileInputRef, handleMultiFileInputChange,
+  cannedOpen, setCannedOpen, cannedSearch, setCannedSearch, cannedList,
+  handleInsertCanned, expandCannedBody, showEmojiPicker, setShowEmojiPicker,
+  handleInsertEmoji, sendLineMenuOpen, setSendLineMenuOpen,
+  allowedSendInstances, handleChooseSendLine, getLineDisplayTitle,
+  composerRef, handleComposerTextChange, handleComposerKeyDown, isSending,
+  isBreakerTripped, hasText, handleStartVoiceRecording,
+}: ComposerProps) {
+  return (
+    <>
+    {/* Chat Input Bar with Risk Guard Checks */}
+    <div className="bg-[var(--card-bg)] border-t border-[var(--border-subtle)] p-3 shrink-0 space-y-2">
+
+      {/* م8: شريط إجراءات التحديد المتعدد */}
+      {msgSelectionMode && selectedMsgIds.size > 0 && (
+        <div className="rounded-2xl border border-[var(--border-glow)] bg-[var(--accent-soft)] px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap" dir="rtl">
+          <span className="text-xs font-bold text-[var(--primary)]">{selectedMsgIds.size} رسالة محددة</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              onClick={() => {
+                const text = selectedMessages.map((m) => m.body || `[${m.media_type}]`).join('\n---\n');
+                navigator.clipboard.writeText(text);
+                toast({ title: 'نُسخ نص الرسائل المحددة', kind: 'success' });
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-[11px] font-bold hover:border-[var(--border-glow)]"
+            >
+              نسخ المحدد
+            </button>
+            {selectedMessages.length > 0 && (
+              <button
+                onClick={() => { setForwardBulkTargetOpen(true); }}
+                className="px-3 py-1.5 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-[11px] font-bold hover:border-[var(--border-glow)]"
+              >
+                تحويل ({selectedMessages.length})
+              </button>
+            )}
+            {can('inbox.forward') && (
+    <button
+              onClick={handleBulkShare}
+              className="px-3 py-1.5 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-[11px] font-bold hover:border-[var(--border-glow)]"
+            >
+              مشاركة
+            </button>
+    )}
+            {can('inbox.revoke') && (
+    <button
+              onClick={handleBulkDelete}
+              className="px-3 py-1.5 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold hover:bg-rose-600/30"
+            >
+              حذف للجميع
+            </button>
+    )}
+            <button
+              onClick={() => { setMsgSelectionMode(false); setSelectedMsgIds(new Set()); }}
+              className="px-3 py-1.5 rounded-xl text-[var(--text-muted)] text-[11px] font-bold hover:text-[var(--text-main)]"
+            >
+              إلغاء
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* طبقات الرؤية: هيكل المحادثة المسندة لغيره + أزرار الطلبات */}
+      {activeConversation && contentAccess === 'shell' && (
+        <div className="rounded-2xl border border-slate-500/40 bg-slate-900/40 px-4 py-3 flex items-center justify-between gap-3 flex-wrap" dir="rtl">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <ShieldAlert className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="text-xs font-bold text-slate-200">مسندة لزميلك — المحتوى غير متاح لك</div>
+              <div className="text-[10px] text-slate-400 mt-0.5">
+                {ownsConversationLine
+                  ? 'تملك خط هذه المحادثة — يمكنك طلب القراءة أو المشاركة في الرد (الإسناد يبقى لزميلك)'
+                  : 'لا تملك خطاً من خطوط هذه المحادثة — لا يمكن طلب الوصول'}
+              </div>
+            </div>
+          </div>
+          {ownsConversationLine && reqSentType !== 'read' && reqSentType !== 'read_write' && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button onClick={() => submitPermissionRequest('read', activeConversation.available_lines?.[0] || activeConversation.line_id)}
+                disabled={reqSentType === 'read-sending'}
+                className="px-3 py-2 rounded-xl bg-sky-600/20 border border-sky-500/40 text-sky-300 text-[11px] font-bold hover:bg-sky-600/30 transition-colors disabled:opacity-60">
+                طلب قراءة
+              </button>
+              <button onClick={() => submitPermissionRequest('read_write', activeConversation.available_lines?.[0] || activeConversation.line_id)}
+                disabled={reqSentType === 'read_write-sending'}
+                className="px-3 py-2 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-300 text-[11px] font-bold hover:bg-purple-600/30 transition-colors disabled:opacity-60">
+                طلب قراءة وكتابة
+              </button>
+            </div>
+          )}
+          {reqSentType === 'read' && <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">⏳ طلب القراءة معلق</span>}
+          {reqSentType === 'read_write' && <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">⏳ طلب المشاركة معلق</span>}
+        </div>
+      )}
+
+      {/* طلب الإسناد — محادثة غير مسندة تظهر للموظف (اقتناص العميل) */}
+      {activeConversation && !isManager && contentAccess === 'full' && !(activeConversation as any).assigned_staff_id && !activeConversation.assigned_staff_name && reqSentType !== 'assignment' && (
+        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-950/30 px-4 py-2.5 flex items-center justify-between gap-3" dir="rtl">
+          <span className="text-xs text-emerald-200 font-semibold">محادثة غير مسندة — يمكنك طلب اقتناصها</span>
+          <button onClick={() => submitPermissionRequest('assignment')}
+            disabled={reqSentType === 'assignment-sending'}
+            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-[11px] font-bold transition-colors">
+            طلب الإسناد لي
+          </button>
+        </div>
+      )}
+      {reqSentType === 'assignment' && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 px-4 py-2 text-center text-[11px] text-amber-300 font-bold" dir="rtl">
+          ⏳ طلب الإسناد معلق — المشرف سيوافق أو يرشح الأفضل
+        </div>
+      )}
+
+      {/* C4: تحذير صارم — لا إرسال من رقم مختلف عن خط الوارد دون إذن مدير */}
+      {activeConversation && sendLineStatus.get(effectiveSendInstance)?.allowed === false && (() => {
+        const st = sendLineStatus.get(effectiveSendInstance);
+        const isIncomingNoAuth = st?.reason?.includes('خط الوارد');
+        return (
+          <div className="rounded-2xl border border-rose-500/50 bg-rose-950/40 px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap" dir="rtl">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-rose-200">
+                  الإرسال من هذا الخط محظور — {st?.reason || 'يلزم إذن المدير'}
+                </div>
+                <div className="text-[10px] text-rose-300/80 mt-0.5 leading-relaxed">
+                  {isIncomingNoAuth
+                    ? 'المحادثة وردت على هذا الخط وهو مرتبط بصندوقك، لكنه غير مصرح لك به شخصياً — اطلب إذناً من المدير ليُفعَّل لك.'
+                    : 'العميل راسلك من رقم آخر — الرد من رقم مختلف يربكه ويتطلب موافقة المدير. عند الرفض يلزمك الرد من نفس الرقم الوارد.'}
+                </div>
+              </div>
+            </div>
+            {grantRequestState === 'sent' ? (
+              <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">
+                ⏳ طلبك معلق بموافقة المدير — ستصلك النتيجة إشعاراً
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!user?.id || !activeConversation) return;
+                  const lineId = lineIdMap[effectiveSendInstance];
+                  if (!lineId) { toast({ title: 'تعذر تحديد الخط — حاول تحديث الصفحة', kind: 'error' }); return; }
+                  setGrantRequestState('sending');
+                  try {
+                    const res = await fetch('/api/permission-requests', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        action: 'request',
+                        type: activeConversation.is_group ? 'group_join' : 'line_reply',
+                        staff_id: user.id,
+                        line_id: lineId,
+                        chat_jid: activeConversation.chat_jid,
+                        inbox_id: currentInbox?.id || null,
+                        reason: st?.reason || 'رد من خط غير الوارد',
+                      }),
+                    });
+                    const json = await res.json();
+                    if (res.ok) {
+                      setGrantRequestState('sent');
+                      toast({ title: json.already_pending ? 'طلبك معلق بالفعل بموافقة المدير' : 'أُرسل طلب الإذن إلى المدير', kind: 'success' });
+                    } else {
+                      toast({ title: json.error || 'فشل إرسال الطلب', kind: 'error' });
+                      setGrantRequestState('none');
+                    }
+                  } catch { setGrantRequestState('none'); }
+                }}
+                disabled={grantRequestState === 'sending'}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white text-[11px] font-bold shadow-md transition-colors shrink-0"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                {grantRequestState === 'sending' ? 'جاري الإرسال...' : 'طلب إذن من المدير'}
+              </button>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* الرد المقتبس إن وجد */}
+      {replyingToMessage && (
+        <div className="flex items-center justify-between bg-purple-950/70 border border-purple-500/40 rounded-2xl px-4 py-2 text-xs">
+          <div className="flex items-center gap-2.5 border-r-2 border-purple-400 pr-3 min-w-0">
+            <Reply className="w-4 h-4 text-purple-400 shrink-0" />
+            <div className="min-w-0">
+              <span className="font-bold text-purple-300 block">{replyingToMessage.sender_name}</span>
+              <span className="text-slate-200 truncate block text-[11px]">{replyingToMessage.body || 'مرفق وسائط'}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplyingToMessage(null)}
+            className="p-1.5 hover:bg-white/10 rounded-xl text-slate-400 hover:text-[var(--text-main)] transition-colors"
+            title="إلغاء الرد"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* شريط الإدخال أو شريط تسجيل الصوت الحي */}
+      {isRecordingVoice ? (
+        <div className="flex items-center justify-between gap-3 bg-rose-950/40 border border-rose-500/40 rounded-2xl p-2.5 text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="w-3.5 h-3.5 rounded-full bg-rose-500 animate-ping" />
+            <RecordingClock className="font-mono text-sm font-bold text-rose-300" />
+            <span className="text-xs text-rose-200/80 mr-2">جاري تسجيل البصمة الصوتية...</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCancelVoiceRecording}
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+              title="إلغاء التسجيل"
+            >
+              <Trash2 className="w-4 h-4 text-rose-400" />
+            </button>
+            <button
+              type="button"
+              onClick={handleStopAndSendVoiceRecording}
+              disabled={isSendingMedia}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-md"
+              title="إنهاء وإرسال التسجيل الصوتي عبر واتساب"
+            >
+              {isSendingMedia ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 rotate-180" />}
+              <span>إرسال الصوت</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSendMessage} className="flex items-center gap-2 relative">
+          <input
+            type="file"
+            multiple
+            ref={fileInputRef}
+            onChange={handleMultiFileInputChange}
+            className="hidden"
+            accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,audio/*,video/*,.zip,.rar"
+          />
+
+          {/* ⚡ م4: زر الردود الجاهزة مع المنتقي القابل للبحث */}
+          <div className="relative shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCannedOpen((v) => !v)}
+              className="h-10 w-10 p-0 text-amber-400 hover:text-amber-300 shrink-0"
+              title="الردود الجاهزة — أو اكتب / في حقل الإرسال"
+            >
+              <Zap className="w-5 h-5" />
+            </Button>
+
+            {cannedOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => { setCannedOpen(false); setCannedSearch(''); }} />
+                <div className="absolute bottom-12 right-0 z-50 w-80 bg-[var(--card-bg)] border border-purple-500/40 rounded-2xl shadow-2xl overflow-hidden" dir="rtl">
+                  <div className="p-2.5 border-b border-[var(--border-subtle)]">
+                    <input
+                      autoFocus
+                      type="text"
+                      value={cannedSearch}
+                      onChange={(e) => setCannedSearch(e.target.value)}
+                      placeholder="ابحث في الردود الجاهزة..."
+                      className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+                  <div className="max-h-64 overflow-y-auto">
+                    {cannedList.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-[var(--text-muted)]">
+                        لا توجد ردود جاهزة — أضفها من صفحة "الردود الجاهزة"
+                      </div>
+                    ) : (() => {
+                      const s = cannedSearch.trim().toLowerCase();
+                      const filteredCanned = s
+                        ? cannedList.filter((c) => c.title.toLowerCase().includes(s) || c.body.toLowerCase().includes(s) || (c.shortcut || '').toLowerCase().includes(s))
+                        : cannedList;
+                      return filteredCanned.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-[var(--text-muted)]">لا نتائج مطابقة</div>
+                      ) : (
+                        filteredCanned.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => handleInsertCanned(c)}
+                            className="w-full text-right px-3 py-2.5 hover:bg-[var(--card-elevated)] transition-colors border-b border-[var(--border-subtle)] last:border-b-0"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-[var(--text-main)] truncate">{c.title}</span>
+                              {c.shortcut && (
+                                <code className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 shrink-0" dir="ltr">{c.shortcut}</code>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-[var(--text-muted)] mt-0.5 line-clamp-1 leading-relaxed">{expandCannedBody(c.body)}</p>
+                          </button>
+                        ))
+                      );
+                    })()}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* زر المرفقات */}
+          {can('inbox.send_media') && (
+    <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            className="h-10 w-10 p-0 text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0"
+            title="إرفاق ملف، صورة أو مستند"
+          >
+            <Paperclip className="w-5 h-5" />
+          </Button>
+    )}
+
+          {/* زر الإيموجي */}
+          <div className="relative shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowEmojiPicker((prev) => !prev)}
+              className="h-10 w-10 p-0 text-[var(--text-muted)] hover:text-amber-400 shrink-0"
+              title="لوحة الرموز التعبيرية (الإيموجي)"
+            >
+              <Smile className="w-5 h-5" />
+            </Button>
+
+            {showEmojiPicker && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowEmojiPicker(false)}
+                />
+                <div className="absolute bottom-12 right-0 z-50 bg-[var(--card-bg)] border border-purple-500/40 rounded-2xl p-3 shadow-2xl w-72 grid grid-cols-8 gap-1.5 text-xl">
+                  {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => {
+                        handleInsertEmoji(em);
+                      }}
+                      className="p-1 hover:bg-purple-600/30 rounded-lg transition-transform hover:scale-125"
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* خط الإرسال — زر مدمج صغير يفتح قائمة الخطوط (لا يأكل مساحة الكتابة) */}
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setSendLineMenuOpen((v) => !v)}
+              className={`h-10 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 max-w-[150px] ${
+                sendLineStatus.get(effectiveSendInstance)?.allowed === false
+                  ? 'bg-rose-950/60 border-rose-500/50 text-rose-200'
+                  : 'bg-purple-950/60 border-purple-500/40 text-purple-200 hover:border-purple-400'
+              }`}
+              title="خط الإرسال — اضغط لاختيار الخط الذي ستُرسل منه"
+            >
+              <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{getLineDisplayTitle(effectiveSendInstance)}</span>
+              <ChevronDown className="w-3 h-3 shrink-0" />
+            </button>
+
+            {sendLineMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setSendLineMenuOpen(false)} />
+                <div className="absolute bottom-12 right-0 z-50 w-64 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl p-1.5" dir="rtl">
+                  <div className="px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
+                    خط الإرسال — اختر الرقم الذي ستُرسل منه
+                  </div>
+                  {allowedSendInstances.map((inst) => {
+                    const st = sendLineStatus.get(inst.name);
+                    const isCurrent = inst.name === effectiveSendInstance;
+                    return (
+                      <button
+                        key={inst.name}
+                        type="button"
+                        onClick={() => handleChooseSendLine(inst.name)}
+                        className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors text-right ${
+                          isCurrent
+                            ? 'bg-purple-600/20 text-purple-200'
+                            : st && !st.allowed
+                            ? 'text-slate-500 hover:bg-rose-950/30 hover:text-rose-300'
+                            : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${st?.allowed === false ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                        <span className="flex-1 truncate">{getLineDisplayTitle(inst.name)}</span>
+                        {st?.allowed === false && <Ban className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
+                        {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+
+          <ComposerInput
+            ref={composerRef}
+            onTextChange={handleComposerTextChange}
+            onKeyDown={handleComposerKeyDown}
+            placeholder="اكتب رسالتك... ( / للردود الجاهزة، Enter للإرسال)"
+            disabled={isSending || isBreakerTripped}
+            className="flex-1 bg-[var(--card-elevated)] text-sm text-[var(--text-main)] px-4 py-2.5 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] disabled:opacity-50"
+          />
+
+          {!hasText ? (
+            <button
+              type="button"
+              onClick={handleStartVoiceRecording}
+              disabled={isBreakerTripped}
+              className="h-10 w-10 rounded-2xl flex items-center justify-center bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white transition-all border border-purple-500/40 shrink-0 shadow-sm"
+              title="تسجيل رسالة صوتية (Voice Note)"
+            >
+              <Mic className="w-5 h-5" />
+            </button>
+          ) : (
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!hasText || isSending || isBreakerTripped}
+              className="h-10 px-5 rounded-2xl flex items-center gap-2 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold disabled:opacity-40 shadow-sm shrink-0"
+            >
+              {isSending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  <span>إرسال</span>
+                  <Send className="w-4 h-4 rotate-180" />
+                </>
+              )}
+            </Button>
+          )}
+        </form>
+      )}
+    </div>
+    </>
+  );
+}

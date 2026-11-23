@@ -17,11 +17,14 @@ export function UpcomingTasksCard({
   contactId = null,
   timeZone,
   limit = 5,
+  canCreate = true,
 }: {
   conversationId?: string;
   contactId?: string | null;
   timeZone?: string;
   limit?: number;
+  /** إظهار الإنشاء السريع — يُربط بصلاحية tasks.create عند التضمين (الخادم يفرضها على أي حال) */
+  canCreate?: boolean;
 }) {
   const tz = timeZone || (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC');
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -95,9 +98,11 @@ export function UpcomingTasksCard({
         </div>
       )}
 
-      <div className="mt-3">
-        <TaskQuickCreate conversationId={conversationId || null} contactId={contactId} timeZone={tz} onCreated={load} />
-      </div>
+      {canCreate && (
+        <div className="mt-3">
+          <TaskQuickCreate conversationId={conversationId || null} contactId={contactId} timeZone={tz} onCreated={load} />
+        </div>
+      )}
     </section>
   );
 }
