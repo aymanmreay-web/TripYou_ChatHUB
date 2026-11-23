@@ -54,6 +54,8 @@ export interface ChatMessage {
   status: MessageStatus;
   line_id: string;
   created_at: string;
+  /** طابع زمني رقمي (مللي ثانية منذ الحقبة) إن توفر من المصدر — لدالة تجميع الرسائل (القسم 8) */
+  ts?: number;
   file_name?: string;
   file_size?: string;
   thumbnail_url?: string;

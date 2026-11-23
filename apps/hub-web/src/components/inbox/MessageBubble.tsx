@@ -66,6 +66,7 @@ import {
   Ban
 } from 'lucide-react';
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
+import { resolveDisplayMessage } from '../../lib/inbox/messageDisplay';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
 import { ChatMessage } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
@@ -102,6 +103,8 @@ function MessageBubbleImpl({
     setLightboxMedia, handleToggleFavorite, toggleMsgSelection, handleVotePoll,
   } = actions;
   const isOut = msg.direction === 'out';
+  // عرض فقط (القسم 8 + 17-د): فصل التوقيع من ذيل النص عند غياب الحقل — لا يمس المخزّن ولا msg الأصلي
+  const display = useMemo(() => resolveDisplayMessage(msg), [msg.body, msg.signature]);
   const isImage = msg.media_type === 'image';
   const isDoc = msg.media_type === 'document';
   const isAudio = msg.media_type === 'audio';
@@ -476,20 +479,20 @@ function MessageBubbleImpl({
                           })()}
 
                           {/* النص الفعلي للرسالة — يظهر فقط إذا كان هناك نص حقيقي ولم يكن تسجيلاً صوتياً أو تصويتاً أو ملصقاً مع دعم فتح الروابط */}
-                          {msg.body && !isDoc && !isAudio && msg.media_type !== 'poll' && msg.media_type !== 'sticker' && (
-                            <p className="whitespace-pre-wrap leading-relaxed mt-1">{formatMessageWithLinks(msg.body)}</p>
+                          {display.body && !isDoc && !isAudio && msg.media_type !== 'poll' && msg.media_type !== 'sticker' && (
+                            <p dir="auto" className="whitespace-pre-wrap leading-relaxed mt-1">{formatMessageWithLinks(display.body)}</p>
                           )}
 
-                          {msg.signature && (
-                            <div className="mt-2 pt-1.5 border-t border-white/20 text-[11px] opacity-90 flex items-center gap-1 font-mono">
-                              <Sparkles className="w-3 h-3 text-purple-300" />
-                              <span>{msg.signature}</span>
-                            </div>
-                          )}
-
+                          {/* القسم 8: التوقيع والوقت والعلامات في سطر واحد أصغر وهادئ */}
                           <div
                             className="flex items-center justify-end gap-1.5 text-[10px] mt-1.5 opacity-75 tabular-nums"
                           >
+                            {display.signature && (
+                              <span className="flex items-center gap-1 font-mono text-[11px] opacity-90 flex-1 min-w-0">
+                                <Sparkles className="w-3 h-3 text-purple-300 shrink-0" />
+                                <span className="truncate">{display.signature}</span>
+                              </span>
+                            )}
                             <span>{msg.created_at}</span>
                             {isOut && (
                               <span>

@@ -28,6 +28,8 @@ interface ConversationInfoPanelProps {
   currentUserName: string;
   /** أدوات التحكم الكاملة (إسناد، حالة، حل، وسوم، مفضلة، قفل) — الترويسة نظيفة وكل شيء هنا */
   actions?: React.ReactNode;
+  /** قسم «المهام القادمة» (المرحلة 9 — ربط وحدة المهام HUB-101 باللوحة، مثبّتة في تبويب المحادثة) */
+  tasksSection?: React.ReactNode;
 }
 
 function InfoRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
@@ -43,7 +45,7 @@ function InfoRow({ icon, label, children }: { icon: React.ReactNode; label: stri
 }
 
 export function ConversationInfoPanel({
-  open, onClose, conv, dbTags, isFavoriteChat, isContactSaved, pinnedCount, getLineDisplayTitle, currentUserName, actions,
+  open, onClose, conv, dbTags, isFavoriteChat, isContactSaved, pinnedCount, getLineDisplayTitle, currentUserName, actions, tasksSection,
 }: ConversationInfoPanelProps) {
   return (
     <>
@@ -195,6 +197,9 @@ export function ConversationInfoPanel({
                   </InfoRow>
                 </div>
               </div>
+
+              {/* المهام القادمة لهذه المحادثة + إنشاء سريع (وحدة المهام) */}
+              {tasksSection}
 
               <p className="text-[0.7em] text-[var(--text-muted)] text-center pb-4 px-4 leading-relaxed">
                 كل ما يخص هذه المحادثة في مكان واحد — والإجراءات (إسناد، وسوم، تثبيت، مفضلة) من ترويسة المحادثة.

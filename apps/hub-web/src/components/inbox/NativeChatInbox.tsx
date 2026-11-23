@@ -1,11 +1,9 @@
 'use client';
 
-import { initialsOrLetter } from '../../lib/nameUtils';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   Send,
   Search,
-  Paperclip,
   CheckCheck,
   Check,
   Phone,
@@ -38,8 +36,6 @@ import {
   X,
   Download,
   FileUp,
-  Mic,
-  Smile,
   Trash2,
   StopCircle,
   Pin,
@@ -55,32 +51,31 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  SlidersHorizontal,
-  CheckSquare,
   PhoneCall,
   Ban
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useRouter } from 'next/navigation';
 import { ConversationItem, ChatMessage, ConversationStatus } from '../../types';
-import { Button } from '@tripyou/ui';
 import { supabase } from '../../lib/supabase';
 import { INBOX_NUDGE_CHANNEL, INBOX_NUDGE_EVENT, jidKey } from '../../lib/inboxNudge';
 import { fetchTags } from '../../lib/hubDb';
 import { toast } from '../common/Toaster';
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
-import { SlaTimer } from './SlaTimer';
 import { ComposerInput, ComposerInputHandle } from './ComposerInput';
-import { RecordingClock } from './RecordingClock';
-import { MessageBubble, MessageBubbleActions } from './MessageBubble';
+import { MessageBubbleActions } from './MessageBubble';
 import { ConversationList } from './ConversationList';
 import { useConversationList } from './useConversationList';
 import type { ConversationFilterTab } from '../../lib/inbox/conversationList';
 import { ConversationInfoPanel } from './ConversationInfoPanel';
+import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
+import { useMessages } from './useMessages';
+import { resolveSendText } from '../../lib/inbox/signatureSend';
+import { ConversationHeader } from './ConversationHeader';
+import { MessageList } from './MessageList';
+import { Composer } from './Composer';
 import { Modal } from './Modal';
-import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
 import { isQuietHoursNow } from '../../lib/inbox/time';
 
 interface EvolutionInstanceSummary {
@@ -187,8 +182,8 @@ export function NativeChatInbox() {
   const [activeConvId, setActiveConvId] = useState<string>('');
 
   // Messages State (Real)
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [loadingMessages, setLoadingMessages] = useState<boolean>(false);
+  // رسائل المحادثة المفتوحة وجلبها — خطاف مستخرج (المرحلة 8، القسم 14)
+  const { messages, setMessages, loadingMessages, fetchMessagesForChat, currentMsgChatRef, activeChatJidRef } = useMessages();
 
   // UI & Input Controls
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -888,159 +883,6 @@ export function NativeChatInbox() {
     // ملاحظة: إن لم تُوجد المحادثة بعد نبقي الرابط معلقاً — مهلة الفشل في المراقب تعرض رسالة واضحة
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversations, loadingChats, deepLinkTick]);
-
-  // 3. Fetch real messages when active conversation changes (يدعم جلب الرسائل من كافة الخطوط المشتركة ودمجها)
-  // م8: التحديث الدوري لنفس المحادثة صامت بلا وميض لودر ولا قفزة سكرول
-  const currentMsgChatRef = useRef<string>('');
-  const activeChatJidRef = useRef<string>(''); // المحادثة المفتوحة حالياً — لتجاهل ردود الجلب المتأخرة لمحادثة سابقة
-
-  const fetchMessagesForChat = useCallback(async (chatJid: string, instanceName: string, additionalLines?: string[]) => {
-    if (!chatJid || !instanceName) return;
-    const isSilentRefresh = currentMsgChatRef.current === chatJid;
-    try {
-      if (!isSilentRefresh) setLoadingMessages(true);
-      const linesToFetch = Array.from(new Set([instanceName, ...(additionalLines || [])].filter(Boolean)));
-
-      const fetchResults = await Promise.allSettled(
-        linesToFetch.map(async (inst) => {
-          const res = await fetch(`/api/evolution/instances/${inst}/messages?chatId=${encodeURIComponent(chatJid)}&limit=50`);
-          if (res.ok) {
-            const rawMsgs = await res.json();
-            const list: any[] = Array.isArray(rawMsgs)
-              ? rawMsgs
-              : Array.isArray(rawMsgs?.messages?.records)
-              ? rawMsgs.messages.records
-              : Array.isArray(rawMsgs?.records)
-              ? rawMsgs.records
-              : Array.isArray(rawMsgs?.messages)
-              ? rawMsgs.messages
-              : [];
-            return list.map((m: any) => ({ ...m, _originInstance: inst }));
-          }
-          return [];
-        })
-      );
-
-      let allRawList: any[] = [];
-      fetchResults.forEach((r) => {
-        if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-          allRawList = allRawList.concat(r.value);
-        }
-      });
-
-      // منع تكرار الرسائل بين الخطوط
-      const seenMsgKeys = new Set<string>();
-      const uniqueRawMsgs: any[] = [];
-      for (const m of allRawList) {
-        const k = m.key?.id || m.id;
-        if (k && seenMsgKeys.has(k)) continue;
-        if (k) seenMsgKeys.add(k);
-        uniqueRawMsgs.push(m);
-      }
-
-      // ترتيب الرسائل زمنياً تصاعدياً
-      uniqueRawMsgs.sort((a, b) => (a.messageTimestamp || 0) - (b.messageTimestamp || 0));
-
-      const mapped: ChatMessage[] = uniqueRawMsgs.map((m: any, msgIdx: number) => {
-        const fromMe = m.key?.fromMe ?? false;
-        let text = ``;
-        let mediaType: any = `text`;
-        const msgKeyId: string | undefined = m.key?.id || undefined;
-        let docFileName: string | undefined = undefined;
-
-        if (m.message) {
-          // م8: فتح أغلفة واتساب — الملصقات و"عرض لمرة واحدة" والرسائل المؤقتة مغلفة
-          const msgObj =
-            m.message.viewOnceMessageV2?.message ||
-            m.message.viewOnceMessageV2Extension?.message ||
-            m.message.viewOnceMessage?.message ||
-            m.message.ephemeralMessage?.message ||
-            m.message.documentWithCaptionMessage?.message ||
-            m.message;
-          if (msgObj.conversation) {
-            text = msgObj.conversation;
-          } else if (msgObj.extendedTextMessage?.text) {
-            text = msgObj.extendedTextMessage.text;
-          } else if (msgObj.imageMessage) {
-            mediaType = `image`;
-            text = msgObj.imageMessage.caption || ``;
-          } else if (msgObj.documentMessage) {
-            mediaType = `document`;
-            docFileName = msgObj.documentMessage.fileName || msgObj.documentMessage.title || undefined;
-            text = docFileName || msgObj.documentMessage.caption || `مستند`;
-          } else if (msgObj.audioMessage) {
-            mediaType = `audio`;
-            text = ``;
-          } else if (msgObj.videoMessage) {
-            mediaType = `video`;
-            text = msgObj.videoMessage.caption || ``;
-          } else if (msgObj.stickerMessage) {
-            mediaType = `sticker`;
-            text = ``;
-          } else if (msgObj.reactionMessage) {
-            text = msgObj.reactionMessage.text || ``;
-          } else if (msgObj.pollCreationMessage || msgObj.pollCreationMessageV2 || msgObj.pollCreationMessageV3) {
-            mediaType = `poll`;
-            const pollObj = msgObj.pollCreationMessage || msgObj.pollCreationMessageV2 || msgObj.pollCreationMessageV3;
-            text = pollObj?.name || `استطلاع رأي`;
-          } else if (msgObj.pollUpdateMessage) {
-            mediaType = `poll`;
-            text = `استطلاع رأي تفاعلي`;
-          } else if (m.messageType) {
-            text = m.messageType.includes(`poll`) ? `استطلاع رأي` : ``;
-          }
-        }
-
-        let timeStr = ``;
-        if (m.messageTimestamp) {
-          const date = new Date(m.messageTimestamp * 1000);
-          timeStr = date.toLocaleTimeString(`en-GB`, { hour: `2-digit`, minute: `2-digit` });
-        }
-
-        return {
-          id: msgKeyId || m.id || `msg-${chatJid}-${m.messageTimestamp || 0}-${msgIdx}`, // معرّف ثابت — العشوائي كان يغيّر البصمة فيُعاد الرسم
-          msg_key_id: msgKeyId,
-          key_from_me: fromMe,
-          key_participant: m.key?.participant || undefined,
-          key_participant_alt: (m.key as any)?.participantAlt || (m.key as any)?.remoteJidAlt || undefined,
-          conversation_id: chatJid,
-          chat_jid: chatJid,
-          direction: fromMe ? `out` : `in`,
-          body: text || (mediaType !== `text` ? `` : `(رسالة)`),
-          media_type: mediaType,
-          media_url: undefined,
-          file_name: docFileName,
-          sender_name: fromMe ? `أنا` : (m.pushName || `العميل`),
-          status: fromMe ? (m.status === `READ` ? `read` : `delivered`) : `delivered`,
-          line_id: m._originInstance || instanceName,
-          created_at: timeStr || `الآن`,
-        };
-      });
-
-      // رد متأخر لمحادثة لم تعد مفتوحة — تجاهله (يمنع ظهور رسائل محادثة في أخرى)
-      if (activeChatJidRef.current && activeChatJidRef.current !== chatJid) return;
-
-      // م8: لا نستبدل المصفوفة إلا عند تغير فعلي (المعرّف أو الحالة) — يمنع إعادة الرسم والسكرول المزعج
-      setMessages((prev) => {
-        if (prev.length === mapped.length) {
-          const prevSig = prev.map((m) => `${m.id}:${m.status}`).join('|');
-          const newSig = mapped.map((m) => `${m.id}:${m.status}`).join('|');
-          if (prevSig === newSig) return prev;
-        }
-        // أعد استخدام كائنات الرسائل غير المتغيرة — فلا تُعاد رسم فقاعاتها (React.memo)
-        const prevById = new Map(prev.map((m) => [m.id, m]));
-        return mapped.map((m) => {
-          const old = prevById.get(m.id);
-          return old && old.status === m.status && old.body === m.body ? old : m;
-        });
-      });
-      currentMsgChatRef.current = chatJid;
-    } catch (err) {
-      console.error('Failed to load messages:', err);
-    } finally {
-      if (!isSilentRefresh) setLoadingMessages(false);
-    }
-  }, []);
 
   // الصندوق الحالي المختار
   const currentInbox = useMemo(
@@ -1967,10 +1809,18 @@ export function NativeChatInbox() {
 
     const effectiveLine = effectiveSendInstance;
 
-    // التوقيع الموحد (ثلاثي حسب سياسة إدارة التواقيع) — مُطبق هنا وعلى الصوت والمرفقات
-    const signature = buildSignature(effectiveLine);
+    // التوقيع الموحد: تركيب الخادم أولاً (HUB-102) — عند تفعيل مفتاح
+    // SIGNATURE_AUTO_COMPOSE يركّب الخادم وحده؛ عند إطفائه (أو أي فشل)
+    // يعود الحسم إلى buildSignature المحلي حرفياً كما كان قبل الربط.
+    const legacySignature = buildSignature(effectiveLine);
+    const resolvedSend = await resolveSendText({
+      text: textToSend,
+      line: effectiveLine,
+      staffId: user?.id,
+      legacySignature,
+    });
 
-    const fullMessage = `${textToSend}${signature}`;
+    const fullMessage = resolvedSend.textToSend;
 
     try {
       const res = await fetch(`/api/evolution/instances/${effectiveLine}/messages`, {
@@ -1979,6 +1829,11 @@ export function NativeChatInbox() {
         body: JSON.stringify({
           to: activeConversation.chat_jid,
           text: fullMessage,
+          // تركيب الخادم مطبّق فقط: يملأ الخادم عمود messages.signature القائم.
+          // المفتاح مُطفأ ⇒ لا حقل يُرسل أصلاً — جسم الطلب مطابق لما قبل الربط حرفياً.
+          ...(resolvedSend.storedSignature
+            ? { signature: resolvedSend.storedSignature, staff_id: user?.id }
+            : {}),
           // م8: الرد المقتبس — الرسالة تُرسل كرد مباشر على الرسالة الأصلية في واتساب
           ...(replyingToMessage?.id && !replyingToMessage.id.startsWith('msg-')
             ? { quoted_message_id: replyingToMessage.id }
@@ -1997,7 +1852,7 @@ export function NativeChatInbox() {
           chat_jid: activeConversation.chat_jid,
           direction: 'out',
           body: textToSend,
-          signature: signature.trim() || undefined,
+          signature: resolvedSend.localSignature,
           media_type: 'text',
           sender_name: user.full_name,
           status: 'sent',
@@ -3196,160 +3051,22 @@ export function NativeChatInbox() {
         >
           {activeConversation ? (
             <>
-              {/* Chat Header with Assignment Cycle & SLA Timers */}
-              <div className="bg-[var(--card-bg)] border-b border-[var(--border-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() => setShowMobileChat(false)}
-                    className="md:hidden p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
-                  >
-                    <ArrowRight className="w-5 h-5" />
-                  </button>
-
-                  <div className="w-11 h-11 rounded-2xl avatar-ring p-[2px] shrink-0 shadow-sm">
-                    <div
-                      className={`w-full h-full rounded-[14px] flex items-center justify-center font-bold text-sm overflow-hidden border ${
-                        activeConversation.is_group
-                          ? 'bg-[var(--card-elevated)] text-[var(--text-main)] border-[var(--border-subtle)]'
-                          : 'bg-[var(--card-surface)] text-[var(--text-main)] border-[var(--border-subtle)]'
-                      }`}
-                    >
-                      {activeConversation.avatar_url ? (
-                        <img src={activeConversation.avatar_url} alt={activeConversation.title} className="w-full h-full object-cover" />
-                      ) : activeConversation.is_group ? (
-                        <Users className="w-5 h-5" />
-                      ) : (
-                        initialsOrLetter(activeConversation.title, activeConversation.avatar_letter)
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center gap-2">
-                      {/* م8-ج3: اسم المحادثة قابل للضغط — قائمة خيارات سريعة */}
-                      <div className="relative">
-                        <button
-                          onClick={() => setContactMenuOpen((v) => !v)}
-                          className="font-bold text-sm text-[var(--text-main)] hover:text-purple-300 transition-colors flex items-center gap-1"
-                          title="خيارات هذه الجهة"
-                        >
-                          {activeConversation.title}
-                          <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                        </button>
-
-                        {contactMenuOpen && (
-                          <>
-                            <div className="fixed inset-0 z-40" onClick={() => setContactMenuOpen(false)} />
-                            <div className="absolute right-0 mt-2 w-56 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 p-1.5" dir="rtl">
-                              <button
-                                onClick={() => {
-                                  setContactMenuOpen(false);
-                                  if (!isContactSaved) handleQuickSaveContact();
-                                }}
-                                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                                  isContactSaved ? 'text-emerald-300 bg-emerald-500/10 cursor-default' : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
-                                }`}
-                              >
-                                {isContactSaved ? <CheckCircle2 className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
-                                {isContactSaved ? 'جهة اتصال مسجلة ✓' : 'حفظ كجهة اتصال'}
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setContactMenuOpen(false);
-                                  handleToggleFavorite(
-                                    {
-                                      id: activeConversation.id,
-                                      title: activeConversation.title,
-                                      subtitle: activeConversation.phone_or_jid,
-                                      meta: { chat_jid: activeConversation.chat_jid, instance_name: activeConversation.line_id || selectedInstanceName, is_group: activeConversation.is_group },
-                                    },
-                                    activeConversation.is_group ? 'group' : 'direct_chat'
-                                  );
-                                }}
-                                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-amber-300 transition-colors"
-                              >
-                                <Star className="w-3.5 h-3.5" />
-                                إضافة للمفضلة
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setContactMenuOpen(false);
-                                  navigator.clipboard.writeText(activeConversation.phone_or_jid || activeConversation.chat_jid);
-                                  toast({ title: 'تم نسخ الرقم/المعرف', kind: 'success' });
-                                }}
-                                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)] transition-colors"
-                              >
-                                <Copy className="w-3.5 h-3.5" />
-                                نسخ الرقم / المعرف
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setContactMenuOpen(false);
-                                  setTagMenuOpen(true);
-                                }}
-                                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-cyan-300 transition-colors"
-                              >
-                                <Tags className="w-3.5 h-3.5" />
-                                وسوم المحادثة
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                      {/* وسم أعضاء المجموعة بنمط ناعم */}
-                      {activeConversation.is_group && activeConversation.participant_count && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/25 font-semibold shrink-0 flex items-center gap-1">
-                          <Users className="w-3 h-3 opacity-70" />
-                          <span>{activeConversation.participant_count}</span>
-                        </span>
-                      )}
-
-                      {/* وسم الحالة الناعم بجانب العنوان (نمط v1) */}
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${statusBadge(activeConversation.status)}`}>
-                        {statusLabel(activeConversation.status)}
-                      </span>
-
-                      {/* عداد SLA النبّاض المختصر في سطر العنوان */}
-                      <SlaTimer
-                        since={activeConversation.last_customer_message_timestamp}
-                        status={activeConversation.status}
-                        isGroup={activeConversation.is_group}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* زر التحكم بالمحادثة المصمم بأناقة التطبيقات الاحترافية */}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => { setMsgSelectionMode((v) => !v); setSelectedMsgIds(new Set()); }}
-                    className={`h-8 px-2.5 rounded-xl border text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
-                      msgSelectionMode
-                        ? 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--border-glow)]'
-                        : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                    }`}
-                    title="تحديد رسائل — نسخ/تحويل/حذف للجميع"
-                  >
-                    <CheckSquare className="w-3.5 h-3.5" />
-                    <span>تحديد</span>
-                  </button>
-
-                  <button
-                    onClick={() => setInfoPanelOpen((v) => !v)}
-                    aria-pressed={infoPanelOpen}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-sm ${
-                      infoPanelOpen
-                        ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-transparent ring-2 ring-purple-400/40 shadow-purple-900/30'
-                        : 'bg-gradient-to-r from-purple-950/40 to-indigo-950/40 hover:from-purple-900/50 hover:to-indigo-900/50 text-purple-200 border-purple-500/30 hover:border-purple-400/60'
-                    }`}
-                    title="لوحة التحكم بالمحادثة: الإسناد، الحالة، الوسوم، المفضلة، القفل، وتفاصيل جهة الاتصال"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>التحكم بالمحادثة</span>
-                  </button>
-                </div>
-              </div>
+              <ConversationHeader
+                activeConversation={activeConversation}
+                contactMenuOpen={contactMenuOpen}
+                setContactMenuOpen={setContactMenuOpen}
+                isContactSaved={isContactSaved}
+                handleQuickSaveContact={handleQuickSaveContact}
+                handleToggleFavorite={handleToggleFavorite}
+                selectedInstanceName={selectedInstanceName}
+                msgSelectionMode={msgSelectionMode}
+                setMsgSelectionMode={setMsgSelectionMode}
+                setSelectedMsgIds={setSelectedMsgIds}
+                infoPanelOpen={infoPanelOpen}
+                setInfoPanelOpen={setInfoPanelOpen}
+                setShowMobileChat={setShowMobileChat}
+                setTagMenuOpen={setTagMenuOpen}
+              />
 
               {/* 📌 شريط الرسائل المثبتة أعلى المحادثة (حتى 5) — X يخفي مؤقتاً ولا يلغي التثبيت */}
               {activeConversation && !pinsBarDismissed[activeConversation.id] && (pinnedMessagesMap[activeConversation.id]?.length || 0) > 0 && (() => {
@@ -3421,601 +3138,91 @@ export function NativeChatInbox() {
               )}
 
               {/* Messages Feed */}
-              <div ref={messagesContainerRef} onScroll={handleMessagesScroll} className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[var(--bg-main)]">
-                {/* ══════════════════════════════════════════════════════════════
-                    🔐 بوابة الأمان — مبنية على contentAccess (قرار المالك)
-                    ══════════════════════════════════════════════════════════════ */}
-                {activeConversation && lockedChatsPinMap[activeConversation.id] && !unlockedSessionChats[activeConversation.id] && !isSuperAdmin ? (
-                  /* 🔒 PIN Lock — محادثة مقفلة بكلمة سر */
-                  <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center p-6 space-y-4">
-                    <div className="w-16 h-16 rounded-3xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
-                      <Lock className="w-8 h-8" />
-                    </div>
-                    <div className="max-w-md space-y-1">
-                      <h3 className="text-base font-bold text-[var(--text-main)]">هذه المحادثة مشفرة ومقفلة برمز أمان PIN</h3>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        تم قفل محتوى هذه المحادثة لحماية خصوصية البيانات. طلب فتح القفل يذهب حصراً للموظف الذي قام بقفلها، أو يمكنك إدخال الرمز السري إذا كنت تملكه.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                      <button
-                        onClick={() => {
-                          setPinError('');
-                          setPinInput('');
-                          setPinModalMode('unlock');
-                          setPinModalOpen(true);
-                        }}
-                        className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-lg shadow-purple-900/40 transition-all"
-                      >
-                        <Unlock className="w-4 h-4" />
-                        <span>إدخال رمز PIN لفك القفل</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setRequestAccessSent(false);
-                          setRequestAccessSending(false);
-                          setRequestAccessError(null);
-                          setRequestAccessReason('');
-                          setRequestAccessType('read');
-                          setRequestAccessModalOpen(true);
-                        }}
-                        className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition-all"
-                      >
-                        <ShieldAlert className="w-4 h-4 text-amber-400" />
-                        <span>طلب فك القفل من صاحب القفل</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : activeConversation && contentAccess === 'unassigned_locked' ? (
-                  /* 🟢 بوابة الاقتناص — محادثة شاغرة بلا إسناد (للموظف العادي فقط) */
-                  <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center p-6 space-y-4">
-                    <div className="w-16 h-16 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                      <Unlock className="w-8 h-8" />
-                    </div>
-                    <div className="max-w-md space-y-2">
-                      <h3 className="text-base font-bold text-[var(--text-main)]">محادثة جديدة غير مسندة</h3>
-                      <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                        هذه المحادثة متاحة ولم تُسنَد لأحد بعد. يمكنك اقتناصها وإسنادها لنفسك، أو طلب إذن قراءة فقط من المشرف.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                      {reqSentType === 'assignment-sent' ? (
-                        <div className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>تم إرسال طلب الاقتناص — بانتظار موافقة المشرف</span>
-                        </div>
-                      ) : (
-                        <button
-                          disabled={reqSentType === 'assignment-sending'}
-                          onClick={() => submitPermissionRequest('assignment')}
-                          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white text-xs font-bold shadow-lg shadow-emerald-900/40 transition-all"
-                        >
-                          <UserPlus className="w-4 h-4" />
-                          <span>🙋 اقتناص المحادثة وإسنادها لي</span>
-                        </button>
-                      )}
-                      {reqSentType === 'read-sent' ? (
-                        <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>تم إرسال طلب إذن القراءة</span>
-                        </div>
-                      ) : (
-                        <button
-                          disabled={reqSentType === 'read-sending'}
-                          onClick={() => submitPermissionRequest('read')}
-                          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-300 text-xs font-medium border border-slate-700 transition-all"
-                        >
-                          <ShieldAlert className="w-4 h-4 text-blue-400" />
-                          <span>👁️ طلب إذن قراءة فقط من المشرف</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : activeConversation && contentAccess === 'shell' && !unlockedSessionChats[activeConversation.id] ? (
-                  /* 🛡️ بوابة الزميل — محادثة مسندة لشخص آخر */
-                  <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center p-6 space-y-4">
-                    <div className="w-16 h-16 rounded-3xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                      <ShieldAlert className="w-8 h-8" />
-                    </div>
-                    <div className="max-w-md space-y-2">
-                      <h3 className="text-base font-bold text-[var(--text-main)]">المحادثة قيد المتابعة بواسطة زميل</h3>
-                      <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                        هذه المحادثة مسندة حالياً للموظف{' '}
-                        <strong className="text-amber-300 font-semibold">{activeConversation.assigned_staff_name}</strong>.{' '}
-                        محتوى الرسائل محجوب لمنع تضارب الردود. يمكنك تقديم طلب رسمي للمشرف للاطلاع أو الاستلام.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                      {reqSentType === 'read-sent' || reqSentType === 'read_write-sent' ? (
-                        <div className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs font-bold">
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>تم إرسال طلبك — بانتظار رد المشرف</span>
-                        </div>
-                      ) : (
-                        <>
-                          <button
-                            disabled={reqSentType.endsWith('-sending')}
-                            onClick={() => submitPermissionRequest('read')}
-                            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-purple-600 hover:from-amber-500 hover:to-purple-500 disabled:opacity-60 text-white text-xs font-bold shadow-lg shadow-purple-900/40 transition-all"
-                          >
-                            <ShieldAlert className="w-4 h-4" />
-                            <span>👁️ طلب إذن الاطلاع فقط</span>
-                          </button>
-                          <button
-                            disabled={reqSentType.endsWith('-sending')}
-                            onClick={() => submitPermissionRequest('assignment')}
-                            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-300 text-xs font-medium border border-slate-700 transition-all"
-                          >
-                            <UserPlus className="w-4 h-4 text-emerald-400" />
-                            <span>🔁 طلب نقل الإسناد إليّ</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ) : loadingMessages ? (
-                  <div className="flex flex-col items-center justify-center h-48 text-[var(--text-muted)] gap-2">
-                    <Loader2 className="w-6 h-6 text-purple-400 animate-spin" />
-                    <span className="text-xs">جاري تحميل سجل الرسائل الفعلي...</span>
-                  </div>
-                ) : messages.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-48 text-[var(--text-muted)] text-xs">
-                    <span>لا توجد رسائل سابقة في هذه المحادثة</span>
-                  </div>
-                ) : (
-                  messages.map((msg) => (
-                    <MessageBubble
-                      key={msg.id}
-                      msg={msg}
-                      convTitle={activeConversation?.title}
-                      convLineId={activeConversation?.line_id}
-                      convIsGroup={!!activeConversation?.is_group}
-                      fallbackInstance={selectedInstanceName}
-                      isFavorite={favoriteMsgIds.has(msg.id)}
-                      selectionMode={msgSelectionMode}
-                      isSelected={selectedMsgIds.has(msg.id)}
-                      actions={bubbleActions}
-                    />
-                  ))
-                )}
-                <div ref={messagesEndRef} />
-              </div>
+              <MessageList
+                messagesContainerRef={messagesContainerRef}
+                handleMessagesScroll={handleMessagesScroll}
+                messagesEndRef={messagesEndRef}
+                activeConversation={activeConversation}
+                lockedChatsPinMap={lockedChatsPinMap}
+                unlockedSessionChats={unlockedSessionChats}
+                isSuperAdmin={isSuperAdmin}
+                contentAccess={contentAccess}
+                reqSentType={reqSentType}
+                submitPermissionRequest={submitPermissionRequest}
+                setPinError={setPinError}
+                setPinInput={setPinInput}
+                setPinModalMode={setPinModalMode}
+                setPinModalOpen={setPinModalOpen}
+                setRequestAccessSent={setRequestAccessSent}
+                setRequestAccessSending={setRequestAccessSending}
+                setRequestAccessError={setRequestAccessError}
+                setRequestAccessReason={setRequestAccessReason}
+                setRequestAccessType={setRequestAccessType}
+                setRequestAccessModalOpen={setRequestAccessModalOpen}
+                loadingMessages={loadingMessages}
+                messages={messages}
+                favoriteMsgIds={favoriteMsgIds}
+                msgSelectionMode={msgSelectionMode}
+                selectedMsgIds={selectedMsgIds}
+                bubbleActions={bubbleActions}
+                selectedInstanceName={selectedInstanceName}
+              />
 
-              {/* Chat Input Bar with Risk Guard Checks */}
-              <div className="bg-[var(--card-bg)] border-t border-[var(--border-subtle)] p-3 shrink-0 space-y-2">
-
-                {/* م8: شريط إجراءات التحديد المتعدد */}
-                {msgSelectionMode && selectedMsgIds.size > 0 && (
-                  <div className="rounded-2xl border border-[var(--border-glow)] bg-[var(--accent-soft)] px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap" dir="rtl">
-                    <span className="text-xs font-bold text-[var(--primary)]">{selectedMsgIds.size} رسالة محددة</span>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <button
-                        onClick={() => {
-                          const text = selectedMessages.map((m) => m.body || `[${m.media_type}]`).join('\n---\n');
-                          navigator.clipboard.writeText(text);
-                          toast({ title: 'نُسخ نص الرسائل المحددة', kind: 'success' });
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-[11px] font-bold hover:border-[var(--border-glow)]"
-                      >
-                        نسخ المحدد
-                      </button>
-                      {selectedMessages.length > 0 && (
-                        <button
-                          onClick={() => { setForwardBulkTargetOpen(true); }}
-                          className="px-3 py-1.5 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-[11px] font-bold hover:border-[var(--border-glow)]"
-                        >
-                          تحويل ({selectedMessages.length})
-                        </button>
-                      )}
-                      {can('inbox.forward') && (
-<button
-                        onClick={handleBulkShare}
-                        className="px-3 py-1.5 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-[11px] font-bold hover:border-[var(--border-glow)]"
-                      >
-                        مشاركة
-                      </button>
-)}
-                      {can('inbox.revoke') && (
-<button
-                        onClick={handleBulkDelete}
-                        className="px-3 py-1.5 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold hover:bg-rose-600/30"
-                      >
-                        حذف للجميع
-                      </button>
-)}
-                      <button
-                        onClick={() => { setMsgSelectionMode(false); setSelectedMsgIds(new Set()); }}
-                        className="px-3 py-1.5 rounded-xl text-[var(--text-muted)] text-[11px] font-bold hover:text-[var(--text-main)]"
-                      >
-                        إلغاء
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* طبقات الرؤية: هيكل المحادثة المسندة لغيره + أزرار الطلبات */}
-                {activeConversation && contentAccess === 'shell' && (
-                  <div className="rounded-2xl border border-slate-500/40 bg-slate-900/40 px-4 py-3 flex items-center justify-between gap-3 flex-wrap" dir="rtl">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <ShieldAlert className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                      <div>
-                        <div className="text-xs font-bold text-slate-200">مسندة لزميلك — المحتوى غير متاح لك</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          {ownsConversationLine
-                            ? 'تملك خط هذه المحادثة — يمكنك طلب القراءة أو المشاركة في الرد (الإسناد يبقى لزميلك)'
-                            : 'لا تملك خطاً من خطوط هذه المحادثة — لا يمكن طلب الوصول'}
-                        </div>
-                      </div>
-                    </div>
-                    {ownsConversationLine && reqSentType !== 'read' && reqSentType !== 'read_write' && (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button onClick={() => submitPermissionRequest('read', activeConversation.available_lines?.[0] || activeConversation.line_id)}
-                          disabled={reqSentType === 'read-sending'}
-                          className="px-3 py-2 rounded-xl bg-sky-600/20 border border-sky-500/40 text-sky-300 text-[11px] font-bold hover:bg-sky-600/30 transition-colors disabled:opacity-60">
-                          طلب قراءة
-                        </button>
-                        <button onClick={() => submitPermissionRequest('read_write', activeConversation.available_lines?.[0] || activeConversation.line_id)}
-                          disabled={reqSentType === 'read_write-sending'}
-                          className="px-3 py-2 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-300 text-[11px] font-bold hover:bg-purple-600/30 transition-colors disabled:opacity-60">
-                          طلب قراءة وكتابة
-                        </button>
-                      </div>
-                    )}
-                    {reqSentType === 'read' && <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">⏳ طلب القراءة معلق</span>}
-                    {reqSentType === 'read_write' && <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">⏳ طلب المشاركة معلق</span>}
-                  </div>
-                )}
-
-                {/* طلب الإسناد — محادثة غير مسندة تظهر للموظف (اقتناص العميل) */}
-                {activeConversation && !isManager && contentAccess === 'full' && !(activeConversation as any).assigned_staff_id && !activeConversation.assigned_staff_name && reqSentType !== 'assignment' && (
-                  <div className="rounded-2xl border border-emerald-500/40 bg-emerald-950/30 px-4 py-2.5 flex items-center justify-between gap-3" dir="rtl">
-                    <span className="text-xs text-emerald-200 font-semibold">محادثة غير مسندة — يمكنك طلب اقتناصها</span>
-                    <button onClick={() => submitPermissionRequest('assignment')}
-                      disabled={reqSentType === 'assignment-sending'}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-[11px] font-bold transition-colors">
-                      طلب الإسناد لي
-                    </button>
-                  </div>
-                )}
-                {reqSentType === 'assignment' && (
-                  <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 px-4 py-2 text-center text-[11px] text-amber-300 font-bold" dir="rtl">
-                    ⏳ طلب الإسناد معلق — المشرف سيوافق أو يرشح الأفضل
-                  </div>
-                )}
-
-                {/* C4: تحذير صارم — لا إرسال من رقم مختلف عن خط الوارد دون إذن مدير */}
-                {activeConversation && sendLineStatus.get(effectiveSendInstance)?.allowed === false && (() => {
-                  const st = sendLineStatus.get(effectiveSendInstance);
-                  const isIncomingNoAuth = st?.reason?.includes('خط الوارد');
-                  return (
-                    <div className="rounded-2xl border border-rose-500/50 bg-rose-950/40 px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap" dir="rtl">
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-rose-200">
-                            الإرسال من هذا الخط محظور — {st?.reason || 'يلزم إذن المدير'}
-                          </div>
-                          <div className="text-[10px] text-rose-300/80 mt-0.5 leading-relaxed">
-                            {isIncomingNoAuth
-                              ? 'المحادثة وردت على هذا الخط وهو مرتبط بصندوقك، لكنه غير مصرح لك به شخصياً — اطلب إذناً من المدير ليُفعَّل لك.'
-                              : 'العميل راسلك من رقم آخر — الرد من رقم مختلف يربكه ويتطلب موافقة المدير. عند الرفض يلزمك الرد من نفس الرقم الوارد.'}
-                          </div>
-                        </div>
-                      </div>
-                      {grantRequestState === 'sent' ? (
-                        <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">
-                          ⏳ طلبك معلق بموافقة المدير — ستصلك النتيجة إشعاراً
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (!user?.id || !activeConversation) return;
-                            const lineId = lineIdMap[effectiveSendInstance];
-                            if (!lineId) { toast({ title: 'تعذر تحديد الخط — حاول تحديث الصفحة', kind: 'error' }); return; }
-                            setGrantRequestState('sending');
-                            try {
-                              const res = await fetch('/api/permission-requests', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                  action: 'request',
-                                  type: activeConversation.is_group ? 'group_join' : 'line_reply',
-                                  staff_id: user.id,
-                                  line_id: lineId,
-                                  chat_jid: activeConversation.chat_jid,
-                                  inbox_id: currentInbox?.id || null,
-                                  reason: st?.reason || 'رد من خط غير الوارد',
-                                }),
-                              });
-                              const json = await res.json();
-                              if (res.ok) {
-                                setGrantRequestState('sent');
-                                toast({ title: json.already_pending ? 'طلبك معلق بالفعل بموافقة المدير' : 'أُرسل طلب الإذن إلى المدير', kind: 'success' });
-                              } else {
-                                toast({ title: json.error || 'فشل إرسال الطلب', kind: 'error' });
-                                setGrantRequestState('none');
-                              }
-                            } catch { setGrantRequestState('none'); }
-                          }}
-                          disabled={grantRequestState === 'sending'}
-                          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white text-[11px] font-bold shadow-md transition-colors shrink-0"
-                        >
-                          <ShieldAlert className="w-3.5 h-3.5" />
-                          {grantRequestState === 'sending' ? 'جاري الإرسال...' : 'طلب إذن من المدير'}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
-
-                {/* الرد المقتبس إن وجد */}
-                {replyingToMessage && (
-                  <div className="flex items-center justify-between bg-purple-950/70 border border-purple-500/40 rounded-2xl px-4 py-2 text-xs">
-                    <div className="flex items-center gap-2.5 border-r-2 border-purple-400 pr-3 min-w-0">
-                      <Reply className="w-4 h-4 text-purple-400 shrink-0" />
-                      <div className="min-w-0">
-                        <span className="font-bold text-purple-300 block">{replyingToMessage.sender_name}</span>
-                        <span className="text-slate-200 truncate block text-[11px]">{replyingToMessage.body || 'مرفق وسائط'}</span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setReplyingToMessage(null)}
-                      className="p-1.5 hover:bg-white/10 rounded-xl text-slate-400 hover:text-[var(--text-main)] transition-colors"
-                      title="إلغاء الرد"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-
-                {/* شريط الإدخال أو شريط تسجيل الصوت الحي */}
-                {isRecordingVoice ? (
-                  <div className="flex items-center justify-between gap-3 bg-rose-950/40 border border-rose-500/40 rounded-2xl p-2.5 text-white">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-3.5 h-3.5 rounded-full bg-rose-500 animate-ping" />
-                      <RecordingClock className="font-mono text-sm font-bold text-rose-300" />
-                      <span className="text-xs text-rose-200/80 mr-2">جاري تسجيل البصمة الصوتية...</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleCancelVoiceRecording}
-                        className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-                        title="إلغاء التسجيل"
-                      >
-                        <Trash2 className="w-4 h-4 text-rose-400" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleStopAndSendVoiceRecording}
-                        disabled={isSendingMedia}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-md"
-                        title="إنهاء وإرسال التسجيل الصوتي عبر واتساب"
-                      >
-                        {isSendingMedia ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 rotate-180" />}
-                        <span>إرسال الصوت</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <form onSubmit={handleSendMessage} className="flex items-center gap-2 relative">
-                    <input
-                      type="file"
-                      multiple
-                      ref={fileInputRef}
-                      onChange={handleMultiFileInputChange}
-                      className="hidden"
-                      accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,audio/*,video/*,.zip,.rar"
-                    />
-                    
-                    {/* ⚡ م4: زر الردود الجاهزة مع المنتقي القابل للبحث */}
-                    <div className="relative shrink-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setCannedOpen((v) => !v)}
-                        className="h-10 w-10 p-0 text-amber-400 hover:text-amber-300 shrink-0"
-                        title="الردود الجاهزة — أو اكتب / في حقل الإرسال"
-                      >
-                        <Zap className="w-5 h-5" />
-                      </Button>
-
-                      {cannedOpen && (
-                        <>
-                          <div className="fixed inset-0 z-40" onClick={() => { setCannedOpen(false); setCannedSearch(''); }} />
-                          <div className="absolute bottom-12 right-0 z-50 w-80 bg-[var(--card-bg)] border border-purple-500/40 rounded-2xl shadow-2xl overflow-hidden" dir="rtl">
-                            <div className="p-2.5 border-b border-[var(--border-subtle)]">
-                              <input
-                                autoFocus
-                                type="text"
-                                value={cannedSearch}
-                                onChange={(e) => setCannedSearch(e.target.value)}
-                                placeholder="ابحث في الردود الجاهزة..."
-                                className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:border-purple-500"
-                              />
-                            </div>
-                            <div className="max-h-64 overflow-y-auto">
-                              {cannedList.length === 0 ? (
-                                <div className="p-5 text-center text-xs text-[var(--text-muted)]">
-                                  لا توجد ردود جاهزة — أضفها من صفحة "الردود الجاهزة"
-                                </div>
-                              ) : (() => {
-                                const s = cannedSearch.trim().toLowerCase();
-                                const filteredCanned = s
-                                  ? cannedList.filter((c) => c.title.toLowerCase().includes(s) || c.body.toLowerCase().includes(s) || (c.shortcut || '').toLowerCase().includes(s))
-                                  : cannedList;
-                                return filteredCanned.length === 0 ? (
-                                  <div className="p-4 text-center text-xs text-[var(--text-muted)]">لا نتائج مطابقة</div>
-                                ) : (
-                                  filteredCanned.map((c) => (
-                                    <button
-                                      key={c.id}
-                                      type="button"
-                                      onClick={() => handleInsertCanned(c)}
-                                      className="w-full text-right px-3 py-2.5 hover:bg-[var(--card-elevated)] transition-colors border-b border-[var(--border-subtle)] last:border-b-0"
-                                    >
-                                      <div className="flex items-center gap-2">
-                                        <span className="text-xs font-bold text-[var(--text-main)] truncate">{c.title}</span>
-                                        {c.shortcut && (
-                                          <code className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 shrink-0" dir="ltr">{c.shortcut}</code>
-                                        )}
-                                      </div>
-                                      <p className="text-[10px] text-[var(--text-muted)] mt-0.5 line-clamp-1 leading-relaxed">{expandCannedBody(c.body)}</p>
-                                    </button>
-                                  ))
-                                );
-                              })()}
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    </div>
-
-                    {/* زر المرفقات */}
-                    {can('inbox.send_media') && (
-<Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="h-10 w-10 p-0 text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0"
-                      title="إرفاق ملف، صورة أو مستند"
-                    >
-                      <Paperclip className="w-5 h-5" />
-                    </Button>
-)}
-
-                    {/* زر الإيموجي */}
-                    <div className="relative shrink-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setShowEmojiPicker((prev) => !prev)}
-                        className="h-10 w-10 p-0 text-[var(--text-muted)] hover:text-amber-400 shrink-0"
-                        title="لوحة الرموز التعبيرية (الإيموجي)"
-                      >
-                        <Smile className="w-5 h-5" />
-                      </Button>
-
-                      {showEmojiPicker && (
-                        <>
-                          <div
-                            className="fixed inset-0 z-40"
-                            onClick={() => setShowEmojiPicker(false)}
-                          />
-                          <div className="absolute bottom-12 right-0 z-50 bg-[var(--card-bg)] border border-purple-500/40 rounded-2xl p-3 shadow-2xl w-72 grid grid-cols-8 gap-1.5 text-xl">
-                            {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
-                              <button
-                                key={em}
-                                type="button"
-                                onClick={() => {
-                                  handleInsertEmoji(em);
-                                }}
-                                className="p-1 hover:bg-purple-600/30 rounded-lg transition-transform hover:scale-125"
-                              >
-                                {em}
-                              </button>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </div>
-
-                    {/* خط الإرسال — زر مدمج صغير يفتح قائمة الخطوط (لا يأكل مساحة الكتابة) */}
-                    <div className="relative shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setSendLineMenuOpen((v) => !v)}
-                        className={`h-10 px-2.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 max-w-[150px] ${
-                          sendLineStatus.get(effectiveSendInstance)?.allowed === false
-                            ? 'bg-rose-950/60 border-rose-500/50 text-rose-200'
-                            : 'bg-purple-950/60 border-purple-500/40 text-purple-200 hover:border-purple-400'
-                        }`}
-                        title="خط الإرسال — اضغط لاختيار الخط الذي ستُرسل منه"
-                      >
-                        <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{getLineDisplayTitle(effectiveSendInstance)}</span>
-                        <ChevronDown className="w-3 h-3 shrink-0" />
-                      </button>
-
-                      {sendLineMenuOpen && (
-                        <>
-                          <div className="fixed inset-0 z-40" onClick={() => setSendLineMenuOpen(false)} />
-                          <div className="absolute bottom-12 right-0 z-50 w-64 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl p-1.5" dir="rtl">
-                            <div className="px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
-                              خط الإرسال — اختر الرقم الذي ستُرسل منه
-                            </div>
-                            {allowedSendInstances.map((inst) => {
-                              const st = sendLineStatus.get(inst.name);
-                              const isCurrent = inst.name === effectiveSendInstance;
-                              return (
-                                <button
-                                  key={inst.name}
-                                  type="button"
-                                  onClick={() => handleChooseSendLine(inst.name)}
-                                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors text-right ${
-                                    isCurrent
-                                      ? 'bg-purple-600/20 text-purple-200'
-                                      : st && !st.allowed
-                                      ? 'text-slate-500 hover:bg-rose-950/30 hover:text-rose-300'
-                                      : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
-                                  }`}
-                                >
-                                  <span className={`w-2 h-2 rounded-full shrink-0 ${st?.allowed === false ? 'bg-rose-500' : 'bg-emerald-500'}`} />
-                                  <span className="flex-1 truncate">{getLineDisplayTitle(inst.name)}</span>
-                                  {st?.allowed === false && <Ban className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
-                                  {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </>
-                      )}
-                    </div>
-
-                    <ComposerInput
-                      ref={composerRef}
-                      onTextChange={handleComposerTextChange}
-                      onKeyDown={handleComposerKeyDown}
-                      placeholder="اكتب رسالتك... ( / للردود الجاهزة، Enter للإرسال)"
-                      disabled={isSending || isBreakerTripped}
-                      className="flex-1 bg-[var(--card-elevated)] text-sm text-[var(--text-main)] px-4 py-2.5 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] disabled:opacity-50"
-                    />
-
-                    {!hasText ? (
-                      <button
-                        type="button"
-                        onClick={handleStartVoiceRecording}
-                        disabled={isBreakerTripped}
-                        className="h-10 w-10 rounded-2xl flex items-center justify-center bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white transition-all border border-purple-500/40 shrink-0 shadow-sm"
-                        title="تسجيل رسالة صوتية (Voice Note)"
-                      >
-                        <Mic className="w-5 h-5" />
-                      </button>
-                    ) : (
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        disabled={!hasText || isSending || isBreakerTripped}
-                        className="h-10 px-5 rounded-2xl flex items-center gap-2 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold disabled:opacity-40 shadow-sm shrink-0"
-                      >
-                        {isSending ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <>
-                            <span>إرسال</span>
-                            <Send className="w-4 h-4 rotate-180" />
-                          </>
-                        )}
-                      </Button>
-                    )}
-                  </form>
-                )}
-              </div>
+              <Composer
+                msgSelectionMode={msgSelectionMode}
+                selectedMsgIds={selectedMsgIds}
+                selectedMessages={selectedMessages}
+                can={can}
+                handleBulkShare={handleBulkShare}
+                handleBulkDelete={handleBulkDelete}
+                setForwardBulkTargetOpen={setForwardBulkTargetOpen}
+                setMsgSelectionMode={setMsgSelectionMode}
+                setSelectedMsgIds={setSelectedMsgIds}
+                activeConversation={activeConversation}
+                contentAccess={contentAccess}
+                ownsConversationLine={ownsConversationLine}
+                reqSentType={reqSentType}
+                submitPermissionRequest={submitPermissionRequest}
+                isManager={isManager}
+                user={user}
+                currentInbox={currentInbox}
+                sendLineStatus={sendLineStatus}
+                effectiveSendInstance={effectiveSendInstance}
+                lineIdMap={lineIdMap}
+                grantRequestState={grantRequestState}
+                setGrantRequestState={setGrantRequestState}
+                replyingToMessage={replyingToMessage}
+                setReplyingToMessage={setReplyingToMessage}
+                isRecordingVoice={isRecordingVoice}
+                handleCancelVoiceRecording={handleCancelVoiceRecording}
+                handleStopAndSendVoiceRecording={handleStopAndSendVoiceRecording}
+                isSendingMedia={isSendingMedia}
+                handleSendMessage={handleSendMessage}
+                fileInputRef={fileInputRef}
+                handleMultiFileInputChange={handleMultiFileInputChange}
+                cannedOpen={cannedOpen}
+                setCannedOpen={setCannedOpen}
+                cannedSearch={cannedSearch}
+                setCannedSearch={setCannedSearch}
+                cannedList={cannedList}
+                handleInsertCanned={handleInsertCanned}
+                expandCannedBody={expandCannedBody}
+                showEmojiPicker={showEmojiPicker}
+                setShowEmojiPicker={setShowEmojiPicker}
+                handleInsertEmoji={handleInsertEmoji}
+                sendLineMenuOpen={sendLineMenuOpen}
+                setSendLineMenuOpen={setSendLineMenuOpen}
+                allowedSendInstances={allowedSendInstances}
+                handleChooseSendLine={handleChooseSendLine}
+                getLineDisplayTitle={getLineDisplayTitle}
+                composerRef={composerRef}
+                handleComposerTextChange={handleComposerTextChange}
+                handleComposerKeyDown={handleComposerKeyDown}
+                isSending={isSending}
+                isBreakerTripped={isBreakerTripped}
+                hasText={hasText}
+                handleStartVoiceRecording={handleStartVoiceRecording}
+              />
             </>
           ) : isStaffWithoutInboxes ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400" dir="rtl">
@@ -4053,6 +3260,18 @@ export function NativeChatInbox() {
         getLineDisplayTitle={getLineDisplayTitle}
         currentUserName={user?.full_name || ''}
         actions={convActions}
+        tasksSection={
+          // المرحلة 9: بطاقة مهام هذه المحادثة في اللوحة — بوابتها tasks.view
+          // والإنشاء السريع داخلها ببوابة tasks.create (والخادم يفرض الصلاحيتين)
+          activeConversation && can('tasks.view') ? (
+            <div className="px-3.5 pb-3.5">
+              <UpcomingTasksCard
+                conversationId={activeConversation.id}
+                canCreate={can('tasks.create')}
+              />
+            </div>
+          ) : null
+        }
       />
 
       {/* --- حارس المخاطر: نافذة تأكيد الإرسال في ساعات الهدوء (Modal الموحدة) --- */}

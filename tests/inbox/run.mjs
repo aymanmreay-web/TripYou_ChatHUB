@@ -1,5 +1,7 @@
-// يشغّل اختبارات قائمة المحادثات: يبني test.ts بـ esbuild ثم ينفّذه بـ node.
+// يشغّل اختبارات صندوق المحادثات: يبني ملفات الاختبار بـ esbuild ثم ينفّذها بـ node.
 // نفس نمط tests/permissions و tests/tasks و tests/signatures في هذا المستودع.
+// test.ts = المرحلة 6 (قائمة المحادثات) — test-p89.ts = المرحلتان 8 و9
+// (تحويل الرسائل، التجميع، فصل التوقيع للعرض، حسم نص الإرسال).
 import { build } from 'esbuild';
 import fs from 'fs';
 import path from 'path';
@@ -10,13 +12,15 @@ const OUT = path.join(HERE, 'out');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-await build({
-  entryPoints: [path.join(HERE, 'test.ts')],
-  outfile: path.join(OUT, 'test.mjs'),
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
-  logLevel: 'error',
-});
-
-await import(pathToFileURL(path.join(OUT, 'test.mjs')).href);
+for (const entry of ['test.ts', 'test-p89.ts']) {
+  const outName = entry.replace(/\.ts$/, '.mjs');
+  await build({
+    entryPoints: [path.join(HERE, entry)],
+    outfile: path.join(OUT, outName),
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    logLevel: 'error',
+  });
+  await import(pathToFileURL(path.join(OUT, outName)).href);
+}
