@@ -82,6 +82,12 @@ import { Composer } from './Composer';
 import { Modal } from './Modal';
 import { Menu } from '../overlay/Menu';
 import { isQuietHoursNow } from '../../lib/inbox/time';
+// FIX-TAGS: المنتقي المصنّف الموحّد + سجل الحالات الديناميكي
+import { TagPicker } from '../tags/TagPicker';
+import {
+  groupTagsByCategory, DEFAULT_CATEGORY, type TagCategoryDef,
+} from '../../lib/tags/grouping';
+import { setDynamicStatuses, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
 
 interface EvolutionInstanceSummary {
   id: string;
@@ -259,7 +265,12 @@ export function NativeChatInbox() {
   }, []);
 
   // ─── م3: وسوم القاعدة الحقيقية — سجل الوسوم + وسم المحادثة النشطة + محرر منبثق ───
-  const [dbTags, setDbTags] = useState<{ id: string; name: string; hex_color: string }[]>([]);
+  // FIX-TAGS: النوع موسّع بالنطاق والتصنيف والعداد ليغذّي المنتقي المصنّف الموحّد
+  const [dbTags, setDbTags] = useState<{ id: string; name: string; hex_color: string; scope?: 'contact' | 'conversation' | 'both'; category_key?: string | null; count?: number }[]>([]);
+  // FIX-TAGS: تعريفات تصنيفات الوسوم (تُحمَّل من /api/tags/categories)
+  const [tagCategories, setTagCategories] = useState<TagCategoryDef[]>([DEFAULT_CATEGORY]);
+  // FIX-TAGS (العيب 3): تعريفات حالات المحادثة من القاعدة — تشمل الحالات المخصصة
+  const [statusDefs, setStatusDefs] = useState<DynamicStatusDef[]>([]);
   const [activeConvTagIds, setActiveConvTagIds] = useState<string[]>([]);
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
   // م8-ج3: قائمة خيارات الجهة (اسم المحادثة قابل للنقر)
@@ -312,12 +323,38 @@ export function NativeChatInbox() {
   const [tagFilter, setTagFilter] = useState<string>(''); // فلتر وسم بالشريط العلوي
 
   // تحميل سجل الوسوم مرة واحدة (من hub.hub_tags عبر دوال hubDb)
+  // FIX-TAGS: الوسوم المؤرشفة تُستبعد من كل منتقيات الصندوق
   useEffect(() => {
     (async () => {
       try {
         const rows = await fetchTags();
-        setDbTags(rows.map((t) => ({ id: t.id, name: t.name, hex_color: t.hex_color })));
+        setDbTags(
+          rows
+            .filter((t) => t.is_active !== false)
+            .map((t) => ({ id: t.id, name: t.name, hex_color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count }))
+        );
       } catch { /* صامت */ }
+    })();
+  }, []);
+
+  // FIX-TAGS: تحميل تصنيفات الوسوم + تعريفات الحالات (نظامية + مخصصة) مرة واحدة
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/tags/categories');
+        const j = await res.json();
+        if (Array.isArray(j.categories) && j.categories.length > 0) setTagCategories(j.categories);
+      } catch { /* صامت — يبقى التجميع تحت «عام» */ }
+      try {
+        const res = await fetch('/api/statuses');
+        const j = await res.json();
+        const defs: DynamicStatusDef[] = Array.isArray(j.statuses) ? j.statuses : [];
+        if (defs.length > 0) {
+          setStatusDefs(defs);
+          // تسجيلها في سجل uiMaps: تسميات وشارات الحالات المخصصة تظهر في الصف والترويسة ولوحة المعلومات
+          setDynamicStatuses(defs);
+        }
+      } catch { /* صامت — تبقى القائمة الاحتياطية الثابتة */ }
     })();
   }, []);
 
@@ -2718,17 +2755,30 @@ export function NativeChatInbox() {
                     )}
                   </div>
 
+                  {/* FIX-TAGS (العيب 3): خيارات الحالة من تعريفات القاعدة — الحالات
+                      المخصصة التي يعرّفها المدير تظهر هنا وتُحفظ وتُعرض في كل الأسطح.
+                      عند فشل الجلب تبقى الخيارات الخمس الافتراضية كما كانت. */}
                   <select
                     value={activeConversation.status || 'open'}
                     onChange={(e) => handleUpdateStatus(e.target.value as ConversationStatus)}
                     disabled={!can('inbox.change_status') && activeConversation.assigned_staff_id !== user?.id}
                     className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-3 py-1.5 outline-none font-medium cursor-pointer"
                   >
-                    <option value="open">🔵 مفتوحة</option>
-                    <option value="in_progress">🟠 قيد المعالجة</option>
-                    <option value="resolved">🟢 تم الحل</option>
-                    <option value="snoozed">🟡 مؤجلة</option>
-                    <option value="escalated">🔴 تصعيد للإدارة</option>
+                    {statusDefs.length > 0 ? (
+                      statusDefs.map((d) => (
+                        <option key={d.key} value={d.key} className="bg-[var(--card-bg)] text-[var(--text-main)]">
+                          {d.title_ar}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="open">🔵 مفتوحة</option>
+                        <option value="in_progress">🟠 قيد المعالجة</option>
+                        <option value="resolved">🟢 تم الحل</option>
+                        <option value="snoozed">🟡 مؤجلة</option>
+                        <option value="escalated">🔴 تصعيد للإدارة</option>
+                      </>
+                    )}
                   </select>
 
                   {/* زر سريع "طلب حلّ" — CSAT-1: الحلّ باعتماد المشرف فقط */}
@@ -2786,8 +2836,13 @@ export function NativeChatInbox() {
                         onClick={() => {
                           setTagMenuOpen((v) => !v);
                           // إعادة جلب الوسوم عند كل فتح — الوسم المخصص الجديد يظهر فوراً
+                          // FIX-TAGS: الوسوم المؤرشفة تُستبعد أيضاً هنا
                           fetchTags()
-                            .then((rows) => setDbTags(rows.map((t) => ({ id: t.id, name: t.name, hex_color: t.hex_color }))))
+                            .then((rows) => setDbTags(
+                              rows
+                                .filter((t) => t.is_active !== false)
+                                .map((t) => ({ id: t.id, name: t.name, hex_color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count }))
+                            ))
                             .catch(() => {});
                         }}
                         className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold shadow-sm ${
@@ -2804,29 +2859,18 @@ export function NativeChatInbox() {
                       {tagMenuOpen && (
                         <>
                           <div className="fixed inset-0 z-40" onClick={() => setTagMenuOpen(false)} />
-                          <div className="absolute left-0 mt-2 w-60 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 p-2" dir="rtl">
+                          <div className="absolute left-0 mt-2 w-72 max-h-96 overflow-y-auto bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 p-2" dir="rtl">
                             <div className="px-2 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
                               وسم هذه المحادثة (محفوظ مباشرة بالقاعدة)
                             </div>
-                            {dbTags.map((t) => {
-                              const on = activeConvTagIds.includes(t.id);
-                              return (
-                                <Button
-                                  variant="ghost"
-                                  key={t.id}
-                                  onClick={() => handleToggleConversationTag(t.id)}
-                                  className={`w-full h-auto justify-start gap-2 px-2.5 py-2 text-xs font-semibold ${
-                                    on
-                                      ? 'bg-cyan-500/20 text-cyan-200'
-                                      : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
-                                  }`}
-                                >
-                                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: t.hex_color || '#8b5cf6' }} />
-                                  <span className="flex-1 text-right">{t.name}</span>
-                                  {on && <Check className="w-3.5 h-3.5" />}
-                                </Button>
-                              );
-                            })}
+                            {/* FIX-TAGS: المنتقي المصنّف الموحّد — تصنيفات المالك المتسلسلة + بحث + عدّادات */}
+                            <TagPicker
+                              tags={dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count }))}
+                              categories={tagCategories}
+                              selectedIds={activeConvTagIds}
+                              onToggle={(tag) => { void handleToggleConversationTag(tag.id); }}
+                              scope="conversation"
+                            />
                           </div>
                         </>
                       )}
@@ -3141,7 +3185,7 @@ export function NativeChatInbox() {
             })}
           </Menu>
 
-          {/* قائمة فلتر الوسوم */}
+          {/* قائمة فلتر الوسوم — FIX-TAGS: مجمّعة بتصنيفاتها */}
           <Menu
             open={!!tagMenuPos}
             onClose={() => setTagMenuPos(null)}
@@ -3169,25 +3213,35 @@ export function NativeChatInbox() {
               <span className="flex-1">كل الوسوم</span>
               {!tagFilter && <Check className="w-3.5 h-3.5" />}
             </Button>
-            {dbTags.map((t) => (
-              <Button
-                variant="ghost"
-                key={t.id}
-                onClick={() => {
-                  setTagFilter(t.name);
-                  setTagMenuPos(null);
-                }}
-                className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
-                  tagFilter === t.name ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
-                }`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ background: t.hex_color || 'var(--primary)' }}
-                />
-                <span className="flex-1 truncate">{t.name}</span>
-                {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
-              </Button>
+            {groupTagsByCategory(
+              dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count })),
+              tagCategories
+            ).map((g) => (
+              <div key={g.category.key}>
+                <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-[var(--text-muted)]">
+                  {g.category.name_ar}
+                </div>
+                {g.tags.map((t) => (
+                  <Button
+                    variant="ghost"
+                    key={t.id}
+                    onClick={() => {
+                      setTagFilter(t.name);
+                      setTagMenuPos(null);
+                    }}
+                    className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
+                      tagFilter === t.name ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ background: t.color || 'var(--primary)' }}
+                    />
+                    <span className="flex-1 truncate">{t.name}</span>
+                    {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
+                  </Button>
+                ))}
+              </div>
             ))}
           </Menu>
 

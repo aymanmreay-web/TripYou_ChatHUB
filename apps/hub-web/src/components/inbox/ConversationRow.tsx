@@ -9,7 +9,7 @@ import React from 'react';
 import { Users } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
-import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
+import { statusBadge, statusBadgeStyle, statusLabel } from '../../lib/inbox/uiMaps';
 import { SlaTimer } from './SlaTimer';
 import { Button } from '../ui';
 
@@ -98,7 +98,10 @@ export function ConversationRow({ conv, isSelected, onSelect, getLineDisplayTitl
         <div className="flex items-center justify-between gap-1">
           {/* حالة المحادثة + SLA فقط — الخطوط مُزالة من القائمة (تظهر في التفاصيل) */}
           <div className="flex items-center gap-1.5">
-            <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}>
+            <span
+              className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
+              style={statusBadgeStyle(conv.status)}
+            >
               {statusLabel(conv.status)}
             </span>
 
