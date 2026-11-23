@@ -60,6 +60,7 @@ type Preview = {
   inbound_share: number;
   cold: boolean;
   estimate: { total_days: number; binding_label: string; per_day_capacity: number } | null;
+  unavailable_filters?: string[];
 };
 
 const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
@@ -152,6 +153,7 @@ export default function CampaignsPage() {
   const [savedAudiences, setSavedAudiences] = useState<any[]>([]);
   const [savedAvailable, setSavedAvailable] = useState(false);
   const [schedulingFull, setSchedulingFull] = useState<boolean | null>(null);
+  const [waCheckedFull, setWaCheckedFull] = useState<boolean | null>(null);
   const [approvalThreshold, setApprovalThreshold] = useState(500);
 
   // ── حالة المعالج ──
@@ -210,6 +212,7 @@ export default function CampaignsPage() {
       const lineJson = await lineRes.json(); setLineMetas(lineJson.data || []);
       const capsJson = await capsRes.json();
       setSchedulingFull(!!capsJson.data?.recipient_schedule);
+      setWaCheckedFull(!!capsJson.data?.wa_checked_at);
       const audJson = await audRes.json();
       setSavedAudiences(audJson.data || []);
       setSavedAvailable(!!audJson.available);
@@ -526,7 +529,7 @@ export default function CampaignsPage() {
                   <div className="grid gap-3 sm:grid-cols-3">
                     <label className="flex items-center gap-2 text-sm text-n-700 dark:text-n-200"><input type="checkbox" checked={flt.is_favorite} onChange={(e) => setF({ is_favorite: e.target.checked })} className="h-4 w-4 accent-fuchsia-600" /> المفضّلة فقط</label>
                     <label className="flex items-center gap-2 text-sm text-n-700 dark:text-n-200"><input type="checkbox" checked={flt.wa_confirmed} onChange={(e) => setF({ wa_confirmed: e.target.checked })} className="h-4 w-4 accent-fuchsia-600" /> رقم مؤكد على واتساب فقط (الأكثر أماناً)</label>
-                    <div><label className={labelCls}>فُحص واتساب خلال (يوم)</label><input type="number" value={flt.wa_checked_within_days} onChange={(e) => setF({ wa_checked_within_days: e.target.value })} className={inputCls} /></div>
+                    <div><label className={labelCls}>فُحص واتساب خلال (يوم)</label><input type="number" value={flt.wa_checked_within_days} onChange={(e) => setF({ wa_checked_within_days: e.target.value })} disabled={waCheckedFull === false} className={inputCls} />{waCheckedFull === false && <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">مرشح حداثة فحص واتساب غير متاح حالياً</p>}</div>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div><label className={labelCls}>راسلنا أولاً من قبل</label>{triSelect(flt.has_inbound, (v) => setF({ has_inbound: v }))}</div>
@@ -579,6 +582,9 @@ export default function CampaignsPage() {
                         <span className="text-rose-600">مستبعد حمايةً: منسحب {preview.excluded.optout} · بلا واتساب/هاتف {preview.excluded.no_wa} · تكرار/تهدئة {preview.excluded.freq_cooldown}</span>
                         <span>الصافي القابل للإرسال: <b className="text-fuchsia-700 dark:text-fuchsia-300">{preview.net}</b></span>
                       </div>
+                      {preview.unavailable_filters && preview.unavailable_filters.length > 0 && (
+                        <p className="text-xs font-bold text-amber-700 dark:text-amber-300">{preview.unavailable_filters.join('؛ ')}</p>
+                      )}
                       <p className="text-xs text-n-500">
                         نسبة من راسلونا أولاً: {Math.round(preview.inbound_share * 100)}%
                         {preview.cold

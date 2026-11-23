@@ -28,6 +28,8 @@ export interface SchemaCaps {
   recipient_schedule: boolean;
   recipient_variant: boolean;
   saved_audiences: boolean;
+  wa_checked_at: boolean;
+  import_rows: boolean;
 }
 
 let capsCache: { at: number; caps: SchemaCaps } | null = null;
@@ -35,12 +37,16 @@ const CAPS_TTL_MS = 60_000;
 
 /**
  * كشف قدرات المخطط الحي: أعمدة C-1 المقترحة على campaign_recipients
- * وجدول الجماهير المحفوظة. غيابها لا يكسر شيئاً — يفعّل التدهور الموثق
- * (تدوير حتمي قابل لإعادة الاشتقاق، جدولة بالذاكرة، جماهير بلا حفظ).
+ * وجدول الجماهير المحفوظة، إضافة إلى عمود حداثة فحص واتساب
+ * (hub.contact_phones.wa_checked_at) وجدول دفعات الاستيراد
+ * (hub.import_rows) اللذين يقودان مرشحَين من مرشحات الجمهور. غيابها
+ * لا يكسر شيئاً — يفعّل التدهور الموثق (تدوير حتمي قابل لإعادة
+ * الاشتقاق، جدولة بالذاكرة، جماهير بلا حفظ، مرشحات معطّلة بإعلان
+ * صريح)، وحضورها يفعّل المرشحات تلقائياً كما بُنيت أصلاً.
  */
 export async function probeCapabilities(q: Q): Promise<SchemaCaps> {
   if (capsCache && Date.now() - capsCache.at < CAPS_TTL_MS) return capsCache.caps;
-  const caps: SchemaCaps = { recipient_line: false, recipient_schedule: false, recipient_variant: false, saved_audiences: false };
+  const caps: SchemaCaps = { recipient_line: false, recipient_schedule: false, recipient_variant: false, saved_audiences: false, wa_checked_at: false, import_rows: false };
   try {
     const cols = await q<{ column_name: string }>(
       `select column_name from information_schema.columns
@@ -56,6 +62,15 @@ export async function probeCapabilities(q: Q): Promise<SchemaCaps> {
       `select 1 as ok from information_schema.tables where table_schema = 'public' and table_name = 'saved_audiences'`
     );
     caps.saved_audiences = tbl.length > 0;
+    const waCol = await q<{ ok: number }>(
+      `select 1 as ok from information_schema.columns
+       where table_schema = 'hub' and table_name = 'contact_phones' and column_name = 'wa_checked_at'`
+    );
+    caps.wa_checked_at = waCol.length > 0;
+    const impTbl = await q<{ ok: number }>(
+      `select 1 as ok from information_schema.tables where table_schema = 'hub' and table_name = 'import_rows'`
+    );
+    caps.import_rows = impTbl.length > 0;
   } catch {
     /* كشف فاشل = كل القدرات متوقفة، والسلوك الأساسي يعمل */
   }

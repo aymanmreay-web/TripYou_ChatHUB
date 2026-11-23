@@ -4,7 +4,7 @@ import { insertNotification } from '../../../lib/webhookHandlers/notify';
 
 import { requirePermission, requireAny, denyUnless, writeAudit, type Caller } from '../../../lib/serverAuth';
 import { loadProtection, probeCapabilities, staffIdsWithPermission, gatherLineDiagnostics, loadBreakers, saveBreakers } from '../../../lib/campaigns/server';
-import { buildNetAudienceWhere, validateAudienceFilter, SqlParams } from '../../../lib/campaigns/audience';
+import { buildNetAudienceWhere, stripUnavailableFilters, unavailableFilterNotes, validateAudienceFilter, SqlParams } from '../../../lib/campaigns/audience';
 import { normalizePacing, perLineRatePerMin } from '../../../lib/campaigns/pacing';
 import { requiresApproval, isColdAudience } from '../../../lib/campaigns/protection';
 import { assignLines } from '../../../lib/campaigns/rotation';
@@ -148,11 +148,16 @@ export async function POST(req: NextRequest) {
       ? body.strategy
       : 'round_robin';
 
-    // بناء الجمهور الصافي (المرشح + استبعادات الحماية القسرية دائماً)
+    // بناء الجمهور الصافي (المرشح + استبعادات الحماية القسرية دائماً).
+    // مرشحات تتطلب أعمدة/جداول غير مطبقة تُجرّد هنا وتُعلن في الاستجابة
+    // بدل أن تنفجر داخل الاستعلام.
     const settings = await loadProtection(q);
-    const filter = await resolveAudienceFilter(body);
+    const caps = await probeCapabilities(q);
+    const rawFilter = await resolveAudienceFilter(body);
+    const audienceNotes = unavailableFilterNotes(rawFilter, caps);
+    const filter = stripUnavailableFilters(rawFilter, caps);
     const params = new SqlParams();
-    const where = buildNetAudienceWhere(filter, settings, params);
+    const where = buildNetAudienceWhere(filter, settings, params, caps);
     const limit = Math.min(filter.limit || 5000, 5000);
     params.list.push(limit);
     const contacts = await q<{ id: string; phone: string; name: string; has_inbound: boolean }>(
@@ -219,7 +224,6 @@ export async function POST(req: NextRequest) {
     const campId = campRows[0].id;
 
     // ختم التوزيع اللاصق لكل مستلم عند توفر العمود (أوزان الصحة للمرجّح)
-    const caps = await probeCapabilities(q);
     let assignments: (string | null)[] = contacts.map(() => null);
     if (caps.recipient_line) {
       const diags = await Promise.all(
@@ -292,6 +296,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const baseMessage = approvalDecision.required
+      ? `أُنشئت الحملة (${contacts.length} مستلماً) وهي بانتظار موافقة الإطلاق: ${approvalDecision.reasons.join('؛ ')}`
+      : isScheduled
+        ? `حملة مجدولة — سيبدأ الإرسال تلقائياً في الموعد (${contacts.length} مستلم)`
+        : `حملة مسودة — ${contacts.length} مستلماً جاهزاً، أرسلها من صفحة الحملات`;
     return NextResponse.json({
       success: true,
       id: campId,
@@ -299,11 +308,8 @@ export async function POST(req: NextRequest) {
       status,
       approval,
       cold,
-      message: approvalDecision.required
-        ? `أُنشئت الحملة (${contacts.length} مستلماً) وهي بانتظار موافقة الإطلاق: ${approvalDecision.reasons.join('؛ ')}`
-        : isScheduled
-          ? `حملة مجدولة — سيبدأ الإرسال تلقائياً في الموعد (${contacts.length} مستلم)`
-          : `حملة مسودة — ${contacts.length} مستلماً جاهزاً، أرسلها من صفحة الحملات`,
+      audience_notes: audienceNotes,
+      message: audienceNotes.length > 0 ? `${baseMessage} — تنبيه: ${audienceNotes.join('؛ ')}` : baseMessage,
     });
   } catch (err: any) {
     console.error('[campaigns POST]', err?.message);

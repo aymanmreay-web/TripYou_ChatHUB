@@ -44,8 +44,43 @@ function primaryPhoneWa(status: string): string {
   )`;
 }
 
+/**
+ * قدرات المخطط التي تهم مرشحات الجمهور (تُمرَّر من probeCapabilities
+ * في lib/campaigns/server.ts). مرشحان يتطلبان أعمدة/جداول قد لا تكون
+ * مطبقة بعد: حداثة فحص واتساب (hub.contact_phones.wa_checked_at)
+ * ودفعة الاستيراد (hub.import_rows). عند غياب القدرة لا يُبنى الجزء
+ * أبداً — يُتجاهل المرشح مع إعلان صريح للمستخدم، ولا تنفجر الاستعلامات
+ * بخطأ «العمود غير موجود». الافتراضي الآمن عند عدم تمرير القدرات:
+ * كل شيء غائب.
+ */
+export interface AudienceCaps {
+  wa_checked_at: boolean;
+  import_rows: boolean;
+}
+
+/** ملاحظات صريحة بالعربية عن مرشحات مطلوبة غير متاحة في المخطط الحالي */
+export function unavailableFilterNotes(f: AudienceFilter, caps?: AudienceCaps): string[] {
+  const notes: string[] = [];
+  if (f.wa_checked_within_days && f.wa_checked_within_days > 0 && caps?.wa_checked_at !== true) {
+    notes.push('مرشح حداثة فحص واتساب غير متاح حالياً');
+  }
+  if (f.import_batch_id && caps?.import_rows !== true) {
+    notes.push('مرشح دفعة الاستيراد غير متاح حالياً');
+  }
+  return notes;
+}
+
+/** نسخة من المرشح بلا الحقول غير المتاحة — لا تُعدّل الأصل أبداً */
+export function stripUnavailableFilters(f: AudienceFilter, caps?: AudienceCaps): AudienceFilter {
+  if (caps?.wa_checked_at === true && caps?.import_rows === true) return f;
+  const out: AudienceFilter = { ...f };
+  if (caps?.wa_checked_at !== true) delete out.wa_checked_within_days;
+  if (caps?.import_rows !== true) delete out.import_batch_id;
+  return out;
+}
+
 /** شروط المرشح وحده (بلا استبعادات الحماية) — أساس عدّ «المطابقون» */
-export function buildFilterWhere(f: AudienceFilter, p: SqlParams): string[] {
+export function buildFilterWhere(f: AudienceFilter, p: SqlParams, caps?: AudienceCaps): string[] {
   const w: string[] = [];
   if (f.contact_ids && f.contact_ids.length > 0) {
     w.push(`ct.id = any(${p.add(f.contact_ids)}::uuid[])`);
@@ -75,7 +110,7 @@ export function buildFilterWhere(f: AudienceFilter, p: SqlParams): string[] {
   if (f.has_email === true) w.push(`ct.email is not null and ct.email <> ''`);
   if (f.has_email === false) w.push(`(ct.email is null or ct.email = '')`);
   if (f.wa_confirmed) w.push(primaryPhoneWa('yes'));
-  if (f.wa_checked_within_days && f.wa_checked_within_days > 0) {
+  if (f.wa_checked_within_days && f.wa_checked_within_days > 0 && caps?.wa_checked_at === true) {
     w.push(`exists (
       select 1 from hub.contact_phones ph
       where ph.contact_id = ct.id
@@ -121,7 +156,7 @@ export function buildFilterWhere(f: AudienceFilter, p: SqlParams): string[] {
     w.push(`not exists (select 1 from public.campaign_recipients r where r.contact_id = ct.id and r.status = 'sent'
              and r.sent_at >= now() - make_interval(days => ${p.add(Math.round(f.no_campaign_within_days))}))`);
   }
-  if (f.import_batch_id) {
+  if (f.import_batch_id && caps?.import_rows === true) {
     w.push(`exists (select 1 from hub.import_rows ir where ir.batch_id = ${p.add(f.import_batch_id)}::uuid
              and ir.phone_e164 = ct.primary_phone_e164 and ir.outcome in ('create','merge'))`);
   }
@@ -158,8 +193,8 @@ export function buildMandatoryExclusions(
 }
 
 /** استعلام الجمهور الصافي الكامل (مرشح + كل الاستبعادات) لبناء المستلمين */
-export function buildNetAudienceWhere(f: AudienceFilter, settings: ProtectionSettings, p: SqlParams): string {
-  const parts = buildFilterWhere(f, p);
+export function buildNetAudienceWhere(f: AudienceFilter, settings: ProtectionSettings, p: SqlParams, caps?: AudienceCaps): string {
+  const parts = buildFilterWhere(f, p, caps);
   const ex = buildMandatoryExclusions(settings, p);
   parts.push(ex.optout, ex.phone, ex.noWa, ...ex.freq);
   return parts.length > 0 ? parts.join(' and ') : 'true';

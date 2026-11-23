@@ -5,6 +5,8 @@ import { loadProtection, probeCapabilities } from '../../../../lib/campaigns/ser
 import {
   buildFilterWhere,
   buildMandatoryExclusions,
+  stripUnavailableFilters,
+  unavailableFilterNotes,
   validateAudienceFilter,
   SqlParams,
 } from '../../../../lib/campaigns/audience';
@@ -27,12 +29,17 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const v = validateAudienceFilter(body.filter || {});
     if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
-    const filter = v.value;
     const settings = await loadProtection(q);
+
+    // قدرات المخطط مرة واحدة: مرشحات بلا أعمدة/جداول تُجرّد هنا ولا
+    // تصل أبداً إلى SQL، وتُعلن للمستخدم صراحة في الاستجابة.
+    const caps = await probeCapabilities(q);
+    const unavailableFilters = unavailableFilterNotes(v.value, caps);
+    const filter = stripUnavailableFilters(v.value, caps);
 
     // المطابقون للمرشح وحده (قبل استبعادات الحماية)
     const p0 = new SqlParams();
-    const f0 = buildFilterWhere(filter, p0);
+    const f0 = buildFilterWhere(filter, p0, caps);
     const q0 = await q<{ c: string }>(
       `select count(*)::text c from hub.contacts ct where ${f0.join(' and ') || 'true'}`,
       p0.list
@@ -41,7 +48,7 @@ export async function POST(req: NextRequest) {
 
     // تفكيك الاستبعادات بالترتيب المعلن
     const p1 = new SqlParams();
-    const f1 = buildFilterWhere(filter, p1);
+    const f1 = buildFilterWhere(filter, p1, caps);
     const ex1 = buildMandatoryExclusions(settings, p1);
     const q1 = await q<{ c: string }>(
       `select count(*)::text c from hub.contacts ct where ${[...f1, `not ${ex1.optout}`].join(' and ')}`,
@@ -50,7 +57,7 @@ export async function POST(req: NextRequest) {
     const excludedOptout = Number(q1[0]?.c || 0);
 
     const p2 = new SqlParams();
-    const f2 = buildFilterWhere(filter, p2);
+    const f2 = buildFilterWhere(filter, p2, caps);
     const ex2 = buildMandatoryExclusions(settings, p2);
     const q2 = await q<{ c: string }>(
       `select count(*)::text c from hub.contacts ct where ${[...f2, ex2.optout, `(not ${ex2.noWa} or ct.primary_phone_e164 is null)`].join(' and ')}`,
@@ -59,7 +66,7 @@ export async function POST(req: NextRequest) {
     const excludedNoWa = Number(q2[0]?.c || 0);
 
     const p3 = new SqlParams();
-    const f3 = buildFilterWhere(filter, p3);
+    const f3 = buildFilterWhere(filter, p3, caps);
     const ex3 = buildMandatoryExclusions(settings, p3);
     const q3 = await q<{ c: string }>(
       `select count(*)::text c from hub.contacts ct where ${[...f3, ex3.optout, ex3.noWa, ex3.phone].join(' and ')}`,
@@ -68,7 +75,7 @@ export async function POST(req: NextRequest) {
     const netBeforeFreq = Number(q3[0]?.c || 0);
 
     const p4 = new SqlParams();
-    const f4 = buildFilterWhere(filter, p4);
+    const f4 = buildFilterWhere(filter, p4, caps);
     const ex4 = buildMandatoryExclusions(settings, p4);
     const q4 = await q<{ c: string }>(
       `select count(*)::text c from hub.contacts ct where ${[...f4, ex4.optout, ex4.phone, ex4.noWa, ...ex4.freq].join(' and ')}`,
@@ -81,7 +88,7 @@ export async function POST(req: NextRequest) {
     let inboundShare = 0;
     if (net > 0) {
       const p5 = new SqlParams();
-      const f5 = buildFilterWhere(filter, p5);
+      const f5 = buildFilterWhere(filter, p5, caps);
       const ex5 = buildMandatoryExclusions(settings, p5);
       const q5 = await q<{ c: string }>(
         `select count(*)::text c from hub.contacts ct
@@ -114,7 +121,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const caps2 = await probeCapabilities(q);
     return NextResponse.json({
       data: {
         matched,
@@ -123,11 +129,12 @@ export async function POST(req: NextRequest) {
         inbound_share: Math.round(inboundShare * 100) / 100,
         cold: inboundShare < 0.5,
         estimate,
-        scheduling_full: caps2.recipient_schedule,
+        scheduling_full: caps.recipient_schedule,
+        unavailable_filters: unavailableFilters,
       },
     });
   } catch (err: any) {
     console.error('[campaigns/audience POST]', err?.message);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'تعذّرت معاينة الجمهور — أعد المحاولة' }, { status: 500 });
   }
 }

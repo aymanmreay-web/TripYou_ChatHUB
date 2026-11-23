@@ -38,6 +38,8 @@ import {
   buildFilterWhere,
   buildNetAudienceWhere,
   isEmptyFilter,
+  stripUnavailableFilters,
+  unavailableFilterNotes,
   validateAudienceFilter,
   SqlParams,
 } from '../../apps/hub-web/src/lib/campaigns/audience';
@@ -361,6 +363,61 @@ check('validateAudienceFilter يسقط الأنواع الفاسدة ويبقي 
   }
 });
 
+// ── تدهور مرشحات المخطط الغائب (خيار B: كشف قدرات لا SQL جديد) ──
+const CAPS_ABSENT = { wa_checked_at: false, import_rows: false };
+const CAPS_PRESENT = { wa_checked_at: true, import_rows: true };
+const SCHEMA_FILTER = { wa_checked_within_days: 7, import_batch_id: '33333333-3333-3333-3333-333333333333' };
+check('قدرات غائبة: جزآ حداثة واتساب ودفعة الاستيراد لا يُبنيان أبداً', () => {
+  const p = new SqlParams();
+  const w = buildFilterWhere(SCHEMA_FILTER, p, CAPS_ABSENT);
+  const sql = w.join(' ');
+  assert.ok(!sql.includes('wa_checked_at'), 'لا جزء wa_checked_at بلا العمود');
+  assert.ok(!sql.includes('import_rows'), 'لا جزء import_rows بلا الجدول');
+  const pn = new SqlParams();
+  const net = buildNetAudienceWhere(SCHEMA_FILTER, DEFAULT_PROTECTION, pn, CAPS_ABSENT);
+  assert.ok(!net.includes('wa_checked_at') && !net.includes('import_rows'), 'الصافي نظيف أيضاً');
+});
+check('بلا تمرير قدرات: الافتراضي الآمن يجرّد الجزأين كذلك', () => {
+  const p = new SqlParams();
+  const sql = buildFilterWhere(SCHEMA_FILTER, p).join(' ');
+  assert.ok(!sql.includes('wa_checked_at') && !sql.includes('import_rows'));
+});
+check('قدرات حاضرة: الجزآن يُبنيان كما في الأصل وبترقيم معاملات سليم', () => {
+  const p = new SqlParams();
+  const w = buildFilterWhere(SCHEMA_FILTER, p, CAPS_PRESENT);
+  const sql = w.join(' ');
+  assert.ok(sql.includes('wa_checked_at'), 'جزء حداثة الفحص حاضر');
+  assert.ok(sql.includes('hub.import_rows'), 'جزء دفعة الاستيراد حاضر');
+  assert.ok(p.list.includes(7) && p.list.includes('33333333-3333-3333-3333-333333333333'));
+  const refs = new Set([...sql.matchAll(/\$(\d+)/g)].map((m) => Number(m[1])));
+  assert.equal(Math.max(...refs), p.list.length);
+  assert.equal(refs.size, p.list.length);
+});
+check('ملاحظات عدم التوفر: صريحة عند الطلب والغياب، فارغة عند الحضور أو عدم الطلب', () => {
+  assert.deepEqual(unavailableFilterNotes(SCHEMA_FILTER, CAPS_ABSENT), [
+    'مرشح حداثة فحص واتساب غير متاح حالياً',
+    'مرشح دفعة الاستيراد غير متاح حالياً',
+  ]);
+  assert.deepEqual(unavailableFilterNotes(SCHEMA_FILTER, CAPS_PRESENT), []);
+  assert.deepEqual(unavailableFilterNotes({}, CAPS_ABSENT), []);
+  assert.deepEqual(unavailableFilterNotes(SCHEMA_FILTER), [
+    'مرشح حداثة فحص واتساب غير متاح حالياً',
+    'مرشح دفعة الاستيراد غير متاح حالياً',
+  ]);
+});
+check('stripUnavailableFilters يزيل غير المتاح فقط ولا يمسّ الأصل', () => {
+  const orig = { ...SCHEMA_FILTER, cities: ['دمشق'] };
+  const stripped = stripUnavailableFilters(orig, CAPS_ABSENT);
+  assert.equal(stripped.wa_checked_within_days, undefined);
+  assert.equal(stripped.import_batch_id, undefined);
+  assert.deepEqual(stripped.cities, ['دمشق']);
+  assert.equal(orig.wa_checked_within_days, 7, 'الأصل لم يُعدَّل');
+  assert.equal(stripUnavailableFilters(orig, CAPS_PRESENT), orig, 'كل شيء متاح = المرجع نفسه');
+  const partial = stripUnavailableFilters(orig, { wa_checked_at: true, import_rows: false });
+  assert.equal(partial.wa_checked_within_days, 7);
+  assert.equal(partial.import_batch_id, undefined);
+});
+
 // ── القوالب ─────────────────────────────────────────────
 check('توسيع المتغيرات: اسم واحتياطي واسم أول', () => {
   assert.equal(expandTemplate('مرحباً {name}', { name: 'أحمد محمد' }), 'مرحباً أحمد محمد');
@@ -427,6 +484,23 @@ check('إعدادات الحماية في hub.app_settings وتشخيص الخط
   const diag = readSrc('app/api/lines/diagnostics/route.ts');
   assert.ok(diag.includes('resetBreaker'));
   assert.ok(diag.includes('campaign.breaker.reset'));
+});
+check('كشف القدرات يفحص wa_checked_at وimport_rows، ومعاينة الجمهور لا تسرّب خطأ قاعدة البيانات الخام', () => {
+  const server = readSrc('lib/campaigns/server.ts');
+  assert.ok(server.includes('wa_checked_at'), 'فحص عمود حداثة الفحص في كشف القدرات');
+  assert.ok(server.includes('import_rows'), 'فحص جدول دفعات الاستيراد في كشف القدرات');
+  const aud = readSrc('app/api/campaigns/audience/route.ts');
+  assert.ok(aud.includes('تعذّرت معاينة الجمهور'), 'رسالة عربية نظيفة عند فشل المعاينة');
+  assert.ok(!aud.includes('error: err.message'), 'لا رسالة خطأ خام إلى الواجهة');
+  assert.ok(aud.includes('unavailable_filters'), 'المعاينة تعلن المرشحات غير المتاحة');
+  const create = readSrc('app/api/campaigns/route.ts');
+  assert.ok(create.includes('audience_notes'), 'الإنشاء يعلن ملاحظات الجمهور');
+});
+check('صفحة الحملات تعطل حقل حداثة فحص واتساب مع ملاحظة صريحة عند غياب العمود', () => {
+  const page = readSrc('app/module/campaigns/page.tsx');
+  assert.ok(page.includes('مرشح حداثة فحص واتساب غير متاح حالياً'));
+  assert.ok(page.includes('disabled={waCheckedFull === false}'));
+  assert.ok(page.includes('unavailable_filters'), 'الصفحة تعرض ملاحظات المعاينة');
 });
 
 console.log(`\n✔ الحملات C-1: ${passed} فحصاً ناجحاً`);
