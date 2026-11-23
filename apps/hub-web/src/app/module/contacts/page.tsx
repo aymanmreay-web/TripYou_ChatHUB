@@ -155,7 +155,7 @@ function ContactTagPicker({ contactId, allTags, categories, onTagsChanged }: Tag
               tags={allTags}
               categories={categories || [DEFAULT_CATEGORY]}
               selectedIds={activeTags}
-              onToggle={toggle}
+              onToggle={(tag) => { void toggle(tag.id); }}
               scope="contact"
             />
           )}
@@ -384,7 +384,7 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, categories, o
                   tags={availableTags}
                   categories={categories || [DEFAULT_CATEGORY]}
                   selectedIds={selectedTagId ? [selectedTagId] : []}
-                  onToggle={(id) => setSelectedTagId((prev) => (prev === id ? '' : id))}
+                  onToggle={(tag) => setSelectedTagId((prev) => (prev === tag.id ? '' : tag.id))}
                   scope="contact"
                 />
               </div>

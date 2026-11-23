@@ -2868,7 +2868,7 @@ export function NativeChatInbox() {
                               tags={dbTags.map((t) => ({ id: t.id, name_ar: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count }))}
                               categories={tagCategories}
                               selectedIds={activeConvTagIds}
-                              onToggle={handleToggleConversationTag}
+                              onToggle={(tag) => { void handleToggleConversationTag(tag.id); }}
                               scope="conversation"
                             />
                           </div>
