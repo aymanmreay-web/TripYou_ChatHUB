@@ -74,3 +74,12 @@
 - بقرار المنسق D-03-fix (ضمن موافقة الحزمة الكاملة): أُعيدت كتابة سكربت 03 بنسخة v2 — العمود على الجدول الأساس hub.company_settings وتوسيع عرض public.company_settings إضافياً فقط (CREATE OR REPLACE VIEW بنفس الأعمدة العشرة بنفس الترتيب + signature_auto_compose أخيراً)، لأن كود HUB-102 المدمج يقرأ العلم عبر العرض العام (getSupabaseAdmin بلا تجاوز للمخطط). بُنيت صيغة العرض من pg_get_viewdef الحي حرفياً.
 - ✅ طُبّق وتحقق: 03 v2 (الجداول الثلاثة الجديدة؛ prefs ‏6 وperms ‏6؛ سياسة system بـ enforcement='required'؛ العلم false عبر العرض والجدول الأساس؛ القديم سليم 6/1)، 04 كما هو معبّأ (3 جداول سلة + RLS + ‏6 سياسات؛ 3 صلاحيات trash.* بـ super_only=true؛ 3 منح لـ super_admin فقط؛ فهرس audit_log_target_idx؛ hub.messages لم يُمس)، 05 كما هو معبّأ (hub.app_settings أُنشئ، 0 صفوف).
 - **الحزمة المعتمدة كاملة الآن مطبقة حياً: 01، 02، 02b، 03 v2، 04، 05.** المتبقي الوحيد: 06 (بقية 0008) مقترحاً بانتظار موافقة منفصلة. مفتاح SIGNATURE_AUTO_COMPOSE ما زال مطفأً (false) — التفعيل قرار إطلاق منفصل بعد ربط صندوق الوارد واختبار إرسال حقيقي. التفاصيل: APPLY_ORDER.md §7 (سجل الاستكمال) وcoordination/HANDOFFS/2026-11-23-PHASE3-APPLIED.md.
+
+---
+
+## تحديث المنسق — مرحلة 3: تطبيق سكربت 06 (بقية 0008) حياً (2026-11-23، فرع coordinator/phase3-sql)
+- بموافقة المستخدم المنفصلة الصريحة («اعتمد 06 كاملاً مع تدقيق RLS قبل مقتطفه»): مُدّت النسخ الاحتياطية بلقطات hub.permissions وhub.role_permissions وحالة RLS الحية كاملة (rls_state_pre06.json) قبل أي تنفيذ.
+- ✅ §A: أُنشئت hub.integrations وhub.feature_modules وhub.api_keys حرفياً من ترحيل 0008 وتحقق من أعمدتها. ✅ §B: أُدخلت صفوف feature_modules الـ22 من بذرة 0001، ونُفّذ قلب التنسيق المنتظر من HUB-101: صف tasks من 'coming_soon' إلى **'live'** (قيمة التفعيل في مفردات البذرة وCHECK) — 22 وحدة، 3 بحالة live (inbox، profile، tasks).
+- ✅ §C بعد تدقيق فروقات RLS حياً مقابل 0008 (قراءة فقط): كل بنود المقتطف كانت غائبة حياً وإضافية محضة على الجداول الجديدة فقط، فطُبّقت: تفعيل RLS على tasks وnotifications وfeature_modules + سياسات tasks_read وtasks_write وnotif_own وmodules_read.
+- ⏸ ما زال معلّقاً (بقية 0008 خارج نطاق 06، يحتاج قرار منسق منفصل): سياسات staff/contacts/phones/audit بصيغ 0008، تفعيل RLS على hub.audit_log، قيد staff_auth_user_fk، وإعادة تعريف الدوال المساعدة — الجداول الحية تحمل سياساتها القائمة المختلفة أصلاً.
+- فحوصات السلامة الختامية: hub.permissions = ‏59 دون تغيير، staff_signatures = ‏6، hub.messages = ‏2,191 وقراءته طبيعية. مفتاح SIGNATURE_AUTO_COMPOSE ما زال مطفأً. التفاصيل: APPLY_ORDER.md §7 (Script 06 run) وcoordination/HANDOFFS/2026-11-23-PHASE3-APPLIED.md.
