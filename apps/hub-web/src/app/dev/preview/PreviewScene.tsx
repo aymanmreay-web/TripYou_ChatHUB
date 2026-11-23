@@ -290,6 +290,14 @@ export function PreviewScene({
 
   return (
     <AppContext.Provider value={contextValue}>
+      {/* WP1 — إثبات آلية رمز الكثافة داخل الحزام فقط: صفوف القائمة
+          (أزرار أبناء .divide-y مباشرة، وهي ConversationList وحدها
+          في المشاهد) تأخذ ارتفاعها من var(--row-h) في globals.css،
+          فيقرأ القياس 64 مريحة / 56 مدمجة عند تبديل data-density.
+          هذا ليس توصيلاً للإنتاج: مكوّن ConversationRow الحقيقي ما
+          زال بارتفاع طبيعي (~82px) وعلى WP4 إعادة بنائه على h-row
+          (مع إعادة ترتيب محتواه ليتسع في 64/56) ثم حذف هذا النمط. */}
+      <style>{`[data-preview-scene] .divide-y > button { height: var(--row-h); overflow: hidden; }`}</style>
       <div
         data-preview-scene={scene}
         data-preview-ready={ready ? 'true' : 'false'}

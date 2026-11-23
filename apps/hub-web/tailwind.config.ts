@@ -72,6 +72,33 @@ const config: Config = {
         '2xl': '1rem',
         '3xl': '1.5rem',
       },
+      // ── رموز التصميم v2 (WP1) — تقرأ متغيرات globals.css ──
+      // text-base-ui / text-list / text-meta / text-micro
+      fontSize: {
+        'base-ui': 'var(--fs-base)',
+        list: 'var(--fs-list)',
+        meta: 'var(--fs-meta)',
+        micro: 'var(--fs-micro)',
+      },
+      // h-row / h-ctl (+ min-h-row / min-h-ctl)
+      height: {
+        row: 'var(--row-h)',
+        ctl: 'var(--ctl-h)',
+      },
+      minHeight: {
+        row: 'var(--row-h)',
+        ctl: 'var(--ctl-h)',
+      },
+      // w-rail / w-list / w-info
+      width: {
+        rail: 'var(--rail-w)',
+        list: 'var(--list-w)',
+        info: 'var(--info-w)',
+      },
+      // max-w-bubble
+      maxWidth: {
+        bubble: 'var(--bubble-max)',
+      },
       boxShadow: {
         'glow-violet': '0 0 35px -5px rgba(139, 92, 246, 0.25)',
         'glow-gold': '0 0 35px -5px rgba(217, 119, 6, 0.2)',
@@ -108,6 +135,10 @@ const config: Config = {
         '.scrollbar-none': {
           scrollbarWidth: 'none',
           '&::-webkit-scrollbar': { display: 'none' },
+        },
+        // حشوة فقاعة الرسالة من رمز WP1 (قيمتان: عمودي/أفقي)
+        '.bubble-pad': {
+          padding: 'var(--bubble-pad)',
         },
       });
     }),

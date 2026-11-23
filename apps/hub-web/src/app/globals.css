@@ -916,6 +916,34 @@ html.dark [class*=" bg-purple-950"] {
 html { --d: 1; }
 html[data-density="compact"] { --d: 0.82; }
 
+/* ── رموز التصميم v2 (WP1 — خطة التنفيذ v2، القسمان 3-ج و5-WP1) ──
+   طباعة وأبعاد موحّدة مبنية على --d، بالقيم البكسلية لا rem حتى لا
+   تتبع حجم خط الجذر الحالي. الاستهلاك يكون عبر أدوات Tailwind في
+   tailwind.config.ts (text-base-ui / text-list / text-meta /
+   text-micro / h-row / h-ctl / w-rail / w-list / w-info /
+   max-w-bubble / bubble-pad) لا بقيم ثابتة داخل المكوّنات.
+   - --row-h مثبّت بزوج قيم الخطة §3-ج (64 مريحة / 56 مدمجة؛
+     النسبة 0.875) فلا يُشتق من عامل --d العام 0.82.
+   - --ctl-h و--bubble-pad يُقاسان بعامل الكثافة --d.
+   - العروض (--rail-w/--list-w/--info-w) والخطوط و--bubble-max
+     ثوابت تخطيط/طباعة لا تتغير بالكثافة. */
+html {
+  --fs-base: 14px;
+  --fs-list: 13.5px;
+  --fs-meta: 12px;
+  --fs-micro: 11px;
+  --row-h: 64px;
+  --ctl-h: calc(36px * var(--d));
+  --rail-w: 72px;
+  --list-w: 360px;
+  --info-w: 320px;
+  --bubble-pad: calc(8px * var(--d)) calc(12px * var(--d));
+  --bubble-max: min(560px, 68%);
+}
+html[data-density="compact"] {
+  --row-h: 56px;
+}
+
 /* مستويات الحركة: خفيفة توقف الحلقات المحيطة، بدون تُطفئ كل شيء */
 html[data-motion="subtle"] .gbar,
 html[data-motion="subtle"] .avatar-ring,
