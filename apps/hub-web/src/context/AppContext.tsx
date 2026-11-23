@@ -54,7 +54,12 @@ interface AppContextType {
   toggleMode: () => void;
 }
 
-const AppContext = createContext<AppContextType | null>(null);
+/**
+ * مُصدَّر كما هو (بلا أي تغيير سلوكي) لتمكين حزام المعاينة WP0
+ * (app/dev/preview) من توفير سياق بقيم ثابتة (fixtures) حول مكوّنات
+ * الإنتاج الحقيقية (AppShell/Sidebar/Header) دون Supabase.
+ */
+export const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<StaffMe | null>(null);

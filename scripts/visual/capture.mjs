@@ -1,0 +1,377 @@
+#!/usr/bin/env node
+/**
+ * سكربت الالتقاط والقياس البصري — WP0 (خطة التنفيذ v2، القسمان 3-ب و3-ج).
+ *
+ * - يشغّل بناء الإنتاج محلياً مع PREVIEW_FIXTURES=1 على المنفذ 3100.
+ * - يلتقط كل مشهد × المقاسات السبعة × الثيمات الثلاثة إلى
+ *   artifacts/visual/baseline/<scene>__<theme>__<W>x<H>.png
+ * - يقيس فعلياً (getBoundingClientRect/getComputedStyle) كل سطر في
+ *   القسم 3-ج ويكتب metrics.json بقيم «مطلوب مقابل فعلي».
+ * - يبني contact-sheet.html: كل لقطة بجانب لوحة v3 الأقرب.
+ *
+ * المتصفح: يُحسم بالترتيب — PLAYWRIGHT_CHROMIUM_PATH، ثم
+ * <clone>/.playwright-browsers، ثم متصفحات النظام المعروفة. إن لم يوجد
+ * أي متصفح قابل للإقلاع يخرج برسالة واضحة (رمز 2) دون أي قياس مختلق.
+ *
+ * التشغيل: npm run visual:capture [-- --build]
+ */
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const appDir = path.join(root, 'apps', 'hub-web');
+const outDir = path.join(root, 'artifacts', 'visual', 'baseline');
+const boardsDir = path.join(root, 'artifacts', 'visual', 'v3-boards');
+const PORT = 3100;
+const BASE = `http://127.0.0.1:${PORT}`;
+
+const SCENES = ['shell-inbox', 'list-only', 'conversation-only'];
+const SIZES = [
+  [1920, 1080], [1536, 864], [1280, 800], [1024, 768],
+  [820, 1180], [390, 844], [280, 653],
+];
+const THEMES = ['google-l', 'google-d', 'graphite-d'];
+const BOARD_FOR_SCENE = {
+  'shell-inbox': ['Main.png', 'Chat2.png', 'InfoPanel.png'],
+  'list-only': ['Main.png'],
+  'conversation-only': ['Chat2.png'],
+};
+
+// ---------- حسم المتصفح ----------
+function resolveChromium() {
+  const candidates = [];
+  if (process.env.PLAYWRIGHT_CHROMIUM_PATH) candidates.push(process.env.PLAYWRIGHT_CHROMIUM_PATH);
+  const localBrowsers = path.join(root, '.playwright-browsers');
+  if (fs.existsSync(localBrowsers)) {
+    for (const dir of fs.readdirSync(localBrowsers)) {
+      candidates.push(path.join(localBrowsers, dir, 'chrome-linux', 'chrome'));
+      candidates.push(path.join(localBrowsers, dir, 'chrome-linux', 'headless_shell'));
+    }
+  }
+  candidates.push(
+    '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome',
+    '/opt/meta-chromium/chrome'
+  );
+  return candidates.find((p) => p && fs.existsSync(p)) || null;
+}
+
+// ---------- خادم ----------
+function httpGet(p) {
+  return new Promise((resolve, reject) => {
+    const req = http.get(`${BASE}${p}`, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    req.on('error', reject);
+  });
+}
+async function waitUp(timeoutMs = 90000) {
+  const t0 = Date.now();
+  for (;;) {
+    try { await httpGet('/login'); return; } catch {
+      if (Date.now() - t0 > timeoutMs) throw new Error('الخادم لم يُقلع في الوقت المحدد');
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+}
+
+// ---------- لوحات v3 ----------
+function extractBoards() {
+  fs.mkdirSync(boardsDir, { recursive: true });
+  const userFiles = path.join(process.env.HOME || '', 'workspace', 'user', 'files');
+  const jobs = [
+    { zip: 'design-agent1-tasks.zip', files: ['agent1-tasks/Main.png', 'agent1-tasks/InfoPanel.png'] },
+    { zip: 'design-agent2-signatures.zip', files: ['agent2-signatures/Chat2.png'] },
+  ];
+  for (const { zip, files } of jobs) {
+    const zipPath = path.join(userFiles, zip);
+    if (!fs.existsSync(zipPath)) continue;
+    for (const f of files) {
+      const dest = path.join(boardsDir, path.basename(f));
+      if (fs.existsSync(dest)) continue;
+      try {
+        const buf = execFileSync('unzip', ['-p', zipPath, f]);
+        fs.writeFileSync(dest, buf);
+      } catch { /* اللوحة غير متاحة — تُذكر في ورقة التواصل */ }
+    }
+  }
+}
+
+// ---------- القياس داخل الصفحة ----------
+const MEASURE_FN = () => {
+  const rect = (el) => (el ? el.getBoundingClientRect() : null);
+  const num = (v) => (v == null ? null : Math.round(v * 10) / 10);
+  const out = {};
+
+  const html = document.documentElement;
+  out.baseFontPx = num(parseFloat(getComputedStyle(html).fontSize));
+
+  // عمود القائمة: جدّ مدخل البحث
+  const search = document.querySelector('input[placeholder*="بحث"]');
+  let listCol = search;
+  while (listCol && rect(listCol).width < 280) listCol = listCol.parentElement;
+  out.listWidthPx = num(rect(listCol)?.width);
+
+  // صف محادثة: أول زر عريض داخل عمود القائمة
+  const rowBtns = listCol
+    ? [...listCol.querySelectorAll('button')].filter((b) => rect(b).height >= 48 && rect(b).width > 200)
+    : [];
+  out.rowHeightPx = num(rect(rowBtns[0])?.height);
+  const nameEl = rowBtns[0]?.querySelector('.font-bold, .font-semibold');
+  out.listFontPx = num(nameEl ? parseFloat(getComputedStyle(nameEl).fontSize) : null);
+
+  // الشريط الجانبي والترويسة العريضة
+  const aside = document.querySelector('aside');
+  out.railWidthPx = num(rect(aside)?.width);
+  const header = document.querySelector('header');
+  out.wideHeaderPresent = !!header;
+  out.wideHeaderHeightPx = num(rect(header)?.height);
+
+  // لوحة المعلومات
+  const panel = [...document.querySelectorAll('aside')].find((a) => a !== aside);
+  out.panelWidthPx = num(rect(panel)?.width);
+
+  // الفقاعات
+  const bubbles = [...document.querySelectorAll('.bubble-user, .bubble-peer')];
+  const firstBubble = bubbles[0];
+  if (firstBubble) {
+    const cs = getComputedStyle(firstBubble);
+    out.messageFontPx = num(parseFloat(cs.fontSize));
+    out.messageLineHeightRatio = num(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize));
+    out.bubblePaddingYPx = num(parseFloat(cs.paddingTop));
+    out.bubblePaddingXPx = num(parseFloat(cs.paddingLeft));
+  }
+  const chatCol = firstBubble;
+  let chatColEl = chatCol;
+  while (chatColEl && !(chatColEl.classList?.contains('flex-1'))) chatColEl = chatColEl.parentElement;
+  out.conversationWidthPx = num(rect(chatColEl)?.width);
+  out.bubbleMaxWidthPx = num(Math.max(...bubbles.map((b) => rect(b).width), 0)) || null;
+
+  // الفجوات بين الفقاعات المتجاورة (حسب الاتجاه)
+  const wrappers = [...document.querySelectorAll('[id^="msg-"]')];
+  let inGroupGap = null;
+  let betweenGap = null;
+  for (let i = 1; i < wrappers.length; i++) {
+    const prev = wrappers[i - 1];
+    const cur = wrappers[i];
+    const gap = rect(cur).top - rect(prev).bottom;
+    const sameDir =
+      prev.querySelector('.bubble-user') && cur.querySelector('.bubble-user')
+        ? true
+        : prev.querySelector('.bubble-peer') && cur.querySelector('.bubble-peer')
+          ? true
+          : false;
+    if (sameDir && inGroupGap == null) inGroupGap = gap;
+    if (!sameDir && betweenGap == null) betweenGap = gap;
+    if (inGroupGap != null && betweenGap != null) break;
+  }
+  out.gapSameSenderPx = num(inGroupGap);
+  out.gapDirectionChangePx = num(betweenGap);
+
+  // عناصر التحكم: زر إجراء في ترويسة المحادثة + حقل الإدخال
+  const headerBtn = document.querySelector('[data-preview-scene] .lucide-phone')?.closest('button');
+  out.headerControlHeightPx = num(rect(headerBtn)?.height);
+  const composer = document.querySelector('textarea');
+  out.composerHeightPx = num(rect(composer)?.height);
+
+  // الرسائل المرئية داخل حاوية الرسائل
+  const msgBox = wrappers[0]?.closest('.overflow-y-auto');
+  if (msgBox) {
+    const box = rect(msgBox);
+    out.visibleMessages = wrappers.filter((w) => {
+      const r = rect(w);
+      return r.bottom > box.top && r.top < box.bottom;
+    }).length;
+  }
+
+  // العناصر المتحركة آنياً
+  out.runningAnimations = document.getAnimations().filter((a) => a.playState === 'running').length;
+  return out;
+};
+
+function evaluateMetrics(m, convWidth) {
+  const line = (key, label, required, actual, pass, unit = 'px', note) => ({
+    key, label, required, actual, pass, unit, ...(note ? { note } : {}),
+  });
+  const bubbleLimit = convWidth ? Math.min(560, 0.68 * convWidth) : 560;
+  return [
+    line('base_font', 'الخط الأساسي', 14, m.baseFontPx, m.baseFontPx === 14),
+    line('list_font', 'خط القائمة', 13.5, m.listFontPx, m.listFontPx === 13.5),
+    line('message_font', 'نص الرسالة', 14, m.messageFontPx, m.messageFontPx === 14),
+    line('message_line_height', 'ارتفاع سطر الرسالة', 1.55, m.messageLineHeightRatio, m.messageLineHeightRatio != null && Math.abs(m.messageLineHeightRatio - 1.55) <= 0.03, 'ratio'),
+    line('bubble_padding', 'حشوة الفقاعة (عمودي×أفقي)', '8×12', `${m.bubblePaddingYPx}×${m.bubblePaddingXPx}`, m.bubblePaddingYPx === 8 && m.bubblePaddingXPx === 12, 'px'),
+    line('bubble_max_width', 'أقصى عرض للفقاعة', `≤${Math.round(bubbleLimit)}`, m.bubbleMaxWidthPx, m.bubbleMaxWidthPx != null && m.bubbleMaxWidthPx <= bubbleLimit + 1),
+    line('gap_in_group', 'الفجوة داخل المجموعة', 2, m.gapSameSenderPx, m.gapSameSenderPx != null && m.gapSameSenderPx <= 4),
+    line('gap_between_groups', 'الفجوة بين المجموعات', 10, m.gapDirectionChangePx, m.gapDirectionChangePx != null && Math.abs(m.gapDirectionChangePx - 10) <= 2),
+    line('rail_collapsed', 'عرض الشريط مطوياً', 72, m.railCollapsedPx, m.railCollapsedPx === 72),
+    line('rail_hover', 'عرض الشريط عند التمرير فوقه', 264, m.railHoverPx, m.railHoverPx === 264, 'px', 'يُقاس بعد تمرير المؤشر فوق الشريط المطوي'),
+    line('list_width', 'عرض عمود القائمة', 360, m.listWidthPx, m.listWidthPx === 360),
+    line('panel_width', 'عرض لوحة المعلومات', 320, m.panelWidthPx, m.panelWidthPx === 320),
+    line('conversation_width', 'عرض عمود المحادثة', '≥700', m.conversationWidthPx, m.conversationWidthPx != null && m.conversationWidthPx >= 700),
+    line('row_height_comfortable', 'ارتفاع الصف (مريحة)', 64, m.rowHeightPx, m.rowHeightPx === 64),
+    line('row_height_compact', 'ارتفاع الصف (مدمجة)', 56, m.rowHeightCompactPx, m.rowHeightCompactPx === 56),
+    line('control_height', 'ارتفاع عناصر التحكم', 36, m.headerControlHeightPx, m.headerControlHeightPx === 36),
+    line('composer_height', 'ارتفاع حقل الإدخال', 36, m.composerHeightPx, m.composerHeightPx === 36),
+    line('top_row_height', 'ارتفاع الصف العلوي', 44, m.wideHeaderHeightPx, m.wideHeaderHeightPx === 44, 'px', 'اليوم الصف العلوي هو الترويسة العريضة نفسها'),
+    line('wide_header_absent', 'غياب الترويسة العريضة', true, m.wideHeaderPresent ? false : true, !m.wideHeaderPresent, 'bool'),
+    line('visible_messages_900', 'رسائل ظاهرة في ارتفاع 900', '8–10', m.visibleMessages900, m.visibleMessages900 != null && m.visibleMessages900 >= 8 && m.visibleMessages900 <= 10, 'count', 'مشهد conversation-only عند 1440×900'),
+    line('animated_elements', 'عناصر متحركة آنياً', '≤3', m.runningAnimations, m.runningAnimations != null && m.runningAnimations <= 3, 'count'),
+  ];
+}
+
+// ---------- الرئيسي ----------
+async function main() {
+  const forceBuild = process.argv.includes('--build');
+  if (forceBuild || !fs.existsSync(path.join(appDir, '.next', 'BUILD_ID'))) {
+    console.log('[visual] بناء الإنتاج…');
+    execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
+  }
+
+  const executablePath = resolveChromium();
+  if (!executablePath) {
+    console.error(
+      '[visual] لا يوجد متصفح Chromium قابل للإقلاع.\n' +
+        'ثبّت متصفح Playwright داخل أدوات النسخة (يحتاج إذناً وشبكة):\n' +
+        '  PLAYWRIGHT_BROWSERS_PATH=<clone>/.playwright-browsers npx playwright install chromium\n' +
+        'أو عيّن PLAYWRIGHT_CHROMIUM_PATH إلى مسار متصفح صالح.\n' +
+        'لم تُنتج أي لقطات أو قياسات — لا أرقام مختلقة.'
+    );
+    process.exit(2);
+  }
+
+  const { chromium } = await import('playwright');
+  extractBoards();
+
+  const server = spawn(path.join(root, 'node_modules', '.bin', 'next'), ['start', '-p', String(PORT)], {
+    cwd: appDir,
+    env: { ...process.env, PREVIEW_FIXTURES: '1' },
+    stdio: 'ignore',
+  });
+  const cleanup = () => { try { server.kill('SIGTERM'); } catch { /* ignore */ } };
+  process.on('exit', cleanup);
+
+  try {
+    await waitUp();
+    let browser;
+    try {
+      browser = await chromium.launch({ executablePath });
+    } catch (e) {
+      console.error(
+        `[visual] وُجد متصفح في ${executablePath} لكنه لم يُقلع (${String(e.message).split('\n')[0]}).\n` +
+          'ثبّت متصفح Playwright داخل أدوات النسخة (يحتاج إذناً وشبكة):\n' +
+          '  PLAYWRIGHT_BROWSERS_PATH=<clone>/.playwright-browsers npx playwright install chromium\n' +
+          'لم تُنتج أي لقطات أو قياسات — لا أرقام مختلقة.'
+      );
+      process.exit(2);
+    }
+    fs.mkdirSync(outDir, { recursive: true });
+    const captures = [];
+
+    const openScene = async (scene, themeKey, w, h, density = 'comfortable') => {
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      const [name, lm] = themeKey.split('-');
+      await page.addInitScript(([t, m]) => {
+        try {
+          localStorage.setItem('tripyou_theme', `theme-${t}`);
+          localStorage.setItem('tripyou_mode', m === 'l' ? 'light' : 'dark');
+        } catch { /* ignore */ }
+      }, [name, lm]);
+      await page.goto(`${BASE}/dev/preview/${scene}?theme=${themeKey}&density=${density}&w=${w}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-preview-ready="true"]', { timeout: 20000 });
+      await page.waitForTimeout(350);
+      return page;
+    };
+
+    // مصفوفة الالتقاط الكاملة
+    for (const scene of SCENES) {
+      for (const themeKey of THEMES) {
+        for (const [w, h] of SIZES) {
+          const page = await openScene(scene, themeKey, w, h);
+          const file = `${scene}__${themeKey}__${w}x${h}.png`;
+          await page.screenshot({ path: path.join(outDir, file) });
+          captures.push({ scene, theme: themeKey, width: w, height: h, file });
+          await page.close();
+        }
+      }
+    }
+    console.log(`[visual] اللقطات: ${captures.length}`);
+
+    // صفحة القياس الأساسية: shell-inbox، 1920×1080، google-d، مريحة
+    const page = await openScene('shell-inbox', 'google-d', 1920, 1080);
+    const m = await page.evaluate(MEASURE_FN);
+
+    // الشريط مطوياً: زر الطي في الشريط الجانبي
+    try {
+      await page.locator('aside button[title="طي القائمة"]').first().click();
+      await page.waitForTimeout(450);
+      m.railCollapsedPx = await page.evaluate(() => {
+        const a = document.querySelector('aside');
+        return a ? Math.round(a.getBoundingClientRect().width * 10) / 10 : null;
+      });
+      // التمرير فوق الشريط المطوي (توسيع عائم مطلوب في الخطة)
+      const box = await page.locator('aside').first().boundingBox();
+      if (box) {
+        await page.mouse.move(box.x + box.width / 2, box.y + 200);
+        await page.waitForTimeout(500);
+        m.railHoverPx = await page.evaluate(() => {
+          const a = document.querySelector('aside');
+          return a ? Math.round(a.getBoundingClientRect().width * 10) / 10 : null;
+        });
+      }
+    } catch {
+      m.railCollapsedPx = null;
+      m.railHoverPx = null;
+    }
+    await page.close();
+
+    // ارتفاع الصف في الكثافة المدمجة
+    const compactPage = await openScene('shell-inbox', 'google-d', 1920, 1080, 'compact');
+    const compact = await compactPage.evaluate(MEASURE_FN);
+    m.rowHeightCompactPx = compact.rowHeightPx;
+    await compactPage.close();
+
+    // الرسائل الظاهرة في ارتفاع 900
+    const tallPage = await openScene('conversation-only', 'google-d', 1440, 900);
+    const tall = await tallPage.evaluate(MEASURE_FN);
+    m.visibleMessages900 = tall.visibleMessages;
+    await tallPage.close();
+
+    const metrics = {
+      generated_at: new Date().toISOString(),
+      harness: 'WP0 preview harness (PREVIEW_FIXTURES=1, production build)',
+      measure_context: { scene: 'shell-inbox', viewport: '1920x1080', theme: 'google-d', density: 'comfortable' },
+      lines: evaluateMetrics(m, m.conversationWidthPx),
+    };
+    fs.writeFileSync(path.join(outDir, 'metrics.json'), JSON.stringify(metrics, null, 2));
+    console.log(`[visual] metrics.json: ${metrics.lines.filter((l) => l.pass).length}/${metrics.lines.length} ناجحة`);
+
+    // ورقة التواصل
+    const boards = fs.existsSync(boardsDir) ? fs.readdirSync(boardsDir) : [];
+    const rows = captures
+      .filter((c) => c.theme === 'google-d')
+      .map((c) => {
+        const boardImgs = (BOARD_FOR_SCENE[c.scene] || [])
+          .filter((b) => boards.includes(b))
+          .map((b) => `<figure><img src="../v3-boards/${b}" alt="v3 ${b}"><figcaption>لوحة v3: ${b}</figcaption></figure>`)
+          .join('');
+        return `<section><h3>${c.scene} — ${c.width}×${c.height} — google-d</h3><div class="pair"><figure><img src="${c.file}" alt="${c.file}"><figcaption>الحالي: ${c.file}</figcaption></figure>${boardImgs}</div></section>`;
+      })
+      .join('\n');
+    const metricRows = metrics.lines
+      .map((l) => `<tr class="${l.pass ? 'pass' : 'fail'}"><td>${l.label}</td><td>${l.required}</td><td>${l.actual}</td><td>${l.pass ? '✓' : '✗'}</td></tr>`)
+      .join('\n');
+    fs.writeFileSync(
+      path.join(outDir, 'contact-sheet.html'),
+      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>WP0 — ورقة التواصل والقياسات المرجعية</title><style>body{font-family:system-ui;background:#111;color:#eee;margin:24px}img{max-width:100%;border:1px solid #444}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0}figcaption{font-size:12px;color:#aaa;margin-top:4px}table{border-collapse:collapse;width:100%;margin-bottom:32px}td,th{border:1px solid #444;padding:6px 10px;text-align:right}tr.fail td{color:#fda4af}tr.pass td{color:#86efac}</style></head><body><h1>WP0 — الخط المرجعي: الحالي مقابل لوحات v3</h1><h2>جدول القياسات (القسم 3-ج)</h2><table><tr><th>القياس</th><th>المطلوب</th><th>الفعلي</th><th></th></tr>${metricRows}</table>${rows}</body></html>`
+    );
+    console.log('[visual] contact-sheet.html جاهزة');
+    await browser.close();
+  } finally {
+    cleanup();
+  }
+}
+
+main().catch((e) => {
+  console.error('[visual] فشل:', e.message);
+  process.exit(1);
+});
