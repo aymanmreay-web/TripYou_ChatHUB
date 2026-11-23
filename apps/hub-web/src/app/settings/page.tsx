@@ -9,6 +9,7 @@
  * التوفيق (المرحلة 11): هذا المركز هو سطح الإعدادات الوحيد؛ صفحة
  * /module/settings القديمة صارت إعادة توجيه إلى هنا، وقدرتها الوحيدة
  * الزائدة (رفع الشعار) نُقلت إلى قسم «عام» أعلاه.
+ * ATT-1: بطاقة «زمن العمل» (المنطقة الافتراضية + عتبة الخمول) في «عام».
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -18,6 +19,7 @@ import { useApp } from '../../context/AppContext';
 import { fetchCompany, saveCompany, uploadLogo, type CompanyRow } from '../../lib/hubDb';
 import { SettingsNav, type SettingsSectionKey } from '../../components/settings/SettingsNav';
 import { GamificationToggles } from '../../components/settings/GamificationToggles';
+import { WorkTimeSettings } from '../../components/settings/WorkTimeSettings';
 import { AuditTable } from '../../components/settings/AuditTable';
 import { TrashTable } from '../../components/trash/TrashTable';
 import { PurgeConfirm } from '../../components/trash/PurgeConfirm';
@@ -265,6 +267,8 @@ export default function SettingsCentrePage() {
                 )}
               </section>
             )}
+
+            {section === 'general' && <WorkTimeSettings />}
 
             {section === 'appearance' && (
               <LinkCard

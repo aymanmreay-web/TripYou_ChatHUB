@@ -5,11 +5,13 @@
  * توقيعي (HUB-102 — بلا أي واجهة توقيع مكررة)، مهامي، وبطاقات
  * «مساحتي» المشروطة بمفاتيح المدير الأعلى (9ب — بلا أرقام مختلقة)،
  * ثم الصلاحيات الفعّالة. الألوان من متغيرات الثيم فقط.
+ * ATT-1: بطاقة منطقتي الزمنية (تجاوز شخصي يغلب افتراضي النظام) وعدّاد دوام اليوم.
  */
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Phone, Mail, Clock, Shield, Check, Search, Radio, Key, Camera, Bell, Sparkles } from 'lucide-react';
 import { MySignatureCard } from '../../components/signatures/MySignatureCard';
+import { MyTimezoneCard } from '../../components/attendance/MyTimezoneCard';
 import { AvatarEditor } from '../../components/profile/AvatarEditor';
 import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useApp } from '../../context/AppContext';
@@ -124,6 +126,9 @@ export default function ProfilePage() {
 
         {/* My Signature — HUB-102 */}
         <MySignatureCard />
+
+        {/* منطقتي الزمنية ودوام اليوم — ATT-1 */}
+        <MyTimezoneCard />
 
         {/* مهامي — مهامي القادمة من وحدة المهام نفسها */}
         {showMyTasks && (
