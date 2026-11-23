@@ -6,3 +6,4 @@ Q-004  main  Assumption: "add number to group" requests go straight to the manag
 Q-005  main  Assumption: when department and role both set the same setting, the role wins. Confirm?  open
 Q-006  main  Chatwoot iframe cannot enforce "assigned only" visibility or per-conversation exceptions → verify in HUB-005/HUB-012; may require a native Hub conversation view  open
 Q-007  main  Pending proposals not yet approved (docs/00-PLAN.md §14.6): manual status (available/busy/break), per-inbox SLA targets, employee sees own counter, task↔conversation link, unified audit log, tracking-policy notice to the team  open
+Q-008  agent1 (HUB-101)  مقترح SQL إضافي فقط للمهام في coordination/proposals/HUB-101.md: عمودا completed_at/completed_by وفهرس (assignee_id, due_at) — hub.tasks موجود أصلاً في 0005 فلا إنشاء جديد؛ للمنسق للتنفيذ على السيرفر بعد نسخ احتياطي  open
