@@ -23,9 +23,9 @@ export interface CategorizedTag {
   count?: number;
 }
 
-export interface TagGroup {
+export interface TagGroup<T extends CategorizedTag = CategorizedTag> {
   category: TagCategoryDef;
-  tags: CategorizedTag[];
+  tags: T[];
 }
 
 /** التصنيف الافتراضي — كل وسم بلا تصنيف صريح يعيش هنا (لا يُفقد أي وسم أبداً) */
@@ -50,15 +50,15 @@ const byOrderThenName = <T extends { sort_order?: number; name_ar?: string; name
  * تجميع الوسوم تحت تصنيفاتها. تصنيف غير معروف أو غائب ⇒ «عام».
  * المجموعات الفارغة لا تظهر (عدا «عام» إن احتاجها وسم فعلي).
  */
-export function groupTagsByCategory(
-  tags: CategorizedTag[],
+export function groupTagsByCategory<T extends CategorizedTag>(
+  tags: T[],
   categories: TagCategoryDef[]
-): TagGroup[] {
+): TagGroup<T>[] {
   const cats = new Map<string, TagCategoryDef>();
   for (const c of categories) cats.set(c.key, c);
   if (!cats.has(DEFAULT_CATEGORY.key)) cats.set(DEFAULT_CATEGORY.key, DEFAULT_CATEGORY);
 
-  const grouped = new Map<string, CategorizedTag[]>();
+  const grouped = new Map<string, T[]>();
   for (const t of tags) {
     const key = t.category_key && cats.has(t.category_key) ? t.category_key : DEFAULT_CATEGORY.key;
     const arr = grouped.get(key) ?? [];
@@ -75,10 +75,10 @@ export function groupTagsByCategory(
 }
 
 /** فلترة المجموعات بنص بحث — يطابق اسم الوسم أو اسم التصنيف، ويُبقي بنية المجموعات */
-export function filterTagGroups(groups: TagGroup[], query: string): TagGroup[] {
+export function filterTagGroups<T extends CategorizedTag>(groups: TagGroup<T>[], query: string): TagGroup<T>[] {
   const q = query.trim().toLowerCase();
   if (!q) return groups;
-  const out: TagGroup[] = [];
+  const out: TagGroup<T>[] = [];
   for (const g of groups) {
     if (g.category.name_ar.toLowerCase().includes(q)) {
       out.push(g);
