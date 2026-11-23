@@ -1,0 +1,183 @@
+# Phase 3 — Consolidated SQL Application Package (PREPARED, NOT APPLIED)
+
+> Status: **preparation only**. Nothing in this folder has been run against any
+> database. Application happens only after the user's explicit approval of the
+> decisions in §6, a backup (§2), and in the exact order of §3.
+> Sources: `coordination/proposals/HUB-101.md` (Q-008), `HUB-102.md` (Q-010),
+> `HUB-103.md` (Q-009), `db/migrations/0005_work.sql`, `0008_integrations_settings_rls.sql`.
+> Target: Supabase project **TripYou_ChatHUB**, ref `aypnxljvudjtasofiuhp`,
+> eu-west-1, Postgres 17, `ACTIVE_HEALTHY`. Base repo state: main `d9fa589`.
+> Master plan Phase 3 (plan §12): migrations for pinning/archiving/tasks
+> expansion/`chat.start`/trash/signature unifier + RLS policies + backup and
+> state scan, "via QUESTIONS.md". This package covers exactly the three merged
+> agent proposals plus the two live gaps they depend on (base 0005 and
+> `hub.app_settings`). Pinning/archiving/`chat.start` items belong to other
+> plan phases and have no merged proposal yet — out of scope here.
+
+## 1. Live re-verification (read-only, 2026-11-23, Supabase Management API)
+
+All checks below were re-run while preparing this package (SELECT /
+information_schema only). Results:
+
+| # | Assumption | Live result |
+|---|---|---|
+| V1 | hub has no 0005 tables | ✅ Confirmed. hub holds **39 objects**; `tasks`, `task_watchers`, `task_comments`, `task_checklist`, `task_events`, `task_attachments`, `meetings`, `meeting_deliveries`, `notifications`, `notification_preferences`, `push_subscriptions`, `events_outbox` are **all absent** |
+| V2 | `hub.app_settings` absent; `public.app_settings` exists | ✅ Confirmed. hub: absent. public: present with (key text, value jsonb, updated_at timestamptz) — identical shape to 0008's hub definition |
+| V3 | Other 0008 objects live? | ⚠️ `hub.integrations`, `hub.feature_modules`, `hub.api_keys` are **also absent live** (0008 was never fully applied). Out of this package — decision D4 |
+| V4 | `public.staff_signatures` shape/rows | ✅ (staff_id **text**, custom_part1/2/3, is_active, allow_custom_edit, can_disable_signature, updated_at), **6 rows** |
+| V5 | `public.signature_settings` | ✅ 1 row: scope_type='system', send_mode='always' → script 03 maps it to enabled=true, enforcement='required' |
+| V6 | `hub.signature_settings` absent; no signature_policy/prefs/perms | ✅ Confirmed absent (hub and public) |
+| V7 | `public.company_settings` flag column | ✅ Table exists (1 row); `signature_auto_compose` column **absent** |
+| V8 | `staff.id` types for FKs | ✅ `hub.staff.id` is **uuid** (0005 and trash FKs valid); `public.staff.id` is also uuid — but the legacy signature key is free **text**, so script 03 keeps TEXT and no FK (per Q-010) |
+| V9 | `hub.permissions` shape; trash.* absent | ✅ Columns (key, grp, label_ar, super_only, desc_ar). No `trash.*` keys. Present: audit.view (super_only=false), settings.manage (false), tasks.view/create/assign/**manage** |
+| V10 | `tasks.manage_all` live? | ⚠️ **Absent live.** Repo seed 0001 defines it and 0008's tasks RLS policies reference it, but the live DB carries `tasks.manage` instead (granted to super_admin). Decision D3 |
+| V11 | Roles | ✅ Live roles: observer, sales_lead, **super_admin**, support_agent, trainee. (Repo seed also references admin/dept_manager — not live; irrelevant to this package, script 04 grants to super_admin only) |
+| V12 | `hub.has_permission()` / `hub.current_staff_id()` | ✅ Both exist live (trash RLS in script 04 can rely on them) |
+| V13 | `hub.audit_log` | ✅ Exists: id bigint, actor_id uuid, action, target_type, target_id **text**, detail jsonb, ip inet, at; 3 rows; indexes: pkey, idx_audit_log_at, idx_audit_log_actor (script 04's target index is new) |
+| V14 | Extensions / RLS posture | ✅ pgcrypto + uuid-ossp installed (gen_random_uuid available). Live hub tables messages/staff/contacts/conversations have RLS **enabled**; audit_log has RLS disabled live |
+
+## 2. Backup (mandatory before script 01)
+
+Per plan §0 (backup before any migration), do **both**:
+
+1. **Platform backup**: Supabase Dashboard → Database → Backups — confirm a
+   recent daily backup exists (or trigger one / note PITR status) for project
+   `aypnxljvudjtasofiuhp`, and record its timestamp in the application report.
+2. **Row-level snapshots** of every existing table this package reads or
+   alters, exported and stored outside the database before running anything:
+   - `public.staff_signatures` (6 rows — script 03 reads it)
+   - `public.signature_settings` (1 row — script 03 reads it)
+   - `public.company_settings` (1 row — script 03 adds a column)
+   - `hub.permissions` (55 rows) and `hub.role_permissions` (script 04 inserts)
+   - `hub.audit_log` (3 rows — script 04 adds an index only; snapshot optional but cheap)
+   Suggested: `select *` exports to CSV/SQL files kept with the application
+   report in the goal workspace. The new tables need no snapshot (they do not
+   exist yet).
+
+## 3. Application order
+
+Run strictly in this order, one script per transaction where the runner
+allows it, stopping on any error. Scripts 03 and 05 are independent of the
+others but keep the numeric order for a single auditable run.
+
+| Order | Script | Source | Depends on |
+|---|---|---|---|
+| 1 | `01_base_0005_work.sql` | migration 0005 verbatim | live FK targets hub.staff/conversations/contacts ✅ |
+| 2 | `02_hub101_tasks_additive.sql` | Q-008 §1–2 | script 01 |
+| 3 | `03_hub102_signatures.sql` | Q-010 §1–3 | live public signature tables ✅ |
+| 4 | `04_hub103_trash.sql` | Q-009 §1–4 | hub.has_permission ✅ |
+| 5 | `05_app_settings_dependency.sql` | 0008 definition (coordinator finding) | — |
+
+### Pre-checks (run immediately before the whole package; abort on mismatch)
+
+```sql
+-- P1: none of the new tables may exist yet (expect 0 rows)
+select table_schema, table_name from information_schema.tables
+where (table_schema='hub' and table_name in
+ ('tasks','task_watchers','task_comments','task_checklist','task_events',
+  'task_attachments','meetings','meeting_deliveries','notifications',
+  'notification_preferences','push_subscriptions','events_outbox',
+  'app_settings','trash_registry','trash_chat_hidden','trash_message_hidden'))
+ or (table_schema='public' and table_name in
+ ('signature_policy','staff_signature_prefs','staff_signature_perms'));
+-- P2: flag column must still be absent (expect 0)
+select 1 from information_schema.columns
+where table_schema='public' and table_name='company_settings'
+  and column_name='signature_auto_compose';
+-- P3: no trash.* permissions yet (expect 0)
+select count(*) from hub.permissions where key like 'trash.%';
+-- P4: backup from §2 confirmed and timestamp recorded.
+```
+
+### Post-checks (after each script)
+
+- **After 01** — expect 12 tables: the P1 hub list minus app_settings/trash
+  returns exactly the 12 names of 0005; row counts all 0.
+  `select count(*) from hub.tasks;` → 0.
+- **After 02** — `information_schema.columns` shows `hub.tasks.completed_at`
+  (timestamptz) and `completed_by` (uuid); `pg_indexes` shows
+  `tasks_assignee_due_idx` on hub.tasks.
+- **After 03** — the three public tables exist; `signature_auto_compose`
+  present and **false** for the existing company_settings row;
+  `staff_signature_prefs` row count = number of qualifying legacy rows
+  (≤ 6), `staff_signature_perms` ≤ 6, `signature_policy` has the 'system'
+  row with enforcement='required' (from live send_mode='always');
+  legacy tables unchanged: staff_signatures still 6 rows,
+  signature_settings still 1 row.
+- **After 04** — three trash tables exist with RLS enabled and 6 policies;
+  `hub.permissions` gains exactly trash.view/trash.restore/trash.purge
+  (super_only=true); `hub.role_permissions` gains exactly 3 rows, all for
+  super_admin; `audit_log_target_idx` present; hub.messages untouched.
+- **After 05** — `hub.app_settings` exists, 0 rows.
+
+## 4. Rollback notes (per script)
+
+- **01**: the 12 tables are new and empty at apply time.
+  `drop table hub.push_subscriptions, hub.notification_preferences, hub.notifications, hub.meeting_deliveries, hub.meetings, hub.task_attachments, hub.task_events, hub.task_checklist, hub.task_comments, hub.task_watchers, hub.tasks, hub.events_outbox;`
+  (order respects FKs; add `cascade` only if the app has already written rows
+  and the coordinator accepts losing them — check counts first).
+- **02**: `drop index if exists hub.tasks_assignee_due_idx; alter table hub.tasks drop column if exists completed_at, drop column if exists completed_by;`
+  (Only before the app records completions; afterwards prefer keeping the
+  nullable columns — they are inert.)
+- **03**: `drop table public.staff_signature_prefs, public.staff_signature_perms, public.signature_policy; alter table public.company_settings drop column if exists signature_auto_compose;`
+  Legacy tables were never modified, so rollback loses only the copied rows.
+- **04**: `delete from hub.role_permissions where permission_key like 'trash.%'; delete from hub.permissions where key like 'trash.%'; drop table hub.trash_registry, hub.trash_chat_hidden, hub.trash_message_hidden; drop index if exists hub.audit_log_target_idx;`
+  (Check trash row counts first — a non-empty registry is operational data.)
+- **05**: `drop table hub.app_settings;` after checking its row count —
+  once HUB-103 code runs, it holds retention/gamification settings and
+  short-lived purge tokens; export before dropping.
+
+## 5. Risk table — effect on existing data
+
+Promise of the package: **no script UPDATEs or DELETEs any pre-existing
+row.** Every exception is listed here; there are no others.
+
+| Script | Creates | Alters existing objects | Writes into existing tables | Exceptions / notes |
+|---|---|---|---|---|
+| 01 | 12 new empty tables | none | none | ⚠️ **Not idempotent** (verbatim migration, no IF NOT EXISTS). Safe exactly once, gated by pre-check P1. Also creates tables **without RLS policies** (the tasks/notifications policies live in 0008) — see D7 |
+| 02 | 1 partial index | adds 2 nullable columns to hub.tasks (created by 01, empty) | none | FK on completed_by is added with the column; a re-run after a manual column add would not retro-add the FK (documented in the script header) |
+| 03 | 3 new tables | ⚠️ adds `signature_auto_compose boolean not null default false` to **existing** `public.company_settings` — the existing row gains the value **false** (feature OFF) | inserts copied rows into the **new** tables only (≤6 prefs, ≤6 perms, 1 policy) | Legacy `staff_signatures`/`signature_settings` are read-only sources. Mapping send_mode 'always' → enforcement 'required' is semantic, and the new policy only governs the new code path; the flag stays OFF (D5) |
+| 04 | 3 new tables, 6 RLS policies, 1 index on existing hub.audit_log | enables RLS on the 3 **new** tables only | ⚠️ inserts 3 permission rows + 3 role grants (all new rows) | ⚠️ The permissions insert uses `ON CONFLICT DO UPDATE` (verbatim from Q-009): on re-run it would overwrite grp/label_ar/super_only of the three trash.* rows themselves (forcing super_only=true by design). No other row can be affected. `hub.messages` is never touched |
+| 05 | 1 new empty table (hub.app_settings) | none | none | **New coordinator finding**, not an agent proposal — needs its own approval (D2). Mirrors 0008's definition exactly; no RLS (same posture as live public.app_settings and as 0008 wrote it) |
+
+## 6. Decisions the user must approve before application
+
+- **D1 — Apply base migration 0005 live.** This is the largest item: it
+  creates the tasks/meetings/notifications family (12 empty tables) that the
+  already-merged HUB-101 module needs. Until now only *proposals* existed;
+  0005 itself was never applied to the live DB.
+- **D2 — Script 05 (`hub.app_settings`).** A new coordinator finding, present
+  in no agent proposal: merged HUB-103 code depends on this table (retention,
+  gamification, purge tokens). Approve creating it with 0008's exact
+  definition, or HUB-103 settings fall back to defaults and purge
+  confirmation tokens cannot be stored.
+- **D3 — `tasks.manage_all` live gap (V10).** Live permissions carry
+  `tasks.manage` (super_admin) but not `tasks.manage_all`, which repo seed
+  0001 defines and 0008's tasks RLS uses. Proposed follow-up (SQL quoted here
+  for approval, deliberately **not** an executable script in this package):
+  `insert into hub.permissions (key, grp, label_ar, super_only) values ('tasks.manage_all','tasks','إدارة كل المهام',false) on conflict (key) do nothing;`
+  plus the matching super_admin grant from seed 0001. Approve adding it as a
+  script 02b, or defer (app-level checks in merged HUB-101 code were built
+  against the repo permission set — deferral keeps the discrepancy).
+- **D4 — Rest of 0008 is also missing live (V3).** `hub.integrations`,
+  `hub.feature_modules`, `hub.api_keys` do not exist live. `feature_modules`
+  in particular blocks the HUB-101 coordinator wiring (flipping
+  `feature_modules.tasks` to active). Out of this package: approve scoping a
+  follow-up package for the 0008 remainder, or defer.
+- **D5 — Script 03 data migration + flag posture.** Approve copying the
+  legacy signature data into the new tables (with the 'always' → 'required'
+  mapping) and confirm `SIGNATURE_AUTO_COMPOSE` stays **false** after
+  application; enabling it remains a separate launch decision after the
+  coordinator wires the inbox send path and a real send test passes
+  (preview = sent, character-for-character).
+- **D6 — Backup method and window.** Approve the §2 backup (platform backup
+  confirmation + row snapshots of the 5 listed tables) and the application
+  window. All scripts are additive and quick, but 01/03 run against the live
+  production project.
+- **D7 — RLS posture of the 0005 tables.** Script 01 creates tasks and
+  notifications tables without RLS enabled; their policies are in 0008
+  (tasks_read/tasks_write, notif_own). The app's server data layer accesses
+  hub through the service role (RLS-bypassing), so function is unaffected,
+  but the posture differs from live neighbours (messages/staff have RLS on).
+  Approve proceeding as packaged, or approve adding the 0008 policy excerpt
+  for tasks/notifications as a script 02c before application.
