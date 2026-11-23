@@ -113,7 +113,7 @@ async function syncLine(instance: string): Promise<LineSyncResult> {
 
   // مسح ارتباطات تسميات هذا الخط ثم إدخال الحالية (تسميات واتساب تُدار من
   // واتساب نفسه؛ المزامنة هي مصدر الحقيقة لها — وسومنا اليدوية لا تُمسّ)
-  const waTagIds = [...tagIdByLabelId.values()];
+  const waTagIds = Array.from(tagIdByLabelId.values());
   if (waTagIds.length > 0) {
     await q(
       `delete from hub.conversation_tags where tag_id = any($1::uuid[])`,

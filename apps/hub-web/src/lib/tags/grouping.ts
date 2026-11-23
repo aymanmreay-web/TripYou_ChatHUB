@@ -66,7 +66,7 @@ export function groupTagsByCategory(
     grouped.set(key, arr);
   }
 
-  return [...grouped.entries()]
+  return Array.from(grouped.entries())
     .map(([key, arr]) => ({
       category: cats.get(key) as TagCategoryDef,
       tags: [...arr].sort(byOrderThenName),

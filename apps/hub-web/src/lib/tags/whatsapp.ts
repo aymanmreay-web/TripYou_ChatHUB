@@ -75,7 +75,7 @@ export function extractChatLabelIds(chat: any): string[] {
       if (id !== undefined && id !== null) out.push(String(id));
     }
   }
-  return [...new Set(out)];
+  return Array.from(new Set(out));
 }
 
 export interface LabelAssociation {
