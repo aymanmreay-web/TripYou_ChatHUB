@@ -33,9 +33,8 @@ import { SignaturePolicyPanel } from '../../components/signatures/SignaturePolic
 import { GamificationToggles } from '../../components/settings/GamificationToggles';
 
 import { CsatTemplates } from '../../components/settings/CsatTemplates';
-
+import { CampaignProtectionSettings } from '../../components/settings/CampaignProtectionSettings';
 import { WorkTimeSettings } from '../../components/settings/WorkTimeSettings';
-
 import { AuditTable } from '../../components/settings/AuditTable';
 import { TrashTable } from '../../components/trash/TrashTable';
 import { PurgeConfirm } from '../../components/trash/PurgeConfirm';
@@ -287,8 +286,12 @@ export default function SettingsCentrePage() {
 
             {section === 'appearance' && <AppearancePanel />}
 
-
-            {section === 'lines' && <LinesPanel />}
+            {section === 'lines' && (
+              <>
+                <LinesPanel />
+                <CampaignProtectionSettings />
+              </>
+            )}
 
             {section === 'signatures' && (
               <div className="max-w-3xl space-y-6">
