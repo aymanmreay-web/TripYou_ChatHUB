@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../lib/supabase';
 
 import { requireStaff, can } from '../../../lib/serverAuth';
-import { loadPerms, loadRoles, overlayNewPerms } from '../../../lib/signatures/server';
+import { loadPerms, loadRoles, overlayNewPerms, savePerms } from '../../../lib/signatures/server';
 import { signatureErrorMessage } from '../../../lib/signatures/errors';
 import { SignaturePerms } from '../../../lib/signatures/types';
 export const dynamic = 'force-dynamic';
@@ -202,6 +202,13 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. حفظ تواقيع الموظفين الفردية
+    // أجزاء المحتوى (custom_part1/2، is_active) تُحفَظ في staff_signatures
+    // كما هي اليوم. أما أعلام الصلاحيات الفردية (allow_custom_edit /
+    // can_disable) فتُكتَب عبر savePerms() من طبقة الخدمة (SIG-PERM):
+    // كانت تُكتَب هنا في جدول النموذج القديم وحده بينما القراءة
+    // (loadPerms/overlayNewPerms) تفضّل staff_signature_perms، فتعديل
+    // المدير للعلم يُظلَّل بصمت بصفّ الجدول الجديد القديم. savePerms
+    // يكتب الجديد أولاً ويسقط للقديم داخلياً عند غياب الجدول.
     if (Array.isArray(staff)) {
       for (const st of staff) {
         if (!st.id) continue;
@@ -214,8 +221,6 @@ export async function POST(req: NextRequest) {
               custom_part2: st.custom_part2,
               // ⛔ custom_part3 لا يُحفَظ أبداً — يُحقَن تلقائياً من اسم الخط وقت الإرسال
               is_active: st.is_active ?? true,
-              allow_custom_edit: st.allow_custom_edit ?? true,
-              can_disable_signature: st.can_disable_signature ?? false,
               updated_at: new Date().toISOString(),
             },
             { onConflict: 'staff_id' }
@@ -224,6 +229,18 @@ export async function POST(req: NextRequest) {
           console.error('[signatures] staff save:', staffSave.error);
           return NextResponse.json(
             { error: 'تعذّر حفظ توقيع الموظف' },
+            { status: 500 }
+          );
+        }
+        try {
+          await savePerms(supabase, String(st.id), {
+            allowCustomEdit: st.allow_custom_edit ?? true,
+            canDisable: st.can_disable_signature ?? false,
+          });
+        } catch (permErr: any) {
+          console.error('[signatures] staff perms save:', permErr);
+          return NextResponse.json(
+            { error: signatureErrorMessage('permsSave') },
             { status: 500 }
           );
         }

@@ -27,7 +27,8 @@ function clientError(err: any): string {
 }
 
 /**
- * GET /api/signatures/policy — للمدير (signature.manage) فقط.
+ * GET /api/signatures/policy — عرض السياسة: لمن يملك signature.manage
+ * أو signature.view (SIG-PERM). الحفظ (PUT) يبقى لـ signature.manage فقط.
  * السياسة العامة الحالية + قائمة الأدوار (لشاشة «الأدوار والاستثناءات»).
  *
  * SIG-FIX: الأدوار عبر loadRoles() من طبقة الخدمة — كانت تُقرأ هنا
@@ -37,7 +38,7 @@ function clientError(err: any): string {
 export async function GET(req: Request) {
   const auth = await requireStaff(req);
   if (auth instanceof NextResponse) return auth;
-  if (!can(auth, 'signature.manage')) return deny();
+  if (!can(auth, 'signature.manage') && !can(auth, 'signature.view')) return deny();
   try {
     const supabase = getSupabaseAdmin();
     const loaded = await loadPolicy(supabase);

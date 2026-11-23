@@ -10,12 +10,16 @@ const roles = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages/contracts/rol
 const rolePerms = {};
 for (const r of roles) rolePerms[r.key] = r.all ? keys : r.perms || [];
 rolePerms.trainee = ['inbox.view']; // متدرب: مشاهدة فقط
+rolePerms.sig_manager = ['signature.manage']; // دور إدارة التواقيع فقط (SIG-PERM)
+rolePerms.sig_viewer = ['signature.view']; // دور عرض سياسة التواقيع فقط (SIG-PERM)
 
 const mk = (id, role, status = 'active') => ({ id, full_name: id, auth_user_id: 'au_' + id, role, status });
-const names = ['super', 'lead', 'agent', 'obs', 'trainee', 'pending', 'ovr', 'ghost'];
+const names = ['super', 'lead', 'agent', 'obs', 'trainee', 'pending', 'ovr', 'ghost', 'siglead', 'siglead2', 'siglead3', 'sigboss', 'sigview'];
 globalThis.__DB = {
   allKeys: keys, rolePerms, assignee: null, grants: [],
-  staff: [mk('super', 'super_admin'), mk('lead', 'dept_manager'), mk('agent', 'support_agent'), mk('obs', 'viewer'), mk('trainee', 'trainee'), mk('pending', 'viewer', 'pending'), mk('ovr', 'support_agent')],
+  // طبقة B (حقوق التحرير الفردية): sigboss ممنوع من تحرير توقيعه رغم إدارته (SIG-PERM)
+  sigPerms: { sigboss: { allowCustomEdit: false, canDisable: false } },
+  staff: [mk('super', 'super_admin'), mk('lead', 'dept_manager'), mk('agent', 'support_agent'), mk('obs', 'viewer'), mk('trainee', 'trainee'), mk('pending', 'viewer', 'pending'), mk('ovr', 'support_agent'), mk('siglead', 'sales_lead'), mk('siglead2', 'sales_lead'), mk('siglead3', 'sales_lead'), mk('sigboss', 'sig_manager'), mk('sigview', 'sig_viewer')],
   tokens: Object.fromEntries(names.map((n) => ['t_' + n, { id: 'au_' + n, email: n + '@x.com' }])),
   // ovr: دعم فني مع منع الرد واستثناء تصدير جهات الاتصال
   overrides: { ovr: [{ permission_key: 'inbox.reply', effect: 'deny' }, { permission_key: 'contacts.export', effect: 'allow' }] },
@@ -180,6 +184,33 @@ await C('super', 'GET', 'signatures/me', 'ALLOW');
 await C('agent', 'POST', 'signatures/me', 'ALLOW', { body: { displayName: 'اسم' }, label: '(حفظ توقيعي)' });
 await C('agent', 'POST', 'signatures/compose', 'ALLOW', { body: { signature_mode: 'auto', text: 'مرحبا' }, label: '(تركيب — العلم مطفأ فيعيد النص كما هو)' });
 await C('agent', 'POST', 'signatures/compose', 'ALLOW', { body: { text: 'مرحبا' }, label: '(بلا وضع توقيع — توافق خلفي)' });
+
+// ── التواقيع: الإدارة صلاحية أدوار تُمنح وتُسحب، وطبقة التحرير مستقلة (SIG-PERM)
+// serverAuth يخزّن هوية كل رمز ~20 ثانية، فكل مرحلة (قبل المنح/بعده/بعد
+// السحب) تستخدم موظفاً جديداً برمز جديد — محاكاة أمينة لدلالات الكاش.
+await C('siglead', 'GET', 'signatures/policy', 403, { label: '(قائد مبيعات قبل المنح)' });
+await C('siglead', 'PUT', 'signatures/policy', 403, { body: { policy: { enforcement: 'optional' } }, label: '(قبل المنح)' });
+globalThis.__DB.rolePerms.sales_lead = [...globalThis.__DB.rolePerms.sales_lead, 'signature.manage']; // المنح من المصفوفة
+await C('siglead2', 'GET', 'signatures/policy', 'ALLOW', { label: '(بعد منح signature.manage)' });
+await C('siglead2', 'PUT', 'signatures/policy', 'ALLOW', { body: { policy: { enforcement: 'optional', roleEnforcement: {} } }, label: '(بعد المنح)' });
+await C('siglead2', 'POST', 'signatures', 'ALLOW', { body: { global: { part1: {} } }, label: '(بعد المنح — إعدادات عامة)' });
+globalThis.__DB.rolePerms.sales_lead = globalThis.__DB.rolePerms.sales_lead.filter((k) => k !== 'signature.manage'); // السحب
+await C('siglead3', 'GET', 'signatures/policy', 403, { label: '(بعد سحب المنح)' });
+await C('siglead3', 'PUT', 'signatures/policy', 403, { body: { policy: { enforcement: 'optional' } }, label: '(بعد السحب)' });
+await C('siglead3', 'POST', 'signatures', 403, { body: { global: { part1: {} } }, label: '(بعد السحب — إعدادات عامة)' });
+// signature.view: عرض السياسة بلا تعديل، وقائمة الموظفين تبقى للإدارة فقط عبر بوابة المسار نفسه
+await C('sigview', 'GET', 'signatures/policy', 'ALLOW', { label: '(view يعرض السياسة والأدوار)' });
+await C('sigview', 'PUT', 'signatures/policy', 403, { body: { policy: { enforcement: 'optional' } }, label: '(view لا يعدّل السياسة)' });
+// استقلال الطبقتين — الاتجاه الأول: إداري (manage) مسحوبٌ حقُّ تحريره الفردي
+await C('sigboss', 'PUT', 'signatures/policy', 'ALLOW', { body: { policy: { enforcement: 'optional', roleEnforcement: {} } }, label: '(مدير تواقيع: السياسة مفتوحة له)' });
+await C('sigboss', 'POST', 'signatures/me', 403, { body: { displayName: 'اسم' }, label: '(لكن تحرير توقيعه مسحوب — الطبقة B تحكم)' });
+// الاتجاه الثاني: حق تحرير قائم بلا أي صلاحية إدارة
+await C('siglead', 'POST', 'signatures/me', 'ALLOW', { body: { displayName: 'اسم' }, label: '(بلا manage لكن حق تحريره قائم)' });
+// إصلاح تظليل الأعلام: كتابة المدير عبر savePerms (الجدول الجديد أولاً) تسري فوراً على بوابة me
+await C('super', 'POST', 'signatures', 'ALLOW', { body: { staff: [{ id: 'agent', custom_part1: 'x', allow_custom_edit: false }] }, label: '(المدير يسحب حق تحرير agent)' });
+await C('agent', 'POST', 'signatures/me', 403, { body: { displayName: 'اسم' }, label: '(السحب نافذ من الجدول الجديد — لا تظليل)' });
+await C('super', 'POST', 'signatures', 'ALLOW', { body: { staff: [{ id: 'agent', custom_part1: 'x', allow_custom_edit: true }] }, label: '(المدير يعيد حق التحرير)' });
+await C('agent', 'POST', 'signatures/me', 'ALLOW', { body: { displayName: 'اسم' }, label: '(الحق عاد)' });
 
 console.log(`\nنجح ${pass} / فشل ${fail}`);
 if (fail) { console.log(failures.join('\n')); process.exit(1); }
