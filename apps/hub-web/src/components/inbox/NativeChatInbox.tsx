@@ -3226,19 +3226,19 @@ export function NativeChatInbox() {
                     variant="ghost"
                     key={t.id}
                     onClick={() => {
-                      setTagFilter(t.name_ar);
+                      setTagFilter(t.name);
                       setTagMenuPos(null);
                     }}
                     className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
-                      tagFilter === t.name_ar ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
+                      tagFilter === t.name ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
                     }`}
                   >
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ background: t.color || 'var(--primary)' }}
                     />
-                    <span className="flex-1 truncate">{t.name_ar}</span>
-                    {tagFilter === t.name_ar && <Check className="w-3.5 h-3.5" />}
+                    <span className="flex-1 truncate">{t.name}</span>
+                    {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
                   </Button>
                 ))}
               </div>
