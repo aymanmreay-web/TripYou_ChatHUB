@@ -1,8 +1,11 @@
-# Phase 3 — Consolidated SQL Application Package (PREPARED, NOT APPLIED)
+# Phase 3 — Consolidated SQL Application Package (PARTIALLY APPLIED — see §7)
 
-> Status: **preparation only**. Nothing in this folder has been run against any
-> database. Application happens only after the user's explicit approval of the
-> decisions in §6, a backup (§2), and in the exact order of §3.
+> Status: **partially applied 2026-11-23** after the user's explicit approval
+> of D1–D7 ("اعتمد الحزمة كاملة ونفّذها على القاعدة الحية"). Scripts 01, 02 and
+> the new 02b were applied and verified live. Script 03 FAILED and was rolled
+> back in full by the database (root cause: live `public.company_settings`
+> is a VIEW, not a table — see §7). Scripts 04 and 05 were NOT run, per the
+> stop-on-error protocol. Full record in §7 (Execution log).
 > Sources: `coordination/proposals/HUB-101.md` (Q-008), `HUB-102.md` (Q-010),
 > `HUB-103.md` (Q-009), `db/migrations/0005_work.sql`, `0008_integrations_settings_rls.sql`.
 > Target: Supabase project **TripYou_ChatHUB**, ref `aypnxljvudjtasofiuhp`,
@@ -181,3 +184,97 @@ row.** Every exception is listed here; there are no others.
   but the posture differs from live neighbours (messages/staff have RLS on).
   Approve proceeding as packaged, or approve adding the 0008 policy excerpt
   for tasks/notifications as a script 02c before application.
+
+## 7. Execution log (2026-11-23, live application run)
+
+Approved by the user in the main chat, 2026-11-23 04:21 Asia/Damascus:
+"اعتمد الحزمة كاملة ونفّذها على القاعدة الحية" (full package, D1–D7 as
+packaged). Executed by the coordinator via the Supabase Management API
+helper (`supabase_api.py query-file`), project `aypnxljvudjtasofiuhp`.
+Execution method note: `query-file` posts each file as ONE query; the
+endpoint executed the multi-statement files as a single implicit
+transaction (proven by script 03's all-or-nothing rollback below). No
+statement splitting was needed and no SQL content was improvised.
+
+### Backup (D6, before anything) — 01:21–01:22 UTC
+- Platform backups endpoint (`GET /v1/projects/<ref>/database/backups`)
+  answered 200: `walg_enabled=true`, `pitr_enabled=false`, physical
+  backups list EMPTY (no enumerated platform backup was returned).
+  Proceeded on row snapshots, as the approval contemplated.
+- Row snapshots saved to
+  `~/workspace/goals/tripyou-chathub/hidden_files/db-backup-2026-11-23/`:
+  `staff_signatures.json` (6 rows), `signature_settings.json` (1),
+  `company_settings.json` (1), `hub_permissions.json` (55),
+  `hub_role_permissions.json` (110), `hub_audit_log.json` (3),
+  plus `counts.json` and `platform_backups.json`.
+
+### Pre-checks — all passed
+- P1: 0 of the new tables exist. P2: flag column absent. P3: trash.*
+  permissions = 0. P4: backup above completed and recorded.
+
+### Script 01 — `01_base_0005_work.sql` — ✅ APPLIED 01:22:54 UTC
+- HTTP 201, empty result. Post-check: exactly the 12 expected tables
+  exist in hub (tasks, task_watchers, task_comments, task_checklist,
+  task_events, task_attachments, meetings, meeting_deliveries,
+  notifications, notification_preferences, push_subscriptions,
+  events_outbox); row counts 0 (tasks/meetings/notifications/outbox
+  spot-checked).
+
+### Script 02 — `02_hub101_tasks_additive.sql` — ✅ APPLIED 01:23:04 UTC
+- HTTP 201. Post-check: `hub.tasks.completed_at` (timestamptz) and
+  `completed_by` (uuid) present; index `tasks_assignee_due_idx` present
+  (alongside 0005's `tasks_assignee_id_status_idx` and the pkey).
+
+### Script 02b — `02b_tasks_manage_all.sql` — ✅ APPLIED 01:23:07 UTC
+- Authored into the package for this run per D3 (the SQL quoted in §6
+  plus the seed-0001 super_admin grant; shape mirrored from the live
+  tasks.manage row: grp='tasks', super_only=false). HTTP 201.
+  Post-check: permission row `tasks.manage_all` exists
+  (label_ar='إدارة كل المهام', super_only=false, desc_ar null) and
+  exactly one grant, to super_admin.
+
+### Script 03 — `03_hub102_signatures.sql` — ❌ FAILED 01:23:17 UTC, fully rolled back
+- Error: `42809: ALTER action ADD COLUMN cannot be performed on
+  relation "company_settings" — This operation is not supported for
+  views.` (section 2 of the script).
+- Root cause (verified read-only immediately after): live
+  `public.company_settings` is a **VIEW** over the base table
+  `hub.company_settings` (view definition selects id, company_name,
+  platform_name, logo_url, tagline, primary_color, timezone,
+  contact_email, contact_phone, updated_at from hub.company_settings).
+  Prep check V7 inspected `information_schema.tables` without
+  distinguishing `table_type`, so the view was recorded as a table.
+  Prep error, now corrected here.
+- State after failure: because the file ran as one implicit
+  transaction, NOTHING from script 03 landed — `signature_policy`,
+  `staff_signature_prefs`, `staff_signature_perms` do not exist, the
+  flag column was not added anywhere, and the legacy tables are
+  untouched (staff_signatures 6 rows, signature_settings 1 row,
+  re-verified). No partial state, no rollback action needed.
+- Fix direction (NOT applied — needs coordinator/user decision):
+  add `signature_auto_compose` to the BASE table
+  `hub.company_settings` instead of the view, and check how the
+  HUB-102 code reads the flag (public view via PostgREST would not
+  expose the new column unless the view is also extended; hubDb reads
+  may see it directly). Do not improvise: the view definition is
+  explicit-column, so extending it is a deliberate view replacement.
+
+### Scripts 04 and 05 — ⏸ NOT RUN
+- Stopped per the package protocol (on any error: stop, verify state,
+  report). Both remain exactly as packaged, ready to run on the
+  coordinator's instruction. Neither depends on script 03.
+
+### D4 follow-up authored (not applied)
+- `06_0008_remainder_proposal.sql` was added to this folder: the 0008
+  remainder (hub.integrations / hub.feature_modules / hub.api_keys +
+  the tasks/notifications/feature_modules RLS excerpt), clearly marked
+  NOT APPLIED, with a risk note. It returns for separate approval
+  because enabling 0008 RLS could affect the live app.
+
+### Final state of the run
+- Applied and verified: 01, 02, 02b.
+- Not applied: 03 (failed, rolled back, fix pending decision),
+  04 (held), 05 (held), 06 (proposal only, by design).
+- Pre-existing data integrity re-verified after the run:
+  staff_signatures 6 rows, signature_settings 1 row, hub.tasks 0 rows,
+  tasks.manage_all present with its super_admin grant.
