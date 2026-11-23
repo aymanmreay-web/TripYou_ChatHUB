@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Loader2, Save, RotateCcw, AlertTriangle } from 'lucide-react';
 import { Card } from '@tripyou/ui';
 import { apiFetch } from '../../lib/apiFetch';
-import { toast } from '../common/Toaster';
+import { notify } from '../overlay/notify';
 import { Switch } from '../ui/Switch';
 import { Segmented } from '../ui/Segmented';
 import { composeSignature } from '../../lib/signatures/composeSignature';
@@ -26,6 +26,9 @@ interface RoleRow {
  * لوحة سياسة التواقيع للمدير (HUB-102) — وفق لوحة «سياسة التواقيع» في التصميم v3.
  * تعمل فوق GET/PUT /api/signatures/policy. لا بيانات موظفين وهمية:
  * الأدوار تأتي من القاعدة، والمعاينة بعينة معلنة صراحة وبنفس composeSignature.
+ * SIG-FIX: التنبيهات عبر notify() الموحّدة، ورسائل الخطأ القادمة من
+ * الخادم عربية نظيفة بضمان طبقة الخدمة (لا نص Postgres خام أبداً).
+ * الواجهة بلا خصائص (props) — ذاتية الاحتواء لتبقى قابلة للتضمين كما هي.
  */
 export function SignaturePolicyPanel() {
   const [loading, setLoading] = useState(true);
@@ -106,7 +109,7 @@ export function SignaturePolicyPanel() {
       if (!res.ok) throw new Error(json.error || 'فشل حفظ السياسة');
       setSaved(draft);
       setStorage(json.storage || storage);
-      toast({
+      notify({
         title:
           json.pending?.length > 0
             ? 'حُفظت السياسة جزئياً — إلزام الأدوار يُخزَّن بعد ترحيل القاعدة المقترح'
@@ -114,7 +117,7 @@ export function SignaturePolicyPanel() {
         kind: 'success',
       });
     } catch (e: any) {
-      toast({ title: e.message || 'فشل حفظ السياسة', kind: 'error' });
+      notify({ title: e.message || 'فشل حفظ السياسة', kind: 'error' });
     } finally {
       setSaving(false);
     }

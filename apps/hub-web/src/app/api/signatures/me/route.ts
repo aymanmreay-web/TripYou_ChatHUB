@@ -2,12 +2,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabase';
 import { requireStaff } from '../../../../lib/serverAuth';
 import { resolveSignature, savePrefs, loadPerms } from '../../../../lib/signatures/server';
+import { signatureErrorMessage } from '../../../../lib/signatures/errors';
 import { SignaturePrefs } from '../../../../lib/signatures/types';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const noStore = { headers: { 'Cache-Control': 'no-store, max-age=0' } };
+
+/** رسالة العميل: نظيفة من طبقة الخدمة، أو عامة — لا نص خام أبداً (SIG-FIX) */
+function clientError(err: any): string {
+  const known: string[] = [
+    signatureErrorMessage('policy'),
+    signatureErrorMessage('prefs'),
+    signatureErrorMessage('prefsSave'),
+    signatureErrorMessage('perms'),
+  ];
+  return known.includes(err?.message) ? err.message : signatureErrorMessage('generic');
+}
 
 /**
  * GET /api/signatures/me?line=<مرجع الخط اختياري>
@@ -49,7 +61,8 @@ export async function GET(req: Request) {
       noStore
     );
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('[signatures/me] GET:', err);
+    return NextResponse.json({ error: clientError(err) }, { status: 500 });
   }
 }
 
@@ -89,6 +102,7 @@ export async function POST(req: NextRequest) {
     const result = await savePrefs(supabase, auth.staffId, prefs);
     return NextResponse.json({ success: true, prefs, ...result }, noStore);
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('[signatures/me] POST:', err);
+    return NextResponse.json({ error: clientError(err) }, { status: 500 });
   }
 }

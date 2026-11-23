@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabase';
 import { requireStaff, can, writeAudit } from '../../../../lib/serverAuth';
-import { loadPolicy, savePolicy } from '../../../../lib/signatures/server';
+import { loadPolicy, loadRoles, savePolicy } from '../../../../lib/signatures/server';
+import { signatureErrorMessage } from '../../../../lib/signatures/errors';
 import { SignaturePolicy, RoleEnforcement } from '../../../../lib/signatures/types';
 
 export const dynamic = 'force-dynamic';
@@ -13,9 +14,25 @@ function deny() {
   return NextResponse.json({ error: 'لا تملك صلاحية إدارة التواقيع' }, { status: 403 });
 }
 
+/** رسالة العميل: نظيفة من طبقة الخدمة، أو عامة — لا نص خام أبداً (SIG-FIX) */
+function clientError(err: any): string {
+  const known: string[] = [
+    signatureErrorMessage('policy'),
+    signatureErrorMessage('policySave'),
+    signatureErrorMessage('roles'),
+    signatureErrorMessage('settings'),
+    signatureErrorMessage('settingsSave'),
+  ];
+  return known.includes(err?.message) ? err.message : signatureErrorMessage('generic');
+}
+
 /**
  * GET /api/signatures/policy — للمدير (signature.manage) فقط.
  * السياسة العامة الحالية + قائمة الأدوار (لشاشة «الأدوار والاستثناءات»).
+ *
+ * SIG-FIX: الأدوار عبر loadRoles() من طبقة الخدمة — كانت تُقرأ هنا
+ * باستعلام name_ar المباشر فانهارت الصفحة كلها بخطأ Postgres خام
+ * («column roles.name_ar does not exist») معروضاً للمستخدم حرفياً.
  */
 export async function GET(req: Request) {
   const auth = await requireStaff(req);
@@ -24,18 +41,18 @@ export async function GET(req: Request) {
   try {
     const supabase = getSupabaseAdmin();
     const loaded = await loadPolicy(supabase);
-    const { data: roles, error } = await supabase.from('roles').select('id, key, name_ar');
-    if (error) throw new Error(`تعذر قراءة الأدوار: ${error.message}`);
+    const roles = await loadRoles(supabase);
     return NextResponse.json(
       {
         policy: loaded.policy,
         storage: loaded.storage,
-        roles: (roles || []).map((r: any) => ({ id: r.id, key: r.key, name: r.name_ar || r.key })),
+        roles,
       },
       noStore
     );
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('[signatures/policy] GET:', err);
+    return NextResponse.json({ error: clientError(err) }, { status: 500 });
   }
 }
 
@@ -82,6 +99,7 @@ export async function PUT(req: NextRequest) {
     });
     return NextResponse.json({ success: true, policy, ...result }, noStore);
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    console.error('[signatures/policy] PUT:', err);
+    return NextResponse.json({ error: clientError(err) }, { status: 500 });
   }
 }

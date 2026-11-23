@@ -5,7 +5,7 @@ import { PenTool, Loader2, Save, RotateCcw, Eye, Lock, AlertTriangle } from 'luc
 import { Card } from '@tripyou/ui';
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../lib/apiFetch';
-import { toast } from '../common/Toaster';
+import { notify } from '../overlay/notify';
 import { Switch } from '../ui/Switch';
 import { composeSignature } from '../../lib/signatures/composeSignature';
 import {
@@ -29,6 +29,7 @@ interface MeResponse {
  * بطاقة «توقيعي» في ملفي (HUB-102) — وفق لوحة «ملفي والتواقيع» في التصميم v3.
  * تعمل فوق GET/POST /api/signatures/me (توقيع المستدعي فقط)، والمعاينة الحية
  * بنفس composeSignature التي يركّب بها الخادم عند الإرسال.
+ * SIG-FIX: التنبيهات عبر notify() الموحّدة.
  */
 export function MySignatureCard() {
   const { selectedLine } = useApp();
@@ -119,7 +120,7 @@ export function MySignatureCard() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'فشل حفظ التوقيع');
       setSavedSnapshot(draft);
-      toast({
+      notify({
         title:
           json.pending?.length > 0
             ? 'حُفظ توقيعك — بعض الحقول تُفعَّل بعد ترحيل القاعدة المقترح'
@@ -127,7 +128,7 @@ export function MySignatureCard() {
         kind: 'success',
       });
     } catch (e: any) {
-      toast({ title: e.message || 'فشل حفظ التوقيع', kind: 'error' });
+      notify({ title: e.message || 'فشل حفظ التوقيع', kind: 'error' });
     } finally {
       setSaving(false);
     }
