@@ -75,11 +75,14 @@ export function ConversationRow({ conv, isSelected, onSelect, getLineDisplayTitl
             <span className="font-semibold text-xs text-[var(--text-main)] truncate">
               {conv.title}
             </span>
-            {conv.participant_count && (
-              <span className="text-[10px] text-purple-300/80 shrink-0 font-normal">
-                ({conv.participant_count})
+            {conv.participant_count ? (
+              <span
+                className="inline-flex items-center shrink-0 text-purple-300/80"
+                title={`عدد الأعضاء: ${conv.participant_count}`}
+              >
+                <Users className="w-3 h-3" />
               </span>
-            )}
+            ) : null}
           </div>
           <span className="text-[10px] text-slate-400 shrink-0 font-mono">
             {conv.last_message_at}

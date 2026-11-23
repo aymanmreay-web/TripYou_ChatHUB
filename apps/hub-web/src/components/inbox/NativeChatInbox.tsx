@@ -75,7 +75,9 @@ import { SlaTimer } from './SlaTimer';
 import { ComposerInput, ComposerInputHandle } from './ComposerInput';
 import { RecordingClock } from './RecordingClock';
 import { MessageBubble, MessageBubbleActions } from './MessageBubble';
-import { ConversationRow } from './ConversationRow';
+import { ConversationList } from './ConversationList';
+import { useConversationList } from './useConversationList';
+import type { ConversationFilterTab } from '../../lib/inbox/conversationList';
 import { ConversationInfoPanel } from './ConversationInfoPanel';
 import { Modal } from './Modal';
 import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
@@ -190,7 +192,7 @@ export function NativeChatInbox() {
 
   // UI & Input Controls
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [filterTab, setFilterTab] = useState<'all' | 'mine' | 'unassigned' | 'unread' | 'rescue' | 'direct' | 'groups' | 'escalated'>('all');
+  const [filterTab, setFilterTab] = useState<ConversationFilterTab>('all');
   // نص الرسالة المكتوبة: يُحفظ داخل ComposerInput (معزول) — الأب يحتفظ بمرجع وبـ «هل يوجد نص؟» فقط
   // حتى لا تُعاد رسم قائمة الرسائل كلها مع كل ضغطة مفتاح.
   const inputTextRef = useRef<string>('');
@@ -1115,130 +1117,28 @@ export function NativeChatInbox() {
     return list;
   }, [instances, currentInbox, inboxesList, user, isManager, selectedInboxId, isStaffWithoutInboxes]);
 
-  // المحادثات المحصورة في نطاق الصندوق المختار وصلاحيات الموظف (قبل تطبيق التبويبات والبحث والخط)
-  const inboxScopedConversations = useMemo(() => {
-    if (isStaffWithoutInboxes) return [];
-    let list = conversations;
-
-    if (currentInbox) {
-      // فلترة نوع المحادثات في الصندوق (فردي / مجموعات)
-      if (currentInbox.filter_type === 'dm') list = list.filter((c) => !c.is_group);
-      if (currentInbox.filter_type === 'groups') list = list.filter((c) => c.is_group);
-
-      const allowedBoxLines = currentInbox.line_ids || [];
-      if (allowedBoxLines.length > 0) {
-        list = list.filter(
-          (c) =>
-            allowedBoxLines.includes(c.line_id) ||
-            (c.available_lines && c.available_lines.some((l) => allowedBoxLines.includes(l)))
-        );
-      } else {
-        // صندوق بلا خطوط مربوطة: لا نفرغ القائمة — المحادثات المسندة للموظف تبقى ظاهرة له (إصلاح اختفاء المحادثات)
-        list = list.filter((c) => (c as any).assigned_staff_id === user?.id || c.assigned_staff_name === user?.full_name);
-        if (!isManager && list.length === 0) {
-          // للموظف فقط: صندوقه فارغ من الخطوط ولا شيء مسند له — نظهر فارغاً بلا خطأ
-          list = conversations.filter((c) => (c as any).assigned_staff_id === user?.id || c.assigned_staff_name === user?.full_name);
-        }
-      }
-    } else if (selectedInboxId === 'all' && !isManager && inboxesList.length > 0) {
-      const staffBoxLines = Array.from(new Set(inboxesList.flatMap((ib) => ib.line_ids || [])));
-      if (staffBoxLines.length > 0) {
-        list = list.filter(
-          (c) =>
-            staffBoxLines.includes(c.line_id) ||
-            (c.available_lines && c.available_lines.some((l) => staffBoxLines.includes(l)))
-        );
-      }
-      // بلا خطوط في كل صناديقه: لا نفرغ — الإسناد يحدد الرؤية (فلتر الإسناد أدناه)
-    }
-
-    // تقييد الموظف بخطوطه المصرح له بها
-    if (!isManager && user?.assigned_instances && user.assigned_instances.length > 0) {
-      list = list.filter(
-        (c) =>
-          user.assigned_instances!.includes(c.line_id) ||
-          (c.available_lines && c.available_lines.some((l) => user.assigned_instances!.includes(l)))
-      );
-    }
-
-    // م3: فلتر الوسم المختار من الشريط العلوي
-    if (tagFilter) {
-      list = list.filter((c) => (c.tags || []).includes(tagFilter));
-    }
-
-    return list;
-  }, [conversations, currentInbox, inboxesList, user, isManager, selectedInboxId, tagFilter]);
-
-  // إجمالي عدد المحادثات الفريدة في "جميع الخطوط" بعد الدمج الشكلي
-  const allUniqueCount = useMemo(() => {
-    return new Set(inboxScopedConversations.map((c) => c.chat_jid)).size;
-  }, [inboxScopedConversations]);
-
-  // تصفية المحادثات وتطبيق الدمج الشكلي فقط عندما يكون lineFilter === 'all'
-  const filteredConversations = useMemo(() => {
-    const now = Date.now();
-    let sourceList: ConversationItem[] = [];
-
-    if (lineFilter !== 'all') {
-      // منظور الخط الفردي: نظهر فقط محادثات هذا الخط كما هي دون أي دمج شكلي!
-      sourceList = inboxScopedConversations.filter((c) => c.line_id === lineFilter);
-    } else {
-      // قرار المالك: المجموعات فقط تُدمج — الفردية تبقى منفصلة لكل خط وتُرد من خطها الوارد
-      const groupedMap = new Map<string, ConversationItem>();
-      for (const item of inboxScopedConversations) {
-        if (!item.is_group) {
-          groupedMap.set(`${item.id}`, item);
-          continue;
-        }
-        const key = item.chat_jid;
-        const existing = groupedMap.get(key);
-        if (!existing) {
-          groupedMap.set(key, {
-            ...item,
-            available_lines: [item.line_id],
-          });
-        } else {
-          const mergedLines = Array.from(
-            new Set([...(existing.available_lines || [existing.line_id]), item.line_id])
-          );
-          const existingTs = existing.last_customer_message_timestamp || 0;
-          const newTs = item.last_customer_message_timestamp || 0;
-          const mostRecent = newTs >= existingTs ? item : existing;
-
-          groupedMap.set(key, {
-            ...mostRecent,
-            id: `unified__${key}`,
-            unread_count: (existing.unread_count || 0) + (item.unread_count || 0),
-            available_lines: mergedLines,
-            line_id: mostRecent.line_id,
-            line_title: mergedLines.map((l) => getLineDisplayTitle(l)).join(' • '),
-          });
-        }
-      }
-      sourceList = Array.from(groupedMap.values());
-      sourceList.sort((a, b) => (b.last_customer_message_timestamp || 0) - (a.last_customer_message_timestamp || 0));
-    }
-
-    return sourceList.filter((c) => {
-      const matchSearch =
-        c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.phone_or_jid.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.last_message_text.toLowerCase().includes(searchQuery.toLowerCase());
-
-      if (!matchSearch) return false;
-      if (filterTab === 'mine') return c.assigned_staff_name === user?.full_name || (c as any).assigned_staff_id === user?.id;
-      if (filterTab === 'unassigned') return !(c as any).assigned_staff_id && (!c.assigned_staff_name || c.assigned_staff_name === 'غير مسند');
-      if (filterTab === 'unread') return c.unread_count > 0;
-      if (filterTab === 'rescue') {
-        const delay = now - (c.last_customer_message_timestamp || 0);
-        return delay >= 15 * 60 * 1000;
-      }
-      if (filterTab === 'direct') return !c.is_group;
-      if (filterTab === 'groups') return c.is_group;
-      if (filterTab === 'escalated') return c.status === 'escalated';
-      return true;
-    });
-  }, [inboxScopedConversations, searchQuery, filterTab, user, lineFilter, getLineDisplayTitle]);
+  // قائمة المحادثات: النطاق والدمج والتصفية والعدّادات — مستخرجة إلى
+  // useConversationList + lib/inbox/conversationList (المرحلة 6، القسم 14)
+  const {
+    inboxScopedConversations,
+    allUniqueCount,
+    filteredConversations,
+    counts: conversationCounts,
+    lineCounts,
+  } = useConversationList({
+    conversations,
+    currentInbox,
+    inboxesList,
+    selectedInboxId,
+    user,
+    isManager,
+    isStaffWithoutInboxes,
+    tagFilter,
+    lineFilter,
+    searchQuery,
+    filterTab,
+    getLineDisplayTitle,
+  });
 
   // Active conversation object (يبحث أولاً في القائمة المفلترة المدمجة)
   const activeConversation = useMemo(() => {
@@ -3214,7 +3114,7 @@ export function NativeChatInbox() {
               جميع الخطوط ({allUniqueCount})
             </button>
             {availableInstances.map((inst) => {
-              const count = inboxScopedConversations.filter((c) => c.line_id === inst.name).length;
+              const count = lineCounts[inst.name] || 0;
               const isOpen = inst.connectionStatus === 'open';
               const active = lineFilter === inst.name;
               const displayTitle = getLineDisplayTitle(inst.name);
@@ -3269,167 +3169,24 @@ export function NativeChatInbox() {
       {/* Main Chat Workspace */}
       <div className="flex flex-1 overflow-hidden relative">
         {/* Right Pane: Real Conversations List */}
-        <div
-          className={`w-full md:w-80 lg:w-96 flex flex-col border-l border-[var(--border-subtle)] bg-[var(--card-bg)] shrink-0 ${
-            showMobileChat ? 'hidden md:flex' : 'flex'
-          }`}
-        >
-          {/* Search & Filters */}
-          <div className="p-3 border-b border-[var(--border-subtle)] space-y-2.5">
-            <div className="relative">
-              <Search className="w-4 h-4 absolute right-3 top-3 text-[var(--text-muted)]" />
-              <input
-                type="text"
-                placeholder="بحث في المحادثات أو الأرقام..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[var(--card-elevated)] text-xs text-[var(--text-main)] pr-9 pl-3 py-2 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)]"
-              />
-            </div>
-
-            {/* Filter Tabs - سلايد تبويبات متحرك بنمط شريط تمرير ناعم وأنيق */}
-            <div className="flex items-center gap-1.5 text-[11px] overflow-x-auto pb-1 scrollbar-none snap-x" dir="rtl">
-              <button
-                onClick={() => setFilterTab('all')}
-                className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-                  filterTab === 'all'
-                    ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
-                }`}
-              >
-                الكل ({inboxScopedConversations.length})
-              </button>
-              <button
-                onClick={() => setFilterTab('mine')}
-                className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-                  filterTab === 'mine'
-                    ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
-                }`}
-              >
-                المسندة لي
-              </button>
-              <button
-                onClick={() => setFilterTab('unassigned')}
-                className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-                  filterTab === 'unassigned'
-                    ? 'bg-amber-600 text-white font-bold shadow-sm shadow-amber-900/30'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
-                }`}
-              >
-                غير مسندة ({inboxScopedConversations.filter((c) => !c.assigned_staff_name || c.assigned_staff_name === 'غير مسند').length})
-              </button>
-              <button
-                onClick={() => setFilterTab('unread')}
-                className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-                  filterTab === 'unread'
-                    ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
-                }`}
-              >
-                غير مقروء ({inboxScopedConversations.filter((c) => c.unread_count > 0).length})
-              </button>
-              <button
-                onClick={() => setFilterTab('rescue')}
-                className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
-                  filterTab === 'rescue'
-                    ? 'bg-gradient-to-r from-amber-600 to-rose-600 text-white font-bold shadow-md shadow-amber-900/40 animate-pulse'
-                    : 'text-amber-400 hover:text-amber-300 bg-amber-950/30 border border-amber-800/40'
-                }`}
-                title="محادثات تأخر الرد عليها أكثر من 15 دقيقة تنتظر الإسعاف والاقتناص"
-              >
-                <span>🎯 رادار الاقتناص السريع</span>
-              </button>
-              <button
-                onClick={() => setFilterTab('direct')}
-                className={`px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
-                  filterTab === 'direct'
-                    ? 'bg-purple-600/30 text-purple-300 font-semibold border border-purple-500/50'
-                    : 'text-slate-400 hover:text-white bg-slate-800/30'
-                }`}
-              >
-                العملاء ({inboxScopedConversations.filter((c) => !c.is_group).length})
-              </button>
-              <button
-                onClick={() => setFilterTab('groups')}
-                className={`px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
-                  filterTab === 'groups'
-                    ? 'bg-purple-600/30 text-purple-300 font-semibold border border-purple-500/50'
-                    : 'text-slate-400 hover:text-white bg-slate-800/30'
-                }`}
-              >
-                المجموعات ({inboxScopedConversations.filter((c) => c.is_group).length})
-              </button>
-              <button
-                onClick={() => setFilterTab('escalated')}
-                className={`px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
-                  filterTab === 'escalated'
-                    ? 'bg-rose-600/30 text-rose-300 font-semibold border border-rose-500/50'
-                    : 'text-slate-400 hover:text-white bg-slate-800/30'
-                }`}
-              >
-                المصعدة ({conversations.filter((c) => c.status === 'escalated').length})
-              </button>
-            </div>
-          </div>
-
-          {/* Conversations Scroll Area */}
-          <div
-            onScroll={(e) => {
-              const target = e.currentTarget;
-              if (target.scrollHeight - target.scrollTop - target.clientHeight < 250) {
-                if (visibleCount < filteredConversations.length) {
-                  setVisibleCount((prev) => Math.min(prev + 50, filteredConversations.length));
-                }
-              }
-            }}
-            className="flex-1 overflow-y-auto divide-y divide-purple-900/20"
-          >
-            {loadingChats && conversations.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
-                <Loader2 className="w-6 h-6 text-purple-400 animate-spin" />
-                <span className="text-xs">جاري تحميل المحادثات الحقيقية من واتساب...</span>
-              </div>
-            ) : isStaffWithoutInboxes ? (
-              <div className="p-8 text-center text-amber-400 text-xs flex flex-col items-center justify-center gap-2">
-                <ShieldAlert className="w-8 h-8 text-amber-400/80 mb-1" />
-                <span className="font-bold text-sm">لا يوجد صندوق مخصص لحسابك</span>
-                <span className="text-[11px] text-slate-400 max-w-[220px]">
-                  لم يتم إسناد أي صندوق محادثات لحسابك بعد. يرجى مراجعة إدارة النظام لربطك بالصندوق المطلوب.
-                </span>
-              </div>
-            ) : filteredConversations.length === 0 ? (
-              <div className="p-8 text-center text-slate-500 text-xs">
-                {searchQuery ? 'لا توجد محادثات مطابقة للبحث' : 'لا توجد محادثات على هذا الخط حتى الآن'}
-              </div>
-            ) : (
-              <>
-                {filteredConversations.slice(0, visibleCount).map((conv) => (
-                  <ConversationRow
-                    key={conv.id}
-                    conv={conv}
-                    isSelected={conv.id === activeConvId}
-                    onSelect={handleSelectConversation}
-                    getLineDisplayTitle={getLineDisplayTitle}
-                    multiLine={lineFilter === 'all'}
-                  />
-                ))}
-
-                {filteredConversations.length > visibleCount && (
-                  <div className="p-3 text-center">
-                    <button
-                      onClick={() => setVisibleCount((prev) => Math.min(prev + 50, filteredConversations.length))}
-                      className="w-full py-2 px-3 rounded-xl bg-purple-950/50 hover:bg-purple-900/60 border border-purple-500/30 text-purple-200 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-sm"
-                    >
-                      <span>عرض المزيد من المحادثات (المتبقي: <bdi dir="ltr">{filteredConversations.length - visibleCount}</bdi>)</span>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
+        <ConversationList
+          mobileChatOpen={showMobileChat}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          filterTab={filterTab}
+          onFilterTabChange={setFilterTab}
+          counts={conversationCounts}
+          loadingChats={loadingChats}
+          hasAnyConversations={conversations.length > 0}
+          isStaffWithoutInboxes={isStaffWithoutInboxes}
+          conversations={filteredConversations}
+          visibleCount={visibleCount}
+          onLoadMore={() => setVisibleCount((prev) => Math.min(prev + 50, filteredConversations.length))}
+          activeConvId={activeConvId}
+          onSelect={handleSelectConversation}
+          getLineDisplayTitle={getLineDisplayTitle}
+          multiLine={lineFilter === 'all'}
+        />
 
         {/* Left/Center Pane: Active Chat */}
         <div

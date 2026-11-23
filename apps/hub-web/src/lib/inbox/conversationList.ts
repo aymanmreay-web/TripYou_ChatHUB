@@ -1,0 +1,262 @@
+/**
+ * منطق قائمة المحادثات النقي — مستخرج حرفياً من NativeChatInbox.tsx ضمن
+ * المرحلة 6 من الخطة الرئيسية (تفكيك خنقي Strangler، القسم 14):
+ * النطاق (scope) ← الدمج الشكلي ← البحث والتبويبات ← العدّادات.
+ *
+ * القاعدة: لا تغيير في السلوك أثناء النقل. الاستثناء الوحيد المقصود هو
+ * العدّادات: كانت تُحسب inline من القائمة الخام المكررة، وأصبحت تُحسب من
+ * قائمة المصدر المدمجة نفسها التي تُعرَض (قرار المالك 1 + القسم 4-4:
+ * «كل العدّادات من قائمة واحدة مفرَّدة»)، وبنفس مسندات التبويبات تماماً
+ * حتى يطابق العدّاد ما يظهر عند فتح التبويب.
+ */
+import { ConversationItem } from '../../types';
+
+export type ConversationFilterTab =
+  | 'all'
+  | 'mine'
+  | 'unassigned'
+  | 'unread'
+  | 'rescue'
+  | 'direct'
+  | 'groups'
+  | 'escalated';
+
+export interface ScopeInbox {
+  id: string;
+  filter_type: string;
+  line_ids: string[];
+}
+
+export interface ScopeUser {
+  id?: string;
+  full_name?: string;
+  assigned_instances?: string[] | null;
+}
+
+/**
+ * المحادثات المحصورة في نطاق الصندوق المختار وصلاحيات الموظف
+ * (قبل تطبيق التبويبات والبحث والخط) — نقل حرفي من inboxScopedConversations.
+ */
+export function scopeConversations(
+  conversations: ConversationItem[],
+  opts: {
+    currentInbox: ScopeInbox | null | undefined;
+    inboxesList: ScopeInbox[];
+    selectedInboxId: string;
+    user: ScopeUser | null | undefined;
+    isManager: boolean;
+    isStaffWithoutInboxes: boolean;
+    tagFilter: string;
+  }
+): ConversationItem[] {
+  const { currentInbox, inboxesList, selectedInboxId, user, isManager, isStaffWithoutInboxes, tagFilter } = opts;
+  if (isStaffWithoutInboxes) return [];
+  let list = conversations;
+
+  if (currentInbox) {
+    // فلترة نوع المحادثات في الصندوق (فردي / مجموعات)
+    if (currentInbox.filter_type === 'dm') list = list.filter((c) => !c.is_group);
+    if (currentInbox.filter_type === 'groups') list = list.filter((c) => c.is_group);
+
+    const allowedBoxLines = currentInbox.line_ids || [];
+    if (allowedBoxLines.length > 0) {
+      list = list.filter(
+        (c) =>
+          allowedBoxLines.includes(c.line_id) ||
+          (c.available_lines && c.available_lines.some((l) => allowedBoxLines.includes(l)))
+      );
+    } else {
+      // صندوق بلا خطوط مربوطة: لا نفرغ القائمة — المحادثات المسندة للموظف تبقى ظاهرة له (إصلاح اختفاء المحادثات)
+      list = list.filter((c) => (c as any).assigned_staff_id === user?.id || c.assigned_staff_name === user?.full_name);
+      if (!isManager && list.length === 0) {
+        // للموظف فقط: صندوقه فارغ من الخطوط ولا شيء مسند له — نظهر فارغاً بلا خطأ
+        list = conversations.filter((c) => (c as any).assigned_staff_id === user?.id || c.assigned_staff_name === user?.full_name);
+      }
+    }
+  } else if (selectedInboxId === 'all' && !isManager && inboxesList.length > 0) {
+    const staffBoxLines = Array.from(new Set(inboxesList.flatMap((ib) => ib.line_ids || [])));
+    if (staffBoxLines.length > 0) {
+      list = list.filter(
+        (c) =>
+          staffBoxLines.includes(c.line_id) ||
+          (c.available_lines && c.available_lines.some((l) => staffBoxLines.includes(l)))
+      );
+    }
+    // بلا خطوط في كل صناديقه: لا نفرغ — الإسناد يحدد الرؤية (فلتر الإسناد أدناه)
+  }
+
+  // تقييد الموظف بخطوطه المصرح له بها
+  if (!isManager && user?.assigned_instances && user.assigned_instances.length > 0) {
+    list = list.filter(
+      (c) =>
+        user.assigned_instances!.includes(c.line_id) ||
+        (c.available_lines && c.available_lines.some((l) => user.assigned_instances!.includes(l)))
+    );
+  }
+
+  // م3: فلتر الوسم المختار من الشريط العلوي
+  if (tagFilter) {
+    list = list.filter((c) => (c.tags || []).includes(tagFilter));
+  }
+
+  return list;
+}
+
+/** إجمالي عدد المحادثات الفريدة بـ chat_jid — نقل حرفي من allUniqueCount. */
+export function countUniqueChats(scoped: ConversationItem[]): number {
+  return new Set(scoped.map((c) => c.chat_jid)).size;
+}
+
+/**
+ * قائمة المصدر قبل البحث والتبويبات — نقل حرفي من جسم filteredConversations:
+ * منظور الخط الفردي بلا دمج وبلا فرز، ومنظور «كل الخطوط» بدمج المجموعات فقط
+ * (قرار المالك: الفردية تبقى منفصلة لكل خط) مع فرز بالأحدث.
+ */
+export function buildSourceList(
+  scoped: ConversationItem[],
+  lineFilter: string,
+  getLineDisplayTitle: (name: string) => string
+): ConversationItem[] {
+  if (lineFilter !== 'all') {
+    // منظور الخط الفردي: نظهر فقط محادثات هذا الخط كما هي دون أي دمج شكلي!
+    return scoped.filter((c) => c.line_id === lineFilter);
+  }
+
+  // قرار المالك: المجموعات فقط تُدمج — الفردية تبقى منفصلة لكل خط وتُرد من خطها الوارد
+  const groupedMap = new Map<string, ConversationItem>();
+  for (const item of scoped) {
+    if (!item.is_group) {
+      groupedMap.set(`${item.id}`, item);
+      continue;
+    }
+    const key = item.chat_jid;
+    const existing = groupedMap.get(key);
+    if (!existing) {
+      groupedMap.set(key, {
+        ...item,
+        available_lines: [item.line_id],
+      });
+    } else {
+      const mergedLines = Array.from(
+        new Set([...(existing.available_lines || [existing.line_id]), item.line_id])
+      );
+      const existingTs = existing.last_customer_message_timestamp || 0;
+      const newTs = item.last_customer_message_timestamp || 0;
+      const mostRecent = newTs >= existingTs ? item : existing;
+
+      groupedMap.set(key, {
+        ...mostRecent,
+        id: `unified__${key}`,
+        unread_count: (existing.unread_count || 0) + (item.unread_count || 0),
+        available_lines: mergedLines,
+        line_id: mostRecent.line_id,
+        line_title: mergedLines.map((l) => getLineDisplayTitle(l)).join(' • '),
+      });
+    }
+  }
+  const sourceList = Array.from(groupedMap.values());
+  sourceList.sort((a, b) => (b.last_customer_message_timestamp || 0) - (a.last_customer_message_timestamp || 0));
+  return sourceList;
+}
+
+/** مطابقة البحث النصي — نقل حرفي من matchSearch داخل filteredConversations. */
+export function matchesSearch(c: ConversationItem, searchQuery: string): boolean {
+  return (
+    c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.phone_or_jid.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    c.last_message_text.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+}
+
+/**
+ * مسند التبويب — نقل حرفي من سلسلة شروط filteredConversations.
+ * يُستخدَم للتصفية وللعدّادات معاً حتى يطابق العدّاد المحادثات الظاهرة.
+ */
+export function matchesFilterTab(
+  c: ConversationItem,
+  filterTab: ConversationFilterTab,
+  user: ScopeUser | null | undefined,
+  now: number
+): boolean {
+  if (filterTab === 'mine') return c.assigned_staff_name === user?.full_name || (c as any).assigned_staff_id === user?.id;
+  if (filterTab === 'unassigned') return !(c as any).assigned_staff_id && (!c.assigned_staff_name || c.assigned_staff_name === 'غير مسند');
+  if (filterTab === 'unread') return c.unread_count > 0;
+  if (filterTab === 'rescue') {
+    const delay = now - (c.last_customer_message_timestamp || 0);
+    return delay >= 15 * 60 * 1000;
+  }
+  if (filterTab === 'direct') return !c.is_group;
+  if (filterTab === 'groups') return c.is_group;
+  if (filterTab === 'escalated') return c.status === 'escalated';
+  return true;
+}
+
+/** تطبيق البحث والتبويب على قائمة المصدر — نقل حرفي من filteredConversations. */
+export function filterConversationList(
+  sourceList: ConversationItem[],
+  opts: {
+    searchQuery: string;
+    filterTab: ConversationFilterTab;
+    user: ScopeUser | null | undefined;
+    now: number;
+  }
+): ConversationItem[] {
+  const { searchQuery, filterTab, user, now } = opts;
+  return sourceList.filter((c) => {
+    if (!matchesSearch(c, searchQuery)) return false;
+    return matchesFilterTab(c, filterTab, user, now);
+  });
+}
+
+export interface ConversationCounts {
+  all: number;
+  mine: number;
+  unassigned: number;
+  unread: number;
+  rescue: number;
+  direct: number;
+  groups: number;
+  escalated: number;
+}
+
+/**
+ * عدّادات التبويبات من قائمة المصدر المدمجة نفسها (لا من القائمة الخام) —
+ * هذا هو إصلاح المرحلة 6 المقرر في الخطة (قرار 1 + القسم 4-4 + القسم 14).
+ * قبل الإصلاح: «الكل/غير مسندة/غير مقروء/العملاء/المجموعات» من القائمة
+ * الخام المكررة عبر الخطوط، و«المصعدة» من كل المحادثات بلا حصر للنطاق.
+ */
+export function computeConversationCounts(
+  sourceList: ConversationItem[],
+  user: ScopeUser | null | undefined,
+  now: number
+): ConversationCounts {
+  const counts: ConversationCounts = {
+    all: sourceList.length,
+    mine: 0,
+    unassigned: 0,
+    unread: 0,
+    rescue: 0,
+    direct: 0,
+    groups: 0,
+    escalated: 0,
+  };
+  for (const c of sourceList) {
+    if (matchesFilterTab(c, 'mine', user, now)) counts.mine++;
+    if (matchesFilterTab(c, 'unassigned', user, now)) counts.unassigned++;
+    if (matchesFilterTab(c, 'unread', user, now)) counts.unread++;
+    if (matchesFilterTab(c, 'rescue', user, now)) counts.rescue++;
+    if (matchesFilterTab(c, 'direct', user, now)) counts.direct++;
+    if (matchesFilterTab(c, 'groups', user, now)) counts.groups++;
+    if (matchesFilterTab(c, 'escalated', user, now)) counts.escalated++;
+  }
+  return counts;
+}
+
+/** عدّ المحادثات لكل خط من القائمة المحصورة — كما كان inline في الشريط العلوي. */
+export function countConversationsByLine(scoped: ConversationItem[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const c of scoped) {
+    counts[c.line_id] = (counts[c.line_id] || 0) + 1;
+  }
+  return counts;
+}
