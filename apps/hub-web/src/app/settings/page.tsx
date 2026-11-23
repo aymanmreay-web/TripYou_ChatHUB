@@ -9,12 +9,16 @@
  * التوفيق (المرحلة 11): هذا المركز هو سطح الإعدادات الوحيد؛ صفحة
  * /module/settings القديمة صارت إعادة توجيه إلى هنا، وقدرتها الوحيدة
  * الزائدة (رفع الشعار) نُقلت إلى قسم «عام» أعلاه.
+
  * WP-IA-1: لا بطاقات روابط بعد اليوم — شاشات المظهر والخطوط والتواقيع
  * الحقيقية مُضمَّنة هنا نفسها (AppearancePanel / LinesPanel /
  * SignaturePolicyPanel)، ودخلات الشريط الجانبي الثلاث حُذفت من
  * RAW_MODULES، والمسارات القديمة (/admin_appearance و/module/lines
  * و/module/signature) صارت تحويلات دائمة إلى أقسام هذا المركز عبر
  * /settings?section=…
+
+ * ATT-1: بطاقة «زمن العمل» (المنطقة الافتراضية + عتبة الخمول) في «عام».
+
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Building2, Image as ImageIcon, Save, Upload } from 'lucide-react';
@@ -27,7 +31,11 @@ import { AppearancePanel } from '../../components/settings/AppearancePanel';
 import { LinesPanel } from '../../components/settings/LinesPanel';
 import { SignaturePolicyPanel } from '../../components/signatures/SignaturePolicyPanel';
 import { GamificationToggles } from '../../components/settings/GamificationToggles';
+
 import { CsatTemplates } from '../../components/settings/CsatTemplates';
+
+import { WorkTimeSettings } from '../../components/settings/WorkTimeSettings';
+
 import { AuditTable } from '../../components/settings/AuditTable';
 import { TrashTable } from '../../components/trash/TrashTable';
 import { PurgeConfirm } from '../../components/trash/PurgeConfirm';
@@ -275,7 +283,10 @@ export default function SettingsCentrePage() {
               </section>
             )}
 
+            {section === 'general' && <WorkTimeSettings />}
+
             {section === 'appearance' && <AppearancePanel />}
+
 
             {section === 'lines' && <LinesPanel />}
 

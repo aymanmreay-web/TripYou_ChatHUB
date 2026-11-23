@@ -31,11 +31,19 @@ import { AppShell } from '../../../components/layout/AppShell';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { fetchStaffAll, fetchRoles, fetchLines, fetchInboxes, saveStaffMember, setStaffStatus, StaffRow, RoleRow, LineOption, InboxRow } from '../../../lib/hubDb';
 import { useEffect as _useEffect } from 'react';
+// ATT-1: الورديات والحضور — قوالب وإسنادات متعددة ومراقبة اليوم وعدّاد بجانب الاسم
+import { useApp } from '../../../context/AppContext';
+import { ShiftsPanel } from '../../../components/attendance/ShiftsPanel';
+import { AssignmentsPanel } from '../../../components/attendance/AssignmentsPanel';
+import { MonitoringPanel, AttendanceChip } from '../../../components/attendance/MonitoringPanel';
+import { attendanceApi, type StaffDay } from '../../../components/attendance/api';
 
 type StaffMember = StaffRow;
 
 function StaffManagementPageContent() {
   const { ask } = useOverlay();
+  const { user } = useApp();
+  const canManageStaff = !!user && (user.role === 'super_admin' || (user.permissions || []).includes('staff.manage'));
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [lines, setLines] = useState<LineOption[]>([]);
@@ -49,12 +57,20 @@ function StaffManagementPageContent() {
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   // م8: الأقسام — ربط الموظفين بالأقسام (يظهر في التوقيع)
   const [departmentsList, setDepartmentsList] = useState<{ id: string; title_ar: string; staff_count?: number }[]>([]);
-  // تبويب إدارة الشركة: staff = الموظفون / departments = الأقسام وربطهم
-  const [companyTab, setCompanyTab] = useState<'staff' | 'departments'>('staff');
+  // تبويب إدارة الشركة: staff = الموظفون / departments = الأقسام وربطهم / shifts = الورديات والحضور (ATT-1)
+  const [companyTab, setCompanyTab] = useState<'staff' | 'departments' | 'shifts'>('staff');
   useEffect(() => {
     apiFetch('/api/roles-matrix')
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => setDepartmentsList((j.departments || []).map((d: any) => ({ id: d.id, title_ar: d.title_ar }))))
+      .catch(() => {});
+  }, []);
+  // ATT-1: عدّادات حضور اليوم بجانب أسماء الموظفين (فشل صامت عند غياب الصلاحية/البيانات)
+  const [todayMap, setTodayMap] = useState<Record<string, StaffDay>>({});
+  useEffect(() => {
+    attendanceApi
+      .today()
+      .then((d) => setTodayMap(Object.fromEntries(d.staff.map((s) => [s.staff_id, s]))))
       .catch(() => {});
   }, []);
   const [isNewModal, setIsNewModal] = useState(false);
@@ -216,6 +232,40 @@ function StaffManagementPageContent() {
       setDeptBusy(false);
     }
   };
+
+  // ─── تبويب «الورديات والحضور» (ATT-1): القوالب والإسنادات المتعددة ومراقبة اليوم ───
+  if (companyTab === 'shifts') {
+    return (
+      <>
+        <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6" dir="rtl">
+          <div className="pb-4 border-b border-[var(--border-subtle)]">
+            <button
+              onClick={() => setCompanyTab('staff')}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors mb-1.5"
+            >
+              <ArrowRight className="w-3.5 h-3.5" /> رجوع إلى الموظفين
+            </button>
+            <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-main)] flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-600 flex items-center justify-center text-white shadow-lg">
+                <Clock className="w-5 h-5" />
+              </div>
+              الورديات والدوام والحضور
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
+              قوالب الورديات وإسناداتها المتعددة لكل موظف — ومراقبة اليوم تُبنى على هذه الإسنادات وتخصيصات المدير لكل موظف
+            </p>
+          </div>
+
+          <ShiftsPanel canManage={canManageStaff} />
+          <AssignmentsPanel
+            staff={staff.filter((s) => s.status === 'active').map((s) => ({ id: s.id, full_name: s.name }))}
+            canManage={canManageStaff}
+          />
+          <MonitoringPanel />
+        </div>
+      </>
+    );
+  }
 
   if (companyTab === 'departments') {
     const deptCounts = new Map<string, number>();
@@ -438,6 +488,16 @@ function StaffManagementPageContent() {
               >
                 <Building2 className="w-3.5 h-3.5" /> إدارة الشركة والأقسام
               </button>
+              <button
+                onClick={() => setCompanyTab('shifts')}
+                className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  (companyTab as string) === 'shifts'
+                    ? 'bg-teal-600 text-white shadow-md shadow-teal-950/40'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" /> الورديات والحضور
+              </button>
             </div>
           </div>
 
@@ -597,6 +657,11 @@ function StaffManagementPageContent() {
                     <div className="font-extrabold text-sm text-[var(--text-main)]">{st.name}</div>
                     <div className="text-[11px] text-purple-300 font-mono mt-0.5">{st.email}</div>
                     <div className="text-[10px] text-n-400 mt-0.5">{st.phone}</div>
+                    {todayMap[st.id] && (
+                      <div className="mt-1">
+                        <AttendanceChip day={todayMap[st.id]} />
+                      </div>
+                    )}
                   </td>
 
                   {/* الدور والقسم */}

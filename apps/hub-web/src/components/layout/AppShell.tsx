@@ -7,13 +7,19 @@ import { Sidebar } from '../navigation/Sidebar';
 import { MobileNav } from '../navigation/MobileNav';
 import { Toaster } from '../common/Toaster';
 import { OverlayProvider } from '../overlay/OverlayProvider';
+
 import { InboxAppearanceLoader } from '../settings/InboxAppearanceLoader';
+
+import { PresenceTracker } from '../attendance/PresenceTracker';
+
 
 /**
  * هيكل التطبيق — WP2: أُزيلت الترويسة العريضة نهائياً؛ الإشعارات وحالة
  * النظام وحارس المخاطر والحساب انتقلت كلها إلى الشريط الجانبي.
  * المحتوى يأخذ العرض الكامل بهامش يساوي عرض الشريط المطوي فقط
  * (--rail-w)، والشريط الممتد يطفو فوق المحتوى دون تغيير تخطيطه.
+ * ATT-1: متتبّع الحضور يُركَّب هنا عند تسجيل الدخول فقط (جلسة دوام +
+ * نبضات نشاط) — طبقة قياس صامتة لا تؤثر في التجربة عند أي فشل.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -58,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <MobileNav onOpenSidebar={() => setMobileOpen(true)} />
       <Toaster />
+      <PresenceTracker />
     </div>
     </OverlayProvider>
   );
