@@ -106,7 +106,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
       <div className="flex items-center gap-2.5 sm:gap-3">
         <button
           onClick={onOpenMobile}
-          className="lg:hidden p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)] transition-colors"
+          className="lg:hidden p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)] transition-colors"
           title="القائمة الرئيسية"
         >
           <Menu className="w-5 h-5" />
@@ -148,7 +148,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
               setRoleDropdownOpen(false);
               if (!notificationsOpen) loadNotifications();
             }}
-            className="p-2 sm:p-2.5 rounded-2xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)] border border-transparent hover:border-[var(--border-subtle)] transition-colors relative"
+            className="p-2 sm:p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-2xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)] border border-transparent hover:border-[var(--border-subtle)] transition-colors relative"
             title="التنبيهات"
           >
             <Bell className="w-4 h-4" />
@@ -160,7 +160,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
           </button>
 
           {notificationsOpen && (
-            <div className="absolute left-0 mt-2 w-80 sm:w-96 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 animate-in fade-in zoom-in-95 glass-panel overflow-hidden" dir="rtl">
+            <div className="absolute left-0 mt-2 w-[min(20rem,calc(100vw-2rem))] sm:w-96 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 animate-in fade-in zoom-in-95 glass-panel overflow-hidden" dir="rtl">
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)]">
                 <span className="font-bold text-xs text-[var(--text-main)]">الإشعارات والتنبيهات</span>
                 {unreadCount > 0 && (
@@ -228,7 +228,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
               size="sm"
               onClick={logout}
               title="تسجيل الخروج"
-              className="text-[var(--text-muted)] hover:text-rose-400 p-2 h-8 w-8"
+              className="text-[var(--text-muted)] hover:text-rose-400 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center"
             >
               <LogOut className="w-4 h-4" />
             </Button>

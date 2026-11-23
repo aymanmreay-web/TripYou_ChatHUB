@@ -119,7 +119,7 @@ function MessageBubbleImpl({
                         <div
                           className={`absolute -top-3 ${
                             isOut ? 'left-2' : 'right-2'
-                          } hidden group-hover/msg:flex items-center gap-1 bg-[var(--card-bg)] border border-purple-500/40 rounded-xl px-2 py-0.5 shadow-lg z-30`}
+                          } msg-actions hidden group-hover/msg:flex items-center gap-1 bg-[var(--card-bg)] border border-purple-500/40 rounded-xl px-2 py-0.5 shadow-lg z-30`}
                         >
                           <button
                             type="button"
@@ -275,7 +275,7 @@ function MessageBubbleImpl({
                               <div className="mb-1">
                                 {proxied ? (
                                   <div
-                                    className="rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:opacity-95 transition-opacity w-72 h-48 bg-black/30"
+                                    className="rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:opacity-95 transition-opacity w-72 max-w-[68vw] h-48 bg-black/30"
                                     onClick={() => setLightboxMedia({ type: 'image', src: proxied, caption: msg.body })}
                                     title="اضغط لتكبير الصورة بكامل دقتها"
                                   >
@@ -388,7 +388,7 @@ function MessageBubbleImpl({
                               <div className="mb-1">
                                 {proxied ? (
                                   <div
-                                    className="relative rounded-2xl overflow-hidden cursor-pointer bg-black border border-white/10 hover:opacity-95 transition-opacity w-72 h-48 flex items-center justify-center group"
+                                    className="relative rounded-2xl overflow-hidden cursor-pointer bg-black border border-white/10 hover:opacity-95 transition-opacity w-72 max-w-[68vw] h-48 flex items-center justify-center group"
                                     onClick={() => setLightboxMedia({ type: 'video', src: proxied, caption: msg.body })}
                                     title="اضغط لتشغيل مقطع الفيديو بشاشة كاملة"
                                   >
@@ -442,7 +442,7 @@ function MessageBubbleImpl({
                             const total = poll.options.reduce((sum, o) => sum + o.votes, 0) || 1;
 
                             return (
-                              <div className="p-3.5 rounded-2xl bg-purple-950/50 border border-purple-500/40 text-xs space-y-3 min-w-[260px] max-w-sm shadow-xl">
+                              <div className="p-3.5 rounded-2xl bg-purple-950/50 border border-purple-500/40 text-xs space-y-3 min-w-[min(260px,68vw)] max-w-sm shadow-xl">
                                 <div className="flex items-center gap-2 text-purple-200 font-bold text-sm">
                                   <span className="p-1 rounded-lg bg-purple-500/20 text-purple-300">📊</span>
                                   <span>{poll.question}</span>

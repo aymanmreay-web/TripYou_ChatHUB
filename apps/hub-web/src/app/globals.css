@@ -1065,3 +1065,40 @@ html.theme-glow textarea:focus-visible { outline: 2px solid var(--g2); outline-o
 /* حركة دخول بطاقة الميزة (تحاكي fade + slide-up بمدة 0.8s و easeOut) */
 @keyframes feature-rise { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .feature-rise { animation: none !important; } }
+
+/* ── المرحلة 12: التجاوب (الخطة §11) ────────────────────────────────
+   1) ارتفاع صندوق المحادثات بـ dvh: على متصفحات الجوال يزيد 100vh عن
+      المساحة المرئية فعلياً (شريط العنوان) فيُقصّ أسفل المحادثة.
+      السطر الأول fallback للمتصفحات القديمة. */
+.inbox-root-h { height: calc(100vh - 5rem); height: calc(100dvh - 5rem); }
+
+/* 2) خط الإدخال 16px على الشاشات الصغيرة يمنع التكبير التلقائي في
+      iOS Safari عند التركيز على أي حقل (الخطة §11). يستثني مربعات
+      الاختيار والراديو والمنزلقات لأنها لا تستدعي لوحة مفاتيح. */
+@media (max-width: 767.98px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* 3) إجراءات الرسالة (رد/تحويل/تثبيت/مفضلة/نسخ) كانت تظهر بالتحويم
+      فقط — غير قابلة للوصول على اللمس (الخطة §11: بلا اعتماد على
+      التحويم). على الأجهزة بلا تحويم تصبح ثابتة فوق الفقاعة وبأهداف
+      لمس 44px. الضغط المطوّل بديل مستقبلي موثّق في تدقيق المرحلة 13. */
+@media (hover: none) {
+  .msg-actions {
+    display: flex;
+    position: static;
+    margin-bottom: 4px;
+    box-shadow: none;
+  }
+  .msg-actions > button {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

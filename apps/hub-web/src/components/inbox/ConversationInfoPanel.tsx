@@ -70,7 +70,7 @@ export function ConversationInfoPanel({
               <button
                 onClick={onClose}
                 aria-label="إغلاق التفاصيل"
-                className="absolute top-3 left-3 p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)] transition-colors"
+                className="absolute top-3 left-3 p-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>

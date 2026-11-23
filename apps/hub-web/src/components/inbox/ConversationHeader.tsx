@@ -46,7 +46,7 @@ export function ConversationHeader({
       <div className="flex items-center gap-3">
         <button
           onClick={() => setShowMobileChat(false)}
-          className="md:hidden p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+          className="md:hidden p-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
         >
           <ArrowRight className="w-5 h-5" />
         </button>
@@ -169,7 +169,7 @@ export function ConversationHeader({
         <button
           type="button"
           onClick={() => { setMsgSelectionMode((v) => !v); setSelectedMsgIds(new Set()); }}
-          className={`h-8 px-2.5 rounded-xl border text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+          className={`h-11 md:h-8 px-2.5 rounded-xl border text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
             msgSelectionMode
               ? 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--border-glow)]'
               : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -183,7 +183,7 @@ export function ConversationHeader({
         <button
           onClick={() => setInfoPanelOpen((v) => !v)}
           aria-pressed={infoPanelOpen}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-sm ${
+          className={`flex items-center justify-center gap-2 px-3 py-1.5 min-h-[44px] md:min-h-0 rounded-xl border text-xs font-bold transition-all shadow-sm ${
             infoPanelOpen
               ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-transparent ring-2 ring-purple-400/40 shadow-purple-900/30'
               : 'bg-gradient-to-r from-purple-950/40 to-indigo-950/40 hover:from-purple-900/50 hover:to-indigo-900/50 text-purple-200 border-purple-500/30 hover:border-purple-400/60'

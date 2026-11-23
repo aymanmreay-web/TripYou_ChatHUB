@@ -302,7 +302,7 @@ export function Composer({
             <button
               type="button"
               onClick={handleCancelVoiceRecording}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+              className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
               title="إلغاء التسجيل"
             >
               <Trash2 className="w-4 h-4 text-rose-400" />
@@ -311,7 +311,7 @@ export function Composer({
               type="button"
               onClick={handleStopAndSendVoiceRecording}
               disabled={isSendingMedia}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-md"
+              className="px-4 py-2 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-md"
               title="إنهاء وإرسال التسجيل الصوتي عبر واتساب"
             >
               {isSendingMedia ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 rotate-180" />}
@@ -337,7 +337,7 @@ export function Composer({
               variant="ghost"
               size="sm"
               onClick={() => setCannedOpen((v) => !v)}
-              className="h-10 w-10 p-0 text-amber-400 hover:text-amber-300 shrink-0"
+              className="h-11 w-11 md:h-10 md:w-10 p-0 text-amber-400 hover:text-amber-300 shrink-0"
               title="الردود الجاهزة — أو اكتب / في حقل الإرسال"
             >
               <Zap className="w-5 h-5" />
@@ -401,7 +401,7 @@ export function Composer({
             variant="ghost"
             size="sm"
             onClick={() => fileInputRef.current?.click()}
-            className="h-10 w-10 p-0 text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0"
+            className="h-11 w-11 md:h-10 md:w-10 p-0 text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0"
             title="إرفاق ملف، صورة أو مستند"
           >
             <Paperclip className="w-5 h-5" />
@@ -415,7 +415,7 @@ export function Composer({
               variant="ghost"
               size="sm"
               onClick={() => setShowEmojiPicker((prev) => !prev)}
-              className="h-10 w-10 p-0 text-[var(--text-muted)] hover:text-amber-400 shrink-0"
+              className="h-11 w-11 md:h-10 md:w-10 p-0 text-[var(--text-muted)] hover:text-amber-400 shrink-0"
               title="لوحة الرموز التعبيرية (الإيموجي)"
             >
               <Smile className="w-5 h-5" />
@@ -511,7 +511,7 @@ export function Composer({
               type="button"
               onClick={handleStartVoiceRecording}
               disabled={isBreakerTripped}
-              className="h-10 w-10 rounded-2xl flex items-center justify-center bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white transition-all border border-purple-500/40 shrink-0 shadow-sm"
+              className="h-11 w-11 md:h-10 md:w-10 rounded-2xl flex items-center justify-center bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white transition-all border border-purple-500/40 shrink-0 shadow-sm"
               title="تسجيل رسالة صوتية (Voice Note)"
             >
               <Mic className="w-5 h-5" />
@@ -521,7 +521,7 @@ export function Composer({
               type="submit"
               variant="primary"
               disabled={!hasText || isSending || isBreakerTripped}
-              className="h-10 px-5 rounded-2xl flex items-center gap-2 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold disabled:opacity-40 shadow-sm shrink-0"
+              className="h-11 md:h-10 px-5 rounded-2xl flex items-center gap-2 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold disabled:opacity-40 shadow-sm shrink-0"
             >
               {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
