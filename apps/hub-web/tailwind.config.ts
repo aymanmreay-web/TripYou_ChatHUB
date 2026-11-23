@@ -111,8 +111,10 @@ const config: Config = {
         info: 'var(--info-w)',
       },
       // mr-rail: هامش المحتوى بمقدار عرض الشريط المطوي (WP2)
+      // mr-rail-open: هامش المحتوى عند تثبيت الشريط متمدداً (NAV-FIX)
       margin: {
         rail: 'var(--rail-w)',
+        'rail-open': 'var(--rail-w-open)',
       },
       // max-w-bubble
       maxWidth: {

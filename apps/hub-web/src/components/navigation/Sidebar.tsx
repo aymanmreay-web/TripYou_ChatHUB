@@ -21,6 +21,15 @@
  * الصلاحيات المعلّقة فعلاً (من /api/permission-requests) — قبل الإصلاح
  * كان النقر على الإشعار يعلّمه مقروءاً وينقل المدير إلى صفحة إشعارات
  * لا تعرف request_id، فتضيع إمكانية القرار نهائياً.
+ *
+ * NAV-FIX: (1) مساحة الشريط تُحسم بالمحلّل البياناتي في
+ * lib/navigation/railSpace (ملكية المسار من قوائم الوحدات نفسها،
+ * ولزوجة عند المسارات المشتركة) — لا قائمة بادئات يدوية بعد اليوم،
+ * فلا يقفز الشريط بين المساحتين عند التنقّل من مساحة الإدارة.
+ * (2) زر تثبيت/إلغاء تثبيت في ترويسة الشريط: التثبيت يُبقي الشريط
+ * متمدداً ثابتاً ويحجز التخطيط عرضه (AppShell: lg:mr-rail-open)،
+ * وبدونه يبقى سلوك WP2 الطافي حرفياً. الحالة في AppContext
+ * (tripyou_rail_pinned) وتُستعاد عند التحميل.
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -32,12 +41,13 @@ import {
   FileSpreadsheet, History, Building2, Activity, Megaphone,
   Search, Tags, Star, MessageSquareQuote, Palette,
   Sun, Moon, LogOut, CheckCheck, ShieldAlert, ChevronLeft,
-  CheckCircle, XCircle, Loader2
+  CheckCircle, XCircle, Loader2, Pin, PinOff
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ModuleContract } from '../../types';
 import { fetchCompany } from '../../lib/hubDb';
-import { moduleHref, isSettingsPath } from '../../lib/navigation/moduleHref';
+import { moduleHref } from '../../lib/navigation/moduleHref';
+import { resolveRailSpace } from '../../lib/navigation/railSpace';
 import { supabase } from '../../lib/supabase';
 import { isQuietHoursNow } from '../../lib/inbox/time';
 import { toast } from '../common/Toaster';
@@ -91,7 +101,7 @@ const MODULE_ICONS: Record<string, React.ElementType> = {
 export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, userModules, adminModules, mode, toggleMode, logout } = useApp();
+  const { user, userModules, adminModules, mode, toggleMode, logout, railPinned, setRailPinned } = useApp();
   const { ask } = useOverlay();
   const [searchTerm, setSearchTerm] = useState('');
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -112,26 +122,20 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   // التبويب النشط في القائمة الجانبية: مساحة الموظف أم لوحة الإدارة
   const [activeTab, setActiveTab] = useState<'user' | 'admin'>('user');
 
-  // مزامنة التبويب تلقائياً مع المسار الحالي
+  // NAV-FIX: مزامنة التبويب مع المسار عبر المحلّل البياناتي — ملكية
+  // المسار تُشتق من قوائم الوحدات الفعلية (لا قائمة بادئات يدوية)،
+  // والمسار المشترك بين المساحتين (مثل /module/contacts) أو غير
+  // المعروف يُبقي المساحة الحالية كما هي، فلا قفز صامت بين المساحات.
+  // الحسم يعمل عند تغيّر المسار فعلياً فقط: تبديل المستخدم اليدوي
+  // للتبويب لا تُلغيه إعادة إنشاء قوائم الوحدات بهويات جديدة.
+  const lastPathRef = useRef<string | null>(null);
   useEffect(() => {
-    const isAdminPath =
-      pathname.startsWith('/admin_dashboard') ||
-      pathname.startsWith('/admin_appearance') ||
-      pathname.startsWith('/module/lines') ||
-      pathname.startsWith('/module/inboxes') ||
-      pathname.startsWith('/module/labels') ||
-      pathname.startsWith('/module/staff') ||
-      isSettingsPath(pathname) ||
-      pathname.startsWith('/module/signature') ||
-      pathname.startsWith('/module/groups_admin') ||
-      pathname.startsWith('/module/roles');
-
-    if (isAdminPath && canAccessAdmin) {
-      setActiveTab('admin');
-    } else if (!isAdminPath) {
-      setActiveTab('user');
-    }
-  }, [pathname, canAccessAdmin]);
+    if (lastPathRef.current === pathname) return;
+    lastPathRef.current = pathname;
+    setActiveTab((prev) =>
+      resolveRailSpace(pathname, prev, canAccessAdmin, userModules, adminModules),
+    );
+  }, [pathname, canAccessAdmin, userModules, adminModules]);
 
   // Company branding dynamic state
   const [companyBranding, setCompanyBranding] = useState<{
@@ -327,6 +331,8 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   useEffect(() => clearTimers, [clearTimers]);
 
   const handleMouseEnter = () => {
+    // NAV-FIX: عند التثبيت لا رقصة فتح/إغلاق بالتحويم — الشريط ثابت متمدداً
+    if (railPinned) return;
     if (typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches) return;
     if (closeTimerRef.current) { clearTimeout(closeTimerRef.current); closeTimerRef.current = null; }
     if (openTimerRef.current) clearTimeout(openTimerRef.current);
@@ -334,10 +340,23 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   };
 
   const handleMouseLeave = () => {
+    if (railPinned) return;
     if (openTimerRef.current) { clearTimeout(openTimerRef.current); openTimerRef.current = null; }
     if (popoverOpen) return;
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     closeTimerRef.current = window.setTimeout(() => setExpanded(false), 250);
+  };
+
+  // NAV-FIX: تبديل التثبيت — إلغاء التثبيت يطوي الشريط حتمياً (لا يبقى
+  // معلّقاً بحالة تحويم قديمة)، والتثبيت يلغي أي مؤقّتات طيّ عالقة.
+  const toggleRailPin = () => {
+    if (railPinned) {
+      setRailPinned(false);
+      setExpanded(false);
+    } else {
+      clearTimers();
+      setRailPinned(true);
+    }
   };
 
   const openNotifications = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -376,8 +395,10 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   // قائمة العناصر الحالية بحسب التبويب النشط
   const currentModules = activeTab === 'admin' ? filteredAdminModules : filteredUserModules;
 
-  // النصوص ظاهرة عند التمدد أو عند فتح درج الجوال
-  const showLabels = expanded || mobileOpen;
+  // NAV-FIX: الشريط مفتوح بصرياً عند التثبيت أو التمدد بالتحويم أو درج الجوال
+  const railOpen = railPinned || expanded || mobileOpen;
+  // النصوص ظاهرة عند فتح الشريط بأي من الحالات الثلاث
+  const showLabels = railOpen;
   const quietNow = isQuietHoursNow();
 
   const logoMark = companyBranding.logo_url ? (
@@ -425,7 +446,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className={`fixed top-0 bottom-0 right-0 z-40 bg-[var(--card-bg)]/95 backdrop-blur-xl border-l border-[var(--border-subtle)] transition-all duration-300 flex flex-col w-[min(264px,86vw)] max-w-[86vw] lg:max-w-none ${
-          expanded ? 'lg:w-rail-open shadow-2xl' : 'lg:w-rail'
+          railOpen ? 'lg:w-rail-open shadow-2xl' : 'lg:w-rail'
         } ${
           mobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
         }`}
@@ -445,6 +466,22 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
               </div>
             )}
           </Link>
+          {/* NAV-FIX: زر تثبيت/إلغاء تثبيت القائمة (سطح المكتب فقط —
+              درج الجوال لا يتأثر). يظهر متى ظهرت التسميات؛ والمثبّت
+              دائم الظهور لأن التثبيت نفسه يُبقي الشريط مفتوحاً. */}
+          {showLabels && (
+            <button
+              type="button"
+              data-rail-pin
+              onClick={toggleRailPin}
+              className="hidden lg:flex items-center justify-center w-11 h-11 min-h-[44px] min-w-[44px] rounded-2xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)] transition-colors shrink-0 ms-auto"
+              title={railPinned ? 'إلغاء تثبيت القائمة' : 'تثبيت القائمة'}
+              aria-label={railPinned ? 'إلغاء تثبيت القائمة' : 'تثبيت القائمة'}
+              aria-pressed={railPinned}
+            >
+              {railPinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+            </button>
+          )}
         </div>
 
         {/* ════════════════════════════════════════════════════════
