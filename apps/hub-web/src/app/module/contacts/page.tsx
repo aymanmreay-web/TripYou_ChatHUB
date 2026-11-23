@@ -614,6 +614,7 @@ function ContactsPageContent() {
         const allList: ContactTagOption[] = (data.tags || []).map((t: any) => ({
           id: t.id,
           key: t.key,
+          name: t.name_ar,
           name_ar: t.name_ar,
           color: t.color || '#8b5cf6',
           scope: t.scope || 'both',
@@ -1440,8 +1441,8 @@ function ContactsPageContent() {
                 {groupTagsByCategory(availableTags, tagCategories).map((g) => (
                   <optgroup key={g.category.key} label={g.category.name_ar}>
                     {g.tags.map((t) => (
-                      <option key={t.id} value={t.name_ar || t.key}>
-                        🏷️ {t.name_ar || t.key}
+                      <option key={t.id} value={t.name}>
+                        🏷️ {t.name}
                       </option>
                     ))}
                   </optgroup>

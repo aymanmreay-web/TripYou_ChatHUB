@@ -2865,7 +2865,7 @@ export function NativeChatInbox() {
                             </div>
                             {/* FIX-TAGS: المنتقي المصنّف الموحّد — تصنيفات المالك المتسلسلة + بحث + عدّادات */}
                             <TagPicker
-                              tags={dbTags.map((t) => ({ id: t.id, name_ar: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count }))}
+                              tags={dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count }))}
                               categories={tagCategories}
                               selectedIds={activeConvTagIds}
                               onToggle={(tag) => { void handleToggleConversationTag(tag.id); }}
@@ -3214,7 +3214,7 @@ export function NativeChatInbox() {
               {!tagFilter && <Check className="w-3.5 h-3.5" />}
             </Button>
             {groupTagsByCategory(
-              dbTags.map((t) => ({ id: t.id, name_ar: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count })),
+              dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count })),
               tagCategories
             ).map((g) => (
               <div key={g.category.key}>
