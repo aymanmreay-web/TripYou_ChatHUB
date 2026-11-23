@@ -76,6 +76,7 @@ import { ConversationHeader } from './ConversationHeader';
 import { MessageList } from './MessageList';
 import { Composer } from './Composer';
 import { Modal } from './Modal';
+import { Menu } from '../overlay/Menu';
 import { isQuietHoursNow } from '../../lib/inbox/time';
 
 interface EvolutionInstanceSummary {
@@ -1400,14 +1401,23 @@ export function NativeChatInbox() {
   }, []);
 
   useEffect(() => {
+    // التمرير داخل حاوية الرسائل فقط عبر scrollTop/scrollTo — ممنوع تمرير الأسلاف هنا:
+    // تمرير العنصر إلى المرأى يمرّر كل الحاويات الأسلاف بما فيها المستند نفسه، فعلى الجوال (حيث مستند
+    // التطبيق أطول من منفذ العرض) تسحب الصفحة كلها وتزيح لوحة المحادثة عن مرآها.
+    const scrollListToBottom = (smooth: boolean) => {
+      const el = messagesContainerRef.current;
+      if (!el) return;
+      if (smooth) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      else el.scrollTop = el.scrollHeight;
+    };
     if (pendingInitialScrollRef.current && messages.length > 0) {
       pendingInitialScrollRef.current = false;
       lastMsgCountRef.current = messages.length;
       // السكرول الأولي عند الفتح — دفعة واحدة فورية بعد الرسم
-      requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({ behavior: 'auto' }));
+      requestAnimationFrame(() => scrollListToBottom(false));
     } else if (messages.length > lastMsgCountRef.current && wasNearBottomRef.current) {
       // رسائل جديدة وأنت قريب من الأسفل — تابع السفلى بدون إزعاج
-      requestAnimationFrame(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }));
+      requestAnimationFrame(() => scrollListToBottom(true));
     }
     lastMsgCountRef.current = messages.length;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3022,7 +3032,7 @@ export function NativeChatInbox() {
       </div>
 
       {/* Main Chat Workspace */}
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="flex flex-1 min-h-0 overflow-hidden relative">
         {/* Right Pane: Real Conversations List */}
         <ConversationList
           mobileChatOpen={showMobileChat}
@@ -3045,7 +3055,7 @@ export function NativeChatInbox() {
 
         {/* Left/Center Pane: Active Chat */}
         <div
-          className={`flex-1 flex flex-col bg-[var(--bg-main)] ${
+          className={`flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-main)] ${
             showMobileChat ? 'flex' : 'hidden md:flex'
           }`}
         >
@@ -3078,7 +3088,12 @@ export function NativeChatInbox() {
                       className="flex items-center gap-2.5 cursor-pointer hover:text-purple-300 transition-colors flex-1 min-w-0"
                       onClick={() => {
                         const el = document.getElementById(`msg-${curPin.id}`);
-                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        const box = messagesContainerRef.current;
+                        if (el && box) {
+                          // توسيط الرسالة داخل حاوية الرسائل فقط — بلا تمرير أسلاف حتى لا يتحرك المستند
+                          const delta = el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+                          box.scrollTo({ top: box.scrollTop + delta - (box.clientHeight - el.clientHeight) / 2, behavior: 'smooth' });
+                        }
                       }}
                       title="اضغط للانتقال المباشر إلى مكان الرسالة المثبتة"
                     >
@@ -3911,12 +3926,21 @@ export function NativeChatInbox() {
         </Modal>
       )}
 
-            {/* طلب المالك: قائمة خيارات المرسل داخل المجموعة */}
-      {senderMenu && (
-        <>
-          <div className="fixed inset-0 z-[180]" onClick={() => setSenderMenu(null)} />
-          <div className="fixed z-[190] w-56 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl p-1.5" dir="rtl"
-            style={{ left: Math.min(senderMenu.x, (typeof window !== 'undefined' ? window.innerWidth - 240 : 400)), top: Math.min(senderMenu.y + 6, (typeof window !== 'undefined' ? window.innerHeight - 160 : 600)) }}>
+            {/* طلب المالك: قائمة خيارات المرسل داخل المجموعة — عبر قائمة التراكب الموحدة (Menu):
+                الإغلاق بـEscape وبالنقر خارجها وسلّم الطبقات (--z-menu) من الأساسيات،
+                بدل الخلفية اليدوية الشفافة الحاجبة لكل نقرة بلا أي إغلاق بمفتاح */}
+      <Menu
+        open={!!senderMenu}
+        onClose={() => setSenderMenu(null)}
+        ariaLabel="خيارات المرسل"
+        className="w-56"
+        style={{
+          left: Math.min(senderMenu?.x ?? 0, (typeof window !== 'undefined' ? window.innerWidth - 240 : 400)),
+          top: Math.min((senderMenu?.y ?? 0) + 6, (typeof window !== 'undefined' ? window.innerHeight - 160 : 600)),
+        }}
+      >
+        {senderMenu && (
+          <>
             <div className="px-3 py-2 text-[11px] font-bold text-purple-300 border-b border-[var(--border-subtle)] mb-1 truncate">
               {senderMenu.name}
             </div>
@@ -4001,9 +4025,9 @@ export function NativeChatInbox() {
                 </>
               );
             })()}
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </Menu>
 
 {/* ════════════════════════════════════════════════════════
           ⭐️ درج المفضلة المركزي (المفضلة - 6 تبويبات متخصصة)
