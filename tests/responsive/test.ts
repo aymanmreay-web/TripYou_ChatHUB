@@ -25,7 +25,7 @@ const audio = read(`${SRC}/components/inbox/AudioMessagePlayer.tsx`);
 const composer = read(`${SRC}/components/inbox/Composer.tsx`);
 const convHeader = read(`${SRC}/components/inbox/ConversationHeader.tsx`);
 const infoPanel = read(`${SRC}/components/inbox/ConversationInfoPanel.tsx`);
-const header = read(`${SRC}/components/navigation/Header.tsx`);
+const appShell = read(`${SRC}/components/layout/AppShell.tsx`);
 const sidebar = read(`${SRC}/components/navigation/Sidebar.tsx`);
 const login = read(`${SRC}/app/login/page.tsx`);
 
@@ -126,18 +126,40 @@ check('info panel close button has a 44px target', () => {
   assert.ok(infoPanel.includes('min-h-[44px] min-w-[44px]'));
 });
 
-check('shell header: menu, bell and logout buttons have 44px targets', () => {
-  const n = (header.match(/min-h-\[44px\] min-w-\[44px\]/g) || []).length;
-  assert.ok(n >= 3, `expected >=3 shell header buttons at 44px, got ${n}`);
+// ── عقود WP2: الترويسة العريضة محذوفة ووظائفها في الشريط ──
+// (أعيد تثبيت عقود «الترويسة» الثلاثة هنا على الشريط الجانبي حيث
+// انتقلت الوظائف فعلياً — لا عقد يُحذف بصمت، بل يُنقل إلى موطنه.)
+check('WP2: wide Header is gone and AppShell does not import it', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, `${SRC}/components/navigation/Header.tsx`)), 'Header.tsx must stay deleted');
+  assert.ok(!appShell.includes('navigation/Header'), 'AppShell must not import the wide header');
+  assert.ok(appShell.includes('lg:mr-rail'), 'content offset is the collapsed rail width token');
+});
+
+check('WP2: rail bottom controls (bell, mode, account) have 44px targets', () => {
+  const n = (sidebar.match(/min-h-\[44px\] min-w-\[44px\]/g) || []).length;
+  assert.ok(n >= 3, `expected >=3 rail bottom buttons at 44px, got ${n}`);
+  assert.ok(sidebar.includes('data-rail-bell') && sidebar.includes('data-rail-mode') && sidebar.includes('data-rail-account'),
+    'rail bottom elements carry the no-overlap measurement hooks');
+});
+
+check('WP2: rail uses width tokens and carries no pulsing status dots (G4)', () => {
+  assert.ok(sidebar.includes('lg:w-rail') && sidebar.includes('lg:w-rail-open'));
+  assert.ok(!sidebar.includes('animate-pulse'), 'no animate-pulse anywhere in the rail');
 });
 
 // ── النوافذ والدرج لا تتجاوز الشاشة على 280px ──
 check('notifications popover width is capped by viewport', () => {
-  assert.ok(header.includes('w-[min(20rem,calc(100vw-2rem))]'));
+  assert.ok(sidebar.includes('w-[min(20rem,calc(100vw-2rem))]'));
 });
 
 check('sidebar drawer is capped at 86vw', () => {
-  assert.ok(sidebar.includes('w-72 max-w-[86vw]'));
+  assert.ok(sidebar.includes('w-[min(264px,86vw)] max-w-[86vw]'));
+});
+
+check('WP2: inbox top row is one 44px row above the list column', () => {
+  assert.ok(inbox.includes('data-inbox-top-row'));
+  assert.ok(inbox.includes('h-[44px] shrink-0 flex items-center gap-1.5'), 'top row is exactly 44px (px, not rem — rem scales with the root font)');
+  assert.ok(!inbox.includes('>الصندوق:<'), 'the old «الصندوق:» label row is gone');
 });
 
 console.log(`tests/responsive: ${passed} passed`);

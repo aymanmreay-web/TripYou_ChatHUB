@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
  * سكربت الالتقاط والقياس البصري — WP0، مع إصلاحات محددات WP1
+ * وتعديلات قياس WP2 (الصف العلوي من [data-inbox-top-row]، غياب
+ * الترويسة = أي <header> بارتفاع > 48px، تمدد الشريط بالتحويم مع
+ * إثبات الطفو بثبات عرض القائمة، وتداخل عناصر أسفل الشريط)
  * (خطة التنفيذ v2، القسمان 3-ب و3-ج).
  *
  * - يشغّل بناء الإنتاج محلياً مع PREVIEW_FIXTURES=1 على المنفذ 3100.
@@ -130,12 +133,34 @@ const MEASURE_FN = () => {
     rowBtns[0]?.querySelector('.font-semibold, .font-bold');
   out.listFontPx = num(nameEl ? parseFloat(getComputedStyle(nameEl).fontSize) : null);
 
-  // الشريط الجانبي والترويسة العريضة
+  // الشريط الجانبي والترويسة العريضة (تعديل WP2): «الترويسة العريضة»
+  // بحسب صياغة §3-ج هي أي <header> بارتفاع > 48px — ترويسات الأقسام
+  // الصغيرة داخل المحتوى لا تُحتسب. والصف العلوي يُقاس الآن من صف
+  // صندوق الوارد المدمج نفسه (44px فوق عمود القائمة).
   const aside = document.querySelector('aside');
   out.railWidthPx = num(rect(aside)?.width);
-  const header = document.querySelector('header');
-  out.wideHeaderPresent = !!header;
-  out.wideHeaderHeightPx = num(rect(header)?.height);
+  const headerHeights = [...document.querySelectorAll('header')].map((h) => rect(h)?.height || 0);
+  out.wideHeaderPresent = headerHeights.some((h) => h > 48);
+  out.wideHeaderHeightPx = num(Math.max(0, ...headerHeights)) || null;
+  const topRow = document.querySelector('[data-inbox-top-row]');
+  out.topRowHeightPx = num(rect(topRow)?.height);
+
+  // تداخل عناصر أسفل الشريط (WP2 — G5): الجرس/الوضع الليلي/الحساب
+  // يجب ألا تتقاطع مربعاتها المحيطة إطلاقاً. تُقاس أقصى مساحة تقاطع.
+  const bottomEls = ['[data-rail-bell]', '[data-rail-mode]', '[data-rail-account]']
+    .map((s) => rect(document.querySelector(s)))
+    .filter(Boolean);
+  let maxOverlap = 0;
+  for (let i = 0; i < bottomEls.length; i++) {
+    for (let j = i + 1; j < bottomEls.length; j++) {
+      const a = bottomEls[i];
+      const b = bottomEls[j];
+      const ox = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+      const oy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      maxOverlap = Math.max(maxOverlap, ox * oy);
+    }
+  }
+  out.railBottomOverlapArea = bottomEls.length === 3 ? num(maxOverlap) : null;
 
   // لوحة المعلومات
   const panel = [...document.querySelectorAll('aside')].find((a) => a !== aside);
@@ -243,8 +268,10 @@ function evaluateMetrics(m, convWidth) {
     line('row_height_compact', 'ارتفاع الصف (مدمجة)', 56, m.rowHeightCompactPx, m.rowHeightCompactPx === 56),
     line('control_height', 'ارتفاع عناصر التحكم', 36, m.headerControlHeightPx, m.headerControlHeightPx === 36),
     line('composer_height', 'ارتفاع حقل الإدخال', 36, m.composerHeightPx, m.composerHeightPx === 36),
-    line('top_row_height', 'ارتفاع الصف العلوي', 44, m.wideHeaderHeightPx, m.wideHeaderHeightPx === 44, 'px', 'اليوم الصف العلوي هو الترويسة العريضة نفسها'),
-    line('wide_header_absent', 'غياب الترويسة العريضة', true, m.wideHeaderPresent ? false : true, !m.wideHeaderPresent, 'bool'),
+    line('top_row_height', 'ارتفاع الصف العلوي', 44, m.topRowHeightPx, m.topRowHeightPx === 44, 'px', 'صف صندوق الوارد المدمج فوق عمود القائمة (WP2)'),
+    line('wide_header_absent', 'غياب الترويسة العريضة', true, m.wideHeaderPresent ? false : true, !m.wideHeaderPresent, 'bool', 'أي <header> بارتفاع > 48px بحسب §3-ج'),
+    line('rail_hover_overlay', 'تمدد الشريط عائماً دون دفع المحتوى', 'ثابت', m.listWidthHoverDeltaPx, m.listWidthHoverDeltaPx === 0, 'px', 'تغيّر عرض عمود القائمة أثناء تحويم الشريط — يجب أن يكون صفراً (WP2/G1)'),
+    line('rail_bottom_no_overlap', 'لا تراكب بين عناصر أسفل الشريط', 0, m.railBottomOverlapArea, m.railBottomOverlapArea === 0, 'px²', 'أقصى مساحة تقاطع بين الجرس/الوضع الليلي/الحساب (WP2/G5)'),
     line('visible_messages_900', 'رسائل ظاهرة في ارتفاع 900', '8–10', m.visibleMessages900, m.visibleMessages900 != null && m.visibleMessages900 >= 8 && m.visibleMessages900 <= 10, 'count', 'مشهد conversation-only عند 1440×900'),
     line('animated_elements', 'عناصر متحركة آنياً', '≤3', m.runningAnimations, m.runningAnimations != null && m.runningAnimations <= 3, 'count'),
   ];
@@ -349,19 +376,38 @@ async function main() {
       }
       return prev;
     };
+    // الشريط مطوياً افتراضياً بعد WP2 (لا زر طيّ): العرض كما يُقرأ عند
+    // التحميل هو العرض المطوي. ثم التمرير فوقه يجب أن يمدّده إلى 264
+    // عائماً فوق المحتوى — يُثبَّت بثبات عرض عمود القائمة أثناء التحويم.
+    const readListWidth = () =>
+      page.evaluate(() => {
+        const search = document.querySelector('input[placeholder*="بحث في المحادثات"]');
+        const isRowBtn = (b) => {
+          const r = b.getBoundingClientRect();
+          return r && r.height >= 40 && r.width > 200;
+        };
+        let col = search;
+        while (col && ![...col.querySelectorAll('button')].some(isRowBtn)) col = col.parentElement;
+        return col ? Math.round(col.getBoundingClientRect().width * 10) / 10 : null;
+      });
     try {
-      await page.locator('aside button[title="طي القائمة"]').first().click();
       m.railCollapsedPx = await waitWidthStable();
-      // التمرير فوق الشريط المطوي (توسيع عائم مطلوب في الخطة)
+      const listBefore = await readListWidth();
       const box = await page.locator('aside').first().boundingBox();
       if (box) {
         await page.mouse.move(box.x + box.width / 2, box.y + 200);
         await page.waitForTimeout(500);
         m.railHoverPx = await waitWidthStable();
+        const listDuring = await readListWidth();
+        m.listWidthHoverDeltaPx =
+          listBefore != null && listDuring != null
+            ? Math.round(Math.abs(listDuring - listBefore) * 10) / 10
+            : null;
       }
     } catch {
       m.railCollapsedPx = null;
       m.railHoverPx = null;
+      m.listWidthHoverDeltaPx = null;
     }
     await page.close();
 

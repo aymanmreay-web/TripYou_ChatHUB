@@ -444,11 +444,28 @@ textarea[dir="rtl"]::placeholder {
   animation-play-state: var(--amb, running);
 }
 
+/* WP2 — حلقة ثابتة بنفس تدرج ألوان الثيم بلا دوران: لأفاتار المحادثة
+   واللوحة، التزاماً بسقف الحركة في §5-WP2 (3 عناصر متحركة كحد أقصى:
+   شعار الشريط + أفاتار المستخدم + المحادثة المحددة). الحلقة الدوّارة
+   تبقى محفوظة لعنصري الشريط الجانبي فقط. */
+.avatar-ring-static {
+  background: conic-gradient(from 40deg, var(--g1, #4285F4), var(--g2, #EA4335), var(--g3, #FBBC04), var(--g4, #34A853), var(--g1, #4285F4));
+}
+
+/* WP2 — إيقاف دوران الحلقات عند إخفاء التبويب (يضبطه AppShell عبر
+   سمة data-tab-hidden على <html> عند visibilitychange). */
+html[data-tab-hidden="1"] .avatar-ring { animation-play-state: paused !important; }
+
 /* هالات الخلفية المتحركة (aurora) */
 .aurora { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .aurora i {
   position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%;
-  filter: blur(90px); opacity: 0.28; animation: aurora-drift 26s ease-in-out infinite alternate;
+  filter: blur(90px); opacity: 0.28;
+  /* WP2 — أُوقف انجراف الهالات: سقف الحركة في §5-WP2 (≤3 عناصر متحركة:
+     شعار الشريط/أفاتار المستخدم/المحادثة المحددة) لا يتسع لحركة خلفية
+     محيطة دائمة. الهالات تبقى مرئية ثابتة، وإعداد الخلفية في استوديو
+     المظهر (هالات/نقاط/سادة) يعمل كما هو. إعادة الإنجراف = إعادة
+     خاصية animation التالية: aurora-drift 26s ease-in-out infinite alternate */
 }
 .aurora i:nth-child(1) { background: var(--g1, #4285F4); top: -18%; right: -10%; }
 .aurora i:nth-child(2) { background: var(--g2, #EA4335); bottom: -22%; right: 18%; animation-duration: 31s; }
@@ -935,10 +952,16 @@ html {
   --row-h: 64px;
   --ctl-h: calc(36px * var(--d));
   --rail-w: 72px;
+  /* WP2: عرض الشريط عند التمدد بالتحويم (يطفو فوق المحتوى — §5-WP2/G1) */
+  --rail-w-open: 264px;
   --list-w: 360px;
   --info-w: 320px;
   --bubble-pad: calc(8px * var(--d)) calc(12px * var(--d));
   --bubble-max: min(560px, 68%);
+  /* WP2: الخط الأساسي للجذر من الرمز (14px) — كان 15px افتراضياً في
+     محرك المظهر. إعداد «حجم الخط» في استوديو المظهر يبقى تجاوزاً
+     بيد المستخدم (يُكتب inline فيتقدم على هذه القاعدة). */
+  font-size: var(--fs-base);
 }
 html[data-density="compact"] {
   --row-h: 56px;

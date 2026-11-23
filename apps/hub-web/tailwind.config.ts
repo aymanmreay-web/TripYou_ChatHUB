@@ -89,11 +89,16 @@ const config: Config = {
         row: 'var(--row-h)',
         ctl: 'var(--ctl-h)',
       },
-      // w-rail / w-list / w-info
+      // w-rail / w-list / w-info (+ w-rail-open لتمدد الشريط في WP2)
       width: {
         rail: 'var(--rail-w)',
+        'rail-open': 'var(--rail-w-open)',
         list: 'var(--list-w)',
         info: 'var(--info-w)',
+      },
+      // mr-rail: هامش المحتوى بمقدار عرض الشريط المطوي (WP2)
+      margin: {
+        rail: 'var(--rail-w)',
       },
       // max-w-bubble
       maxWidth: {

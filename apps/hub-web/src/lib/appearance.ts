@@ -35,7 +35,7 @@ export const DEFAULT_APPEARANCE: AppearanceConfig = {
   contrast: false,
   fontUI: "'IBM Plex Sans Arabic', 'Readex Pro Variable', system-ui, sans-serif",
   fontHead: "'Readex Pro Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif",
-  size: 15,
+  size: 14, // WP2: الافتراضي = رمز --fs-base (14px) بدل 15px — إعداد المستخدم المحفوظ يتقدم دائماً
   radius: 22,
   glass: 60,
   density: 'comfortable',
