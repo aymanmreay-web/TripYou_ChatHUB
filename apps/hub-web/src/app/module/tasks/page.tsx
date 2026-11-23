@@ -182,7 +182,7 @@ export default function TasksPage() {
               type="button"
               onClick={() => setShowForm((v) => !v)}
               className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-4 text-sm font-bold"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg, #fff)' }}
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--bubble-user-text)' }}
               aria-expanded={showForm}
             >
               <Plus className="h-4 w-4" aria-hidden />

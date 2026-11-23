@@ -71,6 +71,7 @@ import { AudioMessagePlayer } from './AudioMessagePlayer';
 import { ChatMessage } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
 import { toast } from '../common/Toaster';
+import { Button, IconButton } from '../ui';
 
 export interface MessageBubbleActions {
   setReplyingToMessage: (m: ChatMessage | null) => void;
@@ -121,32 +122,28 @@ function MessageBubbleImpl({
                             isOut ? 'left-2' : 'right-2'
                           } msg-actions hidden group-hover/msg:flex items-center gap-1 bg-[var(--card-bg)] border border-purple-500/40 rounded-xl px-2 py-0.5 shadow-lg z-30`}
                         >
-                          <button
-                            type="button"
+                          <IconButton
                             onClick={() => setReplyingToMessage(msg)}
-                            className="p-1 rounded-lg hover:bg-purple-600/30 text-slate-300 hover:text-white transition-colors"
-                            title="رد باقتباس (Reply)"
-                          >
-                            <Reply className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
+                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
+                            title="رد باقتباس"
+                            aria-label="رد باقتباس"
+                            icon={<Reply className="w-3.5 h-3.5" />}
+                          />
+                          <IconButton
                             onClick={() => setForwardModalMsg(msg)}
-                            className="p-1 rounded-lg hover:bg-purple-600/30 text-slate-300 hover:text-white transition-colors"
-                            title="تحويل الرسالة إلى محادثة أخرى (Forward)"
-                          >
-                            <Share2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
+                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
+                            title="تحويل الرسالة إلى محادثة أخرى"
+                            aria-label="تحويل الرسالة إلى محادثة أخرى"
+                            icon={<Share2 className="w-3.5 h-3.5" />}
+                          />
+                          <IconButton
                             onClick={() => setPinModalMsg(msg)}
-                            className="p-1 rounded-lg hover:bg-amber-600/30 text-slate-300 hover:text-amber-300 transition-colors"
-                            title="تثبيت الرسالة (Pin حتى 5 رسائل)"
-                          >
-                            <Pin className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
+                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-amber-600/30 text-n-300 hover:text-amber-300"
+                            title="تثبيت الرسالة (حتى 5 رسائل)"
+                            aria-label="تثبيت الرسالة"
+                            icon={<Pin className="w-3.5 h-3.5" />}
+                          />
+                          <IconButton
                             onClick={() =>
                               handleToggleFavorite(
                                 {
@@ -162,28 +159,29 @@ function MessageBubbleImpl({
                                   : 'message'
                               )
                             }
-                            className="p-1 rounded-lg hover:bg-amber-600/30 text-slate-300 hover:text-amber-400 transition-colors"
+                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-amber-600/30 text-n-300 hover:text-amber-400"
                             title="إضافة للمفضلة"
-                          >
-                            <Star
-                              className={`w-3.5 h-3.5 ${
-                                isFavorite
-                                  ? 'fill-amber-400 text-amber-400'
-                                  : ''
-                              }`}
-                            />
-                          </button>
-                          <button
-                            type="button"
+                            aria-label="إضافة للمفضلة"
+                            icon={(
+                              <Star
+                                className={`w-3.5 h-3.5 ${
+                                  isFavorite
+                                    ? 'fill-amber-400 text-amber-400'
+                                    : ''
+                                }`}
+                              />
+                            )}
+                          />
+                          <IconButton
                             onClick={() => {
                               navigator.clipboard.writeText(msg.body || '');
                               toast({ title: 'تم نسخ النص إلى الحافظة بنجاح', kind: 'success' });
                             }}
-                            className="p-1 rounded-lg hover:bg-purple-600/30 text-slate-300 hover:text-white transition-colors"
+                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
                             title="نسخ النص"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
+                            aria-label="نسخ النص"
+                            icon={<Copy className="w-3.5 h-3.5" />}
+                          />
                         </div>
 
                         <div
@@ -194,25 +192,25 @@ function MessageBubbleImpl({
                           }`}
                         >
                           {selectionMode && (
-                            <button
-                              type="button"
+                            <IconButton
                               onClick={(e) => { e.stopPropagation(); toggleMsgSelection(msg.id); }}
-                              className={`absolute top-1 right-1 z-10 w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${isSelected ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]' : 'bg-black/30 border-white/20 text-transparent hover:text-white'}`}
+                              className={`absolute top-1 right-1 z-10 w-5 h-5 min-h-0 p-0 rounded-md border [@media(hover:none)]:h-5 [@media(hover:none)]:w-5 [@media(hover:none)]:min-h-0 ${isSelected ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]' : 'bg-black/30 border-white/20 text-transparent hover:text-white'}`}
                               title="تحديد الرسالة"
-                            >
-                              <CheckSquare className="w-3.5 h-3.5" />
-                            </button>
+                              aria-label="تحديد الرسالة"
+                              icon={<CheckSquare className="w-3.5 h-3.5" />}
+                            />
                           )}
                           {msg.reply_to && (
                             <div className="mb-2 p-2 rounded-xl bg-black/30 border-r-2 border-purple-400 text-xs">
                               <div className="font-semibold text-purple-300 text-[11px]">{msg.reply_to.sender_name}</div>
-                              <div className="text-slate-300 truncate text-[10px]">{msg.reply_to.body}</div>
+                              <div className="text-n-300 truncate text-[10px]">{msg.reply_to.body}</div>
                             </div>
                           )}
                           {!isOut && convIsGroup && (
                             <div className="text-[11px] font-bold text-purple-300 mb-1">
                               {/* طلب المالك: قائمة لكل مرسل — جهة اتصال / نسخ المعرف */}
-                              <button
+                              <Button
+                                variant="ghost"
                                 onClick={(e) => {
                                   const rct = (e.currentTarget as HTMLElement).getBoundingClientRect();
                                   setSenderMenu({
@@ -225,12 +223,12 @@ function MessageBubbleImpl({
                                     y: rct.bottom
                                   });
                                 }}
-                                className="hover:underline flex items-center gap-1"
+                                className="h-auto min-h-0 w-auto p-0 gap-1 justify-start text-[11px] font-bold text-inherit hover:bg-transparent hover:text-inherit hover:underline [@media(hover:none)]:min-h-0"
                                 title="خيارات المرسل"
                               >
                                 {msg.sender_name}
                                 <ChevronDown className="w-3 h-3 inline" />
-                              </button>
+                              </Button>
                             </div>
                           )}
 
@@ -331,7 +329,7 @@ function MessageBubbleImpl({
                                       {meta.ext}
                                     </span>
                                     {msg.file_size && (
-                                      <span className="text-[10px] text-slate-400 font-mono">{msg.file_size}</span>
+                                      <span className="text-[10px] text-n-400 font-mono">{msg.file_size}</span>
                                     )}
                                   </div>
                                 </div>
@@ -449,11 +447,11 @@ function MessageBubbleImpl({
                                 </div>
                                 <div className="space-y-2 pt-1">
                                   {poll.options.map((opt) => (
-                                    <button
+                                    <Button
+                                      variant="ghost"
                                       key={opt.id}
-                                      type="button"
                                       onClick={() => handleVotePoll(msg.id, opt.id)}
-                                      className="w-full text-right p-2.5 rounded-xl border border-white/10 hover:border-purple-500/50 bg-black/30 hover:bg-purple-900/30 transition-all flex flex-col gap-1.5"
+                                      className="w-full h-auto text-right p-2.5 rounded-xl border border-white/10 hover:border-purple-500/50 bg-black/30 hover:bg-purple-900/30 flex-col items-stretch justify-start gap-1.5 font-normal"
                                     >
                                       <div className="flex items-center justify-between text-xs">
                                         <span className={`font-semibold ${opt.userVoted ? 'text-emerald-300 font-bold' : 'text-[var(--text-main)]'}`}>
@@ -461,16 +459,16 @@ function MessageBubbleImpl({
                                         </span>
                                         <span className="text-purple-300 font-mono text-[11px]">{opt.votes} صوت</span>
                                       </div>
-                                      <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                                      <div className="w-full bg-n-800 rounded-full h-1.5 overflow-hidden">
                                         <div
                                           className="bg-gradient-to-r from-purple-500 to-emerald-400 h-full rounded-full transition-all duration-300"
                                           style={{ width: `${(opt.votes / total) * 100}%` }}
                                         />
                                       </div>
-                                    </button>
+                                    </Button>
                                   ))}
                                 </div>
-                                <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/5">
+                                <div className="flex items-center justify-between text-[10px] text-n-400 pt-1 border-t border-white/5">
                                   <span>إجمالي الأصوات: {poll.totalVotes || total}</span>
                                   <span className="text-emerald-400 font-medium">تصويت فوري مباشر</span>
                                 </div>

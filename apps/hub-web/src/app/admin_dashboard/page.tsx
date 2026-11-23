@@ -248,7 +248,7 @@ function AdminDashboardContent() {
                     <div key={l.instance_name}>
                       <div className="flex items-center justify-between text-xs mb-1">
                         <span className="font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                          <span className={`w-1.5 h-1.5 rounded-full ${l.status === 'connected' ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+                          <span className={`w-1.5 h-1.5 rounded-full ${l.status === 'connected' ? 'bg-emerald-400 animate-pulse' : 'bg-n-500'}`} />
                           {l.title_ar || l.instance_name}
                         </span>
                         <span className="font-mono text-[10px] text-[var(--text-muted)]">{l.sent_today} / {l.daily_cap || '∞'}</span>

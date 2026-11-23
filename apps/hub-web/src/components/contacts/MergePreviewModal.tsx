@@ -70,13 +70,13 @@ export const MergePreviewModal: React.FC<MergePreviewModalProps> = ({ isOpen, on
             <GitMerge className="w-5 h-5 text-indigo-400" />
             <h3 className="font-bold text-base text-[var(--text-main)]">معاينة وتأكيد دمج جهات الاتصال المكررة</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+          <button onClick={onClose} className="text-n-400 hover:text-white">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {loading ? (
-          <div className="p-10 text-center flex flex-col items-center justify-center gap-2 text-slate-400">
+          <div className="p-10 text-center flex flex-col items-center justify-center gap-2 text-n-400">
             <RefreshCw className="w-6 h-6 animate-spin text-indigo-400" />
             <span className="text-xs">جاري فحص قاعدة البيانات بحثاً عن جهات الاتصال المكررة...</span>
           </div>
@@ -93,14 +93,14 @@ export const MergePreviewModal: React.FC<MergePreviewModalProps> = ({ isOpen, on
             </div>
 
             {data?.duplicate_groups_found === 0 ? (
-              <div className="p-6 text-center text-slate-400 bg-[var(--card-elevated)] rounded-2xl border border-[var(--border-subtle)]">
+              <div className="p-6 text-center text-n-400 bg-[var(--card-elevated)] rounded-2xl border border-[var(--border-subtle)]">
                 <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400 mb-2" />
                 <p className="font-semibold text-white">الدليل نظيف تماماً!</p>
-                <p className="text-[11px] text-slate-400 mt-1">لا توجد أي أرقام أو مجموعات مكررة حالياً.</p>
+                <p className="text-[11px] text-n-400 mt-1">لا توجد أي أرقام أو مجموعات مكررة حالياً.</p>
               </div>
             ) : (
               <div className="space-y-2">
-                <span className="text-[11px] text-slate-300 font-medium block">
+                <span className="text-[11px] text-n-300 font-medium block">
                   عينة من المكررات التي سيتم دمجها (الاسم المحتفظ به مقابل الأسماء المحذوفة):
                 </span>
                 <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
@@ -114,7 +114,7 @@ export const MergePreviewModal: React.FC<MergePreviewModalProps> = ({ isOpen, on
                           سيتم الاحتفاظ بـ: {s.kept}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-n-400">
                         الصفوف المكررة التي ستُدمج مراجعها وتُحذف: {s.removed.join(' ، ')}
                       </p>
                     </div>
@@ -127,7 +127,7 @@ export const MergePreviewModal: React.FC<MergePreviewModalProps> = ({ isOpen, on
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 font-semibold transition-all"
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 font-semibold transition-all"
               >
                 إغلاق
               </button>

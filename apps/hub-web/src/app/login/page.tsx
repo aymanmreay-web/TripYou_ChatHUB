@@ -82,7 +82,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleLogin} className="space-y-3">
           <div className="relative">
-            <Mail className="w-4 h-4 text-slate-400 absolute right-3.5 top-3" />
+            <Mail className="w-4 h-4 text-n-400 absolute right-3.5 top-3" />
             <input
               type="email"
               required
@@ -90,11 +90,11 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="البريد الإلكتروني"
-              className="w-full bg-slate-900/90 border border-slate-700/80 rounded-2xl pr-10 pl-4 py-2.5 text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+              className="w-full bg-n-900/90 border border-n-700/80 rounded-2xl pr-10 pl-4 py-2.5 text-xs text-white placeholder-n-500 focus:border-purple-500 focus:outline-none"
             />
           </div>
           <div className="relative">
-            <Lock className="w-4 h-4 text-slate-400 absolute right-3.5 top-3" />
+            <Lock className="w-4 h-4 text-n-400 absolute right-3.5 top-3" />
             <input
               type="password"
               required
@@ -102,7 +102,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="كلمة المرور"
-              className="w-full bg-slate-900/90 border border-slate-700/80 rounded-2xl pr-10 pl-4 py-2.5 text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+              className="w-full bg-n-900/90 border border-n-700/80 rounded-2xl pr-10 pl-4 py-2.5 text-xs text-white placeholder-n-500 focus:border-purple-500 focus:outline-none"
             />
           </div>
           <button
@@ -118,14 +118,14 @@ export default function LoginPage() {
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-purple-900/40" />
           </div>
-          <span className="relative bg-[var(--card-bg)] px-3 text-[10px] text-slate-500">أو</span>
+          <span className="relative bg-[var(--card-bg)] px-3 text-[10px] text-n-500">أو</span>
         </div>
 
         <button
           type="button"
           onClick={handleGoogle}
           disabled={googleLoading}
-          className="w-full py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold transition-all flex items-center justify-center gap-2.5 disabled:opacity-50"
+          className="w-full py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-n-200 text-xs font-bold transition-all flex items-center justify-center gap-2.5 disabled:opacity-50"
         >
           {googleLoading ? (
             <Loader2 className="w-4 h-4 animate-spin" />

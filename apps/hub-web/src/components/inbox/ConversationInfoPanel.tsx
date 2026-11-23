@@ -15,6 +15,7 @@ import { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
 import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
 import { SlaTimer } from './SlaTimer';
+import { IconButton } from '../ui';
 
 interface ConversationInfoPanelProps {
   open: boolean;
@@ -67,13 +68,12 @@ export function ConversationInfoPanel({
           <>
             {/* الترويسة: الجهة */}
             <div className="relative px-4 pt-4 pb-3.5 border-b border-[var(--border-subtle)] text-center">
-              <button
+              <IconButton
                 onClick={onClose}
                 aria-label="إغلاق التفاصيل"
-                className="absolute top-3 left-3 p-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)] transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
+                className="absolute top-3 left-3 p-1.5 min-h-[44px] min-w-[44px] rounded-xl"
+                icon={<X className="w-4 h-4" />}
+              />
               {/* WP2: حلقة ثابتة — سقف الحركة §5-WP2 */}
               <div className="w-16 h-16 mx-auto rounded-full avatar-ring-static p-[2.5px]">
                 <div className={`w-full h-full rounded-full flex items-center justify-center font-bold overflow-hidden border ${

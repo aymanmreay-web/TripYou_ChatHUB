@@ -39,7 +39,7 @@ interface LineOpt { instance_name: string; title_ar: string; status: string; dai
 interface ListOpt { id: string; title: string; members_count: number }
 
 const STATUS_STYLE: Record<string, { label: string; cls: string }> = {
-  draft: { label: 'مسودة', cls: 'bg-slate-500/20 text-slate-300 border-slate-500/40' },
+  draft: { label: 'مسودة', cls: 'bg-n-500/20 text-n-300 border-n-500/40' },
   scheduled: { label: 'مجدولة', cls: 'bg-blue-500/20 text-blue-300 border-blue-500/40' },
   running: { label: 'جارية', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse' },
   paused: { label: 'متوقفة مؤقتاً', cls: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
@@ -392,7 +392,7 @@ function CampaignsPageContent() {
                     <span className="flex items-center gap-3 font-mono">
                       <span className="text-emerald-400 flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />{sent}</span>
                       <span className="text-rose-400 flex items-center gap-1"><XCircle className="w-3 h-3" />{Number(stats.failed || 0)}</span>
-                      <span className="text-slate-400 flex items-center gap-1"><SkipForward className="w-3 h-3" />{Number(stats.skipped || 0)}</span>
+                      <span className="text-n-400 flex items-center gap-1"><SkipForward className="w-3 h-3" />{Number(stats.skipped || 0)}</span>
                     </span>
                   </div>
                   <div className="h-2 rounded-full bg-[var(--card-elevated)] overflow-hidden">
@@ -456,7 +456,7 @@ function RecipientsTable({ campaignId }: { campaignId: string }) {
             <div key={r.id} className="flex items-center justify-between px-3 py-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  r.status === 'sent' ? 'bg-emerald-400' : r.status === 'failed' ? 'bg-rose-400' : r.status === 'skipped' ? 'bg-slate-400' : 'bg-amber-400 animate-pulse'
+                  r.status === 'sent' ? 'bg-emerald-400' : r.status === 'failed' ? 'bg-rose-400' : r.status === 'skipped' ? 'bg-n-400' : 'bg-amber-400 animate-pulse'
                 }`} />
                 <span className="text-[var(--text-main)] truncate">{r.display_name || 'بدون اسم'}</span>
                 <span className="font-mono text-[10px] text-[var(--text-muted)]" dir="ltr">{r.phone_e164}</span>

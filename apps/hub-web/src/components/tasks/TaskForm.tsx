@@ -154,7 +154,7 @@ export function TaskForm({
           type="submit"
           disabled={submitting}
           className="flex min-h-[44px] items-center gap-2 rounded-lg px-5 text-sm font-bold disabled:opacity-60"
-          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg, #fff)' }}
+          style={{ backgroundColor: 'var(--accent)', color: 'var(--bubble-user-text)' }}
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
           حفظ المهمة

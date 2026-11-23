@@ -37,7 +37,10 @@ const SIZES = [
   [1920, 1080], [1536, 864], [1280, 800], [1024, 768],
   [820, 1180], [390, 844], [280, 653],
 ];
-const THEMES = ['google-l', 'google-d', 'graphite-d'];
+// WP3: أُضيف glow-d وgraphite-l — الثيمات الأربع المطلوبة لقبول
+// الحزمة (google-l/google-d/glow-d/graphite-l) مع إبقاء graphite-d
+// لاستمرارية المقارنة مع خطوط WP0–WP2 المرجعية.
+const THEMES = ['google-l', 'google-d', 'glow-d', 'graphite-l', 'graphite-d'];
 const BOARD_FOR_SCENE = {
   'shell-inbox': ['Main.png', 'Chat2.png', 'InfoPanel.png'],
   'list-only': ['Main.png'],

@@ -167,7 +167,7 @@ export default function FavoritesPage() {
                     {favorites.length} عنصر
                   </span>
                 </h1>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-n-400 mt-1">
                   الوصول السريع إلى الرسائل، الملفات، الميديا، المحادثات، وجهات الاتصال المميزة بنجمة
                 </p>
               </div>
@@ -190,10 +190,10 @@ export default function FavoritesPage() {
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                     active
                       ? 'bg-purple-600 text-white shadow-lg shadow-purple-900/50 scale-[1.02]'
-                      : 'bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-800'
+                      : 'bg-n-900/60 text-n-400 hover:text-white hover:bg-n-800'
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-[var(--text-main)]' : 'text-slate-400'}`} />
+                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-[var(--text-main)]' : 'text-n-400'}`} />
                   <span>{tab.label}</span>
                   {tab.key !== 'all' && (counts as any)[tab.key] > 0 && (
                     <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-white/10 font-mono">
@@ -207,30 +207,30 @@ export default function FavoritesPage() {
 
           {/* Search bar */}
           <form onSubmit={handleSearchSubmit} className="relative min-w-[240px]">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
+            <Search className="w-4 h-4 text-n-400 absolute right-3 top-3" />
             <input
               type="text"
               placeholder="بحث في العناصر المفضلة..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-slate-900/80 border border-purple-900/40 rounded-xl pr-9 pl-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+              className="w-full bg-n-900/80 border border-purple-900/40 rounded-xl pr-9 pl-4 py-2 text-xs text-white placeholder-n-500 focus:outline-none focus:border-purple-500"
             />
           </form>
         </div>
 
         {/* Content Area */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-24 text-slate-500">
+          <div className="flex flex-col items-center justify-center py-24 text-n-500">
             <Sparkles className="w-8 h-8 text-purple-400 animate-spin mb-3" />
             <span className="text-sm">جاري تحميل عناصر المفضلة...</span>
           </div>
         ) : favorites.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 px-4 rounded-3xl border border-dashed border-purple-900/40 bg-slate-950/40 text-center">
+          <div className="flex flex-col items-center justify-center py-24 px-4 rounded-3xl border border-dashed border-purple-900/40 bg-n-950/40 text-center">
             <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 mb-4">
               <Star className="w-8 h-8 stroke-[1.5]" />
             </div>
             <h3 className="text-base font-bold text-[var(--text-main)] mb-1">لا توجد عناصر في هذا التبويب</h3>
-            <p className="text-xs text-slate-400 max-w-sm">
+            <p className="text-xs text-n-400 max-w-sm">
               يمكنك تمييز أي رسالة، مستند، ميديا، أو جهة اتصال بنجمة من شريط أدوات المحادثة لتظهر هنا مباشرة.
             </p>
           </div>
@@ -246,7 +246,7 @@ export default function FavoritesPage() {
               return (
                 <div
                   key={fav.id}
-                  className="group relative rounded-2xl bg-slate-900/70 border border-purple-900/30 hover:border-purple-500/40 p-4 transition-all hover:shadow-xl hover:shadow-purple-950/20 flex flex-col justify-between overflow-hidden"
+                  className="group relative rounded-2xl bg-n-900/70 border border-purple-900/30 hover:border-purple-500/40 p-4 transition-all hover:shadow-xl hover:shadow-purple-950/20 flex flex-col justify-between overflow-hidden"
                 >
                   <div>
                     {/* Top row */}
@@ -270,7 +270,7 @@ export default function FavoritesPage() {
                       <button
                         type="button"
                         onClick={() => handleRemove(fav.id)}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/40 transition-all"
+                        className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-n-400 hover:text-rose-400 hover:bg-rose-950/40 transition-all"
                         title="إزالة من المفضلة"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -298,14 +298,14 @@ export default function FavoritesPage() {
 
                     {/* Subtitle / snippet */}
                     {fav.subtitle && (
-                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-n-400 line-clamp-2 leading-relaxed">
                         {fav.subtitle}
                       </p>
                     )}
                   </div>
 
                   {/* Footer */}
-                  <div className="mt-4 pt-3 border-t border-purple-900/20 flex items-center justify-between text-[11px] text-slate-500">
+                  <div className="mt-4 pt-3 border-t border-purple-900/20 flex items-center justify-between text-[11px] text-n-500">
                     <span className="font-mono">
                       {new Date(fav.created_at).toLocaleDateString('ar-SA')}
                     </span>
@@ -317,7 +317,7 @@ export default function FavoritesPage() {
                           download
                           target="_blank"
                           rel="noreferrer"
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-purple-950 text-slate-300 hover:text-white transition-colors"
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-n-800 hover:bg-purple-950 text-n-300 hover:text-white transition-colors"
                         >
                           <Download className="w-3 h-3" />
                           <span>تحميل</span>

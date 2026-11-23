@@ -12,6 +12,20 @@ const config: Config = {
       colors: {
         background: 'var(--background)',
         foreground: 'var(--foreground)',
+        // السلم المحايد الموحّد (WP3): بديل slate/gray — درجاته متغيرات
+        // ثيم في globals.css (--n-100..--n-950)، لا ألوان ثابتة هنا.
+        n: {
+          100: 'rgb(var(--n-100-rgb) / <alpha-value>)',
+          200: 'rgb(var(--n-200-rgb) / <alpha-value>)',
+          300: 'rgb(var(--n-300-rgb) / <alpha-value>)',
+          400: 'rgb(var(--n-400-rgb) / <alpha-value>)',
+          500: 'rgb(var(--n-500-rgb) / <alpha-value>)',
+          600: 'rgb(var(--n-600-rgb) / <alpha-value>)',
+          700: 'rgb(var(--n-700-rgb) / <alpha-value>)',
+          800: 'rgb(var(--n-800-rgb) / <alpha-value>)',
+          900: 'rgb(var(--n-900-rgb) / <alpha-value>)',
+          950: 'rgb(var(--n-950-rgb) / <alpha-value>)',
+        },
         // Deep Obsidian & Black Tones
         obsidian: {
           950: '#06030D',

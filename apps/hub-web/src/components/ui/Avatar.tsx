@@ -3,7 +3,8 @@
 import React from 'react';
 import { initials, shortName } from '../../lib/nameUtils';
 
-const TONES = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'];
+/* WP3: ألوان Google من متغيرات الثيم (--g1..--g4) لا قيماً ثابتة */
+const TONES = ['var(--g1)', 'var(--g2)', 'var(--g3)', 'var(--g4)'];
 
 function tone(seed: string | number): string {
   const n = typeof seed === 'number' ? seed : Array.from(seed).reduce((a, c) => a + c.charCodeAt(0), 0);
@@ -16,21 +17,25 @@ export interface AvatarProps {
   size?: number; // px
   ring?: boolean; // حلقة ألوان جوجل الدوّارة
   presenceColor?: string; // نقطة الحضور
+  /** WP3: الشكل الموحّد squircle بانحناء 34% (الافتراضي)، أو دائرة كاملة */
+  shape?: 'squircle' | 'circle';
   className?: string;
 }
 
 /** أفاتار بالحرفين الأولين. الحلقة تُستخدم للمحادثات غير المقروءة أو الملف الشخصي. */
-export function Avatar({ name, seed, size = 44, ring = false, presenceColor, className = '' }: AvatarProps) {
+export function Avatar({ name, seed, size = 44, ring = false, presenceColor, shape = 'squircle', className = '' }: AvatarProps) {
   const c = tone(seed ?? name);
+  const radius = shape === 'circle' ? 'rounded-full' : 'rounded-[34%]';
+  const ringRadius = shape === 'circle' ? 'rounded-full' : 'rounded-[38%]';
   return (
     <span
       dir="rtl"
-      className={`relative inline-grid shrink-0 place-items-center rounded-full ${ring ? 'avatar-ring p-[2px]' : ''} ${className}`}
+      className={`relative inline-grid shrink-0 place-items-center ${radius} ${ring ? `avatar-ring ${ringRadius} p-[2px]` : ''} ${className}`}
       style={{ width: size, height: size }}
       aria-label={name}
     >
       <span
-        className="grid h-full w-full place-items-center rounded-full font-semibold text-[var(--text-main)]"
+        className={`grid h-full w-full place-items-center ${radius} font-semibold text-[var(--text-main)]`}
         style={{
           background: `color-mix(in srgb, ${c} 22%, var(--card-bg))`,
           fontSize: size * 0.36,

@@ -26,14 +26,14 @@ export function FeatureCard({ title, description, icon, gradient, delay = 0 }: F
         className="relative self-stretch h-[260px] md:h-[300px] rounded-[40px] z-10 overflow-hidden"
         style={{
           border: '8px solid transparent',
-          background: `linear-gradient(#1A1A1C, #1A1A1C) padding-box, ${gradient} border-box`,
+          background: `linear-gradient(var(--card-bg), var(--card-bg)) padding-box, ${gradient} border-box`,
         }}
       >
         <div className="w-full h-full p-7 flex flex-col justify-between">
-          <div className="text-white/90">{icon}</div>
+          <div className="text-[var(--text-main)]">{icon}</div>
           <div>
-            <h3 className="text-white font-medium text-xl mb-3 tracking-tight">{title}</h3>
-            <p className="text-gray-400 text-[14px] leading-[1.6] font-normal selection:bg-white/20">{description}</p>
+            <h3 className="text-[var(--text-main)] font-medium text-xl mb-3 tracking-tight">{title}</h3>
+            <p className="text-n-400 text-[14px] leading-[1.6] font-normal selection:bg-[var(--accent-soft)]">{description}</p>
           </div>
         </div>
       </div>

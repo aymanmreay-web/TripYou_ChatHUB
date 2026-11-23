@@ -11,6 +11,7 @@ import { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
 import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
 import { SlaTimer } from './SlaTimer';
+import { Button } from '../ui';
 
 interface ConversationRowProps {
   conv: ConversationItem;
@@ -23,12 +24,13 @@ interface ConversationRowProps {
 
 export function ConversationRow({ conv, isSelected, onSelect, getLineDisplayTitle, multiLine }: ConversationRowProps) {
   return (
-    <button
+    <Button
+      variant="ghost"
       key={conv.id}
       onClick={() => onSelect(conv.id)}
-      className={`w-full p-3 text-right flex items-start gap-3 transition-all ${
+      className={`w-full h-auto p-3 text-right flex items-start justify-start gap-3 rounded-none font-normal transition-all ${
         isSelected
-          ? 'bg-[var(--card-elevated)] shadow-[0_10px_28px_-16px_rgba(20,30,70,0.55)] ring-1 ring-[var(--border-glow)]'
+          ? 'bg-[var(--card-elevated)] shadow-[0_10px_28px_-16px_color-mix(in_srgb,var(--text-main)_45%,transparent)] ring-1 ring-[var(--border-glow)]'
           : 'hover:bg-purple-950/20'
       }`}
     >
@@ -84,12 +86,12 @@ export function ConversationRow({ conv, isSelected, onSelect, getLineDisplayTitl
               </span>
             ) : null}
           </div>
-          <span className="text-[10px] text-slate-400 shrink-0 font-mono">
+          <span className="text-[10px] text-n-400 shrink-0 font-mono">
             {conv.last_message_at}
           </span>
         </div>
 
-        <p className="text-[11px] text-slate-300 truncate mb-1.5 leading-snug">
+        <p className="text-[11px] text-n-300 truncate mb-1.5 leading-snug">
           {conv.last_message_text}
         </p>
 
@@ -124,6 +126,6 @@ export function ConversationRow({ conv, isSelected, onSelect, getLineDisplayTitl
           )}
         </div>
       </div>
-    </button>
+    </Button>
   );
 }

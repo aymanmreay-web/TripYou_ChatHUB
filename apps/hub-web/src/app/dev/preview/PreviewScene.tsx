@@ -43,6 +43,20 @@ import { buildFixtureContextValue, FIXTURE_USER } from './fixtures/context';
 
 import type { PreviewSceneName } from './scenes';
 export type { PreviewSceneName } from './scenes';
+/* WP3: مشهد ui-kit يعرض مجموعة components/ui الموحّدة بلا بوابة
+   مصادقة (صفحة design-kit الحقيقية خلف AppShell) */
+import {
+  Avatar as UiAvatar,
+  Button as UiButton,
+  IconButton as UiIconButton,
+  Badge as UiBadge,
+  FilterChip as UiFilterChip,
+  TagChip as UiTagChip,
+  FavoriteStar as UiFavoriteStar,
+  PinLockBadge as UiPinLockBadge,
+  ListRow as UiListRow,
+} from '../../../components/ui';
+import { Bell as UiBell, Plus as UiPlus, Trash2 as UiTrash2 } from 'lucide-react';
 
 const noop = () => {};
 const noopAsync = async () => {};
@@ -107,6 +121,9 @@ export function PreviewScene({
   const [grantRequestState, setGrantRequestState] = useState<'none' | 'sending' | 'sent'>('none');
   const [replyingToMessage, setReplyingToMessage] = useState<ChatMessage | null>(null);
   const [hasText, setHasText] = useState(false);
+  /* حالة مشهد ui-kit (WP3) */
+  const [kitFav, setKitFav] = useState(true);
+  const [kitChip, setKitChip] = useState<'all' | 'mine'>('all');
 
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -287,6 +304,79 @@ export function PreviewScene({
       multiLine={true}
     />
   );
+
+  /* WP3 — مشهد مجموعة المكوّنات الموحّدة: نفس محتوى قسم WP3 في
+     صفحة design-kit لكن داخل الحزام (بلا AppShell/مصادقة) حتى
+     تُلقَط المكوّنات الجديدة في الثيمات الأربع. */
+  if (scene === 'ui-kit') {
+    return (
+      <AppContext.Provider value={contextValue}>
+        <div
+          data-preview-scene={scene}
+          data-preview-ready={ready ? 'true' : 'false'}
+          style={width ? { width: '100%', maxWidth: `${width}px`, marginInline: 'auto' } : undefined}
+        >
+          <div dir="rtl" className="min-h-screen bg-[var(--bg-main)] p-6 text-right">
+            <div className="mx-auto max-w-3xl space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--card-bg)] p-5">
+              <h2 className="font-semibold text-[var(--text-main)]">المكوّنات الموحّدة (WP3)</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <UiButton variant="primary">
+                  <UiPlus size={16} aria-hidden="true" />
+                  محادثة جديدة
+                </UiButton>
+                <UiButton variant="secondary">إسناد</UiButton>
+                <UiButton variant="danger">
+                  <UiTrash2 size={16} aria-hidden="true" />
+                  حذف
+                </UiButton>
+                <UiButton variant="ghost">إلغاء</UiButton>
+                <UiIconButton aria-label="التنبيهات" icon={<UiBell size={18} aria-hidden="true" />} />
+                <UiFavoriteStar active={kitFav} onToggle={() => setKitFav((v) => !v)} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <UiFilterChip selected={kitChip === 'all'} count={12} onClick={() => setKitChip('all')}>الكل</UiFilterChip>
+                <UiFilterChip selected={kitChip === 'mine'} count={4} onClick={() => setKitChip('mine')}>محادثاتي</UiFilterChip>
+                <UiBadge tone="brand">قيد المعالجة</UiBadge>
+                <UiBadge tone="ok">محلولة</UiBadge>
+                <UiBadge tone="warn">متأخرة</UiBadge>
+                <UiBadge tone="bad">محظورة</UiBadge>
+                <UiBadge tone="neutral">جديدة</UiBadge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <UiTagChip name={FIXTURE_DB_TAGS[0].name} color={FIXTURE_DB_TAGS[0].hex_color} onRemove={() => undefined} />
+                <UiTagChip name={FIXTURE_DB_TAGS[2].name} color={FIXTURE_DB_TAGS[2].hex_color} />
+                <UiPinLockBadge pinned withLabel />
+                <UiPinLockBadge locked withLabel />
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <UiAvatar name="ليلى الغامدي" />
+                <UiAvatar name="أبو فهد العنزي" ring />
+                <UiAvatar name="م. أيمن مريعي" size={56} />
+              </div>
+              <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)]">
+                <UiListRow
+                  start={<UiAvatar name="ليلى الغامدي" size={40} />}
+                  title="ليلى الغامدي"
+                  description="شكراً لكم، تم تأكيد الحجز بنجاح"
+                  meta="10:24"
+                  end={<UiPinLockBadge pinned />}
+                  onClick={() => undefined}
+                />
+                <UiListRow
+                  start={<UiAvatar name="أبو فهد العنزي" size={40} />}
+                  title="أبو فهد العنزي"
+                  description="هل يمكن تغيير موعد الرحلة؟"
+                  meta="09:58"
+                  selected
+                  onClick={() => undefined}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </AppContext.Provider>
+    );
+  }
 
   return (
     <AppContext.Provider value={contextValue}>

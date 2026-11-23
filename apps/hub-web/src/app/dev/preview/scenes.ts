@@ -1,3 +1,3 @@
 /** أسماء مشاهد حزام المعاينة — وحدة محايدة (لا خادم/عميل) يتقاسمها المسار والمشهد. */
-export type PreviewSceneName = 'shell-inbox' | 'list-only' | 'conversation-only';
-export const PREVIEW_SCENES: PreviewSceneName[] = ['shell-inbox', 'list-only', 'conversation-only'];
+export type PreviewSceneName = 'shell-inbox' | 'list-only' | 'conversation-only' | 'ui-kit';
+export const PREVIEW_SCENES: PreviewSceneName[] = ['shell-inbox', 'list-only', 'conversation-only', 'ui-kit'];

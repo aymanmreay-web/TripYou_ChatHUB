@@ -56,7 +56,7 @@ export function TaskList({
             type="button"
             onClick={onRetry}
             className="mt-3 min-h-[44px] rounded-lg px-4 text-sm font-medium"
-            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg, #fff)' }}
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--bubble-user-text)' }}
           >
             إعادة المحاولة
           </button>

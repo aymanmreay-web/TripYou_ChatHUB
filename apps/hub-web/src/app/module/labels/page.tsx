@@ -287,14 +287,14 @@ export default function LabelsAndTagsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div className="sm:col-span-6 space-y-1">
-                  <label className="text-xs text-slate-300">اسم الوسم:</label>
+                  <label className="text-xs text-n-300">اسم الوسم:</label>
                   <input
                     type="text"
                     placeholder="مثال: عميل مهم، رحلات موسمية، استفسار عاجل..."
                     value={newTagName}
                     onChange={(e) => setNewTagName(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleAddTag()}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3.5 py-2 text-xs text-white placeholder-n-500 focus:border-purple-500 focus:outline-none"
                   />
                 </div>
 
@@ -308,7 +308,7 @@ export default function LabelsAndTagsPage() {
 
                 {/* م8: نطاق تطبيق الوسم */}
                 <div className="sm:col-span-6 space-y-1">
-                  <label className="text-xs text-slate-300">نطاق التطبيق — أين يظهر هذا الوسم؟</label>
+                  <label className="text-xs text-n-300">نطاق التطبيق — أين يظهر هذا الوسم؟</label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {([['contact', '🏷 جهات الاتصال'], ['conversation', '💬 المحادثات'], ['both', '🔀 كلاهما']] as const).map(([val, label]) => (
                       <button
@@ -318,7 +318,7 @@ export default function LabelsAndTagsPage() {
                         className={`py-2 rounded-xl text-[11px] font-bold transition-all ${
                           newTagScope === val
                             ? 'bg-purple-600 text-white shadow-md'
-                            : 'bg-slate-900 border border-slate-700 text-slate-400 hover:text-white'
+                            : 'bg-n-900 border border-n-700 text-n-400 hover:text-white'
                         }`}
                       >
                         {label}
@@ -342,16 +342,16 @@ export default function LabelsAndTagsPage() {
             {/* شريط البحث */}
             <div className="flex items-center justify-between gap-4">
               <div className="relative flex-1 max-w-sm">
-                <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
+                <Search className="w-4 h-4 text-n-400 absolute right-3 top-2.5" />
                 <input
                   type="text"
                   placeholder="بحث في الوسوم..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-slate-900/60 border border-slate-800 rounded-xl pr-9 pl-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                  className="w-full bg-n-900/60 border border-n-800 rounded-xl pr-9 pl-3 py-1.5 text-xs text-white placeholder-n-500 focus:border-purple-500 focus:outline-none"
                 />
               </div>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-n-400">
                 الإجمالي: <strong className="text-[var(--text-main)] font-mono">{tags.length}</strong>
               </span>
             </div>
@@ -361,7 +361,7 @@ export default function LabelsAndTagsPage() {
               {filteredTags.map((t) => (
                 <div
                   key={t.id}
-                  className="p-3.5 rounded-2xl border border-white/5 bg-slate-900/60 transition-all hover:scale-[1.02] flex items-center justify-between shadow-sm"
+                  className="p-3.5 rounded-2xl border border-white/5 bg-n-900/60 transition-all hover:scale-[1.02] flex items-center justify-between shadow-sm"
                   style={{ borderRightWidth: '4px', borderRightColor: t.hex_color }}
                 >
                   <div className="flex items-center gap-2.5">
@@ -371,11 +371,11 @@ export default function LabelsAndTagsPage() {
                     />
                     <div>
                       <span className="text-xs font-bold text-[var(--text-main)]">{t.name}</span>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                      <div className="text-[10px] text-n-400 font-mono mt-0.5">
                         {t.count} استخدام
                       </div>
                       {t.scope && t.scope !== 'both' && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 mt-1 inline-block">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-n-800 text-n-400 mt-1 inline-block">
                           {t.scope === 'contact' ? '🏷 جهات' : '💬 محادثات'}
                         </span>
                       )}
@@ -388,7 +388,7 @@ export default function LabelsAndTagsPage() {
                         setEditingTag(t);
                         setEditingTagScope(t.scope || 'both');
                       }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10 transition-colors"
+                      className="p-1.5 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10 transition-colors"
                       title="تعديل"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
@@ -396,7 +396,7 @@ export default function LabelsAndTagsPage() {
 
                     <button
                       onClick={() => handleDeleteTag(t.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                      className="p-1.5 rounded-lg text-n-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
                       title="حذف"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -412,18 +412,18 @@ export default function LabelsAndTagsPage() {
                 <div className="bg-[var(--card-bg)] border border-purple-500/40 rounded-3xl max-w-sm w-full p-5 space-y-4 text-right shadow-2xl">
                   <div className="flex items-center justify-between border-b border-purple-900/40 pb-3">
                     <h4 className="font-bold text-[var(--text-main)] text-sm">تعديل الوسم</h4>
-                    <button onClick={() => setEditingTag(null)} className="text-slate-400 hover:text-[var(--text-main)]">
+                    <button onClick={() => setEditingTag(null)} className="text-n-400 hover:text-[var(--text-main)]">
                       <X className="w-4 h-4" />
                     </button>
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs text-slate-300">اسم الوسم:</label>
+                    <label className="text-xs text-n-300">اسم الوسم:</label>
                     <input
                       type="text"
                       value={editingTag.name}
                       onChange={(e) => setEditingTag({ ...editingTag, name: e.target.value })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                      className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
                     />
                   </div>
 
@@ -437,7 +437,7 @@ export default function LabelsAndTagsPage() {
 
                   {/* م8: نطاق التطبيق */}
                   <div className="space-y-1.5">
-                    <label className="text-xs text-slate-300">نطاق التطبيق:</label>
+                    <label className="text-xs text-n-300">نطاق التطبيق:</label>
                     <div className="grid grid-cols-3 gap-1.5">
                       {([['contact', '🏷 جهات'], ['conversation', '💬 محادثات'], ['both', '🔀 كلاهما']] as const).map(([val, label]) => (
                         <button
@@ -447,7 +447,7 @@ export default function LabelsAndTagsPage() {
                           className={`py-1.5 rounded-xl text-[10px] font-bold transition-all ${
                             editingTagScope === val
                               ? 'bg-purple-600 text-white'
-                              : 'bg-slate-900 border border-slate-700 text-slate-400 hover:text-white'
+                              : 'bg-n-900 border border-n-700 text-n-400 hover:text-white'
                           }`}
                         >
                           {label}
@@ -459,7 +459,7 @@ export default function LabelsAndTagsPage() {
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-purple-900/30">
                     <button
                       onClick={() => setEditingTag(null)}
-                      className="px-4 py-1.5 rounded-xl text-xs text-slate-400 hover:bg-white/5"
+                      className="px-4 py-1.5 rounded-xl text-xs text-n-400 hover:bg-white/5"
                     >
                       إلغاء
                     </button>
@@ -482,7 +482,7 @@ export default function LabelsAndTagsPage() {
           <div className="space-y-6">
             
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-slate-300">
+              <div className="text-xs text-n-300">
                 تحكم كامل بالحالات الافتراضية، أو أنشئ حالات خاصة بالمواسم والعقود الخاصة بمهل استجابة مخصصة.
               </div>
 
@@ -512,7 +512,7 @@ export default function LabelsAndTagsPage() {
               {statuses.map((s, index) => (
                 <div
                   key={s.key}
-                  className="p-5 rounded-2xl border border-white/5 bg-slate-900/70 space-y-4 shadow-lg hover:border-purple-500/50 transition-all flex flex-col justify-between"
+                  className="p-5 rounded-2xl border border-white/5 bg-n-900/70 space-y-4 shadow-lg hover:border-purple-500/50 transition-all flex flex-col justify-between"
                   style={{ borderTopWidth: '4px', borderTopColor: s.hex_color }}
                 >
                   <div>
@@ -529,7 +529,7 @@ export default function LabelsAndTagsPage() {
                           <span className="text-[10px] font-mono font-bold tracking-widest text-purple-300 bg-purple-950/80 px-2 py-0.5 rounded-md border border-purple-800">
                             {s.title_en}
                           </span>
-                          <span className="text-[10px] text-slate-500 font-mono">({s.key})</span>
+                          <span className="text-[10px] text-n-500 font-mono">({s.key})</span>
                         </div>
                       </div>
 
@@ -537,24 +537,24 @@ export default function LabelsAndTagsPage() {
                         {s.is_custom && (
                           <button
                             onClick={() => handleDeleteCustomStatus(s.key)}
-                            className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10"
+                            className="p-1 rounded-lg text-n-500 hover:text-rose-400 hover:bg-rose-500/10"
                             title="حذف هذه الحالة المخصصة"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
-                        <span className="text-[10px] text-slate-500 font-mono">#{s.ordinal}</span>
+                        <span className="text-[10px] text-n-500 font-mono">#{s.ordinal}</span>
                       </div>
                     </div>
 
-                    <p className="text-xs text-slate-300 mt-3 leading-relaxed min-h-[44px]">
+                    <p className="text-xs text-n-300 mt-3 leading-relaxed min-h-[44px]">
                       {s.description_ar}
                     </p>
                   </div>
 
                   <div className="pt-3 border-t border-purple-900/30 space-y-3">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400 flex items-center gap-1">
+                      <span className="text-n-400 flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-amber-400" />
                         مهلة الاستجابة:
                       </span>
@@ -568,7 +568,7 @@ export default function LabelsAndTagsPage() {
                         <button
                           onClick={() => handleMoveStatus(index, 'up')}
                           disabled={index === 0}
-                          className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10 disabled:opacity-20"
+                          className="p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10 disabled:opacity-20"
                           title="تقديم"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -576,7 +576,7 @@ export default function LabelsAndTagsPage() {
                         <button
                           onClick={() => handleMoveStatus(index, 'down')}
                           disabled={index === statuses.length - 1}
-                          className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10 disabled:opacity-20"
+                          className="p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10 disabled:opacity-20"
                           title="تأخير"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -608,56 +608,56 @@ export default function LabelsAndTagsPage() {
                       <SlidersHorizontal className="w-4 h-4 text-purple-400" />
                       {isCreatingStatus ? 'إضافة حالة مخصصة جديدة' : `تخصيص الحالة: ${editingStatus.title_ar}`}
                     </h4>
-                    <button onClick={() => setEditingStatus(null)} className="text-slate-400 hover:text-[var(--text-main)]">
+                    <button onClick={() => setEditingStatus(null)} className="text-n-400 hover:text-[var(--text-main)]">
                       <X className="w-4 h-4" />
                     </button>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-xs text-slate-300">الاسم العربي:</label>
+                      <label className="text-xs text-n-300">الاسم العربي:</label>
                       <input
                         type="text"
                         placeholder="مثال: حجز موسمي"
                         value={editingStatus.title_ar}
                         onChange={(e) => setEditingStatus({ ...editingStatus, title_ar: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                        className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs text-slate-300">الرمز بالإنجليزية:</label>
+                      <label className="text-xs text-n-300">الرمز بالإنجليزية:</label>
                       <input
                         type="text"
                         placeholder="SEASONAL"
                         value={editingStatus.title_en}
                         onChange={(e) => setEditingStatus({ ...editingStatus, title_en: e.target.value.toUpperCase() })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
+                        className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs text-slate-300">الشرح والتفاصيل تحت الحالة:</label>
+                    <label className="text-xs text-n-300">الشرح والتفاصيل تحت الحالة:</label>
                     <textarea
                       rows={3}
                       value={editingStatus.description_ar}
                       onChange={(e) => setEditingStatus({ ...editingStatus, description_ar: e.target.value })}
                       placeholder="متى يتم تطبيق هذه الحالة وما الهدف منها..."
-                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                      className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 items-end">
                     <div className="space-y-1.5">
-                      <label className="text-xs text-slate-300">مهلة الاستجابة (بالدقائق):</label>
+                      <label className="text-xs text-n-300">مهلة الاستجابة (بالدقائق):</label>
                       <input
                         type="number"
                         min={0}
                         value={editingStatus.sla_max_minutes}
                         onChange={(e) => setEditingStatus({ ...editingStatus, sla_max_minutes: parseInt(e.target.value) || 0 })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
+                        className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
                       />
-                      <span className="text-[10px] text-slate-400">0 تعني بدون عداد مهلة</span>
+                      <span className="text-[10px] text-n-400">0 تعني بدون عداد مهلة</span>
                     </div>
 
                     <div>
@@ -672,7 +672,7 @@ export default function LabelsAndTagsPage() {
                   <div className="flex items-center justify-end gap-2 pt-3 border-t border-purple-900/30">
                     <button
                       onClick={() => setEditingStatus(null)}
-                      className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:bg-white/5"
+                      className="px-4 py-2 rounded-xl text-xs text-n-400 hover:bg-white/5"
                     >
                       إلغاء
                     </button>
@@ -700,7 +700,7 @@ export default function LabelsAndTagsPage() {
                   <RefreshCw className="w-4 h-4 text-emerald-400" />
                   تسميات WhatsApp Business
                 </h2>
-                <p className="text-xs text-slate-300 mt-1">
+                <p className="text-xs text-n-300 mt-1">
                   تتم قراءة ومزامنة هذه التسميات مباشرة من حساب واتساب بزنس
                 </p>
               </div>

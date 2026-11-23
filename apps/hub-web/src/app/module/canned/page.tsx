@@ -302,7 +302,7 @@ function CannedPageContent() {
                     className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
                       r.is_active
                         ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-slate-500/15 text-slate-400 border border-slate-500/30'
+                        : 'bg-n-500/15 text-n-400 border border-n-500/30'
                     }`}
                     title={r.is_active ? 'نشط — يظهر في الصندوق' : 'مخفي عن الصندوق'}
                   >

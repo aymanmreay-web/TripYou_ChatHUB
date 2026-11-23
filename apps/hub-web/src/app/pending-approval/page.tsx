@@ -96,22 +96,22 @@ export default function PendingApprovalPage() {
           <h2 className="text-xl sm:text-2xl font-black text-[var(--text-main)]">
             مرحباً بك، {userName}
           </h2>
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-xs text-n-300 leading-relaxed">
             تم تسجيل حسابك بنجاح عبر Google. للحفاظ على سرية محادثات وخطوط الشركة، يتطلب الحساب ترخيصاً وتعيين الصلاحيات من مدير النظام.
           </p>
         </div>
 
         {/* User Card */}
-        <div className="bg-slate-900/80 border border-purple-900/50 rounded-2xl p-4 text-right space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="bg-n-900/80 border border-purple-900/50 rounded-2xl p-4 text-right space-y-2">
+          <div className="flex items-center justify-between text-xs text-n-400">
             <span>البريد المرتبط:</span>
             <span className="font-mono text-purple-300 font-semibold">{userEmail}</span>
           </div>
-          <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="flex items-center justify-between text-xs text-n-400">
             <span>مدير النظام المعتمد:</span>
             <span className="font-bold text-[var(--text-main)]">م. أيمن مريعي</span>
           </div>
-          <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="flex items-center justify-between text-xs text-n-400">
             <span>حالة الترخيص:</span>
             <span className="text-amber-400 font-semibold flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
@@ -140,7 +140,7 @@ export default function PendingApprovalPage() {
 
           <button
             onClick={handleSignOut}
-            className="w-full py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-[var(--text-main)] text-xs font-medium flex items-center justify-center gap-2 border border-white/5 transition-all"
+            className="w-full py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 text-n-400 hover:text-[var(--text-main)] text-xs font-medium flex items-center justify-center gap-2 border border-white/5 transition-all"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>تسجيل الخروج والعودة لاحقاً</span>

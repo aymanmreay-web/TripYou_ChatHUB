@@ -77,7 +77,7 @@ export function TaskQuickCreate({
           disabled={saving || !text.trim()}
           aria-label="إضافة المهمة"
           className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg disabled:opacity-50"
-          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg, #fff)' }}
+          style={{ backgroundColor: 'var(--accent)', color: 'var(--bubble-user-text)' }}
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
         </button>

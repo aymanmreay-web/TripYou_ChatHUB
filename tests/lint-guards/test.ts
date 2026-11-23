@@ -1,16 +1,20 @@
 /**
- * حراس ساكنة — WP0 (خطة التنفيذ v2، القسم 3-د).
+ * حراس ساكنة — القسم 3-د من خطة التنفيذ V2 (أُنشئت في WP0،
+ * وأصبحت فشلاً صلباً كاملاً في WP3 كما تنص الخطة).
  *
- * يفحص شجرة apps/hub-web/src ويطبع العدد الحالي لكل فحص:
- * 1) فئات slate/gray في components/** وapp/**.
- * 2) قيم hex/rgb حرفية في ملفات tsx/ts خارج globals.css.
- * 3) window.confirm/alert/prompt — يجب أن تبقى صفراً (تأكيد صلب).
- * 4) scrollIntoView في مسارات صندوق الوارد — يجب أن تبقى صفراً (تأكيد صلب).
- * 5) أزرار <button> خام في components/inbox/**.
- *
- * الفحوص 1 و2 و5 متوقع أن تكون غير صفرية اليوم: تُبلَّغ رقمياً هنا
- * وتتحول إلى فشل صلب في WP3 (تنقية الألوان والمكوّنات) كما تنص الخطة.
- * لا يُصلَح أي تجاوز في هذه الحزمة.
+ * يفحص شجرة apps/hub-web/src، وكل الفحوص التالية يجب أن تكون صفراً
+ * وإلا فشل البناء:
+ * 1) فئات slate/gray في components/** وapp/** — البديل هو السلم
+ *    المحايد n (--n-*-rgb في globals.css) أو متغيرات الثيم.
+ * 2) قيم hex/rgb حرفية خارج globals.css — باستثناء قائمة بيضاء
+ *    ضيقة موثّقة أدناه لألوان هي «بيانات» لا واجهة (قيم يحرّرها
+ *    المستخدم أو تأتي من قاعدة البيانات أو علامة طرف ثالث).
+ *    القائمة سقف عددي لكل ملف: أي زيادة فوق السقف أو أي ملف جديد
+ *    = فشل صلب، وتُطبع القيود المستهلَكة دائماً لتبقى مرئية.
+ * 3) window.confirm/alert/prompt في src كله.
+ * 4) scrollIntoView في مسارات صندوق الوارد.
+ * 5) أزرار <button> خام في components/inbox/** — البديل Button
+ *    وIconButton من components/ui.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -74,16 +78,81 @@ const topFiles = (perFile: Record<string, number>, n = 5) =>
     .map(([f, c]) => `${f} (${c})`).join('، ');
 
 let hardFailed = 0;
-function report(name: string, total: number, files: number, perFile: Record<string, number>, hardZero: boolean) {
-  const isZero = total === 0;
-  const mark = hardZero ? (isZero ? '✓' : '✗') : '•';
-  if (hardZero && !isZero) hardFailed++;
-  console.log(`  ${mark} ${name}: ${total} occurrence(s) في ${files} ملف`);
-  if (total > 0) console.log(`      الأعلى: ${topFiles(perFile)}`);
-  if (!hardZero) console.log('      (يُبلَّغ الآن — يصبح فشلاً صلباً في WP3)');
+function report(name: string, violations: number, perFile: Record<string, number>) {
+  const ok = violations === 0;
+  if (!ok) hardFailed++;
+  console.log(`  ${ok ? '✓' : '✗'} ${name}: ${violations} تجاوز`);
+  if (!ok) console.log(`      الملفات: ${topFiles(perFile)}`);
 }
 
-console.log('WP0 — الحراس الساكنة (القسم 3-د)، أعداد حالية:');
+/**
+ * القائمة البيضاء لألوان البيانات (فحص 2) — كل قيد بسقف عددي وسبب
+ * مكتوب. القيم هنا ليست ألوان واجهة: إما بيانات يحرّرها المستخدم
+ * (منتقي ألوان/تخصيص مظهر)، أو ألوان وسوم/خطوط قادمة من قاعدة
+ * البيانات مع افتراضي عند الغياب، أو محتوى وهمي للمعاينة، أو
+ * علامة طرف ثالث ثابتة بطبيعتها. أي لون واجهة جديد يُمنع منعاً
+ * باتاً: الحل هو متغير ثيم في globals.css.
+ */
+const HEX_WHITELIST: Record<string, { max: number; reason: string }> = {
+  'components/common/ModernColorPicker.tsx': {
+    max: 41,
+    reason: 'منتقي ألوان: القيم هي بيانات اللون المُحرَّرة نفسها (لوحة جاهزة + قيمة افتراضية + نص العرض)',
+  },
+  'app/admin_appearance/page.tsx': {
+    max: 15,
+    reason: 'بيانات تخصيص المظهر: عينات ألوان + ألوان شعار Google الرباعية في منتقي مخصص + قيمة/تلميح لون أساسي يُحفَظ في الإعدادات',
+  },
+  'app/design-kit/page.tsx': {
+    max: 12,
+    reason: 'بيانات عرض لصفحة مرجعية: تدرجات بطاقات تجريبية + ألوان وسوم وحضور تجريبية — ليست واجهة إنتاج',
+  },
+  'app/module/labels/page.tsx': {
+    max: 6,
+    reason: 'بيانات ألوان الوسوم: قيمة افتراضية لوسم جديد + بيانات وسوم وهمية + لون حالة افتراضي يُخزَّن',
+  },
+  'app/dev/preview/fixtures/messages.ts': {
+    max: 4,
+    reason: 'ألوان محتوى داخل SVG لصورة وهمية في معاينة WP0 — بيانات محتوى لا واجهة',
+  },
+  'app/login/page.tsx': {
+    max: 4,
+    reason: 'شعار Google الرسمي في زر الدخول: علامة طرف ثالث بألوانها الثابتة بطبيعتها',
+  },
+  'app/dev/preview/PreviewScene.tsx': {
+    max: 3,
+    reason: 'ألوان وسوم/خطوط في بيانات المعاينة الوهمية تحاكي قيم قاعدة البيانات',
+  },
+  'app/module/contacts/page.tsx': {
+    max: 3,
+    reason: 'لون وسم افتراضي يُستخدَم فقط عند غياب لون الوسم في البيانات',
+  },
+  'components/inbox/ConversationInfoPanel.tsx': {
+    max: 3,
+    reason: 'لون وسم افتراضي يُستخدَم فقط عند غياب hex_color في البيانات',
+  },
+  'app/layout.tsx': {
+    max: 1,
+    reason: 'themeColor وصفية للمتصفح (meta) — تساوي خلفية الثيم الافتراضي ولا ترسم واجهة',
+  },
+  'app/api/inboxes/route.ts': {
+    max: 1,
+    reason: 'لون افتراضي لصندوق جديد يُخزَّن في قاعدة البيانات (بيانات لا واجهة)',
+  },
+  'app/api/tags/route.ts': {
+    max: 1,
+    reason: 'لون افتراضي لوسم جديد يُخزَّن في قاعدة البيانات (بيانات لا واجهة)',
+  },
+  'app/module/inboxes/page.tsx': {
+    max: 1,
+    reason: 'لون افتراضي لصندوق وارد جديد يُخزَّن في قاعدة البيانات',
+  },
+  'components/inbox/NativeChatInbox.tsx': {
+    max: 1,
+    reason: 'لون نقطة وسم افتراضي يُستخدَم فقط عند غياب لون الوسم في البيانات',
+  },
+};
+
+console.log('الحراس الساكنة (القسم 3-د) — كل الفحوص فشل صلب منذ WP3:');
 
 const uiFiles = [
   ...walk(path.join(SRC, 'components'), ['.ts', '.tsx']),
@@ -96,35 +165,52 @@ const inboxFiles = [
   ...walk(path.join(SRC, 'app', 'inbox'), ['.ts', '.tsx']),
 ];
 
-// 1) slate/gray
+// 1) slate/gray — صفر صلب
 {
   const r = countIn(uiFiles, /\b(?:slate|gray)-\d{2,3}\b/g);
-  report('فئات slate/gray في components+app', r.total, r.files, r.perFile, false);
+  report('فئات slate/gray في components+app', r.total, r.perFile);
 }
-// 2) hex/rgb خارج globals.css
+// 2) hex/rgb خارج globals.css — صفر صلب عدا القائمة البيضاء الموثّقة
 {
-  const r = countIn(uiFiles, /#[0-9a-fA-F]{3,8}\b|\brgba?\s*\(/g);
-  report('قيم hex/rgb حرفية خارج globals.css', r.total, r.files, r.perFile, false);
+  // بلا حدّ كلمة قبل rgba حتى تُرصد داخل قيم Tailwind الاعتباطية (…_rgba()
+  const r = countIn(uiFiles, /#[0-9a-fA-F]{3,8}\b|rgba?\s*\(/g);
+  let violations = 0;
+  const violationFiles: Record<string, number> = {};
+  let whitelistedTotal = 0;
+  for (const [file, count] of Object.entries(r.perFile)) {
+    const wl = HEX_WHITELIST[file];
+    if (wl && count <= wl.max) {
+      whitelistedTotal += count;
+      console.log(`      ◦ قائمة بيضاء: ${file} — ${count}/${wl.max} (${wl.reason})`);
+    } else {
+      const excess = wl ? count - wl.max : count;
+      violations += excess;
+      violationFiles[file] = excess;
+      if (wl) console.log(`      ✗ ${file}: تجاوز سقف القائمة البيضاء بـ ${excess} (السبب الموثّق: ${wl.reason})`);
+    }
+  }
+  console.log(`      (إجمالي المسموح الموثّق: ${whitelistedTotal} قيمة لون بيانات)`);
+  report('قيم hex/rgb حرفية خارج globals.css (عدا القائمة البيضاء)', violations, violationFiles);
 }
 // 3) حوارات المتصفح الأصلية — صفر صلب
 {
   const r = countIn(allSrcFiles, /\b(?:window\.)?(?:confirm|alert|prompt)\s*\(/g);
-  report('window.confirm/alert/prompt في src', r.total, r.files, r.perFile, true);
+  report('window.confirm/alert/prompt في src', r.total, r.perFile);
 }
 // 4) scrollIntoView في مسارات الوارد — صفر صلب
 {
   const r = countIn(inboxFiles, /\.scrollIntoView\s*\(/g);
-  report('scrollIntoView في مسارات صندوق الوارد', r.total, r.files, r.perFile, true);
+  report('scrollIntoView في مسارات صندوق الوارد', r.total, r.perFile);
 }
-// 5) أزرار خام في مكوّنات الوارد
+// 5) أزرار خام في مكوّنات الوارد — صفر صلب
 {
   const r = countIn(walk(path.join(SRC, 'components', 'inbox'), ['.tsx']), /<button[\s>]/g);
-  report('أزرار <button> خام في components/inbox', r.total, r.files, r.perFile, false);
+  report('أزرار <button> خام في components/inbox', r.total, r.perFile);
 }
 
 console.log(
   hardFailed === 0
-    ? '\nlint-guards: الثوابت الصفرية سليمة (حوارات المتصفح + scrollIntoView)'
-    : `\nlint-guards: ${hardFailed} ثابت صفري منكسر`
+    ? '\nlint-guards: كل الحراس خضراء (فشل صلب منذ WP3)'
+    : `\nlint-guards: ${hardFailed} حارس منكسر — البناء يفشل`
 );
 process.exit(hardFailed === 0 ? 0 : 1);

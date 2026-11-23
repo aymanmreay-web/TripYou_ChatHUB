@@ -21,7 +21,7 @@ export const STATUS_META: Record<ConversationStatus, StatusMeta> = {
   },
   pending: {
     label: 'بانتظار الموافقة',
-    badge: 'bg-slate-500/20 text-slate-300 border border-slate-500/30',
+    badge: 'bg-n-500/20 text-n-300 border border-n-500/30',
   },
   resolved: {
     label: 'تم الحل',

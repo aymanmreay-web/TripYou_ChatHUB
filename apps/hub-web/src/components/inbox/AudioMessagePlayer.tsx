@@ -6,6 +6,7 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { getWaveformBars } from '../../lib/inbox/messages';
+import { IconButton } from '../ui';
 
 interface AudioPlayerProps {
   src: string;
@@ -82,7 +83,7 @@ export function AudioMessagePlayer({ src, msgId, isOut }: AudioPlayerProps) {
   return (
     <div
       className={`flex items-center gap-2.5 p-2.5 rounded-2xl min-w-[min(230px,68vw)] max-w-[320px] border border-white/5 transition-all ${
-        isOut ? 'bg-purple-700/40 shadow-inner' : 'bg-slate-800/80 shadow-inner'
+        isOut ? 'bg-purple-700/40 shadow-inner' : 'bg-n-800/80 shadow-inner'
       }`}
     >
       <audio
@@ -95,26 +96,29 @@ export function AudioMessagePlayer({ src, msgId, isOut }: AudioPlayerProps) {
       />
 
       {/* زر التشغيل / الإيقاف */}
-      <button
+      <IconButton
         onClick={togglePlay}
-        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-md ${
+        variant="primary"
+        aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التسجيل الصوتي'}
+        className={`w-9 h-9 rounded-full transition-transform active:scale-95 shadow-md ${
           isOut
-            ? 'bg-purple-500 hover:bg-purple-400 text-white'
-            : 'bg-purple-600 hover:bg-purple-500 text-white'
+            ? 'bg-[var(--accent)] hover:bg-[var(--accent)]'
+            : 'bg-[var(--primary)] hover:bg-[var(--primary)]'
         }`}
         title={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التسجيل الصوتي'}
-      >
-        {isPlaying ? (
-          <svg className="w-4 h-4 text-[var(--text-main)]" fill="currentColor" viewBox="0 0 24 24">
-            <rect x="6" y="4" width="4" height="16" />
-            <rect x="14" y="4" width="4" height="16" />
-          </svg>
-        ) : (
-          <svg className="w-4 h-4 ml-0.5 text-[var(--text-main)]" fill="currentColor" viewBox="0 0 24 24">
-            <polygon points="5,3 19,12 5,21" />
-          </svg>
-        )}
-      </button>
+        icon={
+          isPlaying ? (
+            <svg className="w-4 h-4 text-[var(--text-main)]" fill="currentColor" viewBox="0 0 24 24">
+              <rect x="6" y="4" width="4" height="16" />
+              <rect x="14" y="4" width="4" height="16" />
+            </svg>
+          ) : (
+            <svg className="w-4 h-4 ml-0.5 text-[var(--text-main)]" fill="currentColor" viewBox="0 0 24 24">
+              <polygon points="5,3 19,12 5,21" />
+            </svg>
+          )
+        }
+      />
 
       {/* الموجة الصوتية + شريط التقدم التفاعلي */}
       <div className="flex-1 flex flex-col gap-1 min-w-0">
@@ -137,7 +141,7 @@ export function AudioMessagePlayer({ src, msgId, isOut }: AudioPlayerProps) {
                       : 'bg-emerald-400 shadow-sm'
                     : isOut
                     ? 'bg-purple-400/40 hover:bg-purple-300'
-                    : 'bg-slate-500/40 hover:bg-slate-400'
+                    : 'bg-n-500/40 hover:bg-n-400'
                 }`}
                 style={{ height: `${h}%` }}
               />
@@ -145,7 +149,7 @@ export function AudioMessagePlayer({ src, msgId, isOut }: AudioPlayerProps) {
           })}
         </div>
         {/* الوقت */}
-        <div className="flex justify-between text-[10px] text-slate-300 font-mono tabular-nums px-0.5">
+        <div className="flex justify-between text-[10px] text-n-300 font-mono tabular-nums px-0.5">
           <span>{formatTime(currentTime)}</span>
           <span>{formatTime(duration)}</span>
         </div>

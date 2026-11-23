@@ -206,7 +206,7 @@ function AdminAppearanceContent() {
             <div className="bubble-peer px-3.5 py-2 text-[0.9em] leading-relaxed self-start max-w-[80%]">السلام عليكم، أبغى عرض لرحلة إسطنبول 5 أيام لـ 4 أشخاص.</div>
             <div className="bubble-user px-3.5 py-2 text-[0.9em] leading-relaxed self-end max-w-[80%]">وعليكم السلام، أبشر. جهزت لك عرضين: 4 نجوم في السلطان أحمد و5 نجوم على البسفور.</div>
             <div className="flex gap-2 flex-wrap pt-1">
-              <button className="text-[0.78em] font-semibold rounded-full px-3 py-1.5" style={{ background: 'var(--primary)', color: '#fff' }}>إرسال</button>
+              <button className="text-[0.78em] font-semibold rounded-full px-3 py-1.5" style={{ background: 'var(--primary)', color: 'var(--bubble-user-text)' }}>إرسال</button>
               <button className="text-[0.78em] font-semibold rounded-full px-3 py-1.5" style={{ background: 'color-mix(in srgb, var(--primary) 12%, transparent)', color: 'var(--primary)' }}>قالب رد</button>
               <button className="text-[0.78em] font-semibold rounded-full px-3 py-1.5 bg-[var(--card-elevated)] text-[var(--text-muted)]">إلغاء</button>
             </div>

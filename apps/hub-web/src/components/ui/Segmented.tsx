@@ -41,7 +41,7 @@ export function Segmented<T extends string>({ options, value, onChange, block, s
       {thumb && (
         <i
           aria-hidden
-          className="pointer-events-none absolute bottom-[3px] top-[3px] rounded-full bg-[var(--card-bg)] shadow-[0_2px_10px_-2px_rgba(20,30,70,0.32)] transition-[left,width] duration-[var(--d-slow)] ease-[cubic-bezier(0.2,0.9,0.3,1.25)] motion-reduce:transition-none"
+          className="pointer-events-none absolute bottom-[3px] top-[3px] rounded-full bg-[var(--card-bg)] shadow-[0_2px_10px_-2px_color-mix(in_srgb,var(--text-main)_30%,transparent)] transition-[left,width] duration-[var(--d-slow)] ease-[cubic-bezier(0.2,0.9,0.3,1.25)] motion-reduce:transition-none"
           style={{ left: thumb.left, width: thumb.width }}
         />
       )}
