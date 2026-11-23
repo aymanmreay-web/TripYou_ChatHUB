@@ -2905,7 +2905,7 @@ export function NativeChatInbox() {
   const favoriteMsgIds = useMemo(() => new Set(favoritesList.map((f) => f.id)), [favoritesList]);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-5rem)] rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
+    <div className="flex flex-col inbox-root-h rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
       
       {/* حارس المخاطر انتقل لشريط الحالة العلوي بجانب «النظام متصل ونشط» — نافذة تأكيد الإرسال تبقى هنا */}
 
@@ -2956,11 +2956,11 @@ export function NativeChatInbox() {
           <span className="text-slate-600 hidden sm:inline">|</span>
 
           {/* تبويبات فلترة الخطوط السريعة المقيدة بنطاق الصندوق فقط */}
-          <div className="flex items-center gap-1 bg-[var(--card-elevated)] p-1 rounded-xl border border-[var(--border-subtle)] text-xs">
+          <div className="flex items-center gap-1 bg-[var(--card-elevated)] p-1 rounded-xl border border-[var(--border-subtle)] text-xs max-w-full overflow-x-auto scrollbar-none">
             <button
               type="button"
               onClick={() => setLineFilter('all')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
                 lineFilter === 'all'
                   ? 'bg-[var(--primary)] text-white shadow'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -2980,7 +2980,7 @@ export function NativeChatInbox() {
                   key={inst.name}
                   type="button"
                   onClick={() => setLineFilter(inst.name)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--border-glow)] font-bold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'

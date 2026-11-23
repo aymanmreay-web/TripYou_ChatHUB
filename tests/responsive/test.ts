@@ -1,0 +1,143 @@
+/**
+ * اختبارات تثبيت عقود التجاوب — المرحلة 12 (الخطة §11).
+ * التجاوب في هذا المشروع CSS خالص (لا منطق JS لنقاط التحوّل)، فتُثبَّت
+ * العقود على مستوى المصدر: كل اختبار يقرأ الملف المُسلَّم فعلياً ويثبّت
+ * وجود الإصلاح وغياب النمط المكسور الذي حلّ محلّه. أي تراجع عن إصلاح
+ * يُفشل الاختبار المقابل بدل أن يمر بصمت.
+ * التشغيل من جذر المستودع: node tests/responsive/run.mjs
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+const read = (rel: string): string => {
+  const p = path.join(ROOT, rel);
+  assert.ok(fs.existsSync(p), `missing file: ${rel} (run from repo root)`);
+  return fs.readFileSync(p, 'utf8');
+};
+
+const SRC = 'apps/hub-web/src';
+const globals = read(`${SRC}/app/globals.css`);
+const inbox = read(`${SRC}/components/inbox/NativeChatInbox.tsx`);
+const bubble = read(`${SRC}/components/inbox/MessageBubble.tsx`);
+const audio = read(`${SRC}/components/inbox/AudioMessagePlayer.tsx`);
+const composer = read(`${SRC}/components/inbox/Composer.tsx`);
+const convHeader = read(`${SRC}/components/inbox/ConversationHeader.tsx`);
+const infoPanel = read(`${SRC}/components/inbox/ConversationInfoPanel.tsx`);
+const header = read(`${SRC}/components/navigation/Header.tsx`);
+const sidebar = read(`${SRC}/components/navigation/Sidebar.tsx`);
+const login = read(`${SRC}/app/login/page.tsx`);
+
+let passed = 0;
+function check(name: string, fn: () => void) {
+  try {
+    fn();
+    passed++;
+  } catch (e: any) {
+    console.error(`✗ ${name}: ${e.message}`);
+    process.exitCode = 1;
+  }
+}
+
+// ── الارتفاع الديناميكي dvh (الخطة §11) ──
+check('globals defines .inbox-root-h with vh fallback then 100dvh', () => {
+  const i = globals.indexOf('.inbox-root-h');
+  assert.ok(i >= 0);
+  const block = globals.slice(i, i + 120);
+  assert.ok(block.includes('calc(100vh - 5rem)'), 'vh fallback missing');
+  assert.ok(block.includes('calc(100dvh - 5rem)'), 'dvh value missing');
+  assert.ok(block.indexOf('100vh') < block.indexOf('100dvh'), 'fallback must come first');
+});
+
+check('inbox root uses inbox-root-h and no longer the 100vh arbitrary class', () => {
+  assert.ok(inbox.includes('inbox-root-h'));
+  assert.ok(!inbox.includes('h-[calc(100vh-5rem)]'));
+});
+
+check('login page uses h-dvh (not h-screen)', () => {
+  assert.ok(login.includes('h-dvh'));
+  assert.ok(!login.includes('h-screen'));
+});
+
+// ── خط الإدخال 16px ضد تكبير iOS (الخطة §11) ──
+check('globals forces 16px input font on small screens, excluding check/radio/range/file', () => {
+  const i = globals.indexOf('@media (max-width: 767.98px)');
+  assert.ok(i >= 0);
+  const block = globals.slice(i, i + 400);
+  assert.ok(block.includes('font-size: 16px !important'));
+  for (const t of ['checkbox', 'radio', 'range', 'file']) {
+    assert.ok(block.includes(`:not([type='${t}'])`), `exclusion for ${t} missing`);
+  }
+});
+
+// ── إجراءات الرسالة قابلة للوصول على اللمس (الخطة §11: بلا اعتماد على التحويم) ──
+check('message action toolbar carries the msg-actions hook class', () => {
+  assert.ok(bubble.includes('msg-actions'));
+  assert.ok(bubble.includes('group-hover/msg:flex'), 'desktop hover reveal must stay');
+});
+
+check('globals reveals msg-actions statically with 44px targets under (hover: none)', () => {
+  const i = globals.indexOf('@media (hover: none)');
+  assert.ok(i >= 0);
+  const block = globals.slice(i, i + 500);
+  assert.ok(block.includes('.msg-actions'));
+  assert.ok(block.includes('position: static'));
+  assert.ok(block.includes('min-width: 44px'));
+  assert.ok(block.includes('min-height: 44px'));
+});
+
+// ── سقف عرض الوسائط والبطاقات داخل الفقاعة على الشاشات الضيقة ──
+check('image/video media containers are capped at 68vw', () => {
+  const n = (bubble.match(/w-72 max-w-\[68vw\]/g) || []).length;
+  assert.equal(n, 2, `expected 2 capped media containers, got ${n}`);
+});
+
+check('poll card min-width shrinks below 361px viewports', () => {
+  assert.ok(bubble.includes('min-w-[min(260px,68vw)]'));
+  assert.ok(!bubble.includes('min-w-[260px]'));
+});
+
+check('audio player min-width shrinks on narrow viewports', () => {
+  assert.ok(audio.includes('min-w-[min(230px,68vw)]'));
+  assert.ok(!audio.includes('min-w-[230px]'));
+});
+
+// ── شريط فلاتر الخطوط لا يُقصّ على الشاشات الضيقة ──
+check('line filter pills scroll horizontally instead of clipping', () => {
+  assert.ok(inbox.includes('overflow-x-auto scrollbar-none'));
+  assert.ok(inbox.includes('whitespace-nowrap shrink-0'));
+});
+
+// ── أهداف لمس 44px للعناصر الأساسية ──
+check('composer primary buttons are 44px on mobile, 40px from md up', () => {
+  const n = (composer.match(/h-11 w-11 md:h-10 md:w-10/g) || []).length;
+  assert.ok(n >= 4, `expected >=4 composer icon buttons, got ${n}`);
+  assert.ok(composer.includes('h-11 md:h-10 px-5'), 'send button must be 44px tall on mobile');
+});
+
+check('conversation header: back button and panel toggle reach 44px on mobile', () => {
+  assert.ok(convHeader.includes('md:hidden p-1.5 min-h-[44px] min-w-[44px]'));
+  assert.ok(convHeader.includes('h-11 md:h-8'), 'selection-mode toggle');
+  assert.ok(convHeader.includes('min-h-[44px] md:min-h-0'), 'info panel toggle');
+});
+
+check('info panel close button has a 44px target', () => {
+  assert.ok(infoPanel.includes('min-h-[44px] min-w-[44px]'));
+});
+
+check('shell header: menu, bell and logout buttons have 44px targets', () => {
+  const n = (header.match(/min-h-\[44px\] min-w-\[44px\]/g) || []).length;
+  assert.ok(n >= 3, `expected >=3 shell header buttons at 44px, got ${n}`);
+});
+
+// ── النوافذ والدرج لا تتجاوز الشاشة على 280px ──
+check('notifications popover width is capped by viewport', () => {
+  assert.ok(header.includes('w-[min(20rem,calc(100vw-2rem))]'));
+});
+
+check('sidebar drawer is capped at 86vw', () => {
+  assert.ok(sidebar.includes('w-72 max-w-[86vw]'));
+});
+
+console.log(`tests/responsive: ${passed} passed`);
