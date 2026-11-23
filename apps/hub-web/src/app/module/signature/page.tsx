@@ -23,7 +23,7 @@ export default function SignatureSettingsPage() {
             التواقيع
           </h1>
           <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-            سياسة المدير الأعلى — الإلزام والسماحات والأدوار والاستثناءات.
+            سياسة التواقيع — الإلزام والسماحات والأدوار والاستثناءات.
           </p>
         </div>
         <SignaturePolicyPanel />
