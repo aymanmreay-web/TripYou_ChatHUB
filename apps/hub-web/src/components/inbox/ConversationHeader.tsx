@@ -15,6 +15,8 @@ import { initialsOrLetter } from '../../lib/nameUtils';
 import { statusBadge, statusLabel } from '../../lib/inbox/uiMaps';
 import { toast } from '../common/Toaster';
 import { SlaTimer } from './SlaTimer';
+import { Button, IconButton } from '../ui';
+import { AR } from '../../lib/i18n/ar';
 
 export interface ConversationHeaderProps {
   activeConversation: ConversationItem;
@@ -44,12 +46,12 @@ export function ConversationHeader({
     {/* Chat Header with Assignment Cycle & SLA Timers */}
     <div className="bg-[var(--card-bg)] border-b border-[var(--border-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
       <div className="flex items-center gap-3">
-        <button
+        <IconButton
           onClick={() => setShowMobileChat(false)}
-          className="md:hidden p-1.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
-        >
-          <ArrowRight className="w-5 h-5" />
-        </button>
+          aria-label={AR.overlay.back}
+          className="md:hidden p-1.5 min-h-[44px] min-w-[44px] rounded-lg"
+          icon={<ArrowRight className="w-5 h-5" />}
+        />
 
         {/* WP2: حلقة ثابتة هنا — الدوّارة محفوظة لشعار الشريط وأفاتار
             المستخدم فقط (سقف الحركة §5-WP2)؛ WP5-G14 يعيد تقييمها */}
@@ -75,32 +77,35 @@ export function ConversationHeader({
           <div className="flex items-center gap-2">
             {/* م8-ج3: اسم المحادثة قابل للضغط — قائمة خيارات سريعة */}
             <div className="relative">
-              <button
+              <Button
+                variant="ghost"
                 onClick={() => setContactMenuOpen((v) => !v)}
-                className="font-bold text-sm text-[var(--text-main)] hover:text-purple-300 transition-colors flex items-center gap-1"
+                className="h-auto min-h-0 w-auto p-0 justify-start gap-1 font-bold text-sm text-[var(--text-main)] hover:text-purple-300 hover:bg-transparent [@media(hover:none)]:min-h-0"
                 title="خيارات هذه الجهة"
               >
                 {activeConversation.title}
                 <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-              </button>
+              </Button>
 
               {contactMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setContactMenuOpen(false)} />
                   <div className="absolute right-0 mt-2 w-56 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 p-1.5" dir="rtl">
-                    <button
+                    <Button
+                      variant="ghost"
                       onClick={() => {
                         setContactMenuOpen(false);
                         if (!isContactSaved) handleQuickSaveContact();
                       }}
-                      className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                      className={`w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold ${
                         isContactSaved ? 'text-emerald-300 bg-emerald-500/10 cursor-default' : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
                       }`}
                     >
                       {isContactSaved ? <CheckCircle2 className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
                       {isContactSaved ? 'جهة اتصال مسجلة ✓' : 'حفظ كجهة اتصال'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
                       onClick={() => {
                         setContactMenuOpen(false);
                         handleToggleFavorite(
@@ -113,32 +118,34 @@ export function ConversationHeader({
                           activeConversation.is_group ? 'group' : 'direct_chat'
                         );
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-amber-300 transition-colors"
+                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-amber-300"
                     >
                       <Star className="w-3.5 h-3.5" />
                       إضافة للمفضلة
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
                       onClick={() => {
                         setContactMenuOpen(false);
                         navigator.clipboard.writeText(activeConversation.phone_or_jid || activeConversation.chat_jid);
                         toast({ title: 'تم نسخ الرقم/المعرف', kind: 'success' });
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)] transition-colors"
+                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
                     >
                       <Copy className="w-3.5 h-3.5" />
                       نسخ الرقم / المعرف
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
                       onClick={() => {
                         setContactMenuOpen(false);
                         setTagMenuOpen(true);
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-cyan-300 transition-colors"
+                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-cyan-300"
                     >
                       <Tags className="w-3.5 h-3.5" />
                       وسوم المحادثة
-                    </button>
+                    </Button>
                   </div>
                 </>
               )}
@@ -168,10 +175,10 @@ export function ConversationHeader({
 
       {/* زر التحكم بالمحادثة المصمم بأناقة التطبيقات الاحترافية */}
       <div className="flex items-center gap-2">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           onClick={() => { setMsgSelectionMode((v) => !v); setSelectedMsgIds(new Set()); }}
-          className={`h-11 md:h-8 px-2.5 rounded-xl border text-[11px] font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
+          className={`h-11 md:h-8 px-2.5 rounded-xl border text-[11px] font-semibold gap-1.5 ${
             msgSelectionMode
               ? 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--border-glow)]'
               : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -180,12 +187,13 @@ export function ConversationHeader({
         >
           <CheckSquare className="w-3.5 h-3.5" />
           <span>تحديد</span>
-        </button>
+        </Button>
 
-        <button
+        <Button
+          variant="ghost"
           onClick={() => setInfoPanelOpen((v) => !v)}
           aria-pressed={infoPanelOpen}
-          className={`flex items-center justify-center gap-2 px-3 py-1.5 min-h-[44px] md:min-h-0 rounded-xl border text-xs font-bold transition-all shadow-sm ${
+          className={`h-auto px-3 py-1.5 min-h-[44px] md:min-h-0 rounded-xl border text-xs font-bold gap-2 shadow-sm ${
             infoPanelOpen
               ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-transparent ring-2 ring-purple-400/40 shadow-purple-900/30'
               : 'bg-gradient-to-r from-purple-950/40 to-indigo-950/40 hover:from-purple-900/50 hover:to-indigo-900/50 text-purple-200 border-purple-500/30 hover:border-purple-400/60'
@@ -194,7 +202,7 @@ export function ConversationHeader({
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
           <span>التحكم بالمحادثة</span>
-        </button>
+        </Button>
       </div>
     </div>
     </>

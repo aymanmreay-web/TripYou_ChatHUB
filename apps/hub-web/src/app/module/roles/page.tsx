@@ -21,7 +21,7 @@ interface PermRow { key: string; grp: string; label_ar: string; desc_ar: string;
 interface MatrixRow { role_id: string; permission_key: string }
 interface DeptRow { id: string; key: string; title_ar: string; staff_count: number }
 
-const SLATE = 'bg-slate-500/15 text-slate-300 border-slate-500/40';
+const SLATE = 'bg-n-500/15 text-n-300 border-n-500/40';
 const ROLE_TAG: Record<string, { label: string; cls: string }> = {
   super_admin: { label: 'مدير النظام', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40' },
   admin: { label: 'مدير', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/40' },
@@ -267,7 +267,7 @@ function RolesPageContent() {
                             </span>
                           )}
                         </span>
-                        {on ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" /> : <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-slate-500" />}
+                        {on ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" /> : <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-n-500" />}
                       </button>
                     );
                   })}

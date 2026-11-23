@@ -88,10 +88,10 @@ export const ContactsStats: React.FC<StatsProps> = ({ stats }) => {
       <div className="p-3 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-subtle)] flex flex-col justify-between shadow-sm">
         <span className="text-[11px] text-[var(--text-muted)] font-medium">🔒 مشفر (LID)</span>
         <div className="flex items-center justify-between mt-1">
-          <span className="text-xl font-bold text-slate-400 font-mono">
+          <span className="text-xl font-bold text-n-400 font-mono">
             <bdi dir="ltr">{stats.lids}</bdi>
           </span>
-          <Lock className="w-4 h-4 text-slate-400" />
+          <Lock className="w-4 h-4 text-n-400" />
         </div>
       </div>
 

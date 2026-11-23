@@ -301,7 +301,7 @@ function StaffManagementPageContent() {
                         >
                           <Check className="w-3.5 h-3.5" />
                         </button>
-                        <button onClick={() => setEditingDeptId(null)} className="p-1.5 rounded-lg bg-slate-700 text-white" title="إلغاء">
+                        <button onClick={() => setEditingDeptId(null)} className="p-1.5 rounded-lg bg-n-700 text-white" title="إلغاء">
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -484,7 +484,7 @@ function StaffManagementPageContent() {
             1. قسم خاص: طلبات الانضمام بانتظار ترخيص المدير
            ═════════════════════════════════════════════════════════ */}
         {pendingApprovals.length > 0 && (
-          <div className="p-5 rounded-3xl bg-gradient-to-br from-[#1b1035] via-[#140b28] to-[#0e071e] border-2 border-amber-500/40 shadow-2xl space-y-4">
+          <div className="p-5 rounded-3xl bg-gradient-to-br from-[var(--card-elevated)] via-[var(--card-bg)] to-[var(--bg-main)] border-2 border-amber-500/40 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-amber-500/20 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="w-3 h-3 rounded-full bg-amber-400 animate-ping" />
@@ -501,7 +501,7 @@ function StaffManagementPageContent() {
               {pendingApprovals.map((st) => (
                 <div
                   key={st.id}
-                  className="p-4 rounded-2xl bg-slate-900/90 border border-amber-500/30 space-y-3 flex flex-col justify-between"
+                  className="p-4 rounded-2xl bg-n-900/90 border border-amber-500/30 space-y-3 flex flex-col justify-between"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
@@ -514,14 +514,14 @@ function StaffManagementPageContent() {
                       <Mail className="w-3 h-3" />
                       {st.email}
                     </div>
-                    <div className="text-[11px] text-slate-400">{st.phone}</div>
+                    <div className="text-[11px] text-n-400">{st.phone}</div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-800 flex items-center justify-between">
-                    <span className="text-[10px] text-slate-500">يحتاج تعيين الخطوط والدور</span>
+                  <div className="pt-2 border-t border-n-800 flex items-center justify-between">
+                    <span className="text-[10px] text-n-500">يحتاج تعيين الخطوط والدور</span>
                     <button
                       onClick={() => handleApproveStaff(st)}
-                      className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                      className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-n-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
                       ترخيص وتعيين الصلاحيات
@@ -538,13 +538,13 @@ function StaffManagementPageContent() {
            ═════════════════════════════════════════════════════════ */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--card-elevated)] p-4 rounded-2xl border border-[var(--border-subtle)]">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-3" />
+            <Search className="w-4 h-4 text-n-400 absolute right-3.5 top-3" />
             <input
               type="text"
               placeholder="بحث بالاسم، البريد الإلكتروني، أو رقم الهاتف..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-slate-900/80 border border-slate-700 rounded-xl pr-10 pl-3 py-2 text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+              className="w-full bg-n-900/80 border border-n-700 rounded-xl pr-10 pl-3 py-2 text-xs text-white placeholder-n-500 focus:border-purple-500 focus:outline-none"
             />
           </div>
 
@@ -552,7 +552,7 @@ function StaffManagementPageContent() {
             <select
               value={filterRole}
               onChange={(e) => setFilterRole(e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none"
+              className="bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-n-300 focus:outline-none"
             >
               <option value="all">كافة الأدوار</option>
               {roles.map((r) => (
@@ -563,7 +563,7 @@ function StaffManagementPageContent() {
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none"
+              className="bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-n-300 focus:outline-none"
             >
               <option value="all">كافة الحالات</option>
               <option value="active">نشط ومفعل</option>
@@ -578,7 +578,7 @@ function StaffManagementPageContent() {
         <div className="overflow-x-auto rounded-3xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] shadow-xl">
           <table className="w-full text-right text-xs">
             <thead>
-              <tr className="border-b border-[var(--border-subtle)] bg-slate-900/80 text-slate-400">
+              <tr className="border-b border-[var(--border-subtle)] bg-n-900/80 text-n-400">
                 <th className="p-4 font-bold">الموظف والبيانات</th>
                 <th className="p-4 font-bold">الدور والقسم</th>
                 <th className="p-4 font-bold">الخطوط المسموحة (Line Access)</th>
@@ -596,7 +596,7 @@ function StaffManagementPageContent() {
                   <td className="p-4">
                     <div className="font-extrabold text-sm text-[var(--text-main)]">{st.name}</div>
                     <div className="text-[11px] text-purple-300 font-mono mt-0.5">{st.email}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">{st.phone}</div>
+                    <div className="text-[10px] text-n-400 mt-0.5">{st.phone}</div>
                   </td>
 
                   {/* الدور والقسم */}
@@ -644,7 +644,7 @@ function StaffManagementPageContent() {
                         يملك صلاحية القفل
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 text-[10px]">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-n-800 text-n-400 border border-n-700 text-[10px]">
                         <Unlock className="w-3 h-3" />
                         غير مسموح
                       </span>
@@ -724,7 +724,7 @@ function StaffManagementPageContent() {
                 </div>
                 <button
                   onClick={() => setEditingStaff(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)]"
+                  className="p-1 rounded-lg text-n-400 hover:text-[var(--text-main)]"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -733,22 +733,22 @@ function StaffManagementPageContent() {
               {/* البيانات الأساسية */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">الاسم الكامل:</label>
+                  <label className="text-xs font-semibold text-n-300">الاسم الكامل:</label>
                   <input
                     type="text"
                     value={editingStaff.name}
                     onChange={(e) => setEditingStaff({ ...editingStaff, name: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">البريد الإلكتروني (Google):</label>
+                  <label className="text-xs font-semibold text-n-300">البريد الإلكتروني (Google):</label>
                   <input
                     type="email"
                     value={editingStaff.email}
                     onChange={(e) => setEditingStaff({ ...editingStaff, email: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
+                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -756,7 +756,7 @@ function StaffManagementPageContent() {
               {/* اختيار الدور والقسم */}
               <div className="grid grid-cols-1 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">الدور الوظيفي في النظام:</label>
+                  <label className="text-xs font-semibold text-n-300">الدور الوظيفي في النظام:</label>
                   <select
                     value={editingStaff.role}
                     onChange={(e) => {
@@ -767,7 +767,7 @@ function StaffManagementPageContent() {
                         role_title_ar: r ? r.title_ar : editingStaff.role_title_ar
                       });
                     }}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
                   >
                     {roles.map((r) => (
                       <option key={r.key} value={r.key}>{r.title_ar}</option>
@@ -798,7 +798,7 @@ function StaffManagementPageContent() {
                         className={`p-2.5 rounded-xl border text-xs font-semibold text-right transition-all flex items-center justify-between ${
                           isAssigned
                             ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/50 shadow'
-                            : 'bg-slate-900/80 text-slate-400 border-slate-800'
+                            : 'bg-n-900/80 text-n-400 border-n-800'
                         }`}
                       >
                         <span>{ln.name}</span>
@@ -831,7 +831,7 @@ function StaffManagementPageContent() {
                         className={`p-2.5 rounded-xl border text-xs font-semibold text-right transition-all flex items-center justify-between ${
                           isAssigned
                             ? 'bg-blue-500/20 text-blue-200 border-blue-500/50 shadow'
-                            : 'bg-slate-900/80 text-slate-400 border-slate-800'
+                            : 'bg-n-900/80 text-n-400 border-n-800'
                         }`}
                       >
                         <span>{ibx.name_ar}</span>
@@ -864,8 +864,8 @@ function StaffManagementPageContent() {
                   }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                     editingStaff.can_lock_conversations
-                      ? 'bg-amber-500 text-slate-950 border-amber-400'
-                      : 'bg-slate-900 text-slate-400 border-slate-700'
+                      ? 'bg-amber-500 text-n-950 border-amber-400'
+                      : 'bg-n-900 text-n-400 border-n-700'
                   }`}
                 >
                   {editingStaff.can_lock_conversations ? 'مفعّلة ومسموحة' : 'معطلة'}
@@ -877,7 +877,7 @@ function StaffManagementPageContent() {
                 <button
                   type="button"
                   onClick={() => setEditingStaff(null)}
-                  className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:bg-white/5"
+                  className="px-4 py-2 rounded-xl text-xs text-n-400 hover:bg-white/5"
                 >
                   إلغاء
                 </button>
@@ -888,7 +888,7 @@ function StaffManagementPageContent() {
                   disabled={saving}
                   className={`px-6 py-2.5 rounded-2xl text-white text-xs sm:text-sm font-bold shadow-lg shadow-purple-950/40 flex items-center gap-2 transition-opacity ${
                     saving
-                      ? 'bg-slate-600 cursor-not-allowed opacity-60'
+                      ? 'bg-n-600 cursor-not-allowed opacity-60'
                       : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500'
                   }`}
                 >
@@ -916,7 +916,7 @@ function StaffManagementPageContent() {
                       <span>استثناءات الصلاحيات الفردية: </span>
                       <span>{overridesStaff.name}</span>
                     </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-xs text-n-400 mt-0.5">
                       <span>الدور الأساسي: </span>
                       <span className="text-purple-300 font-bold">{overridesStaff.role_title_ar}</span>
                       <span> — تتيح لك هذه الشاشة منح صلاحية غير موجودة بدوره أو حجب صلاحية يملكها دوره.</span>
@@ -925,14 +925,14 @@ function StaffManagementPageContent() {
                 </div>
                 <button
                   onClick={() => setOverridesStaff(null)}
-                  className="p-1.5 rounded-xl hover:bg-white/5 text-slate-400 hover:text-white"
+                  className="p-1.5 rounded-xl hover:bg-white/5 text-n-400 hover:text-white"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {overridesLoading ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <div className="py-12 flex flex-col items-center justify-center gap-3 text-n-400">
                   <RefreshCw className="w-6 h-6 animate-spin text-amber-400" />
                   <span className="text-xs">جارٍ تحميل بيانات الصلاحيات...</span>
                 </div>
@@ -940,14 +940,14 @@ function StaffManagementPageContent() {
                 <div className="space-y-4">
                   {/* شريط البحث في الصلاحيات */}
                   <div className="relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-4 h-4 text-n-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       dir="rtl"
                       value={overridesSearch}
                       onChange={(e) => setOverridesSearch(e.target.value)}
                       placeholder="ابحث بالاسم العربي أو الرمز..."
-                      className="w-full bg-slate-900/80 border border-slate-700 rounded-xl pr-9 pl-3 py-2 text-xs text-right text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-amber-500/50"
+                      className="w-full bg-n-900/80 border border-n-700 rounded-xl pr-9 pl-3 py-2 text-xs text-right text-n-200 placeholder:text-n-500 focus:outline-none focus:border-amber-500/50"
                     />
                   </div>
 
@@ -976,14 +976,14 @@ function StaffManagementPageContent() {
                                 : effect === 'deny'
                                 ? 'bg-rose-950/20 border-rose-500/50'
                                 : inRole
-                                ? 'bg-slate-900/60 border-purple-500/30'
-                                : 'bg-slate-900/30 border-slate-800'
+                                ? 'bg-n-900/60 border-purple-500/30'
+                                : 'bg-n-900/30 border-n-800'
                             }`}
                           >
                             <div className="space-y-0.5 text-right flex-1">
                               <div className="flex items-center gap-2">
                                 <span className="font-bold text-xs text-[var(--text-main)]">{p.label_ar}</span>
-                                <bdi dir="ltr" className="font-mono text-[10px] text-slate-400">
+                                <bdi dir="ltr" className="font-mono text-[10px] text-n-400">
                                   {p.key}
                                 </bdi>
                                 {p.super_only && (
@@ -992,10 +992,10 @@ function StaffManagementPageContent() {
                                   </span>
                                 )}
                               </div>
-                              {p.desc_ar && <p className="text-[11px] text-slate-400 leading-relaxed">{p.desc_ar}</p>}
-                              <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-1">
+                              {p.desc_ar && <p className="text-[11px] text-n-400 leading-relaxed">{p.desc_ar}</p>}
+                              <div className="text-[10px] text-n-500 flex items-center gap-1 mt-1">
                                 <span>الوضع بالدور: </span>
-                                <span className={inRole ? 'text-purple-300 font-semibold' : 'text-slate-400'}>
+                                <span className={inRole ? 'text-purple-300 font-semibold' : 'text-n-400'}>
                                   {inRole ? 'مسموح افتراضياً للدور' : 'غير ممنوح للدور'}
                                 </span>
                               </div>
@@ -1012,8 +1012,8 @@ function StaffManagementPageContent() {
                                 }}
                                 className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
                                   effect === undefined
-                                    ? 'bg-slate-700 text-white border-slate-500 shadow'
-                                    : 'bg-slate-900/80 text-slate-400 border-slate-800 hover:bg-slate-800'
+                                    ? 'bg-n-700 text-white border-n-500 shadow'
+                                    : 'bg-n-900/80 text-n-400 border-n-800 hover:bg-n-800'
                                 }`}
                                 title="الاعتماد على الدور دون استثناء"
                               >
@@ -1066,7 +1066,7 @@ function StaffManagementPageContent() {
                     <button
                       type="button"
                       onClick={() => setOverridesStaff(null)}
-                      className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:bg-white/5"
+                      className="px-4 py-2 rounded-xl text-xs text-n-400 hover:bg-white/5"
                     >
                       إلغاء
                     </button>
@@ -1077,7 +1077,7 @@ function StaffManagementPageContent() {
                       disabled={overridesSaving}
                       className={`px-6 py-2.5 rounded-2xl text-white text-xs sm:text-sm font-bold shadow-lg shadow-amber-950/40 flex items-center gap-2 transition-opacity ${
                         overridesSaving
-                          ? 'bg-slate-600 cursor-not-allowed opacity-60'
+                          ? 'bg-n-600 cursor-not-allowed opacity-60'
                           : 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500'
                       }`}
                     >

@@ -33,7 +33,7 @@ export default function DynamicModulePage({ params }: ModulePageProps) {
     <AppShell>
       {!hasPermission ? (
         <div className="max-w-xl mx-auto py-16 px-4 text-center">
-          <Card variant="glass" className="p-8 border-slate-800">
+          <Card variant="glass" className="p-8 border-n-800">
             <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 mx-auto flex items-center justify-center mb-4">
               <ShieldX className="w-8 h-8" />
             </div>
@@ -42,9 +42,9 @@ export default function DynamicModulePage({ params }: ModulePageProps) {
               صلاحية غير متوفرة لهذا الحساب
             </h1>
 
-            <p className="text-sm text-slate-300 mb-6 leading-relaxed">
+            <p className="text-sm text-n-300 mb-6 leading-relaxed">
               يتطلب قسم <strong className="text-[var(--text-main)]">{targetModule.title_ar}</strong> الحصول على صلاحية:{' '}
-              <code className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-amber-300 font-mono text-xs">
+              <code className="px-2 py-0.5 rounded bg-n-900 border border-n-800 text-amber-300 font-mono text-xs">
                 {targetModule.required_permission}
               </code>
             </p>

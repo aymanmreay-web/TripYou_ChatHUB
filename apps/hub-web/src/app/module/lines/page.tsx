@@ -384,7 +384,7 @@ export default function LinesPage() {
               </div>
               <button
                 onClick={() => setEditingInstance(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10"
+                className="p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -429,7 +429,7 @@ export default function LinesPage() {
               <button
                 onClick={() => setEditingInstance(null)}
                 disabled={savingTitle}
-                className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-white bg-slate-800/60 transition-all"
+                className="px-4 py-2 rounded-xl text-xs text-n-400 hover:text-white bg-n-800/60 transition-all"
               >
                 إلغاء
               </button>
@@ -459,19 +459,19 @@ export default function LinesPage() {
               </div>
               <button
                 onClick={() => setQrModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10"
+                className="p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-n-300 leading-relaxed">
               افتح تطبيق واتساب على هاتفك &larr; الإعدادات &larr; الأجهزة المرتبطة &larr; ربط جهاز، ثم وجّه الكاميرا نحو الرمز التالي:
             </p>
 
             <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl border-4 border-purple-500/30 shadow-inner">
               {qrLoading ? (
-                <div className="flex flex-col items-center justify-center h-52 text-slate-700 gap-2">
+                <div className="flex flex-col items-center justify-center h-52 text-n-700 gap-2">
                   <Loader2 className="w-8 h-8 text-purple-600 animate-spin" />
                   <span className="text-xs font-semibold">جاري إنشاء وتوليد رمز QR من السيرفر...</span>
                 </div>
@@ -488,13 +488,13 @@ export default function LinesPage() {
                 />
               ) : pairingCode ? (
                 <div className="text-center py-6">
-                  <div className="text-xs text-slate-500 mb-2">رمز الاقتران المباشر:</div>
+                  <div className="text-xs text-n-500 mb-2">رمز الاقتران المباشر:</div>
                   <div className="text-2xl font-mono font-bold tracking-widest text-purple-900 bg-purple-50 px-4 py-2 rounded-xl border border-purple-200">
                     <bdi dir="ltr">{pairingCode}</bdi>
                   </div>
                 </div>
               ) : (
-                <div className="text-center text-slate-500 text-xs py-8">
+                <div className="text-center text-n-500 text-xs py-8">
                   الخط متصل بالفعل أو بانتظار إعادة التوليد
                 </div>
               )}

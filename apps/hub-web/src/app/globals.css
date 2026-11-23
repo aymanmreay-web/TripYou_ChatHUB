@@ -59,6 +59,17 @@
     --bubble-peer-bg: rgba(24, 15, 49, 0.9);
     --bubble-peer-border: rgba(168, 85, 247, 0.22);
     --bubble-peer-text: #F3E8FF;
+    /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+    --n-100-rgb: 250 245 255;
+    --n-200-rgb: 226 221 231;
+    --n-300-rgb: 192 187 197;
+    --n-400-rgb: 168 162 158;
+    --n-500-rgb: 126 121 121;
+    --n-600-rgb: 88 83 86;
+    --n-700-rgb: 56 52 62;
+    --n-800-rgb: 24 15 49;
+    --n-900-rgb: 15 9 31;
+    --n-950-rgb: 7 4 14;
   }
 
   /* Royal Purple Theme - Light Mode (Context-Aware Contrast) */
@@ -110,6 +121,17 @@
     --bubble-peer-bg: #F4EEFC;
     --bubble-peer-border: rgba(124, 58, 237, 0.15);
     --bubble-peer-text: #1E1233;
+    /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+    --n-100-rgb: 30 18 51;
+    --n-200-rgb: 52 41 71;
+    --n-300-rgb: 83 73 100;
+    --n-400-rgb: 107 114 128;
+    --n-500-rgb: 98 102 119;
+    --n-600-rgb: 144 149 161;
+    --n-700-rgb: 207 202 214;
+    --n-800-rgb: 246 240 253;
+    --n-900-rgb: 255 255 255;
+    --n-950-rgb: 251 248 255;
   }
 
   /* Deep Blue Theme - Dark Mode (Prussian Blue & Electric Ocean) */
@@ -160,6 +182,17 @@
     --bubble-peer-bg: rgba(12, 30, 62, 0.9);
     --bubble-peer-border: rgba(56, 189, 248, 0.22);
     --bubble-peer-text: #E0F2FE;
+    /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+    --n-100-rgb: 240 249 255;
+    --n-200-rgb: 216 225 232;
+    --n-300-rgb: 183 191 199;
+    --n-400-rgb: 148 163 184;
+    --n-500-rgb: 110 123 141;
+    --n-600-rgb: 76 86 102;
+    --n-700-rgb: 50 56 67;
+    --n-800-rgb: 12 30 62;
+    --n-900-rgb: 7 19 41;
+    --n-950-rgb: 3 8 20;
   }
 
   /* Deep Blue Theme - Light Mode (Clean Sapphire & Pure Sky) */
@@ -210,6 +243,17 @@
     --bubble-peer-bg: #EEF6FD;
     --bubble-peer-border: rgba(14, 165, 233, 0.18);
     --bubble-peer-text: #0B192C;
+    /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+    --n-100-rgb: 11 25 44;
+    --n-200-rgb: 34 47 65;
+    --n-300-rgb: 67 79 94;
+    --n-400-rgb: 100 116 139;
+    --n-500-rgb: 89 105 128;
+    --n-600-rgb: 137 150 168;
+    --n-700-rgb: 197 203 210;
+    --n-800-rgb: 235 243 250;
+    --n-900-rgb: 255 255 255;
+    --n-950-rgb: 244 248 252;
   }
 
   /* ==========================================================================
@@ -254,6 +298,17 @@
     --brand-950-rgb: 11 42 107;
     --bubble-user-bg: #1A73E8; --bubble-user-text: #FFFFFF;
     --bubble-peer-bg: #FFFFFF; --bubble-peer-border: rgba(24, 38, 80, 0.10); --bubble-peer-text: #1A1F2C;
+    /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+    --n-100-rgb: 26 31 44;
+    --n-200-rgb: 47 52 65;
+    --n-300-rgb: 77 82 93;
+    --n-400-rgb: 91 99 118;
+    --n-500-rgb: 83 91 109;
+    --n-600-rgb: 129 136 152;
+    --n-700-rgb: 196 200 209;
+    --n-800-rgb: 246 248 253;
+    --n-900-rgb: 255 255 255;
+    --n-950-rgb: 238 242 250;
   }
 
   html.theme-google.dark {
@@ -286,6 +341,17 @@
     --brand-950-rgb: 11 42 107;
     --bubble-user-bg: #8AB4F8; --bubble-user-text: #10131C;
     --bubble-peer-bg: #232839; --bubble-peer-border: rgba(255, 255, 255, 0.10); --bubble-peer-text: #EDF0F7;
+    /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+    --n-100-rgb: 237 240 247;
+    --n-200-rgb: 214 217 224;
+    --n-300-rgb: 183 185 192;
+    --n-400-rgb: 160 168 188;
+    --n-500-rgb: 121 127 144;
+    --n-600-rgb: 85 90 104;
+    --n-700-rgb: 55 58 65;
+    --n-800-rgb: 23 27 40;
+    --n-900-rgb: 18 22 35;
+    --n-950-rgb: 10 12 19;
   }
 
   :root {
@@ -810,6 +876,17 @@ html.theme-emerald.light {
   --brand-950: #022C22; --brand-950-rgb: 2 44 34;
   --bubble-user-bg: #047857; --bubble-user-text: #FFFFFF;
   --bubble-peer-bg: #FFFFFF; --bubble-peer-border: rgba(4, 120, 87, 0.14); --bubble-peer-text: #0B2018;
+  /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+  --n-100-rgb: 11 32 24;
+  --n-200-rgb: 34 54 46;
+  --n-300-rgb: 65 84 76;
+  --n-400-rgb: 91 110 100;
+  --n-500-rgb: 81 101 91;
+  --n-600-rgb: 129 146 137;
+  --n-700-rgb: 192 204 198;
+  --n-800-rgb: 237 245 240;
+  --n-900-rgb: 255 255 255;
+  --n-950-rgb: 237 247 242;
 }
 /* ── زمرد: داكن ── */
 html.theme-emerald.dark {
@@ -831,6 +908,17 @@ html.theme-emerald.dark {
   --brand-950: #022C22; --brand-950-rgb: 2 44 34;
   --bubble-user-bg: #6EE7B7; --bubble-user-text: #052E1F;
   --bubble-peer-bg: rgba(15, 36, 26, 0.9); --bubble-peer-border: rgba(52, 211, 153, 0.22); --bubble-peer-text: #D1FAE5;
+  /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+  --n-100-rgb: 231 246 239;
+  --n-200-rgb: 208 223 216;
+  --n-300-rgb: 177 191 185;
+  --n-400-rgb: 147 167 157;
+  --n-500-rgb: 110 128 120;
+  --n-600-rgb: 76 92 85;
+  --n-700-rgb: 51 63 58;
+  --n-800-rgb: 15 36 26;
+  --n-900-rgb: 10 26 19;
+  --n-950-rgb: 6 17 13;
 }
 /* ── غروب: فاتح ── */
 html.theme-sunset.light {
@@ -852,6 +940,17 @@ html.theme-sunset.light {
   --brand-950: #431407; --brand-950-rgb: 67 20 7;
   --bubble-user-bg: #C2410C; --bubble-user-text: #FFFFFF;
   --bubble-peer-bg: #FFFFFF; --bubble-peer-border: rgba(194, 65, 12, 0.14); --bubble-peer-text: #2A1409;
+  /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+  --n-100-rgb: 42 20 9;
+  --n-200-rgb: 63 42 32;
+  --n-300-rgb: 92 73 63;
+  --n-400-rgb: 110 93 83;
+  --n-500-rgb: 102 84 74;
+  --n-600-rgb: 147 131 122;
+  --n-700-rgb: 209 197 189;
+  --n-800-rgb: 248 237 228;
+  --n-900-rgb: 255 255 255;
+  --n-950-rgb: 251 241 234;
 }
 /* ── غروب: داكن ── */
 html.theme-sunset.dark {
@@ -873,6 +972,17 @@ html.theme-sunset.dark {
   --brand-950: #431407; --brand-950-rgb: 67 20 7;
   --bubble-user-bg: #FDBA74; --bubble-user-text: #3A1608;
   --bubble-peer-bg: rgba(42, 23, 12, 0.9); --bubble-peer-border: rgba(251, 146, 60, 0.22); --bubble-peer-text: #FFEDD5;
+  /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+  --n-100-rgb: 251 239 232;
+  --n-200-rgb: 228 216 209;
+  --n-300-rgb: 196 184 178;
+  --n-400-rgb: 168 152 144;
+  --n-500-rgb: 130 115 108;
+  --n-600-rgb: 94 81 75;
+  --n-700-rgb: 66 56 51;
+  --n-800-rgb: 42 23 12;
+  --n-900-rgb: 29 15 8;
+  --n-950-rgb: 20 10 6;
 }
 /* ── جرافيت: فاتح ── */
 html.theme-graphite.light {
@@ -894,6 +1004,17 @@ html.theme-graphite.light {
   --brand-950: #020617; --brand-950-rgb: 2 6 23;
   --bubble-user-bg: #334155; --bubble-user-text: #FFFFFF;
   --bubble-peer-bg: #FFFFFF; --bubble-peer-border: rgba(20, 24, 30, 0.10); --bubble-peer-text: #15181E;
+  /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+  --n-100-rgb: 21 24 30;
+  --n-200-rgb: 43 46 51;
+  --n-300-rgb: 73 76 81;
+  --n-400-rgb: 86 96 112;
+  --n-500-rgb: 78 87 102;
+  --n-600-rgb: 126 133 146;
+  --n-700-rgb: 195 197 200;
+  --n-800-rgb: 246 247 249;
+  --n-900-rgb: 255 255 255;
+  --n-950-rgb: 238 240 243;
 }
 /* ── جرافيت: داكن ── */
 html.theme-graphite.dark {
@@ -915,6 +1036,17 @@ html.theme-graphite.dark {
   --brand-950: #020617; --brand-950-rgb: 2 6 23;
   --bubble-user-bg: #CBD5E1; --bubble-user-text: #101418;
   --bubble-peer-bg: rgba(27, 31, 37, 0.9); --bubble-peer-border: rgba(255, 255, 255, 0.12); --bubble-peer-text: #EDF0F3;
+  /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+  --n-100-rgb: 237 240 243;
+  --n-200-rgb: 214 217 220;
+  --n-300-rgb: 183 185 188;
+  --n-400-rgb: 153 163 173;
+  --n-500-rgb: 116 124 132;
+  --n-600-rgb: 82 88 94;
+  --n-700-rgb: 56 58 60;
+  --n-800-rgb: 27 31 37;
+  --n-900-rgb: 20 23 27;
+  --n-950-rgb: 11 12 14;
 }
 
 /* ── الوضع الداكن (جسر الثيم الجوجلي — يبقى كما هو) ── */
@@ -966,6 +1098,19 @@ html {
 html[data-density="compact"] {
   --row-h: 56px;
 }
+
+/* ── السلم المحايد الموحّد (WP3 — تطهير الألوان، G8) ──
+   بديل slate/gray الوحيد المسموح في المكوّنات والصفحات: عشر درجات
+   (n-100..n-950) معرّفة داخل كل كتلة ثيم أعلاه على صورة قنوات RGB
+   ‏(--n-100-rgb .. --n-950-rgb) مشتقة من قيم الثيم نفسه:
+   100 = --text-main، 200/300 = النص مخففاً نحو الخلفية،
+   400 = --text-muted، 500/600 = الخافت مخففاً (باتجاه الخلفية في
+   الداكن، ومقوّى نحو النص في الفاتح)، 700 = حد/سطح قوي (النص 20%
+   فوق الخلفية)، 800 = --card-elevated، 900 = --card-bg،
+   950 = --bg-main. تُستهلك عبر أصناف Tailwind
+   ‏(text-n-400 / bg-n-900/80 / border-n-700…) المسجّلة في
+   tailwind.config.ts بصيغة rgb(var(--n-*-rgb) / <alpha-value>)
+   حتى تعمل معدّلات الشفافية كما كانت مع slate. */
 
 /* مستويات الحركة: خفيفة توقف الحلقات المحيطة، بدون تُطفئ كل شيء */
 html[data-motion="subtle"] .gbar,
@@ -1069,6 +1214,17 @@ html.theme-glow.dark {
   --brand-950: #151B45; --brand-950-rgb: 21 27 69;
   --bubble-user-bg: #E0AEFF; --bubble-user-text: #FFFFFF;
   --bubble-peer-bg: #1A1A1C; --bubble-peer-border: rgba(255, 255, 255, 0.10); --bubble-peer-text: rgba(255, 255, 255, 0.92);
+  /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+  --n-100-rgb: 255 255 255;
+  --n-200-rgb: 230 230 231;
+  --n-300-rgb: 196 196 196;
+  --n-400-rgb: 156 163 175;
+  --n-500-rgb: 118 123 132;
+  --n-600-rgb: 83 86 93;
+  --n-700-rgb: 59 59 60;
+  --n-800-rgb: 33 33 36;
+  --n-900-rgb: 26 26 28;
+  --n-950-rgb: 10 10 11;
 }
 html.theme-glow.light {
   --bg-main: #F5F5F8; --background: #F5F5F8;
@@ -1089,6 +1245,17 @@ html.theme-glow.light {
   --brand-950: #151B45; --brand-950-rgb: 21 27 69;
   --bubble-user-bg: #4361EE; --bubble-user-text: #FFFFFF;
   --bubble-peer-bg: #FFFFFF; --bubble-peer-border: rgba(22, 22, 26, 0.10); --bubble-peer-text: #16161A;
+  /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
+  --n-100-rgb: 22 22 26;
+  --n-200-rgb: 44 44 48;
+  --n-300-rgb: 76 76 79;
+  --n-400-rgb: 94 100 114;
+  --n-500-rgb: 85 91 103;
+  --n-600-rgb: 133 138 149;
+  --n-700-rgb: 200 200 204;
+  --n-800-rgb: 243 243 248;
+  --n-900-rgb: 255 255 255;
+  --n-950-rgb: 245 245 248;
 }
 
 /* البطاقات الكبيرة: حد متدرج عبر background-clip + توهج ملوّن ناعم خلفها */

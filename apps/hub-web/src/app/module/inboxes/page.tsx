@@ -208,14 +208,14 @@ export default function InboxesPage() {
                         setEditingInbox(ibx);
                         setIsCreating(false);
                       }}
-                      className="p-1.5 rounded-xl text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10 transition-colors"
+                      className="p-1.5 rounded-xl text-n-400 hover:text-[var(--text-main)] hover:bg-white/10 transition-colors"
                       title="تعديل الصندوق"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => handleDeleteInbox(ibx.id)}
-                      className="p-1.5 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                      className="p-1.5 rounded-xl text-n-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
                       title="حذف الصندوق"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -223,13 +223,13 @@ export default function InboxesPage() {
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed min-h-[40px]">
+                <p className="text-xs text-n-300 leading-relaxed min-h-[40px]">
                   {ibx.description || 'لا يوجد شرح مدخل لهذا الصندوق'}
                 </p>
 
                 {/* نوع الفلترة */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-slate-400">نوع المحادثات:</span>
+                  <span className="text-[10px] text-n-400">نوع المحادثات:</span>
                   <span className="px-2 py-0.5 rounded-md bg-purple-950/60 border border-purple-800 text-[10px] font-bold text-purple-300">
                     {FILTER_LABELS[ibx.filter_type]}
                   </span>
@@ -238,7 +238,7 @@ export default function InboxesPage() {
 
               {/* الخطوط المرتبطة */}
               <div className="pt-3 border-t border-purple-900/30 space-y-2">
-                <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-n-400 flex items-center gap-1.5">
                   <PhoneCall className="w-3 h-3 text-emerald-400" />
                   الخطوط التابعة ({ibx.assigned_lines.length}):
                 </span>
@@ -252,7 +252,7 @@ export default function InboxesPage() {
                     </span>
                   ))}
                   {ibx.assigned_lines.length === 0 && (
-                    <span className="text-[10px] text-slate-500">لا توجد خطوط مسندة بعد</span>
+                    <span className="text-[10px] text-n-500">لا توجد خطوط مسندة بعد</span>
                   )}
                 </div>
               </div>
@@ -270,42 +270,42 @@ export default function InboxesPage() {
                   <Inbox className="w-5 h-5 text-purple-400" />
                   {isCreating ? 'إنشاء صندوق محادثات جديد' : `تعديل: ${editingInbox.name_ar}`}
                 </h4>
-                <button onClick={() => setEditingInbox(null)} className="text-slate-400 hover:text-[var(--text-main)]">
+                <button onClick={() => setEditingInbox(null)} className="text-n-400 hover:text-[var(--text-main)]">
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* الاسم والوصف */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">اسم الصندوق:</label>
+                <label className="text-xs font-semibold text-n-300">اسم الصندوق:</label>
                 <input
                   type="text"
                   placeholder="مثال: صندوق عملاء الخليج، استفسارات الطيران..."
                   value={editingInbox.name_ar}
                   onChange={(e) => setEditingInbox({ ...editingInbox, name_ar: e.target.value })}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                  className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">وصف الصندوق والهدف منه:</label>
+                <label className="text-xs font-semibold text-n-300">وصف الصندوق والهدف منه:</label>
                 <textarea
                   rows={2}
                   placeholder="شرح موجز لنوع المحادثات التابعة له..."
                   value={editingInbox.description}
                   onChange={(e) => setEditingInbox({ ...editingInbox, description: e.target.value })}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                  className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
                 />
               </div>
 
               {/* نوع الفلترة واللون */}
               <div className="grid grid-cols-2 gap-3 items-end">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">نوع المحادثات المشمولة:</label>
+                  <label className="text-xs font-semibold text-n-300">نوع المحادثات المشمولة:</label>
                   <select
                     value={editingInbox.filter_type}
                     onChange={(e) => setEditingInbox({ ...editingInbox, filter_type: e.target.value as any })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   >
                     <option value="all">الكل (فردية ومجموعات)</option>
                     <option value="dm">محادثات فردية فقط</option>
@@ -344,7 +344,7 @@ export default function InboxesPage() {
                         className={`p-2.5 rounded-xl border text-xs font-semibold text-right transition-all flex items-center justify-between ${
                           isChecked
                             ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/50 shadow'
-                            : 'bg-slate-900/80 text-slate-400 border-slate-800'
+                            : 'bg-n-900/80 text-n-400 border-n-800'
                         }`}
                       >
                         <span>{ln}</span>
@@ -359,7 +359,7 @@ export default function InboxesPage() {
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-purple-900/30">
                 <button
                   onClick={() => setEditingInbox(null)}
-                  className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:bg-white/5"
+                  className="px-4 py-2 rounded-xl text-xs text-n-400 hover:bg-white/5"
                 >
                   إلغاء
                 </button>

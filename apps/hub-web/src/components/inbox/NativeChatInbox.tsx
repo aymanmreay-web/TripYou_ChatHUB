@@ -64,6 +64,7 @@ import { fetchTags } from '../../lib/hubDb';
 import { toast } from '../common/Toaster';
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
+import { Button, IconButton } from '../ui';
 import { ComposerInput, ComposerInputHandle } from './ComposerInput';
 import { MessageBubbleActions } from './MessageBubble';
 import { ConversationList } from './ConversationList';
@@ -2688,32 +2689,34 @@ export function NativeChatInbox() {
                     disabled={!can('inbox.change_status') && activeConversation.assigned_staff_id !== user?.id}
                     className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-3 py-1.5 outline-none font-medium cursor-pointer"
                   >
-                    <option value="open">🔵 مفتوحة (Open)</option>
-                    <option value="in_progress">🟠 قيد المعالجة (In Progress)</option>
-                    <option value="resolved">🟢 تم الحل (Resolved)</option>
-                    <option value="snoozed">🟡 مؤجلة (Snoozed)</option>
-                    <option value="escalated">🔴 تصعيد للإدارة (Escalated)</option>
+                    <option value="open">🔵 مفتوحة</option>
+                    <option value="in_progress">🟠 قيد المعالجة</option>
+                    <option value="resolved">🟢 تم الحل</option>
+                    <option value="snoozed">🟡 مؤجلة</option>
+                    <option value="escalated">🔴 تصعيد للإدارة</option>
                   </select>
 
                   {/* زر سريع "تم الحل" */}
                   {activeConversation.status !== 'resolved' ? (
-                    <button
+                    <Button
+                      variant="ghost"
                       onClick={() => handleUpdateStatus('resolved')}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 text-xs transition-colors"
+                      className="h-auto gap-1 px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 hover:text-emerald-400 text-emerald-400 border border-emerald-500/30 text-xs"
                       title="تعليم المحادثة كـ تم الحل بنجاح"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>تم الحل</span>
-                    </button>
+                    </Button>
                   ) : (
-                    <button
+                    <Button
+                      variant="ghost"
                       onClick={() => handleUpdateStatus('open')}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-xs transition-colors"
+                      className="h-auto gap-1 px-2.5 py-1 bg-purple-600/20 hover:bg-purple-600/30 hover:text-purple-300 text-purple-300 border border-purple-500/30 text-xs"
                       title="إعادة فتح المحادثة"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>إعادة الفتح</span>
-                    </button>
+                    </Button>
                   )}
 
                   {/* 💾 زر حفظ سريع كجهة اتصال أو شارة جهة مسجلة */}
@@ -2726,23 +2729,25 @@ export function NativeChatInbox() {
                       <span className="hidden sm:inline">جهة اتصال مسجلة</span>
                     </div>
                   ) : (
-                    <button
+                    <Button
+                      variant="ghost"
                       onClick={async () => {
                         await handleQuickSaveContact();
                         setIsContactSaved(true);
                       }}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30 text-xs font-medium transition-all"
+                      className="h-auto gap-1.5 px-2.5 py-1.5 bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30 text-xs"
                       title="حفظ الرقم الحالي في دليل جهات الاتصال مع وسم المصدر"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">حفظ جهة اتصال</span>
-                    </button>
+                    </Button>
                   )}
 
                   {/* 🏷 م3: محرر وسوم المحادثة الحالية (من القاعدة الحقيقية) */}
                   {activeConversation && dbTags.length > 0 && (
                     <div className="relative">
-                      <button
+                      <Button
+                        variant="ghost"
                         onClick={() => {
                           setTagMenuOpen((v) => !v);
                           // إعادة جلب الوسوم عند كل فتح — الوسم المخصص الجديد يظهر فوراً
@@ -2750,16 +2755,16 @@ export function NativeChatInbox() {
                             .then((rows) => setDbTags(rows.map((t) => ({ id: t.id, name: t.name, hex_color: t.hex_color }))))
                             .catch(() => {});
                         }}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shadow-sm ${
+                        className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold shadow-sm ${
                           activeConvTagIds.length > 0
                             ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                            : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700/80'
+                            : 'bg-n-800/80 text-n-300 border-n-700 hover:bg-n-700/80'
                         }`}
                         title="وسوم هذه المحادثة — تُحفظ في قاعدة البيانات"
                       >
                         <Tags className="w-3.5 h-3.5" />
                         <span>الوسوم{activeConvTagIds.length > 0 ? ` (${activeConvTagIds.length})` : ''}</span>
-                      </button>
+                      </Button>
 
                       {tagMenuOpen && (
                         <>
@@ -2771,11 +2776,11 @@ export function NativeChatInbox() {
                             {dbTags.map((t) => {
                               const on = activeConvTagIds.includes(t.id);
                               return (
-                                <button
+                                <Button
+                                  variant="ghost"
                                   key={t.id}
-                                  type="button"
                                   onClick={() => handleToggleConversationTag(t.id)}
-                                  className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                                  className={`w-full h-auto justify-start gap-2 px-2.5 py-2 text-xs font-semibold ${
                                     on
                                       ? 'bg-cyan-500/20 text-cyan-200'
                                       : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
@@ -2784,7 +2789,7 @@ export function NativeChatInbox() {
                                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: t.hex_color || '#8b5cf6' }} />
                                   <span className="flex-1 text-right">{t.name}</span>
                                   {on && <Check className="w-3.5 h-3.5" />}
-                                </button>
+                                </Button>
                               );
                             })}
                           </div>
@@ -2798,7 +2803,8 @@ export function NativeChatInbox() {
                     const isStarred = favoritesList.some((f) => f.id === activeConversation.id);
                     return (
                       <div className="flex items-center gap-1">
-                        <button
+                        <Button
+                          variant="ghost"
                           onClick={() => {
                             handleToggleFavorite(
                               {
@@ -2814,24 +2820,25 @@ export function NativeChatInbox() {
                               activeConversation.is_group ? 'group' : 'direct_chat'
                             );
                           }}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all shadow-sm ${
+                          className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold shadow-sm ${
                             isStarred
                               ? 'bg-amber-500/25 text-amber-300 border-amber-500/50 shadow-amber-950/40'
-                              : 'bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border-slate-700'
+                              : 'bg-n-800/80 hover:bg-n-700/80 text-n-300 border-n-700'
                           }`}
                           title={isStarred ? 'إزالة هذه المحادثة من المفضلة' : 'تمييز هذه المحادثة بنجمة صفراء وإضافتها للمفضلة'}
                         >
-                          <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-amber-400 text-amber-400 animate-pulse' : 'text-slate-400'}`} />
+                          <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-amber-400 text-amber-400 animate-pulse' : 'text-n-400'}`} />
                           <span>{isStarred ? 'محادثة مفضلة' : 'إضافة للمفضلة'}</span>
-                        </button>
+                        </Button>
 
-                          <button
+                          <Button
+                            variant="ghost"
                             onClick={() => setFavoritesDrawerOpen(true)}
-                          className="px-2 py-1.5 rounded-xl bg-purple-950/40 hover:bg-purple-900/60 border border-purple-800/50 text-purple-300 hover:text-white transition-all text-xs font-mono font-bold"
+                          className="h-auto px-2 py-1.5 bg-purple-950/40 hover:bg-purple-900/60 hover:text-white border border-purple-800/50 text-purple-300 text-xs font-mono font-bold"
                           title="عرض أرشيف المفضلات للموظف"
                         >
                           {favoritesList.length}
-                        </button>
+                        </Button>
                       </div>
                     );
                   })()}
@@ -2842,7 +2849,8 @@ export function NativeChatInbox() {
                     const isSessionUnlocked = !!unlockedSessionChats[activeConversation.id];
 
                     return (
-                      <button
+                      <Button
+                        variant="ghost"
                         onClick={() => {
                           setPinError('');
                           setPinInput('');
@@ -2861,12 +2869,12 @@ export function NativeChatInbox() {
                             setPinModalOpen(true);
                           }
                         }}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
+                        className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold ${
                           isChatLocked
                             ? isSessionUnlocked
                               ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
                               : 'bg-rose-500/20 text-rose-300 border-rose-500/40 hover:bg-rose-500/30 animate-pulse'
-                            : 'bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border-slate-700'
+                            : 'bg-n-800/80 hover:bg-n-700/80 text-n-300 border-n-700'
                         }`}
                         title={
                           isChatLocked
@@ -2890,11 +2898,11 @@ export function NativeChatInbox() {
                           )
                         ) : (
                           <>
-                            <Lock className="w-3.5 h-3.5 text-slate-400" />
-                            <span>قفل بـ PIN</span>
+                            <Lock className="w-3.5 h-3.5 text-n-400" />
+                            <span>قفل بالرمز السري</span>
                           </>
                         )}
-                      </button>
+                      </Button>
                     );
                   })()}
     </>
@@ -2927,16 +2935,17 @@ export function NativeChatInbox() {
         <div className="bg-rose-950/90 border-b border-rose-600/50 px-4 py-2 flex items-center justify-between text-xs text-rose-200">
           <div className="flex items-center gap-2">
             <ZapOff className="w-4 h-4 text-rose-400 animate-bounce" />
-            <span className="font-bold">قاطع الدائرة مفعل (Circuit Breaker Tripped)!</span>
+            <span className="font-bold">قاطع الدائرة مفعّل!</span>
             <span className="text-[11px] text-rose-300">تم تعليق الإرسال التلقائي بعد 3 أخطاء متتالية لحماية خط واتساب.</span>
           </div>
-          <button
+          <Button
+            variant="primary"
             onClick={handleResetCircuitBreaker}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs transition-colors"
+            className="h-auto gap-1.5 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>إعادة ضبط القاطع</span>
-          </button>
+          </Button>
         </div>
       )}
 
@@ -2977,55 +2986,59 @@ export function NativeChatInbox() {
 
             {/* اختيار الخط — قائمة تراكب: الخطوط المتصلة فقط (قرار
                 المالك) وبنقطة حالة ثابتة بلا نبض (سقف الحركة WP2) */}
-            <button
-              type="button"
+            <IconButton
               onClick={(e) => setLineMenuPos({ x: e.clientX, y: e.clientY + 8 })}
-              className={`relative w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors ${
+              className={`relative w-9 h-9 rounded-xl border ${
                 lineFilter !== 'all'
                   ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
                   : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
               title="تصفية حسب الخط"
               aria-label="تصفية حسب الخط"
-            >
-              <PhoneCall className="w-4 h-4" />
-              {lineFilter !== 'all' && (
-                <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+              icon={(
+                <>
+                  <PhoneCall className="w-4 h-4" />
+                  {lineFilter !== 'all' && (
+                    <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+                  )}
+                </>
               )}
-            </button>
+            />
 
             {/* فلتر الوسوم — قائمة تراكب */}
             {dbTags.length > 0 && (
-              <button
-                type="button"
+              <IconButton
                 onClick={(e) => setTagMenuPos({ x: e.clientX, y: e.clientY + 8 })}
-                className={`relative w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center transition-colors ${
+                className={`relative w-9 h-9 rounded-xl border ${
                   tagFilter
                     ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
                     : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
                 title="فلترة المحادثات حسب الوسم"
                 aria-label="فلترة حسب الوسم"
-              >
-                <Tags className="w-4 h-4" />
-                {tagFilter && (
-                  <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+                icon={(
+                  <>
+                    <Tags className="w-4 h-4" />
+                    {tagFilter && (
+                      <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+                    )}
+                  </>
                 )}
-              </button>
+              />
             )}
 
             {/* محادثة جديدة — الزر موجود في موضعه من لوحة v3 لكنه معطّل
                 حتى حزمة WP9 التي تربط إذن chat.start وتدفق الإنشاء؛
                 لا تدفق مخترع هنا (قرار الحزمة) */}
-            <button
-              type="button"
+            <Button
+              variant="primary"
               disabled
-              className="h-9 shrink-0 px-3 rounded-xl bg-[var(--primary)] text-white text-xs font-bold flex items-center gap-1.5 opacity-60 cursor-not-allowed"
+              className="h-9 px-3 text-white text-xs font-bold gap-1.5 opacity-60 cursor-not-allowed"
               title="تُفعَّل مع حزمة المحادثة الجديدة (WP9)"
             >
               <Plus className="w-4 h-4" />
               <span>جديدة</span>
-            </button>
+            </Button>
           </div>
 
           {/* قائمة اختيار الخط */}
@@ -3043,34 +3056,34 @@ export function NativeChatInbox() {
                 : undefined
             }
           >
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               onClick={() => {
                 setLineFilter('all');
                 setLineMenuPos(null);
               }}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right text-xs transition-colors hover:bg-[var(--card-elevated)] ${
+              className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
                 lineFilter === 'all' ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
               }`}
             >
               <span className="flex-1">جميع الخطوط</span>
               <span className="text-[10px] opacity-70 font-mono">({allUniqueCount})</span>
               {lineFilter === 'all' && <Check className="w-3.5 h-3.5" />}
-            </button>
+            </Button>
             {availableInstances.map((inst) => {
               // قرار المالك: الخط غير المتصل فعلياً لا يظهر إطلاقاً
               if (inst.connectionStatus !== 'open') return null;
               const count = lineCounts[inst.name] || 0;
               const active = lineFilter === inst.name;
               return (
-                <button
+                <Button
+                  variant="ghost"
                   key={inst.name}
-                  type="button"
                   onClick={() => {
                     setLineFilter(inst.name);
                     setLineMenuPos(null);
                   }}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right text-xs transition-colors hover:bg-[var(--card-elevated)] ${
+                  className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
                     active ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
                   }`}
                   title={`${getLineDisplayTitle(inst.name)} — متصل`}
@@ -3079,7 +3092,7 @@ export function NativeChatInbox() {
                   <bdi dir="ltr" className="flex-1 truncate">{getLineDisplayTitle(inst.name)}</bdi>
                   <span className="text-[10px] opacity-70 font-mono">({count})</span>
                   {active && <Check className="w-3.5 h-3.5" />}
-                </button>
+                </Button>
               );
             })}
           </Menu>
@@ -3099,28 +3112,28 @@ export function NativeChatInbox() {
                 : undefined
             }
           >
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               onClick={() => {
                 setTagFilter('');
                 setTagMenuPos(null);
               }}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right text-xs transition-colors hover:bg-[var(--card-elevated)] ${
+              className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
                 !tagFilter ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
               }`}
             >
               <span className="flex-1">كل الوسوم</span>
               {!tagFilter && <Check className="w-3.5 h-3.5" />}
-            </button>
+            </Button>
             {dbTags.map((t) => (
-              <button
+              <Button
+                variant="ghost"
                 key={t.id}
-                type="button"
                 onClick={() => {
                   setTagFilter(t.name);
                   setTagMenuPos(null);
                 }}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right text-xs transition-colors hover:bg-[var(--card-elevated)] ${
+                className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
                   tagFilter === t.name ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
                 }`}
               >
@@ -3130,7 +3143,7 @@ export function NativeChatInbox() {
                 />
                 <span className="flex-1 truncate">{t.name}</span>
                 {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
-              </button>
+              </Button>
             ))}
           </Menu>
 
@@ -3185,7 +3198,7 @@ export function NativeChatInbox() {
                 const pins = pinnedMessagesMap[activeConversation.id];
                 const curPin = pins[pinnedIndex % pins.length] || pins[0];
                 return (
-                  <div className="bg-gradient-to-r from-purple-950/90 via-slate-900/95 to-purple-950/90 border-b border-purple-500/30 px-4 py-2 flex items-center justify-between text-xs text-white shrink-0 shadow-md">
+                  <div className="bg-gradient-to-r from-purple-950/90 via-n-900/95 to-purple-950/90 border-b border-purple-500/30 px-4 py-2 flex items-center justify-between text-xs text-white shrink-0 shadow-md">
                     <div
                       className="flex items-center gap-2.5 cursor-pointer hover:text-purple-300 transition-colors flex-1 min-w-0"
                       onClick={() => {
@@ -3204,54 +3217,55 @@ export function NativeChatInbox() {
                         رسالة مثبتة ({((pinnedIndex % pins.length) + 1)}/{pins.length}):
                       </span>
                       <span className="text-purple-300 font-semibold shrink-0">{curPin.sender_name}:</span>
-                      <span className="truncate text-slate-300">{curPin.body || curPin.file_name || 'مرفق وسائط'}</span>
+                      <span className="truncate text-n-300">{curPin.body || curPin.file_name || 'مرفق وسائط'}</span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0 mr-3">
                       {pins.length > 1 && (
                         <>
-                          <button
+                          <IconButton
                             onClick={() => setPinnedIndex((prev) => (prev > 0 ? prev - 1 : pins.length - 1))}
-                            className="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 transition-colors"
+                            className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg bg-white/5 hover:bg-white/15 hover:text-n-300 text-n-300"
                             title="الرسالة المثبتة السابقة"
-                          >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                          <button
+                            aria-label="الرسالة المثبتة السابقة"
+                            icon={<ChevronRight className="w-3.5 h-3.5" />}
+                          />
+                          <IconButton
                             onClick={() => setPinnedIndex((prev) => (prev < pins.length - 1 ? prev + 1 : 0))}
-                            className="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 transition-colors"
+                            className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg bg-white/5 hover:bg-white/15 hover:text-n-300 text-n-300"
                             title="الرسالة المثبتة التالية"
-                          >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </button>
+                            aria-label="الرسالة المثبتة التالية"
+                            icon={<ChevronLeft className="w-3.5 h-3.5" />}
+                          />
                         </>
                       )}
-                      <button
+                      <IconButton
                         onClick={() => setPinsBarDismissed((prev) => ({ ...prev, [activeConversation.id]: true }))}
-                        className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-slate-200 transition-colors"
+                        className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg hover:bg-white/10 text-n-400 hover:text-n-200"
                         title="إخفاء الشريط مؤقتاً — التثبيت يبقى محفوظاً"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                        aria-label="إخفاء شريط الرسائل المثبتة مؤقتاً"
+                        icon={<X className="w-3.5 h-3.5" />}
+                      />
+                      <IconButton
                         onClick={() => handleUnpinMessage(curPin.id)}
-                        className="p-1 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors"
+                        className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg hover:bg-rose-500/20 text-n-400 hover:text-rose-400"
                         title="إلغاء تثبيت هذه الرسالة نهائياً"
-                      >
-                        <PinOff className="w-3.5 h-3.5" />
-                      </button>
+                        aria-label="إلغاء تثبيت هذه الرسالة نهائياً"
+                        icon={<PinOff className="w-3.5 h-3.5" />}
+                      />
                     </div>
                   </div>
                 );
               })()}
               {activeConversation && pinsBarDismissed[activeConversation.id] && (pinnedMessagesMap[activeConversation.id]?.length || 0) > 0 && (
-                <button
+                <Button
+                  variant="ghost"
                   onClick={() => setPinsBarDismissed((prev) => ({ ...prev, [activeConversation.id]: false }))}
-                  className="flex items-center gap-1.5 bg-purple-950/60 border-b border-purple-500/30 px-4 py-1 text-[10px] text-purple-300 hover:text-purple-200 transition-colors w-full"
+                  className="h-auto w-full justify-start gap-1.5 rounded-none bg-purple-950/60 border-b border-purple-500/30 px-4 py-1 text-[10px] text-purple-300 hover:text-purple-200 hover:bg-purple-950/60"
                   title="إظهار شريط الرسائل المثبتة مجدداً"
                 >
                   <Pin className="w-3 h-3" />
                   إظهار الشريط المثبت ({pinnedMessagesMap[activeConversation.id].length})
-                </button>
+                </Button>
               )}
 
               {/* Messages Feed */}
@@ -3342,17 +3356,17 @@ export function NativeChatInbox() {
               />
             </>
           ) : isStaffWithoutInboxes ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400" dir="rtl">
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-n-400" dir="rtl">
               <ShieldAlert className="w-14 h-14 mb-4 text-amber-400/80" />
               <h3 className="text-base font-bold text-amber-300 mb-2">لا يوجد أي صندوق مخصص لحسابك</h3>
-              <p className="text-xs text-slate-400 max-w-sm leading-relaxed">
+              <p className="text-xs text-n-400 max-w-sm leading-relaxed">
                 لم يتم إسناد أي صندوق محادثات لحسابك حتى الآن. يرجى مراجعة إدارة النظام لتعيينك في الصندوق المناسب.
               </p>
             </div>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-500">
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-n-500">
               <User className="w-12 h-12 mb-3 text-purple-900/40" />
-              <p className="text-sm font-medium text-slate-400">اختر محادثة حقيقية من القائمة للمراسلة الفورية</p>
+              <p className="text-sm font-medium text-n-400">اختر محادثة حقيقية من القائمة للمراسلة الفورية</p>
             </div>
           )}
         </div>
@@ -3409,11 +3423,11 @@ export function NativeChatInbox() {
               </div>
               <div>
                 <h3 className="font-bold text-base text-amber-300">تحذير حارس المخاطر: ساعات الهدوء نشطة!</h3>
-                <p className="text-xs text-slate-300">توقيت مكة المكرمة الآن بين 01:00 ص و 07:00 ص</p>
+                <p className="text-xs text-n-300">توقيت مكة المكرمة الآن بين 01:00 ص و 07:00 ص</p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed bg-amber-950/30 p-3 rounded-xl border border-amber-900/40">
+            <p className="text-xs text-n-300 leading-relaxed bg-amber-950/30 p-3 rounded-xl border border-amber-900/40">
               أنت على وشك إرسال رسالة إلى العميل في وقت متأخر. قد يتسبب ذلك في إزعاج العميل أو تلقي بلاغات سبام قد تؤدي لحظر رقمك على واتساب.
             </p>
 
@@ -3422,21 +3436,23 @@ export function NativeChatInbox() {
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">
-              <button
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setQuietConfirmOpen(false);
                   setPendingSendText('');
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+                className="h-auto px-4 py-2 text-xs"
               >
                 إلغاء والانتظار حتى الصباح
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="primary"
                 onClick={() => executeSendMessage(pendingSendText)}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-colors shadow-lg shadow-amber-950/50"
+                className="h-auto px-4 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-950/50"
               >
                 تأكيد الإرسال الاستثنائي الآن
-              </button>
+              </Button>
             </div>
         </Modal>
       )}
@@ -3460,13 +3476,13 @@ export function NativeChatInbox() {
                   ? `🚫 الرقم «${getLineDisplayTitle(lineBlockModal.line)}» ليس عضواً في المجموعة`
                   : `⚠️ الرقم «${getLineDisplayTitle(lineBlockModal.line)}» يحتاج إذن الإرسال`}
               </h3>
-              <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+              <p className="text-[11px] text-n-400 font-mono mt-0.5">
                 <bdi dir="ltr">{lineBlockModal.line}</bdi>
               </p>
             </div>
           </div>
 
-          <p className="text-xs text-slate-300 leading-relaxed bg-amber-950/30 p-3 rounded-xl border border-amber-900/40">
+          <p className="text-xs text-n-300 leading-relaxed bg-amber-950/30 p-3 rounded-xl border border-amber-900/40">
             {lineBlockModal.reason.includes('عضو')
               ? `الخط «${getLineDisplayTitle(lineBlockModal.line)}» غير مشارك في مجموعة «${activeConversation?.title}». واتساب لا يسمح بالإرسال إلى مجموعة إلا من رقم عضو فيها. اختر رقماً آخر مشاركاً، أو اطلب إضافة هذا الرقم.`
               : `العميل تواصل عبر «${getLineDisplayTitle(lastIncomingLine || activeConversation?.line_id || '')}». الرد من رقم مختلف قد يُربك العميل أو يتسبب في رفضه للرسالة. يلزم إذن صريح من المدير.`}
@@ -3474,7 +3490,8 @@ export function NativeChatInbox() {
 
           <div className="flex flex-col gap-2 pt-1">
             {/* الخيار الأول: اختيار خط آخر مناسب */}
-            <button
+            <Button
+              variant="primary"
               onClick={() => {
                 const firstAllowed = allowedSendInstances.find((i) => sendLineStatus.get(i.name)?.allowed);
                 if (firstAllowed) {
@@ -3485,28 +3502,30 @@ export function NativeChatInbox() {
                 }
                 setLineBlockModal(null);
               }}
-              className="w-full px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
+              className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white gap-2"
             >
               <PhoneCall className="w-4 h-4" />
               {lineBlockModal.reason.includes('عضو') ? 'اختيار رقم آخر مشارك في المجموعة' : 'العودة لخط الوارد الأصلي (موصى به)'}
-            </button>
+            </Button>
 
             {/* الخيار الثاني: super_admin → تصرف مباشر | الموظف → رفع طلب */}
             {isSuperAdmin ? (
               lineBlockModal.reason.includes('عضو') ? (
-                <button
+                <Button
+                  variant="primary"
                   onClick={() => {
                     // super_admin: فتح صفحة إدارة المجموعة مباشرة
                     router.push(`/module/groups?group=${encodeURIComponent(activeConversation?.chat_jid || '')}`);
                     setLineBlockModal(null);
                   }}
-                  className="w-full px-4 py-2.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
+                  className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-emerald-600/90 hover:bg-emerald-500 text-white gap-2"
                 >
                   <Users className="w-4 h-4" />
                   إضافة الرقم للمجموعة مباشرة (صلاحية مدير أعلى)
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button
+                  variant="primary"
                   onClick={() => {
                     // super_admin: منح إذن فوري لنفسه
                     if (activeConversation) {
@@ -3517,44 +3536,47 @@ export function NativeChatInbox() {
                     }
                     setLineBlockModal(null);
                   }}
-                  className="w-full px-4 py-2.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
+                  className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-emerald-600/90 hover:bg-emerald-500 text-white gap-2"
                 >
                   <Zap className="w-4 h-4" />
                   منح إذن الإرسال الآن (صلاحية مدير أعلى)
-                </button>
+                </Button>
               )
             ) : lineBlockModal.reason.includes('عضو') ? (
-              <button
+              <Button
+                variant="primary"
                 onClick={() => {
                   submitPermissionRequest('group_join', lineBlockModal.line);
                   setLineBlockModal(null);
                 }}
                 disabled={reqSentType === 'group_join-sending' || reqSentType === 'group_join-sent'}
-                className="w-full px-4 py-2.5 rounded-xl bg-amber-600/90 hover:bg-amber-500 disabled:opacity-60 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
+                className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-amber-600/90 hover:bg-amber-500 disabled:opacity-60 text-white gap-2"
               >
                 <ShieldAlert className="w-4 h-4" />
                 {reqSentType === 'group_join-sent' ? '✅ تم إرسال طلب الانضمام' : 'رفع طلب للمشرف لضم هذا الرقم إلى المجموعة'}
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button
+                variant="primary"
                 onClick={() => {
                   submitPermissionRequest('line_reply', lineBlockModal.line);
                   setLineBlockModal(null);
                 }}
                 disabled={reqSentType === 'line_reply-sending' || reqSentType === 'line_reply-sent'}
-                className="w-full px-4 py-2.5 rounded-xl bg-amber-600/90 hover:bg-amber-500 disabled:opacity-60 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2"
+                className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-amber-600/90 hover:bg-amber-500 disabled:opacity-60 text-white gap-2"
               >
                 <ShieldAlert className="w-4 h-4" />
                 {reqSentType === 'line_reply-sent' ? '✅ تم إرسال طلب الإذن' : 'طلب ترخيص الرد من هذا الخط من المدير'}
-              </button>
+              </Button>
             )}
 
-            <button
+            <Button
+              variant="secondary"
               onClick={() => setLineBlockModal(null)}
-              className="w-full px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+              className="w-full h-auto px-4 py-2 text-xs"
             >
               إلغاء
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -3572,30 +3594,29 @@ export function NativeChatInbox() {
             <h3 className="font-bold text-base text-[var(--text-main)]">
               تحويل {selectedMessages.length} رسالة محددة إلى محادثة أخرى
             </h3>
-            <button
-              type="button"
+            <IconButton
               onClick={() => setForwardBulkTargetOpen(false)}
-              className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10"
-            >
-              <X className="w-5 h-5" />
-            </button>
+              className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
+              aria-label="إغلاق"
+              icon={<X className="w-5 h-5" />}
+            />
           </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            التحويل يتم رسمياً من نفس الخط الذي وردت منه كل رسالة (Forward) — لكل الرسائل النصية والوسائط.
+          <p className="text-xs text-n-400 leading-relaxed">
+            التحويل يتم رسمياً من نفس الخط الذي وردت منه كل رسالة — لكل الرسائل النصية والوسائط.
           </p>
           <div className="max-h-72 overflow-y-auto space-y-1.5 pl-1">
             {conversations
               .filter((c) => c.chat_jid !== activeConversation?.chat_jid)
               .slice(0, 60)
               .map((c) => (
-                <button
+                <Button
+                  variant="ghost"
                   key={c.id}
-                  type="button"
                   onClick={() => {
                     setForwardBulkTargetOpen(false);
                     handleBulkForward(c.id);
                   }}
-                  className="w-full flex items-center gap-2.5 p-2.5 rounded-xl border border-[var(--border-subtle)] hover:border-purple-500/50 hover:bg-purple-950/20 text-right transition-colors"
+                  className="w-full h-auto justify-start gap-2.5 p-2.5 rounded-xl border border-[var(--border-subtle)] hover:border-purple-500/50 hover:bg-purple-950/20 text-right font-normal"
                 >
                   <Users className="w-4 h-4 text-purple-400 shrink-0" />
                   <div className="flex-1 min-w-0">
@@ -3603,7 +3624,7 @@ export function NativeChatInbox() {
                     <div className="text-[10px] text-[var(--text-muted)] font-mono truncate" dir="ltr">{getLineDisplayTitle(c.line_id || '')}</div>
                   </div>
                   <ArrowRight className="w-4 h-4 text-[var(--text-muted)] shrink-0 rotate-180" />
-                </button>
+                </Button>
               ))}
           </div>
         </Modal>
@@ -3626,16 +3647,15 @@ export function NativeChatInbox() {
                 <FileUp className="w-5 h-5 text-purple-400" />
                 <h3 className="font-bold text-base text-[var(--text-main)]">إرسال مرفق عبر واتساب</h3>
               </div>
-              <button
-                type="button"
+              <IconButton
                 onClick={() => {
                   setAttachmentModalOpen(false);
                   setSelectedAttachment(null);
                 }}
-                className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
+                aria-label="إغلاق"
+                icon={<X className="w-5 h-5" />}
+              />
             </div>
 
             {/* Preview of file */}
@@ -3660,7 +3680,7 @@ export function NativeChatInbox() {
                   <FileText className="w-10 h-10 text-purple-400" />
                   <div className="text-right">
                     <div className="font-semibold text-[var(--text-main)] text-sm">{selectedAttachment.fileName}</div>
-                    <div className="text-xs text-slate-400 font-mono mt-0.5">
+                    <div className="text-xs text-n-400 font-mono mt-0.5">
                       {(selectedAttachment.file.size / 1024).toFixed(1)} KB • {selectedAttachment.mimeType}
                     </div>
                   </div>
@@ -3670,7 +3690,7 @@ export function NativeChatInbox() {
 
             {/* Caption Input */}
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-300 font-medium">الوصف المصاحب (Caption):</label>
+              <label className="text-xs text-n-300 font-medium">الوصف المصاحب:</label>
               <input
                 type="text"
                 value={selectedAttachment.caption}
@@ -3678,34 +3698,34 @@ export function NativeChatInbox() {
                   setSelectedAttachment((prev) => (prev ? { ...prev, caption: e.target.value } : null))
                 }
                 placeholder="اكتب تعليقاً على المرفق (اختياري)..."
-                className="w-full bg-[var(--bg-main)] text-sm text-[var(--text-main)] px-4 py-2.5 rounded-xl border border-purple-900/60 focus:border-purple-500 outline-none placeholder:text-slate-500"
+                className="w-full bg-[var(--bg-main)] text-sm text-[var(--text-main)] px-4 py-2.5 rounded-xl border border-purple-900/60 focus:border-purple-500 outline-none placeholder:text-n-500"
               />
             </div>
 
             {/* Recipient summary */}
-            <div className="text-xs text-slate-400 flex items-center justify-between px-1">
+            <div className="text-xs text-n-400 flex items-center justify-between px-1">
               <span>المستلم: <strong className="text-purple-300">{activeConversation?.title}</strong></span>
               <span>الخط: <strong className="text-emerald-400 font-mono">{selectedInstanceName}</strong></span>
             </div>
 
             {/* Actions */}
             <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setAttachmentModalOpen(false);
                   setSelectedAttachment(null);
                 }}
                 disabled={isSendingMedia}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+                className="h-auto px-4 py-2 text-xs"
               >
                 إلغاء
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
                 onClick={handleSendAttachment}
                 disabled={isSendingMedia}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white text-xs font-bold transition-all shadow-lg shadow-purple-950/50 flex items-center gap-2 disabled:opacity-50"
+                className="h-auto px-5 py-2 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white text-xs font-bold shadow-lg shadow-purple-950/50 gap-2 disabled:opacity-50"
               >
                 {isSendingMedia ? (
                   <>
@@ -3718,7 +3738,7 @@ export function NativeChatInbox() {
                     <Send className="w-3.5 h-3.5 rotate-180" />
                   </>
                 )}
-              </button>
+              </Button>
             </div>
         </Modal>
       )}
@@ -3754,13 +3774,13 @@ export function NativeChatInbox() {
                 <Download className="w-4 h-4" />
                 <span>حفظ إلى الجهاز المحلي</span>
               </a>
-              <button
+              <IconButton
                 onClick={() => setLightboxMedia(null)}
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-[var(--text-main)] flex items-center justify-center transition-colors"
-                title="إغلاق (Esc)"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 hover:text-[var(--text-main)] text-[var(--text-main)]"
+                title="إغلاق"
+                aria-label="إغلاق"
+                icon={<X className="w-5 h-5" />}
+              />
             </div>
           </div>
 
@@ -3791,7 +3811,7 @@ export function NativeChatInbox() {
             )}
           </div>
 
-          <div className="text-[11px] text-slate-400 py-1">
+          <div className="text-[11px] text-n-400 py-1">
             اضغط على الخلفية أو مفتاح Esc للإغلاق الفوري
           </div>
         </div>
@@ -3810,22 +3830,21 @@ export function NativeChatInbox() {
                   معاينة وإرسال دفعة الوسائط ({batchAttachments.length} عناصر)
                 </h3>
               </div>
-              <button
-                type="button"
+              <IconButton
                 onClick={() => {
                   setMultiSendModalOpen(false);
                   setBatchAttachments([]);
                 }}
-                className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
+                aria-label="إغلاق"
+                icon={<X className="w-5 h-5" />}
+              />
             </div>
 
             {/* شبكة معاينة العناصر */}
             <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5 max-h-64 overflow-y-auto p-2 rounded-2xl bg-black/40 border border-purple-900/40">
               {batchAttachments.map((item, idx) => (
-                <div key={item.id} className="relative group/thumb rounded-xl overflow-hidden border border-white/10 bg-slate-900 aspect-square flex items-center justify-center">
+                <div key={item.id} className="relative group/thumb rounded-xl overflow-hidden border border-white/10 bg-n-900 aspect-square flex items-center justify-center">
                   {item.mediaType === 'image' ? (
                     <img src={item.previewUrl} alt={item.fileName} className="w-full h-full object-cover" />
                   ) : item.mediaType === 'video' ? (
@@ -3845,79 +3864,78 @@ export function NativeChatInbox() {
                     </div>
                   )}
 
-                  <button
-                    type="button"
+                  <IconButton
                     onClick={() => setBatchAttachments((prev) => prev.filter((_, i) => i !== idx))}
-                    className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity"
+                    className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 absolute top-1 right-1 w-5 h-5 p-0 rounded-full bg-rose-600 hover:bg-rose-500 hover:text-white text-white opacity-0 group-hover/thumb:opacity-100"
                     title="حذف هذا العنصر"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
+                    aria-label="حذف هذا العنصر"
+                    icon={<X className="w-3 h-3" />}
+                  />
                 </div>
               ))}
             </div>
 
             {/* تبديل الجودة HD يظهر فقط إذا كانت المرفقات تحتوي على صور */}
             {batchAttachments.some((b) => b.mediaType === 'image') && (
-            <div className="flex items-center justify-between bg-slate-900/60 p-3 rounded-2xl border border-purple-900/40">
-              <span className="text-xs text-slate-300 font-medium">جودة إرسال الصور:</span>
+            <div className="flex items-center justify-between bg-n-900/60 p-3 rounded-2xl border border-purple-900/40">
+              <span className="text-xs text-n-300 font-medium">جودة إرسال الصور:</span>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
                   onClick={() => setIsHdQuality(false)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                  className={`h-auto px-3 py-1.5 text-xs font-semibold ${
                     !isHdQuality
                       ? 'bg-purple-600 text-white shadow'
-                      : 'bg-slate-800 text-slate-400 hover:text-white'
+                      : 'bg-n-800 text-n-400 hover:text-white'
                   }`}
                 >
                   دقة قياسية (سريع)
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="ghost"
                   onClick={() => setIsHdQuality(true)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all ${
+                  className={`h-auto px-3 py-1.5 text-xs font-semibold gap-1 ${
                     isHdQuality
-                      ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-bold shadow'
-                      : 'bg-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-n-950 font-bold shadow'
+                      : 'bg-n-800 text-n-400 hover:text-white'
                   }`}
                 >
-                  <span>🌟 دقة فائقة (HD)</span>
-                </button>
+                  <span>🌟 دقة فائقة</span>
+                </Button>
               </div>
             </div>
             )}
 
             {/* الوصف المصاحب */}
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-300 font-medium">نص الرسالة المصاحب للدفعة (Caption):</label>
+              <label className="text-xs text-n-300 font-medium">نص الرسالة المصاحب للدفعة:</label>
               <input
                 type="text"
                 value={batchCaption}
                 onChange={(e) => setBatchCaption(e.target.value)}
                 placeholder="اكتب وصفاً للدفعة (اختياري)..."
-                className="w-full bg-[var(--bg-main)] text-sm text-[var(--text-main)] px-4 py-2.5 rounded-xl border border-purple-900/60 focus:border-purple-500 outline-none placeholder:text-slate-500"
+                className="w-full bg-[var(--bg-main)] text-sm text-[var(--text-main)] px-4 py-2.5 rounded-xl border border-purple-900/60 focus:border-purple-500 outline-none placeholder:text-n-500"
               />
             </div>
 
             {/* الأزرار */}
             <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setMultiSendModalOpen(false);
                   setBatchAttachments([]);
                 }}
                 disabled={isSendingMedia}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+                className="h-auto px-4 py-2 text-xs"
               >
                 إلغاء
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
                 onClick={handleSendBatchAttachments}
                 disabled={isSendingMedia || batchAttachments.length === 0}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white text-xs font-bold transition-all shadow-lg flex items-center gap-2 disabled:opacity-50"
+                className="h-auto px-5 py-2 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white text-xs font-bold shadow-lg gap-2 disabled:opacity-50"
               >
                 {isSendingMedia ? (
                   <>
@@ -3930,7 +3948,7 @@ export function NativeChatInbox() {
                     <Send className="w-3.5 h-3.5 rotate-180" />
                   </>
                 )}
-              </button>
+              </Button>
             </div>
         </Modal>
       )}
@@ -3945,35 +3963,36 @@ export function NativeChatInbox() {
                 <Pin className="w-4 h-4 rotate-45" />
                 <span>تثبيت الرسالة في المحادثة</span>
               </div>
-              <button onClick={() => setPinModalMsg(null)} className="text-slate-400 hover:text-[var(--text-main)]">
-                <X className="w-4 h-4" />
-              </button>
+              <IconButton onClick={() => setPinModalMsg(null)} className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-0 text-n-400 hover:text-[var(--text-main)] hover:bg-transparent" aria-label="إغلاق" icon={<X className="w-4 h-4" />} />
             </div>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-n-300">
               اختر مدة تثبيت الرسالة كما في واتساب الرسمي:
             </p>
             <div className="space-y-2">
-              <button
+              <Button
+                variant="ghost"
                 onClick={() => handlePinMessage(pinModalMsg, '24h')}
-                className="w-full text-right p-3 rounded-xl bg-slate-900 hover:bg-purple-900/40 border border-white/10 hover:border-purple-500/40 text-xs text-white font-medium transition-all flex items-center justify-between"
+                className="w-full h-auto justify-between text-right p-3 bg-n-900 hover:bg-purple-900/40 hover:text-white border border-white/10 hover:border-purple-500/40 text-xs text-white"
               >
                 <span>24 ساعة (يوم واحد)</span>
-                <span className="text-slate-400 font-mono text-[11px]">24h</span>
-              </button>
-              <button
+                <span className="text-n-400 font-mono text-[11px]">24h</span>
+              </Button>
+              <Button
+                variant="ghost"
                 onClick={() => handlePinMessage(pinModalMsg, '7d')}
-                className="w-full text-right p-3 rounded-xl bg-purple-950/40 hover:bg-purple-900/50 border border-purple-500/40 text-xs text-purple-200 font-bold transition-all flex items-center justify-between shadow"
+                className="w-full h-auto justify-between text-right p-3 bg-purple-950/40 hover:bg-purple-900/50 hover:text-purple-200 border border-purple-500/40 text-xs text-purple-200 font-bold shadow"
               >
                 <span>7 أيام (أسبوع - الخيار الافتراضي)</span>
                 <span className="text-purple-300 font-mono text-[11px]">7d</span>
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
                 onClick={() => handlePinMessage(pinModalMsg, '30d')}
-                className="w-full text-right p-3 rounded-xl bg-slate-900 hover:bg-purple-900/40 border border-white/10 hover:border-purple-500/40 text-xs text-white font-medium transition-all flex items-center justify-between"
+                className="w-full h-auto justify-between text-right p-3 bg-n-900 hover:bg-purple-900/40 hover:text-white border border-white/10 hover:border-purple-500/40 text-xs text-white"
               >
                 <span>30 يوماً (شهر كامل)</span>
-                <span className="text-slate-400 font-mono text-[11px]">30d</span>
-              </button>
+                <span className="text-n-400 font-mono text-[11px]">30d</span>
+              </Button>
             </div>
         </Modal>
       )}
@@ -3989,16 +4008,14 @@ export function NativeChatInbox() {
                 <span>تحويل الرسالة إلى محادثة</span>
               </div>
               {/* م8: توضيح خط المصدر — التحويل يتم من نفس الرقم الذي وردت منه الرسالة */}
-              <p className="text-[10px] text-slate-400 leading-relaxed">
+              <p className="text-[10px] text-n-400 leading-relaxed">
                 سيتم التحويل من خط <b className="text-purple-300">{getLineDisplayTitle(forwardModalMsg.line_id || selectedInstanceName)}</b>{' '}
                 (الخط الذي وردت منه الرسالة) إلى المحادثة الهدف — للإرسال لمجموعة يجب أن يكون رقم المصدر عضواً فيها.
               </p>
-              <button onClick={() => setForwardModalMsg(null)} className="text-slate-400 hover:text-[var(--text-main)]">
-                <X className="w-4 h-4" />
-              </button>
+              <IconButton onClick={() => setForwardModalMsg(null)} className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-0 text-n-400 hover:text-[var(--text-main)] hover:bg-transparent" aria-label="إغلاق" icon={<X className="w-4 h-4" />} />
             </div>
             <div className="relative">
-              <Search className="w-4 h-4 absolute right-3 top-3 text-slate-400" />
+              <Search className="w-4 h-4 absolute right-3 top-3 text-n-400" />
               <input
                 type="text"
                 value={forwardSearch}
@@ -4012,17 +4029,18 @@ export function NativeChatInbox() {
                 .filter((c) => c.chat_jid !== forwardModalMsg.chat_jid) // استبعاد محادثة المصدر
                 .filter((c) => !forwardSearch || c.title.toLowerCase().includes(forwardSearch.toLowerCase()))
                 .map((conv) => (
-                  <button
+                  <Button
+                    variant="ghost"
                     key={conv.id}
                     onClick={() => handleForwardMessage(conv)}
-                    className="w-full text-right p-2.5 rounded-xl bg-slate-900/60 hover:bg-purple-900/40 border border-white/5 hover:border-purple-500/30 flex items-center justify-between transition-colors"
+                    className="w-full h-auto justify-between text-right p-2.5 bg-n-900/60 hover:bg-purple-900/40 border border-white/5 hover:border-purple-500/30 font-normal"
                   >
                     <div>
                       <div className="font-semibold text-[var(--text-main)] text-xs">{conv.title}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">{conv.phone_or_jid}</div>
+                      <div className="text-[10px] text-n-400 font-mono">{conv.phone_or_jid}</div>
                     </div>
                     <span className="text-[11px] text-purple-400 font-bold">إرسال ↵</span>
-                  </button>
+                  </Button>
                 ))}
             </div>
         </Modal>
@@ -4055,7 +4073,8 @@ export function NativeChatInbox() {
 
               return (
                 <>
-                  <button
+                  <Button
+                    variant="ghost"
                     onClick={async () => {
                       let resolvedPhone = digits ? '+' + digits : '';
                       const lidId = senderMenu.rawLid || senderMenu.jid || '';
@@ -4107,23 +4126,24 @@ export function NativeChatInbox() {
                       }
                       setSenderMenu(null);
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)] transition-colors"
+                    className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
                     title="إضافة وحفظ في دليل جهات الاتصال"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     إضافة كجهة اتصال
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
                     onClick={() => {
                       navigator.clipboard.writeText(senderMenu.jid);
                       toast({ title: 'تم نسخ المعرف', kind: 'success' });
                       setSenderMenu(null);
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)] transition-colors"
+                    className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     نسخ معرف المرسل
-                  </button>
+                  </Button>
                 </>
               );
             })()}
@@ -4142,12 +4162,12 @@ export function NativeChatInbox() {
                 <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
                 <h3 className="font-bold text-[var(--text-main)] text-sm">المفضلة المركزية للموظف</h3>
               </div>
-              <button
+              <IconButton
                 onClick={() => setFavoritesDrawerOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
+                aria-label="إغلاق"
+                icon={<X className="w-5 h-5" />}
+              />
             </div>
 
             {/* الـ 6 تبويبات المتخصصة */}
@@ -4160,17 +4180,18 @@ export function NativeChatInbox() {
                 { key: 'groups', label: 'المجموعات' },
                 { key: 'contacts', label: 'جهات الاتصال' },
               ].map((t) => (
-                <button
+                <Button
+                  variant="ghost"
                   key={t.key}
                   onClick={() => setFavTab(t.key as any)}
-                  className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all ${
+                  className={`h-auto py-1.5 px-2 text-[11px] font-semibold ${
                     favTab === t.key
                       ? 'bg-purple-600 text-white shadow'
-                      : 'bg-slate-900/80 text-slate-400 hover:text-white'
+                      : 'bg-n-900/80 text-n-400 hover:text-white'
                   }`}
                 >
                   {t.label}
-                </button>
+                </Button>
               ))}
             </div>
 
@@ -4184,8 +4205,8 @@ export function NativeChatInbox() {
                 if (favTab === 'groups') return f.category === 'group';
                 return f.category === 'contact';
               }).length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-48 text-slate-500 text-xs">
-                  <Star className="w-8 h-8 stroke-1 text-slate-600 mb-2" />
+                <div className="flex flex-col items-center justify-center h-48 text-n-500 text-xs">
+                  <Star className="w-8 h-8 stroke-1 text-n-600 mb-2" />
                   <span>لا توجد عناصر محفوظة في هذا التبويب حتى الآن</span>
                 </div>
               ) : (
@@ -4201,18 +4222,18 @@ export function NativeChatInbox() {
                   .map((item) => (
                     <div
                       key={item.id}
-                      className="p-3 rounded-2xl bg-slate-900/70 border border-white/5 hover:border-purple-500/40 flex items-start justify-between gap-3 group transition-all"
+                      className="p-3 rounded-2xl bg-n-900/70 border border-white/5 hover:border-purple-500/40 flex items-start justify-between gap-3 group transition-all"
                     >
                       <div className="flex-1 min-w-0">
                         <div className="text-[var(--text-main)] text-xs font-semibold truncate">{item.title}</div>
                         {item.subtitle && (
-                          <div className="text-[10px] text-slate-400 mt-0.5 truncate">{item.subtitle}</div>
+                          <div className="text-[10px] text-n-400 mt-0.5 truncate">{item.subtitle}</div>
                         )}
                         <div className="text-[9px] text-purple-400/80 mt-1">{item.createdAt}</div>
                       </div>
                       <div className="flex items-center gap-1">
                         {/* م8-ج3: فتح العنصر — يضبط الرابط العميق مباشرة (نبضة فورية) أو يفتح جهات الاتصال */}
-                        <button
+                        <IconButton
                           onClick={() => {
                             const meta: any = (item as any).meta || {};
                             const jid = meta.chat_jid || meta.chatJid;
@@ -4233,12 +4254,12 @@ export function NativeChatInbox() {
                               toast({ title: 'لا يوجد رابط محادثة محفوظ لهذا العنصر (مفضل قديم قبل التسجيل)', kind: 'info' });
                             }
                           }}
-                          className="p-1.5 rounded-lg bg-purple-600/20 text-purple-300 hover:bg-purple-600/40 transition-colors"
+                          className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1.5 rounded-lg bg-purple-600/20 text-purple-300 hover:bg-purple-600/40 hover:text-purple-300"
                           title="فتح في المحادثة"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </button>
-                        <button
+                          aria-label="فتح في المحادثة"
+                          icon={<ExternalLink className="w-3.5 h-3.5" />}
+                        />
+                        <IconButton
                           onClick={() => {
                             setFavoritesList((prev) => prev.filter((x) => x.id !== item.id));
                             try {
@@ -4246,11 +4267,11 @@ export function NativeChatInbox() {
                             } catch {}
                             fetch(`/api/favorites?item_id=${encodeURIComponent(item.id)}&category=${item.category}`, { method: 'DELETE' }).catch(() => {});
                           }}
-                          className="text-slate-500 hover:text-rose-400 p-1 opacity-60 group-hover:opacity-100 transition-opacity"
+                          className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 text-n-500 hover:text-rose-400 hover:bg-transparent p-1 opacity-60 group-hover:opacity-100"
                           title="إزالة من المفضلة"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          aria-label="إزالة من المفضلة"
+                          icon={<Trash2 className="w-3.5 h-3.5" />}
+                        />
                       </div>
                     </div>
                   ))
@@ -4270,19 +4291,19 @@ export function NativeChatInbox() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-[var(--text-main)]">
-                    {pinModalMode === 'set' ? 'تعيين رمز حماية PIN' : 'فك قفل المحادثة'}
+                    {pinModalMode === 'set' ? 'تعيين رمز حماية' : 'فك قفل المحادثة'}
                   </h4>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-n-400">
                     {pinModalMode === 'set' ? 'عيّن رمزاً مكوناً من 4 إلى 6 أرقام' : 'أدخل الرمز السري لعرض المحادثة'}
                   </p>
                 </div>
               </div>
-              <button
+              <IconButton
                 onClick={() => setPinModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10"
-              >
-                <X className="w-4 h-4" />
-              </button>
+                className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
+                aria-label="إغلاق"
+                icon={<X className="w-4 h-4" />}
+              />
             </div>
 
             <div className="space-y-2">
@@ -4295,15 +4316,16 @@ export function NativeChatInbox() {
                   setPinInput(e.target.value);
                   setPinError('');
                 }}
-                placeholder="أدخل الرمز السري (PIN)..."
-                className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-slate-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 transition-colors"
+                placeholder="أدخل الرمز السري..."
+                className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-n-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 transition-colors"
                 autoFocus
               />
               {pinError && <p className="text-xs text-rose-400 text-center font-medium">{pinError}</p>}
             </div>
 
             <div className="flex items-center gap-2 pt-2">
-              <button
+              <Button
+                variant="primary"
                 onClick={() => {
                   if (pinInput.length < 4) {
                     setPinError('يجب أن يتكون الرمز من 4 أرقام على الأقل');
@@ -4325,20 +4347,21 @@ export function NativeChatInbox() {
                       setUnlockedSessionChats((prev) => ({ ...prev, [activeConversation.id]: true }));
                       setPinModalOpen(false);
                     } else {
-                      setPinError('رمز PIN غير صحيح، يُرجى المحاولة ثانية');
+                      setPinError('الرمز السري غير صحيح، يُرجى المحاولة ثانية');
                     }
                   }
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all shadow-md shadow-purple-900/30"
+                className="flex-1 h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-900/30"
               >
                 {pinModalMode === 'set' ? 'تأكيد وقفل المحادثة' : 'فك القفل'}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => setPinModalOpen(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors"
+                className="h-auto px-4 py-2.5 text-xs"
               >
                 إلغاء
-              </button>
+              </Button>
             </div>
         </Modal>
       )}
@@ -4355,30 +4378,30 @@ export function NativeChatInbox() {
                   <h4 className="text-sm font-bold text-[var(--text-main)]">
                     {activeConversation && lockedChatsPinMap[activeConversation.id] ? 'طلب فك قفل المحادثة' : 'طلب ترخيص وصول / إسناد'}
                   </h4>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-n-400">
                     {activeConversation && lockedChatsPinMap[activeConversation.id] ? 'يذهب الطلب حصراً لصاحب القفل' : 'يذهب الطلب للمشرف العام لاعتماده'}
                   </p>
                 </div>
               </div>
-              <button
+              <IconButton
                 onClick={() => setRequestAccessModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-[var(--text-main)] hover:bg-white/10"
-              >
-                <X className="w-4 h-4" />
-              </button>
+                className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
+                aria-label="إغلاق"
+                icon={<X className="w-4 h-4" />}
+              />
             </div>
 
             {requestAccessSent ? (
               <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-center space-y-2">
                 <CheckCircle2 className="w-7 h-7 mx-auto text-emerald-400" />
                 <p className="text-xs font-bold">تم إرسال طلب الترخيص والمبررات بنجاح!</p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-n-400">
                   تم إشعار الجهة المسؤولة بالطلب وسيتم فتح المحادثة تلقائياً فور اعتمادها.
                 </p>
               </div>
             ) : (
               <div className="space-y-3.5">
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="text-xs text-n-300 leading-relaxed">
                   المحادثة المستهدفة: <strong className="text-[var(--text-main)] font-mono">{activeConversation?.title}</strong>
                 </p>
 
@@ -4387,7 +4410,7 @@ export function NativeChatInbox() {
                   <label className="text-[11px] font-semibold text-purple-300">حدد نوع الصلاحية المطلوبة:</label>
                   <div className="grid grid-cols-1 gap-1.5 text-xs">
                     <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                      requestAccessType === 'read' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-slate-950/50 border-white/5 text-slate-400 hover:text-slate-200'
+                      requestAccessType === 'read' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
                     }`}>
                       <input
                         type="radio"
@@ -4398,13 +4421,13 @@ export function NativeChatInbox() {
                         className="text-purple-600 focus:ring-0"
                       />
                       <div>
-                        <span className="font-bold block">1. طلب قراءة فقط (Read-Only)</span>
-                        <span className="text-[10px] text-slate-400">للاطلاع على السياق وسجل المحادثة دون إرسال</span>
+                        <span className="font-bold block">1. طلب قراءة فقط</span>
+                        <span className="text-[10px] text-n-400">للاطلاع على السياق وسجل المحادثة دون إرسال</span>
                       </div>
                     </label>
 
                     <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                      requestAccessType === 'reply' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-slate-950/50 border-white/5 text-slate-400 hover:text-slate-200'
+                      requestAccessType === 'reply' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
                     }`}>
                       <input
                         type="radio"
@@ -4415,13 +4438,13 @@ export function NativeChatInbox() {
                         className="text-purple-600 focus:ring-0"
                       />
                       <div>
-                        <span className="font-bold block">2. طلب قراءة وتعديل مؤقت (Read & Reply)</span>
-                        <span className="text-[10px] text-slate-400">للتدخل السريع والرد على استفسار عاجل</span>
+                        <span className="font-bold block">2. طلب قراءة وتعديل مؤقت</span>
+                        <span className="text-[10px] text-n-400">للتدخل السريع والرد على استفسار عاجل</span>
                       </div>
                     </label>
 
                     <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                      requestAccessType === 'reassign' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-slate-950/50 border-white/5 text-slate-400 hover:text-slate-200'
+                      requestAccessType === 'reassign' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
                     }`}>
                       <input
                         type="radio"
@@ -4432,8 +4455,8 @@ export function NativeChatInbox() {
                         className="text-purple-600 focus:ring-0"
                       />
                       <div>
-                        <span className="font-bold block">3. طلب إسناد كامل ودائم (Full Re-assignment)</span>
-                        <span className="text-[10px] text-slate-400">نقل مسؤولية العميل والمتابعة بالكامل إليك</span>
+                        <span className="font-bold block">3. طلب إسناد كامل ودائم</span>
+                        <span className="text-[10px] text-n-400">نقل مسؤولية العميل والمتابعة بالكامل إليك</span>
                       </div>
                     </label>
                   </div>
@@ -4446,7 +4469,7 @@ export function NativeChatInbox() {
                     value={requestAccessReason}
                     onChange={(e) => setRequestAccessReason(e.target.value)}
                     placeholder="اكتب هنا سبب طلبك بالتفصيل ليتمكن المشرف أو صاحب القفل من الموافقة..."
-                    className="w-full text-xs p-3 bg-slate-950 border border-white/10 rounded-xl text-white outline-none focus:border-purple-400 resize-none h-20 placeholder:text-slate-600"
+                    className="w-full text-xs p-3 bg-n-950 border border-white/10 rounded-xl text-white outline-none focus:border-purple-400 resize-none h-20 placeholder:text-n-600"
                   />
                 </div>
               </div>
@@ -4460,25 +4483,27 @@ export function NativeChatInbox() {
                       {requestAccessError}
                     </div>
                   )}
-                  <button
+                  <Button
+                    variant="primary"
                     onClick={submitAccessRequest}
                     disabled={requestAccessSending || !activeConversation}
-                    className={`w-full py-2.5 rounded-xl text-white text-xs font-bold transition-all shadow-md shadow-purple-900/40 ${
+                    className={`w-full h-auto py-2.5 text-white text-xs font-bold shadow-md shadow-purple-900/40 ${
                       requestAccessSending
-                        ? 'bg-slate-600 cursor-not-allowed opacity-60'
+                        ? 'bg-n-600 cursor-not-allowed opacity-60'
                         : 'bg-gradient-to-r from-amber-600 to-purple-600 hover:from-amber-500 hover:to-purple-500'
                     }`}
                   >
                     {requestAccessSending ? '...جارٍ إرسال الطلب' : 'إرسال الطلب والمبررات الآن'}
-                  </button>
+                  </Button>
                 </div>
               ) : (
-                <button
+                <Button
+                  variant="primary"
                   onClick={() => setRequestAccessModalOpen(false)}
-                  className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all"
+                  className="flex-1 h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold"
                 >
                   إغلاق
-                </button>
+                </Button>
               )}
             </div>
         </Modal>

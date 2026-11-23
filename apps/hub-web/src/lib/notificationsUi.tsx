@@ -31,7 +31,7 @@ export const KIND_ICON: Record<string, React.ReactNode> = {
   campaign: <Megaphone className="w-4 h-4 text-purple-400" />,
   after_hours: <MoonIcon className="w-4 h-4 text-indigo-400" />,
   mention: <MessageCircle className="w-4 h-4 text-rose-400" />,
-  system: <Info className="w-4 h-4 text-slate-400" />,
+  system: <Info className="w-4 h-4 text-n-400" />,
   // جاهزة لأي توسع مستقبلي:
   task_assigned: <CheckSquare className="w-4 h-4 text-emerald-400" />,
   sla_warning: <CalendarClock className="w-4 h-4 text-orange-400" />,

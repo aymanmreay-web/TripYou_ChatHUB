@@ -167,7 +167,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
             <Upload className="w-5 h-5 text-purple-400" />
             <h3 className="font-bold text-base text-[var(--text-main)]">استيراد جهات الاتصال</h3>
           </div>
-          <button onClick={handleClose} className="text-slate-400 hover:text-white transition-colors">
+          <button onClick={handleClose} className="text-n-400 hover:text-white transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -175,7 +175,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
         <div className="space-y-3.5 text-xs">
           {/* اختيار نوع المصدر */}
           <div>
-            <label className="block text-[11px] text-slate-300 font-medium mb-1.5">اختر نوع المصدر:</label>
+            <label className="block text-[11px] text-n-300 font-medium mb-1.5">اختر نوع المصدر:</label>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -183,7 +183,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
                 className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all ${
                   sourceType === 'excel_file'
                     ? 'bg-emerald-950/60 border-emerald-500/70 text-emerald-300 font-bold shadow-md'
-                    : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-slate-400 hover:border-slate-500'
+                    : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-n-400 hover:border-n-500'
                 }`}
               >
                 <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
@@ -196,7 +196,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
                 className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all ${
                   sourceType === 'contacts_file'
                     ? 'bg-sky-950/60 border-sky-500/70 text-sky-300 font-bold shadow-md'
-                    : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-slate-400 hover:border-slate-500'
+                    : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-n-400 hover:border-n-500'
                 }`}
               >
                 <FileText className="w-5 h-5 text-sky-400" />
@@ -209,7 +209,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
                 className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all ${
                   sourceType === 'evolution'
                     ? 'bg-purple-950/60 border-purple-500/70 text-purple-300 font-bold shadow-md'
-                    : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-slate-400 hover:border-slate-500'
+                    : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-n-400 hover:border-n-500'
                 }`}
               >
                 <Smartphone className="w-5 h-5 text-purple-400" />
@@ -223,7 +223,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
             <div className="space-y-3">
               {/* رفع الملف */}
               <div>
-                <label className="block text-[11px] text-slate-300 font-medium mb-1">
+                <label className="block text-[11px] text-n-300 font-medium mb-1">
                   {sourceType === 'excel_file' ? 'ملف Excel أو CSV:' : 'ملف جهات الاتصال (VCF):'}
                 </label>
                 <input
@@ -251,7 +251,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
 
               {/* اسم المصدر */}
               <div>
-                <label className="block text-[11px] text-slate-300 font-medium mb-1">
+                <label className="block text-[11px] text-n-300 font-medium mb-1">
                   اسم المصدر (وسم تتبع دائم):
                 </label>
                 <input
@@ -269,7 +269,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
             <div className="space-y-3">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] text-slate-300 font-medium">خط الواتساب المستهدف:</label>
+                  <label className="text-[11px] text-n-300 font-medium">خط الواتساب المستهدف:</label>
                   <button
                     type="button"
                     onClick={loadLines}
@@ -311,12 +311,12 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
                         className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border font-medium ${
                           line.connected
                             ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
-                            : 'bg-slate-800/60 border-slate-600/40 text-slate-400'
+                            : 'bg-n-800/60 border-n-600/40 text-n-400'
                         }`}
                       >
                         {line.connected
                           ? <Wifi className="w-2.5 h-2.5 text-emerald-400" />
-                          : <WifiOff className="w-2.5 h-2.5 text-slate-500" />
+                          : <WifiOff className="w-2.5 h-2.5 text-n-500" />
                         }
                         <bdi dir="ltr">{line.name}</bdi>
                       </span>
@@ -331,7 +331,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
                   <Smartphone className="w-4 h-4 text-emerald-400" />
                   السحب الذكي والشامل من خطوط واتساب:
                 </p>
-                <ul className="text-[11px] text-slate-300 list-disc list-inside space-y-1">
+                <ul className="text-[11px] text-n-300 list-disc list-inside space-y-1">
                   <li className="text-emerald-300 font-semibold">
                     استيراد وحفظ الأسماء المرتبطة بكل رقم كجهات اتصال مخزنة في دفتر عناوين الجوال.
                   </li>
@@ -372,7 +372,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onSuc
               type="button"
               onClick={handleClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 font-semibold transition-all disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 font-semibold transition-all disabled:opacity-50"
             >
               إلغاء
             </button>

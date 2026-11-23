@@ -272,7 +272,7 @@ function NotificationsPageContent() {
                       {isDeciding ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3" />}
                       ❌ رفض
                     </button>
-                    <span className="text-[10px] text-slate-500 mr-1">— بانتظار قرارك</span>
+                    <span className="text-[10px] text-n-500 mr-1">— بانتظار قرارك</span>
                   </div>
                 )}
 

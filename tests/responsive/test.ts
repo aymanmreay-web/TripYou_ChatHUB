@@ -105,8 +105,12 @@ check('audio player min-width shrinks on narrow viewports', () => {
 
 // ── شريط فلاتر الخطوط لا يُقصّ على الشاشات الضيقة ──
 check('line filter pills scroll horizontally instead of clipping', () => {
-  assert.ok(inbox.includes('overflow-x-auto scrollbar-none'));
-  assert.ok(inbox.includes('whitespace-nowrap shrink-0'));
+  // WP3: حبوب التصفية تعيش في ConversationList منذ استخراج المرحلة 6،
+  // لا في NativeChatInbox — يُوجَّه الفحص إلى موطنها الفعلي (السلوك
+  // نفسه قائم: تمرير أفقي بلا شريط + عدم التفاف/انكماش).
+  const list = read(`${SRC}/components/inbox/ConversationList.tsx`);
+  assert.ok(list.includes('overflow-x-auto') && list.includes('scrollbar-none'));
+  assert.ok(list.includes('whitespace-nowrap shrink-0'));
 });
 
 // ── أهداف لمس 44px للعناصر الأساسية ──

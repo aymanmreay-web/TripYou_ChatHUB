@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { MessageBubble, MessageBubbleActions } from './MessageBubble';
+import { Button } from '../ui';
 
 export interface MessageListProps {
   messagesContainerRef: React.MutableRefObject<HTMLDivElement | null>;
@@ -65,25 +66,27 @@ export function MessageList({
             <Lock className="w-8 h-8" />
           </div>
           <div className="max-w-md space-y-1">
-            <h3 className="text-base font-bold text-[var(--text-main)]">هذه المحادثة مشفرة ومقفلة برمز أمان PIN</h3>
+            <h3 className="text-base font-bold text-[var(--text-main)]">هذه المحادثة مشفرة ومقفلة برمز أمان سري</h3>
             <p className="text-xs text-[var(--text-muted)]">
               تم قفل محتوى هذه المحادثة لحماية خصوصية البيانات. طلب فتح القفل يذهب حصراً للموظف الذي قام بقفلها، أو يمكنك إدخال الرمز السري إذا كنت تملكه.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
+            <Button
+              variant="primary"
               onClick={() => {
                 setPinError('');
                 setPinInput('');
                 setPinModalMode('unlock');
                 setPinModalOpen(true);
               }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-lg shadow-purple-900/40 transition-all"
+              className="h-auto px-4 py-2 text-xs font-semibold shadow-lg shadow-purple-900/40"
             >
               <Unlock className="w-4 h-4" />
-              <span>إدخال رمز PIN لفك القفل</span>
-            </button>
-            <button
+              <span>إدخال الرمز السري لفك القفل</span>
+            </Button>
+            <Button
+              variant="secondary"
               onClick={() => {
                 setRequestAccessSent(false);
                 setRequestAccessSending(false);
@@ -92,11 +95,11 @@ export function MessageList({
                 setRequestAccessType('read');
                 setRequestAccessModalOpen(true);
               }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition-all"
+              className="h-auto px-4 py-2 text-xs"
             >
               <ShieldAlert className="w-4 h-4 text-amber-400" />
               <span>طلب فك القفل من صاحب القفل</span>
-            </button>
+            </Button>
           </div>
         </div>
       ) : activeConversation && contentAccess === 'unassigned_locked' ? (
@@ -118,14 +121,15 @@ export function MessageList({
                 <span>تم إرسال طلب الاقتناص — بانتظار موافقة المشرف</span>
               </div>
             ) : (
-              <button
+              <Button
+                variant="primary"
                 disabled={reqSentType === 'assignment-sending'}
                 onClick={() => submitPermissionRequest('assignment')}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white text-xs font-bold shadow-lg shadow-emerald-900/40 transition-all"
+                className="h-auto px-5 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 shadow-lg shadow-emerald-900/40"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>🙋 اقتناص المحادثة وإسنادها لي</span>
-              </button>
+              </Button>
             )}
             {reqSentType === 'read-sent' ? (
               <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs">
@@ -133,14 +137,15 @@ export function MessageList({
                 <span>تم إرسال طلب إذن القراءة</span>
               </div>
             ) : (
-              <button
+              <Button
+                variant="secondary"
                 disabled={reqSentType === 'read-sending'}
                 onClick={() => submitPermissionRequest('read')}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-300 text-xs font-medium border border-slate-700 transition-all"
+                className="h-auto px-4 py-2 text-xs disabled:opacity-60"
               >
                 <ShieldAlert className="w-4 h-4 text-blue-400" />
                 <span>👁️ طلب إذن قراءة فقط من المشرف</span>
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -166,22 +171,24 @@ export function MessageList({
               </div>
             ) : (
               <>
-                <button
+                <Button
+                  variant="primary"
                   disabled={reqSentType.endsWith('-sending')}
                   onClick={() => submitPermissionRequest('read')}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-purple-600 hover:from-amber-500 hover:to-purple-500 disabled:opacity-60 text-white text-xs font-bold shadow-lg shadow-purple-900/40 transition-all"
+                  className="h-auto px-5 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-amber-600 to-purple-600 hover:from-amber-500 hover:to-purple-500 disabled:opacity-60 shadow-lg shadow-purple-900/40"
                 >
                   <ShieldAlert className="w-4 h-4" />
                   <span>👁️ طلب إذن الاطلاع فقط</span>
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="secondary"
                   disabled={reqSentType.endsWith('-sending')}
                   onClick={() => submitPermissionRequest('assignment')}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-300 text-xs font-medium border border-slate-700 transition-all"
+                  className="h-auto px-4 py-2 text-xs disabled:opacity-60"
                 >
                   <UserPlus className="w-4 h-4 text-emerald-400" />
                   <span>🔁 طلب نقل الإسناد إليّ</span>
-                </button>
+                </Button>
               </>
             )}
           </div>

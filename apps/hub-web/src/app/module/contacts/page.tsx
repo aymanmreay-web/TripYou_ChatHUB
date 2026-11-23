@@ -131,11 +131,11 @@ function ContactTagPicker({ contactId, allTags, onTagsChanged }: TagPickerProps)
             وسوم جهة الاتصال
           </div>
           {loading ? (
-            <div className="p-3 text-center text-xs text-slate-400">
+            <div className="p-3 text-center text-xs text-n-400">
               <RefreshCw className="w-3.5 h-3.5 animate-spin mx-auto" />
             </div>
           ) : allTags.filter(t => t).length === 0 ? (
-            <div className="p-3 text-center text-xs text-slate-400">
+            <div className="p-3 text-center text-xs text-n-400">
               لا وسوم متاحة — أضفها من صفحة الوسوم
             </div>
           ) : (
@@ -334,13 +334,13 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div>
             <h3 className="font-bold text-base text-[var(--text-main)]">🏷️ تعيين وسم جماعي</h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-n-400 mt-0.5">
               ستُطبق العملية على{' '}
               <bdi className="font-mono font-bold text-indigo-300">{selectedCount}</bdi>{' '}
               جهة اتصال محددة
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+          <button onClick={onClose} className="text-n-400 hover:text-white">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -348,14 +348,14 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
         <div className="space-y-4">
           {/* اختيار العملية */}
           <div>
-            <label className="block text-xs text-slate-300 font-medium mb-2">العملية</label>
+            <label className="block text-xs text-n-300 font-medium mb-2">العملية</label>
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setTagAction('add')}
                 className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all ${
                   tagAction === 'add'
                     ? 'bg-purple-600/30 text-purple-200 border-purple-500/50'
-                    : 'bg-[var(--card-elevated)] text-slate-400 border-[var(--border-subtle)]'
+                    : 'bg-[var(--card-elevated)] text-n-400 border-[var(--border-subtle)]'
                 }`}
               >
                 ➕ إضافة وسم
@@ -365,7 +365,7 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
                 className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all ${
                   tagAction === 'remove'
                     ? 'bg-rose-600/30 text-rose-200 border-rose-500/50'
-                    : 'bg-[var(--card-elevated)] text-slate-400 border-[var(--border-subtle)]'
+                    : 'bg-[var(--card-elevated)] text-n-400 border-[var(--border-subtle)]'
                 }`}
               >
                 ➖ إزالة وسم
@@ -375,9 +375,9 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
 
           {/* اختيار الوسم */}
           <div>
-            <label className="block text-xs text-slate-300 font-medium mb-2">اختر الوسم</label>
+            <label className="block text-xs text-n-300 font-medium mb-2">اختر الوسم</label>
             {availableTags.length === 0 ? (
-              <p className="text-xs text-slate-500 p-3 bg-[var(--card-elevated)] rounded-xl">
+              <p className="text-xs text-n-500 p-3 bg-[var(--card-elevated)] rounded-xl">
                 لا توجد وسوم متاحة. أنشئها أولاً من صفحة إدارة الوسوم.
               </p>
             ) : (
@@ -389,7 +389,7 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
                     className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border text-right transition-all ${
                       selectedTagId === tag.id
                         ? 'border-purple-500/60 bg-purple-600/20 text-purple-200'
-                        : 'border-[var(--border-subtle)] bg-[var(--card-elevated)] text-slate-300 hover:border-slate-500'
+                        : 'border-[var(--border-subtle)] bg-[var(--card-elevated)] text-n-300 hover:border-n-500'
                     }`}
                   >
                     <span
@@ -408,7 +408,7 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, onClose, onDo
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 text-xs font-semibold transition-all"
+            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 text-xs font-semibold transition-all"
           >
             إلغاء
           </button>
@@ -479,20 +479,20 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div>
             <h3 className="font-bold text-base text-[var(--text-main)]">📋 إنشاء قائمة حملات</h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-n-400 mt-0.5">
               ستُضاف{' '}
               <bdi className="font-mono font-bold text-emerald-300">{selectedCount}</bdi>{' '}
               جهة اتصال إلى القائمة الجديدة
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+          <button onClick={onClose} className="text-n-400 hover:text-white">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="space-y-3">
           <div>
-            <label className="block text-xs text-slate-300 font-medium mb-1.5">اسم القائمة *</label>
+            <label className="block text-xs text-n-300 font-medium mb-1.5">اسم القائمة *</label>
             <input
               type="text"
               value={title}
@@ -503,7 +503,7 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
             />
           </div>
           <div>
-            <label className="block text-xs text-slate-300 font-medium mb-1.5">وصف اختياري</label>
+            <label className="block text-xs text-n-300 font-medium mb-1.5">وصف اختياري</label>
             <textarea
               rows={2}
               value={description}
@@ -521,7 +521,7 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 text-xs font-semibold transition-all"
+            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 text-xs font-semibold transition-all"
           >
             إلغاء
           </button>
@@ -960,8 +960,8 @@ function ContactsPageContent() {
 
     if (isLid) {
       return (
-        <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-300 border border-slate-500/30">
-          <Lock className="w-3 h-3 text-slate-400" />
+        <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-n-500/15 text-n-300 border border-n-500/30">
+          <Lock className="w-3 h-3 text-n-400" />
           <span>مشفر (LID)</span>
         </span>
       );
@@ -1040,7 +1040,7 @@ function ContactsPageContent() {
   const getCountryBadge = (code?: string) => {
     if (!code || code === 'XX') {
       return (
-        <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold" dir="rtl">
+        <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-n-800 text-n-300 border border-n-700 font-semibold" dir="rtl">
           <span>عام 🌐</span>
         </span>
       );
@@ -1067,7 +1067,7 @@ function ContactsPageContent() {
       GB: '🇬🇧 بريطانيا',
     };
     return (
-      <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold" dir="rtl">
+      <span className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-n-800 text-n-300 border border-n-700 font-semibold" dir="rtl">
         <span>{flags[code] || `🌐 ${code}`}</span>
       </span>
     );
@@ -1129,8 +1129,8 @@ function ContactsPageContent() {
       case 'manual':
       default:
         return (
-          <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 shadow-sm" dir="rtl">
-            <Edit2 className="w-3 h-3 text-slate-400 shrink-0" />
+          <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-n-800 text-n-300 border border-n-700 shadow-sm" dir="rtl">
+            <Edit2 className="w-3 h-3 text-n-400 shrink-0" />
             <span>{cleanDetail || 'يدوي'}</span>
           </span>
         );
@@ -1186,7 +1186,7 @@ function ContactsPageContent() {
               onClick={handleExportCSV}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--card-elevated)] hover:bg-white/5 text-[var(--text-secondary)] border border-[var(--border-subtle)] text-xs font-medium transition-all shadow-sm"
             >
-              <Download className="w-4 h-4 text-slate-400" />
+              <Download className="w-4 h-4 text-n-400" />
               <span>تصدير CSV</span>
             </button>
             )}
@@ -1219,7 +1219,7 @@ function ContactsPageContent() {
             </div>
             <button
               onClick={() => setActionAlert(null)}
-              className="p-1 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white"
+              className="p-1 hover:bg-white/10 rounded-lg text-n-400 hover:text-white"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -1261,7 +1261,7 @@ function ContactsPageContent() {
               {!isAllSelected && (
                 <button
                   onClick={selectAll}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-700/60 hover:bg-slate-600 text-slate-300 hover:text-white border border-slate-500/40 text-xs font-semibold transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-n-700/60 hover:bg-n-600 text-n-300 hover:text-white border border-n-500/40 text-xs font-semibold transition-all"
                 >
                   <CheckSquare className="w-3.5 h-3.5" />
                   <span>تحديد الكل ({contacts.length})</span>
@@ -1299,7 +1299,7 @@ function ContactsPageContent() {
                       setPage(1);
                       fetchContacts(1, pageSize, '');
                     }}
-                    className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-rose-400 transition-all"
+                    className="p-1 rounded-lg hover:bg-white/10 text-n-400 hover:text-rose-400 transition-all"
                     title="إلغاء البحث ومسح النص"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1325,7 +1325,7 @@ function ContactsPageContent() {
                 }`}
                 title="إظهار جهات الاتصال المشفرة (تظهر في أسفل القائمة)"
               >
-                <Lock className={`w-3.5 h-3.5 ${showLids ? 'text-amber-400' : 'text-slate-400'}`} />
+                <Lock className={`w-3.5 h-3.5 ${showLids ? 'text-amber-400' : 'text-n-400'}`} />
                 <span>إظهار المشفرين</span>
                 {globalStats.lids > 0 && (
                   <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/40 text-amber-300 font-mono">
@@ -1548,13 +1548,13 @@ function ContactsPageContent() {
 
         {/* عرض المحتوى: بطاقات أو جدول */}
         {loading ? (
-          <div className="p-16 text-center text-slate-400 flex flex-col items-center justify-center gap-3">
+          <div className="p-16 text-center text-n-400 flex flex-col items-center justify-center gap-3">
             <RefreshCw className="w-8 h-8 text-purple-400 animate-spin" />
             <span className="text-sm">جاري تحميل سجلات جهات الاتصال...</span>
           </div>
         ) : contacts.length === 0 ? (
           <div className="p-16 text-center text-[var(--text-muted)] bg-[var(--card-bg)] rounded-3xl border border-[var(--border-subtle)] flex flex-col items-center justify-center gap-3">
-            <Users className="w-12 h-12 text-slate-600" />
+            <Users className="w-12 h-12 text-n-600" />
             <span className="text-sm font-semibold">لم يتم العثور على أي جهات اتصال تطابق خيارات البحث الحالية</span>
             <button
               onClick={openAddModal}
@@ -1570,7 +1570,7 @@ function ContactsPageContent() {
             <div className="flex items-center gap-3 px-1" dir="rtl">
               <button
                 onClick={isAllSelected ? clearSelection : selectAll}
-                className="flex items-center gap-2 text-xs text-slate-400 hover:text-white transition-colors"
+                className="flex items-center gap-2 text-xs text-n-400 hover:text-white transition-colors"
               >
                 {isAllSelected ? (
                   <CheckSquare className="w-4 h-4 text-indigo-400" />
@@ -1579,7 +1579,7 @@ function ContactsPageContent() {
                 )}
                 <span>{isAllSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل'}</span>
               </button>
-              <span className="text-xs text-slate-500 font-mono">({contacts.length} في الصفحة)</span>
+              <span className="text-xs text-n-500 font-mono">({contacts.length} في الصفحة)</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {contacts.map((contact) => (
@@ -1603,7 +1603,7 @@ function ContactsPageContent() {
                         {selectedIds.has(contact.id) ? (
                           <CheckSquare className="w-4 h-4 text-indigo-400" />
                         ) : (
-                          <Square className="w-4 h-4 text-slate-500 group-hover:text-slate-400" />
+                          <Square className="w-4 h-4 text-n-500 group-hover:text-n-400" />
                         )}
                       </button>
                       <div
@@ -1640,7 +1640,7 @@ function ContactsPageContent() {
 
                     <button
                       onClick={() => handleToggleFavorite(contact)}
-                      className="p-1 rounded-lg text-slate-400 hover:text-amber-400 transition-colors shrink-0"
+                      className="p-1 rounded-lg text-n-400 hover:text-amber-400 transition-colors shrink-0"
                       title={contact.is_favorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
                     >
                       <Star className={`w-4 h-4 ${contact.is_favorite ? 'fill-amber-400 text-amber-400' : ''}`} />
@@ -1670,9 +1670,9 @@ function ContactsPageContent() {
                         {contact.wa_jid.includes('@g.us') ? (
                           <Users className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         ) : (
-                          <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <Lock className="w-3.5 h-3.5 text-n-400 shrink-0" />
                         )}
-                        <span className="font-mono text-[11px] text-slate-300 truncate tracking-wide select-all">
+                        <span className="font-mono text-[11px] text-n-300 truncate tracking-wide select-all">
                           <bdi dir="ltr">{formatJidDisplay(contact.wa_jid)}</bdi>
                         </span>
                       </div>
@@ -1778,14 +1778,14 @@ function ContactsPageContent() {
                           {selectedIds.has(contact.id) ? (
                             <CheckSquare className="w-4 h-4 text-indigo-400" />
                           ) : (
-                            <Square className="w-4 h-4 text-slate-500" />
+                            <Square className="w-4 h-4 text-n-500" />
                           )}
                         </button>
                       </td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
                           <button onClick={() => handleToggleFavorite(contact)}>
-                            <Star className={`w-3.5 h-3.5 ${contact.is_favorite ? 'fill-amber-400 text-amber-400' : 'text-slate-600'}`} />
+                            <Star className={`w-3.5 h-3.5 ${contact.is_favorite ? 'fill-amber-400 text-amber-400' : 'text-n-600'}`} />
                           </button>
                           <div>
                             <span className="font-bold text-[var(--text-main)] block">{contact.display_name}</span>
@@ -1812,7 +1812,7 @@ function ContactsPageContent() {
                           </a>
                           <button
                             onClick={() => openEditModal(contact)}
-                            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-[var(--text-main)]"
+                            className="p-1.5 rounded-lg hover:bg-white/10 text-n-400 hover:text-[var(--text-main)]"
                             title="تعديل"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -1820,7 +1820,7 @@ function ContactsPageContent() {
                           {can('contacts.delete') && (
 <button
                             onClick={() => handleDeleteContact(contact.id, contact.display_name)}
-                            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
+                            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-n-400 hover:text-rose-400"
                             title="حذف"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1868,7 +1868,7 @@ function ContactsPageContent() {
                   .map((p, idx, arr) => (
                     <React.Fragment key={p}>
                       {idx > 0 && p - arr[idx - 1] > 1 && (
-                        <span className="px-1 text-slate-500 font-mono">...</span>
+                        <span className="px-1 text-n-500 font-mono">...</span>
                       )}
                       <button
                         type="button"
@@ -1925,7 +1925,7 @@ function ContactsPageContent() {
                 <h3 className="font-bold text-base text-[var(--text-main)]">
                   {editContact ? '✏️ تعديل بيانات جهة الاتصال' : '➕ إضافة جهة اتصال جديدة'}
                 </h3>
-                <button onClick={() => setAddModalOpen(false)} className="text-slate-400 hover:text-white">
+                <button onClick={() => setAddModalOpen(false)} className="text-n-400 hover:text-white">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -1933,7 +1933,7 @@ function ContactsPageContent() {
               <form onSubmit={handleSaveContact} className="space-y-3.5 text-xs max-h-[75vh] overflow-y-auto pr-1">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] text-slate-300 font-medium mb-1">الاسم الكامل *</label>
+                    <label className="block text-[11px] text-n-300 font-medium mb-1">الاسم الكامل *</label>
                     <input
                       type="text"
                       required
@@ -1946,7 +1946,7 @@ function ContactsPageContent() {
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-[11px] text-slate-300 font-medium">رقم الهاتف (واتساب) *</label>
+                      <label className="block text-[11px] text-n-300 font-medium">رقم الهاتف (واتساب) *</label>
                       {formData.primary_phone && (
                         <button
                           type="button"
@@ -1964,7 +1964,7 @@ function ContactsPageContent() {
                       )}
                     </div>
                     <div className="flex items-center gap-1.5" dir="ltr">
-                      <div className="px-2.5 py-2 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-slate-300 font-mono text-xs shrink-0 select-none">
+                      <div className="px-2.5 py-2 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-n-300 font-mono text-xs shrink-0 select-none">
                         {COUNTRY_DIAL_CODES[formData.country_code] || '+'}
                       </div>
                       <input
@@ -1985,7 +1985,7 @@ function ContactsPageContent() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] text-slate-300 font-medium mb-1">الدولة</label>
+                    <label className="block text-[11px] text-n-300 font-medium mb-1">الدولة</label>
                     <select
                       value={formData.country_code}
                       onChange={(e) => setFormData({ ...formData, country_code: e.target.value })}
@@ -2011,7 +2011,7 @@ function ContactsPageContent() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-300 font-medium mb-1">نوع الكيان</label>
+                    <label className="block text-[11px] text-n-300 font-medium mb-1">نوع الكيان</label>
                     <select
                       value={formData.entity_type}
                       onChange={(e) => setFormData({ ...formData, entity_type: e.target.value as any })}
@@ -2024,7 +2024,7 @@ function ContactsPageContent() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-300 font-medium mb-1">الدور التجاري</label>
+                    <label className="block text-[11px] text-n-300 font-medium mb-1">الدور التجاري</label>
                     <select
                       value={formData.commercial_role}
                       onChange={(e) => setFormData({ ...formData, commercial_role: e.target.value as any })}
@@ -2041,7 +2041,7 @@ function ContactsPageContent() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] text-slate-300 font-medium mb-1">اسم المنشأة أو الفندق</label>
+                    <label className="block text-[11px] text-n-300 font-medium mb-1">اسم المنشأة أو الفندق</label>
                     <input
                       type="text"
                       value={formData.company}
@@ -2052,7 +2052,7 @@ function ContactsPageContent() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-300 font-medium mb-1">المدينة</label>
+                    <label className="block text-[11px] text-n-300 font-medium mb-1">المدينة</label>
                     <input
                       type="text"
                       value={formData.city}
@@ -2064,7 +2064,7 @@ function ContactsPageContent() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] text-slate-300 font-medium mb-1">ملاحظات إدارية</label>
+                  <label className="block text-[11px] text-n-300 font-medium mb-1">ملاحظات إدارية</label>
                   <textarea
                     rows={2}
                     value={formData.notes}
@@ -2078,7 +2078,7 @@ function ContactsPageContent() {
                   <button
                     type="button"
                     onClick={() => setAddModalOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 font-semibold transition-all"
+                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 font-semibold transition-all"
                   >
                     إلغاء
                   </button>
@@ -2140,7 +2140,7 @@ function ContactsPageContent() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-rose-950/40 border border-rose-500/30 space-y-2 text-xs text-slate-300">
+              <div className="p-4 rounded-2xl bg-rose-950/40 border border-rose-500/30 space-y-2 text-xs text-n-300">
                 <p>
                   هل أنت متأكد من رغبتك في حذف <bdi className="font-bold text-white">كافة جهات الاتصال المسجلة</bdi> نهائياً؟
                 </p>
@@ -2154,7 +2154,7 @@ function ContactsPageContent() {
                   type="button"
                   disabled={isClearing}
                   onClick={() => setClearModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 text-xs font-semibold transition-all disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 text-xs font-semibold transition-all disabled:opacity-50"
                 >
                   إلغاء
                 </button>

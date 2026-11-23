@@ -11,6 +11,7 @@ import { Search, Loader2, ShieldAlert, ChevronDown } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import type { ConversationFilterTab, ConversationCounts } from '../../lib/inbox/conversationList';
 import { ConversationRow } from './ConversationRow';
+import { Button } from '../ui';
 
 interface ConversationListProps {
   /** على الجوال: هل لوحة المحادثة مفتوحة (تُخفى القائمة)؟ */
@@ -72,49 +73,49 @@ export function ConversationList({
 
         {/* Filter Tabs - سلايد تبويبات متحرك بنمط شريط تمرير ناعم وأنيق */}
         <div className="flex items-center gap-1.5 text-[11px] overflow-x-auto pb-1 scrollbar-none snap-x" dir="rtl">
-          <button
+          <Button variant="ghost"
             onClick={() => onFilterTabChange('all')}
-            className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
+            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
               filterTab === 'all'
                 ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
             }`}
           >
             الكل ({counts.all})
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             onClick={() => onFilterTabChange('mine')}
-            className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
+            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
               filterTab === 'mine'
                 ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
             }`}
           >
             المسندة لي
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             onClick={() => onFilterTabChange('unassigned')}
-            className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
+            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
               filterTab === 'unassigned'
                 ? 'bg-amber-600 text-white font-bold shadow-sm shadow-amber-900/30'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
             }`}
           >
             غير مسندة ({counts.unassigned})
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             onClick={() => onFilterTabChange('unread')}
-            className={`px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
+            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
               filterTab === 'unread'
                 ? 'bg-purple-600 text-white font-bold shadow-sm shadow-purple-900/30'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-main)] bg-[var(--card-elevated)]'
             }`}
           >
             غير مقروء ({counts.unread})
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             onClick={() => onFilterTabChange('rescue')}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
+            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] flex items-center gap-1 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 snap-start font-medium ${
               filterTab === 'rescue'
                 ? 'bg-gradient-to-r from-amber-600 to-rose-600 text-white font-bold shadow-md shadow-amber-900/40'
                 : 'text-amber-400 hover:text-amber-300 bg-amber-950/30 border border-amber-800/40'
@@ -122,37 +123,37 @@ export function ConversationList({
             title="محادثات تأخر الرد عليها أكثر من 15 دقيقة تنتظر الإسعاف والاقتناص"
           >
             <span>🎯 رادار الاقتناص السريع</span>
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             onClick={() => onFilterTabChange('direct')}
-            className={`px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
+            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
               filterTab === 'direct'
                 ? 'bg-purple-600/30 text-purple-300 font-semibold border border-purple-500/50'
-                : 'text-slate-400 hover:text-white bg-slate-800/30'
+                : 'text-n-400 hover:text-white bg-n-800/30'
             }`}
           >
             العملاء ({counts.direct})
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             onClick={() => onFilterTabChange('groups')}
-            className={`px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
+            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
               filterTab === 'groups'
                 ? 'bg-purple-600/30 text-purple-300 font-semibold border border-purple-500/50'
-                : 'text-slate-400 hover:text-white bg-slate-800/30'
+                : 'text-n-400 hover:text-white bg-n-800/30'
             }`}
           >
             المجموعات ({counts.groups})
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost"
             onClick={() => onFilterTabChange('escalated')}
-            className={`px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
+            className={`h-auto min-h-0 [@media(hover:none)]:min-h-0 text-[11px] px-2.5 py-1 rounded-xl transition-all whitespace-nowrap ${
               filterTab === 'escalated'
                 ? 'bg-rose-600/30 text-rose-300 font-semibold border border-rose-500/50'
-                : 'text-slate-400 hover:text-white bg-slate-800/30'
+                : 'text-n-400 hover:text-white bg-n-800/30'
             }`}
           >
             المصعدة ({counts.escalated})
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -167,7 +168,7 @@ export function ConversationList({
         className="flex-1 overflow-y-auto divide-y divide-purple-900/20"
       >
         {loadingChats && !hasAnyConversations ? (
-          <div className="p-8 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
+          <div className="p-8 text-center text-n-400 flex flex-col items-center justify-center gap-2">
             <Loader2 className="w-6 h-6 text-purple-400 animate-spin" />
             <span className="text-xs">جاري تحميل المحادثات الحقيقية من واتساب...</span>
           </div>
@@ -175,12 +176,12 @@ export function ConversationList({
           <div className="p-8 text-center text-amber-400 text-xs flex flex-col items-center justify-center gap-2">
             <ShieldAlert className="w-8 h-8 text-amber-400/80 mb-1" />
             <span className="font-bold text-sm">لا يوجد صندوق مخصص لحسابك</span>
-            <span className="text-[11px] text-slate-400 max-w-[220px]">
+            <span className="text-[11px] text-n-400 max-w-[220px]">
               لم يتم إسناد أي صندوق محادثات لحسابك بعد. يرجى مراجعة إدارة النظام لربطك بالصندوق المطلوب.
             </span>
           </div>
         ) : conversations.length === 0 ? (
-          <div className="p-8 text-center text-slate-500 text-xs">
+          <div className="p-8 text-center text-n-500 text-xs">
             {searchQuery ? 'لا توجد محادثات مطابقة للبحث' : 'لا توجد محادثات على هذا الخط حتى الآن'}
           </div>
         ) : (
@@ -198,13 +199,13 @@ export function ConversationList({
 
             {conversations.length > visibleCount && (
               <div className="p-3 text-center">
-                <button
+                <Button variant="ghost"
                   onClick={onLoadMore}
-                  className="w-full py-2 px-3 rounded-xl bg-purple-950/50 hover:bg-purple-900/60 border border-purple-500/30 text-purple-200 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                  className="w-full h-auto py-2 px-3 rounded-xl bg-purple-950/50 hover:bg-purple-900/60 border border-purple-500/30 text-purple-200 text-xs font-semibold gap-1.5 shadow-sm"
                 >
                   <span>عرض المزيد من المحادثات (المتبقي: <bdi dir="ltr">{conversations.length - visibleCount}</bdi>)</span>
                   <ChevronDown className="w-3.5 h-3.5" />
-                </button>
+                </Button>
               </div>
             )}
           </>
