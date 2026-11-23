@@ -199,6 +199,16 @@ async function main() {
     assert.deepEqual(filterTagsByScope(scoped, 'contact').map((t) => t.id), ['a', 'c', 'd']);
   });
 
+  await check('filterTagsByScope: النطاق all يعيد كل الوسوم بلا حصر (منشئ جمهور الحملات)', () => {
+    const scoped = [
+      { id: 'a', scope: 'contact' },
+      { id: 'b', scope: 'conversation' },
+      { id: 'c', scope: 'both' },
+      { id: 'd', scope: null },
+    ];
+    assert.deepEqual(filterTagsByScope(scoped, 'all').map((t) => t.id), ['a', 'b', 'c', 'd']);
+  });
+
   /* ─── تسميات واتساب: تطبيع + ارتباطات ─── */
   await check('normalizeWaLabel: لون نصي يمر، رقمي من اللوحة، ناقص يُرفض', () => {
     assert.deepEqual(normalizeWaLabel({ id: 3, name: 'VIP', color: '#123456' }), { id: '3', name: 'VIP', color: '#123456' });

@@ -90,11 +90,16 @@ export function filterTagGroups<T extends CategorizedTag>(groups: TagGroup<T>[],
   return out;
 }
 
-/** حصر الوسوم بنطاق تطبيقها: وسم contact لا يظهر في منتقي المحادثات والعكس */
+/**
+ * حصر الوسوم بنطاق تطبيقها: وسم contact لا يظهر في منتقي المحادثات والعكس.
+ * النطاق 'all' (منشئ جمهور الحملات): لا حصر — الجمهور يُبنى على روابط وسوم
+ * جهات الاتصال لأي وسم نشط، فتظهر كل النطاقات مجمّعة بتصنيفاتها كما هي.
+ */
 export function filterTagsByScope<T extends { scope?: string | null }>(
   tags: T[],
-  scope: 'contact' | 'conversation'
+  scope: 'contact' | 'conversation' | 'all'
 ): T[] {
+  if (scope === 'all') return tags;
   return tags.filter((t) => {
     const s = t.scope ?? 'both';
     return s === scope || s === 'both' || s === 'all';

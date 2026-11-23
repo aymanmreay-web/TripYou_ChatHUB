@@ -52,6 +52,17 @@ import {
   extractVariables,
 } from '../../apps/hub-web/src/lib/campaigns/templates';
 import { launchGate, normalizeApproval } from '../../apps/hub-web/src/lib/campaigns/guard';
+import {
+  buildAudienceFilter,
+  EMPTY_AUDIENCE_FILTER_FORM,
+  type AudienceFilterForm,
+} from '../../apps/hub-web/src/lib/campaigns/filterForm';
+import {
+  groupTagsByCategory,
+  filterTagsByScope,
+  type CategorizedTag,
+  type TagCategoryDef,
+} from '../../apps/hub-web/src/lib/tags/grouping';
 import type { PacingConfig } from '../../apps/hub-web/src/lib/campaigns/types';
 
 let passed = 0;
@@ -501,6 +512,100 @@ check('صفحة الحملات تعطل حقل حداثة فحص واتساب م
   assert.ok(page.includes('مرشح حداثة فحص واتساب غير متاح حالياً'));
   assert.ok(page.includes('disabled={waCheckedFull === false}'));
   assert.ok(page.includes('unavailable_filters'), 'الصفحة تعرض ملاحظات المعاينة');
+});
+
+// ── TAGPICKER-EVERYWHERE: منتقي الوسوم المصنّف الموحّد في منشئ الجمهور ──
+// محاكاة نقرة المنتقي: معالج onToggle في الصفحة يكتب toggleIn(selectedIds, tag.id, apply)
+const toggleId = (arr: string[], id: string) =>
+  arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id];
+const pick = (f: AudienceFilterForm, field: 'tagSel' | 'tagNone', id: string): AudienceFilterForm => ({
+  ...f,
+  [field]: toggleId(f[field], id),
+});
+
+check('منتقي الوسوم: نقرات المنتقي (أي وسم) تنتج حمولة مطابقة لواجهة الشرائح القديمة', () => {
+  let f: AudienceFilterForm = { ...EMPTY_AUDIENCE_FILTER_FORM };
+  f = pick(f, 'tagSel', 'tag-a');
+  f = pick(f, 'tagSel', 'tag-b');
+  assert.deepEqual(buildAudienceFilter(f), { tag_ids_any: ['tag-a', 'tag-b'] });
+});
+check('منتقي الوسوم: وضع «كل الوسوم» والاستبعاد — tag_ids_all/tag_ids_none كما كانت حرفياً', () => {
+  let f: AudienceFilterForm = { ...EMPTY_AUDIENCE_FILTER_FORM, tagMode: 'all' };
+  f = pick(f, 'tagSel', 'tag-a');
+  f = pick(f, 'tagNone', 'tag-x');
+  f = pick(f, 'tagNone', 'tag-y');
+  assert.deepEqual(buildAudienceFilter(f), {
+    tag_ids_all: ['tag-a'],
+    tag_ids_none: ['tag-x', 'tag-y'],
+  });
+});
+check('منتقي الوسوم: إلغاء الاختيار من المنتقي يعيد الحمولة فارغة بلا بقايا', () => {
+  let f: AudienceFilterForm = { ...EMPTY_AUDIENCE_FILTER_FORM };
+  f = pick(f, 'tagSel', 'tag-a');
+  f = pick(f, 'tagSel', 'tag-a');
+  f = pick(f, 'tagNone', 'tag-x');
+  f = pick(f, 'tagNone', 'tag-x');
+  assert.deepEqual(buildAudienceFilter(f), {});
+});
+check('رحلة كاملة: حمولة المنتقي عبر التحقق الخادمي تنتج SQL مطابقاً لحمولة قديمة بنفس الاختيار', () => {
+  const A = '11111111-1111-1111-1111-111111111111';
+  const X = '22222222-2222-2222-2222-222222222222';
+  let f: AudienceFilterForm = { ...EMPTY_AUDIENCE_FILTER_FORM, tagMode: 'all' };
+  f = pick(f, 'tagSel', A);
+  f = pick(f, 'tagNone', X);
+  const pickerPayload = JSON.parse(JSON.stringify(buildAudienceFilter(f)));
+  // الحمولة كما كانت تنتجها واجهة الشرائح المسطّحة القديمة لنفس الاختيار حرفياً
+  const legacyPayload = { tag_ids_all: [A], tag_ids_none: [X] };
+  assert.deepEqual(pickerPayload, legacyPayload);
+  const vPicker = validateAudienceFilter(pickerPayload);
+  const vLegacy = validateAudienceFilter(legacyPayload);
+  assert.ok(vPicker.ok && vLegacy.ok);
+  if (vPicker.ok && vLegacy.ok) {
+    const p1 = new SqlParams();
+    const w1 = buildFilterWhere(vPicker.value, p1);
+    const p2 = new SqlParams();
+    const w2 = buildFilterWhere(vLegacy.value, p2);
+    assert.deepEqual(w1, w2, 'أجزاء SQL للمطابقين متطابقة');
+    assert.deepEqual(p1.list, p2.list, 'معاملات المطابقين متطابقة');
+    const n1 = new SqlParams();
+    const net1 = buildNetAudienceWhere(vPicker.value, DEFAULT_PROTECTION, n1);
+    const n2 = new SqlParams();
+    const net2 = buildNetAudienceWhere(vLegacy.value, DEFAULT_PROTECTION, n2);
+    assert.equal(net1, net2, 'SQL الصافي (أساس عدّ المعاينة) متطابق');
+    assert.deepEqual(n1.list, n2.list, 'معاملات الصافي متطابقة — عدّ المعاينة واحد');
+    assert.ok(w1.join(' ').includes('public.contact_tags'), 'مطابقة الوسوم على روابط جهات الاتصال');
+    assert.ok(p1.list.includes(A) && p1.list.includes(X), 'معرّفات الوسوم المختارة في المعاملات');
+  }
+});
+check('منتقي الجمهور: scope=all يعرض كل النطاقات مجمّعة بتصنيفاتها، والمجهول في «عام»', () => {
+  const cats: TagCategoryDef[] = [
+    { key: 'marketing', name_ar: 'تسويق وحملات', sort_order: 9 },
+    { key: 'req_type', name_ar: 'نوع الطلب', sort_order: 1 },
+  ];
+  const tags: CategorizedTag[] = [
+    { id: '1', name: 'مهتم', scope: 'both', category_key: 'marketing' },
+    { id: '2', name: 'حجز مؤكد', scope: 'conversation', category_key: 'req_type' },
+    { id: '3', name: 'عميل مهم', scope: 'contact', category_key: null },
+    { id: '4', name: 'وسم تجريبي', scope: 'contact', category_key: 'تصنيف-غير-موجود' },
+  ];
+  assert.equal(filterTagsByScope(tags, 'all').length, 4, 'لا وسم يُخفى في منشئ الجمهور');
+  const groups = groupTagsByCategory(filterTagsByScope(tags, 'all'), cats);
+  const byKey = new Map(groups.map((g) => [g.category.key, g.tags.map((t) => t.id)]));
+  assert.deepEqual(byKey.get('marketing'), ['1']);
+  assert.deepEqual(byKey.get('req_type'), ['2']);
+  assert.deepEqual((byKey.get('general') || []).sort(), ['3', '4'], 'بلا تصنيف أو مجهول التصنيف ⇒ «عام»');
+});
+check('صفحة الحملات تستخدم منتقي الوسوم الموحّد للإدراج والاستبعاد — لا شرائح مسطّحة', () => {
+  const page = readSrc('app/module/campaigns/page.tsx');
+  assert.ok(page.includes("from '../../../components/tags/TagPicker'"), 'استيراد المنتقي الموحّد');
+  assert.ok(page.includes('tagPicker(flt.tagSel'), 'منتقي الإدراج مربوط بـ tagSel');
+  assert.ok(page.includes('tagPicker(flt.tagNone'), 'منتقي الاستبعاد مربوط بـ tagNone');
+  assert.ok(page.includes('scope="all"'), 'المنتقي بنطاق «الكل» في منشئ الجمهور');
+  assert.ok(!page.includes('tagChips'), 'حُذفت شرائح الوسوم المسطّحة نهائياً');
+  assert.ok(page.includes("fetch('/api/tags/categories')"), 'التصنيفات من مصدرها الموحّد');
+  assert.ok(page.includes('buildAudienceFilter'), 'بناء الحمولة من المكتبة النقية المختبرة');
+  const picker = readSrc('components/tags/TagPicker.tsx');
+  assert.ok(picker.includes("'all'"), 'المنتقي الموحّد يدعم نطاق «الكل»');
 });
 
 console.log(`\n✔ الحملات C-1: ${passed} فحصاً ناجحاً`);

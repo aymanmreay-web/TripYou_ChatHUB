@@ -11,6 +11,13 @@ import {
   windowHours,
 } from '../../../lib/campaigns/pacing';
 import type { CampaignMode, PacingConfig, RotationStrategy } from '../../../lib/campaigns/types';
+import { TagPicker } from '../../../components/tags/TagPicker';
+import type { CategorizedTag, TagCategoryDef } from '../../../lib/tags/grouping';
+import {
+  buildAudienceFilter,
+  EMPTY_AUDIENCE_FILTER_FORM,
+  type AudienceFilterForm,
+} from '../../../lib/campaigns/filterForm';
 
 /**
  * قسم الحملات — C-1: محرك واحد بأربعة أنماط (الكلاسيكي يعمل الآن؛ التنقيط
@@ -52,7 +59,6 @@ type LineMeta = {
   in_warmup: boolean;
   breaker_tripped: boolean;
 };
-type Tag = { id: string; name_ar: string; color: string | null; contact_count: number };
 type Preview = {
   matched: number;
   excluded: { optout: number; no_wa: number; freq_cooldown: number };
@@ -83,57 +89,8 @@ const BAND_DOT: Record<string, string> = { 'سليمة': 'bg-emerald-500', 'جي
 const inputCls = 'w-full rounded-xl border border-n-200 bg-n-50 px-3 py-2 text-sm text-n-800 outline-none focus:border-fuchsia-400 dark:border-n-700 dark:bg-n-800 dark:text-n-100';
 const labelCls = 'mb-1 block text-xs font-semibold text-n-500';
 
-type Flt = {
-  tagMode: 'any' | 'all'; tagSel: string[]; tagNone: string[];
-  entity_types: string[]; commercial_roles: string[];
-  sourcesText: string; countriesText: string; citiesText: string; districtsText: string;
-  has_company: '' | 'yes' | 'no'; has_email: '' | 'yes' | 'no'; is_favorite: boolean;
-  wa_confirmed: boolean; wa_checked_within_days: string;
-  has_inbound: '' | 'yes' | 'no'; conversation_status: string; last_message_from: '' | 'contact' | 'staff';
-  min_conversations: string; min_inbound_messages: string;
-  last_activity_within_days: string; last_activity_older_days: string;
-  no_campaign_within_days: string;
-};
-const EMPTY_FLT: Flt = {
-  tagMode: 'any', tagSel: [], tagNone: [],
-  entity_types: [], commercial_roles: [],
-  sourcesText: '', countriesText: '', citiesText: '', districtsText: '',
-  has_company: '', has_email: '', is_favorite: false,
-  wa_confirmed: false, wa_checked_within_days: '',
-  has_inbound: '', conversation_status: '', last_message_from: '',
-  min_conversations: '', min_inbound_messages: '',
-  last_activity_within_days: '', last_activity_older_days: '',
-  no_campaign_within_days: '',
-};
-const csv = (s: string) => s.split(/[،,]/).map((x) => x.trim()).filter(Boolean);
-const numOrUndef = (s: string) => (s === '' ? undefined : Number(s));
-const triOrUndef = (s: '' | 'yes' | 'no') => (s === '' ? undefined : s === 'yes');
-
-function buildFilter(f: Flt): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  if (f.tagSel.length) out[f.tagMode === 'all' ? 'tag_ids_all' : 'tag_ids_any'] = f.tagSel;
-  if (f.tagNone.length) out.tag_ids_none = f.tagNone;
-  if (f.entity_types.length) out.entity_types = f.entity_types;
-  if (f.commercial_roles.length) out.commercial_roles = f.commercial_roles;
-  const sources = csv(f.sourcesText); if (sources.length) out.sources = sources;
-  const countries = csv(f.countriesText); if (countries.length) out.country_codes = countries;
-  const cities = csv(f.citiesText); if (cities.length) out.cities = cities;
-  const districts = csv(f.districtsText); if (districts.length) out.districts = districts;
-  const hc = triOrUndef(f.has_company); if (hc !== undefined) out.has_company = hc;
-  const he = triOrUndef(f.has_email); if (he !== undefined) out.has_email = he;
-  if (f.is_favorite) out.is_favorite = true;
-  if (f.wa_confirmed) out.wa_confirmed = true;
-  const wcd = numOrUndef(f.wa_checked_within_days); if (wcd !== undefined) out.wa_checked_within_days = wcd;
-  const hi = triOrUndef(f.has_inbound); if (hi !== undefined) out.has_inbound = hi;
-  if (f.conversation_status) out.conversation_status = f.conversation_status;
-  if (f.last_message_from) out.last_message_from = f.last_message_from;
-  const mc = numOrUndef(f.min_conversations); if (mc !== undefined) out.min_conversations = mc;
-  const mim = numOrUndef(f.min_inbound_messages); if (mim !== undefined) out.min_inbound_messages = mim;
-  const law = numOrUndef(f.last_activity_within_days); if (law !== undefined) out.last_activity_within_days = law;
-  const lao = numOrUndef(f.last_activity_older_days); if (lao !== undefined) out.last_activity_older_days = lao;
-  const ncw = numOrUndef(f.no_campaign_within_days); if (ncw !== undefined) out.no_campaign_within_days = ncw;
-  return out;
-}
+// حالة نموذج منشئ الجمهور وبناء حمولته في lib/campaigns/filterForm (نقية وقابلة للاختبار)
+type Flt = AudienceFilterForm;
 
 function CampaignsPageContent() {
   const { ask } = useOverlay();
@@ -146,7 +103,8 @@ function CampaignsPageContent() {
   const [detail, setDetail] = useState<{ campaign: Campaign; recipients: any[]; counts: Record<string, number>; byVariant: Record<string, Record<string, number>> | null } | null>(null);
 
   // ── بيانات مساعدة ──
-  const [tags, setTags] = useState<Tag[]>([]);
+  const [tags, setTags] = useState<CategorizedTag[]>([]);
+  const [tagCategories, setTagCategories] = useState<TagCategoryDef[]>([]);
   const [templates, setTemplates] = useState<any[]>([]);
   const [lists, setLists] = useState<any[]>([]);
   const [lineMetas, setLineMetas] = useState<LineMeta[]>([]);
@@ -160,7 +118,7 @@ function CampaignsPageContent() {
   const [mode, setMode] = useState<CampaignMode>('classic');
   const [title, setTitle] = useState('');
   const [source, setSource] = useState<'filter' | 'list' | 'saved' | 'contacts'>('filter');
-  const [flt, setFlt] = useState<Flt>(EMPTY_FLT);
+  const [flt, setFlt] = useState<Flt>(EMPTY_AUDIENCE_FILTER_FORM);
   const [listId, setListId] = useState('');
   const [savedId, setSavedId] = useState('');
   const [contactsText, setContactsText] = useState('');
@@ -197,7 +155,7 @@ function CampaignsPageContent() {
 
   const loadMeta = useCallback(async () => {
     try {
-      const [tRes, tplRes, listRes, lineRes, capsRes, audRes, protRes] = await Promise.all([
+      const [tRes, tplRes, listRes, lineRes, capsRes, audRes, protRes, catRes] = await Promise.all([
         fetch('/api/tags'),
         fetch('/api/campaigns/meta?kind=templates'),
         fetch('/api/campaigns/meta?kind=lists'),
@@ -205,8 +163,27 @@ function CampaignsPageContent() {
         fetch('/api/campaigns/meta?kind=caps'),
         fetch('/api/campaigns/audiences'),
         fetch('/api/settings/campaign-protection'),
+        fetch('/api/tags/categories'),
       ]);
-      const tJson = await tRes.json(); setTags(tJson.tags || []);
+      const tJson = await tRes.json();
+      // TAGPICKER-EVERYWHERE: تغذية منتقي الوسوم المصنّف الموحّد — وسوم نشطة
+      // فقط (كجهات الاتصال وصندوق الوارد)، بعدّاد جهات الاتصال نفسه الذي
+      // كانت تعرضه الشرائح المسطّحة، وبتصنيفاتها من نفس مصدر بقية الأسطح.
+      setTags(
+        (tJson.tags || [])
+          .filter((t: any) => t.is_active !== false)
+          .map((t: any) => ({
+            id: t.id,
+            name: t.name_ar,
+            color: t.color || null,
+            scope: t.scope || 'both',
+            category_key: t.category_key ?? null,
+            sort_order: t.sort_order ?? 0,
+            count: t.contact_count ?? 0,
+          }))
+      );
+      const catJson = await catRes.json();
+      setTagCategories(Array.isArray(catJson.categories) ? catJson.categories : []);
       const tplJson = await tplRes.json(); setTemplates(tplJson.data || []);
       const listJson = await listRes.json(); setLists(listJson.data || []);
       const lineJson = await lineRes.json(); setLineMetas(lineJson.data || []);
@@ -252,7 +229,7 @@ function CampaignsPageContent() {
   );
 
   // ── المعاينة الحية (مصدر «مرشح» فقط؛ القوائم تُقدَّر من عدد أعضائها) ──
-  const filterJson = useMemo(() => JSON.stringify(buildFilter(flt)), [flt]);
+  const filterJson = useMemo(() => JSON.stringify(buildAudienceFilter(flt)), [flt]);
   const selectedLinesKey = selectedLines.join(',');
   useEffect(() => {
     if (!showForm) return;
@@ -300,7 +277,7 @@ function CampaignsPageContent() {
           title: title.trim(),
           mode,
           source,
-          filter: source === 'filter' ? buildFilter(flt) : undefined,
+          filter: source === 'filter' ? buildAudienceFilter(flt) : undefined,
           list_id: source === 'list' ? listId : undefined,
           saved_id: source === 'saved' ? savedId : undefined,
           contact_ids: source === 'contacts' ? contactsText.split(/[\s,،]+/).filter(Boolean) : undefined,
@@ -379,7 +356,7 @@ function CampaignsPageContent() {
       const res = await fetch('/api/campaigns/audiences', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: audienceTitle, filter: buildFilter(flt) }),
+        body: JSON.stringify({ title: audienceTitle, filter: buildAudienceFilter(flt) }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'فشل حفظ الجمهور');
@@ -390,19 +367,19 @@ function CampaignsPageContent() {
     }
   }
 
-  const tagChips = (selected: string[], onToggle: (id: string) => void) => (
-    <div className="flex flex-wrap gap-1.5">
-      {tags.length === 0 && <span className="text-xs text-n-400">لا وسوم بعد</span>}
-      {tags.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => onToggle(t.id)}
-          className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${selected.includes(t.id) ? 'border-fuchsia-500 bg-fuchsia-600 text-white' : 'border-n-200 bg-white text-n-600 hover:border-fuchsia-300 dark:border-n-700 dark:bg-n-800 dark:text-n-300'}`}
-        >
-          {t.name_ar} <span className="opacity-70">({t.contact_count})</span>
-        </button>
-      ))}
+  // TAGPICKER-EVERYWHERE: منتقي الوسوم المصنّف الموحّد (نفس مكوّن جهات
+  // الاتصال وصندوق الوارد) لإدراج الوسوم واستبعادها — معالج التبديل يكتب في
+  // tagSel/tagNone بنفس دلالات الشرائح المسطّحة القديمة، فحمولة المرشح
+  // الناتجة مطابقة (تثبتها اختبارات الرحلة الكاملة في tests/campaigns).
+  const tagPicker = (selectedIds: string[], apply: (a: string[]) => void) => (
+    <div className="max-h-72 overflow-y-auto rounded-xl border border-n-200 p-3 dark:border-n-700">
+      <TagPicker
+        tags={tags}
+        categories={tagCategories}
+        selectedIds={selectedIds}
+        onToggle={(tag) => toggleIn(selectedIds, tag.id, apply)}
+        scope="all"
+      />
     </div>
   );
 
@@ -509,11 +486,11 @@ function CampaignsPageContent() {
                         <option value="all">كل الوسوم معاً</option>
                       </select>
                     </div>
-                    {tagChips(flt.tagSel, (id) => toggleIn(flt.tagSel, id, (a) => setF({ tagSel: a })))}
+                    {tagPicker(flt.tagSel, (a) => setF({ tagSel: a }))}
                   </div>
                   <div>
                     <span className={labelCls}>الوسوم — ليس لديه أي منها (استبعاد)</span>
-                    {tagChips(flt.tagNone, (id) => toggleIn(flt.tagNone, id, (a) => setF({ tagNone: a })))}
+                    {tagPicker(flt.tagNone, (a) => setF({ tagNone: a }))}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div><span className={labelCls}>نوع الكيان</span>{multiToggle([{ v: 'individual', label: 'فرد' }, { v: 'organization', label: 'منظمة' }, { v: 'group', label: 'مجموعة' }], flt.entity_types, (v) => toggleIn(flt.entity_types, v, (a) => setF({ entity_types: a })))}</div>
