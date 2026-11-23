@@ -18,6 +18,7 @@ function requireDbUrl(): string {
 }
 
 export async function getPool(): Promise<any> {
+  requireDbUrl();
   if (!globalForPg.__hubPgPool) {
     // @ts-ignore — pg بدون أنواع (نفس نمط api/contacts/stats)
     const { Pool } = await import('pg');
