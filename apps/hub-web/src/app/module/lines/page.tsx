@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { notify } from '../../../components/overlay/notify';
+import { LineDiagnosticsPanel } from '../../../components/lines/LineDiagnosticsPanel';
 
 interface EvolutionInstance {
   id?: string;
@@ -179,6 +180,7 @@ export default function LinesPage() {
   return (
     <AppShell>
       <div dir="rtl" className="text-right p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+        <LineDiagnosticsPanel />
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[var(--border-subtle)]">
           <div>

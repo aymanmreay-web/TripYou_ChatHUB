@@ -1,0 +1,432 @@
+/**
+ * اختبارات وحدة C-1: إيقاع الحملات، التدوير، القواطع، صحة الخط، الحماية،
+ * منشئ الجمهور، القوالب، وبوابة الإطلاق + عقود مصدرية على المحرك والمسارات.
+ * التشغيل من جذر المستودع: node tests/campaigns/run.mjs
+ */
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  PACING_PRESETS,
+  normalizePacing,
+  perLineRatePerMin,
+  estimateDuration,
+  planSchedule,
+  seededRng,
+  inSendWindow,
+  windowHours,
+} from '../../apps/hub-web/src/lib/campaigns/pacing';
+import { assignLines, assignRoundRobin, distributionOf } from '../../apps/hub-web/src/lib/campaigns/rotation';
+import {
+  recordOutcome,
+  campaignBreakerCheck,
+  normalizeBreaker,
+  FRESH_BREAKER,
+} from '../../apps/hub-web/src/lib/campaigns/breaker';
+import { computeLineHealth } from '../../apps/hub-web/src/lib/campaigns/health';
+import {
+  DEFAULT_PROTECTION,
+  normalizeProtection,
+  effectiveDailyCap,
+  frequencyAllowed,
+  requiresApproval,
+  isColdAudience,
+} from '../../apps/hub-web/src/lib/campaigns/protection';
+import {
+  buildFilterWhere,
+  buildNetAudienceWhere,
+  isEmptyFilter,
+  validateAudienceFilter,
+  SqlParams,
+} from '../../apps/hub-web/src/lib/campaigns/audience';
+import {
+  expandTemplate,
+  firstNameOf,
+  buildVariants,
+  pickVariant,
+  appendOptOutLine,
+  extractVariables,
+} from '../../apps/hub-web/src/lib/campaigns/templates';
+import { launchGate, normalizeApproval } from '../../apps/hub-web/src/lib/campaigns/guard';
+import type { PacingConfig } from '../../apps/hub-web/src/lib/campaigns/types';
+
+let passed = 0;
+function check(name: string, fn: () => void) {
+  try {
+    fn();
+    passed++;
+  } catch (e: any) {
+    console.error(`✗ ${name}: ${e.message}`);
+    process.exitCode = 1;
+  }
+}
+const approx = (a: number, b: number, tol = 0.05) => Math.abs(a - b) <= tol;
+
+const BALANCED: PacingConfig = { preset: 'balanced', ...PACING_PRESETS.balanced, campaign_daily_cap: null };
+const CAUTIOUS: PacingConfig = { preset: 'cautious', ...PACING_PRESETS.cautious, campaign_daily_cap: null };
+const NOW = new Date('2026-11-23T09:00:00Z');
+
+// ── الإيقاع ─────────────────────────────────────────────
+check('باقات الدراسة: حذرة 45–90/15/10، متوازنة 20–45/30/5، سريعة 8–15/50/3', () => {
+  assert.deepEqual(
+    [PACING_PRESETS.cautious.delay_min_sec, PACING_PRESETS.cautious.delay_max_sec, PACING_PRESETS.cautious.batch_size, PACING_PRESETS.cautious.batch_pause_min],
+    [45, 90, 15, 10]
+  );
+  assert.deepEqual(
+    [PACING_PRESETS.balanced.delay_min_sec, PACING_PRESETS.balanced.delay_max_sec, PACING_PRESETS.balanced.batch_size, PACING_PRESETS.balanced.batch_pause_min],
+    [20, 45, 30, 5]
+  );
+  assert.deepEqual(
+    [PACING_PRESETS.fast.delay_min_sec, PACING_PRESETS.fast.delay_max_sec, PACING_PRESETS.fast.batch_size, PACING_PRESETS.fast.batch_pause_min],
+    [8, 15, 50, 3]
+  );
+});
+check('normalizePacing يبدّل min/max المعكوسين ويقيّد الحدود', () => {
+  const p = normalizePacing({ preset: 'custom', delay_min_sec: 100, delay_max_sec: 10, batch_size: 0 });
+  assert.equal(p.delay_min_sec, 10);
+  assert.equal(p.delay_max_sec, 100);
+  assert.equal(p.batch_size, 1);
+});
+check('معدل الخط المتوازن ≈ 1.41 رسالة/دقيقة (دورة الدفعة تقيّد)', () => {
+  assert.ok(approx(perLineRatePerMin(BALANCED), 30 / (30 * 32.5 + 300) * 60, 0.02));
+});
+check('مثال الدراسة 2: 2000 مستلم/3 خطوط/سقف 400 ← يومان والقيد هو السقف اليومي', () => {
+  const e = estimateDuration({ recipients: 2000, line_daily_caps: [400, 400, 400], pacing: BALANCED, window_hours_per_day: 8 });
+  assert.equal(e.total_days, 2);
+  assert.equal(e.binding, 'daily_cap');
+});
+check('مثال الدراسة 3: 10000/5 خطوط/سقف 500 ← 4 أيام كحد أدنى بالسقف', () => {
+  const e = estimateDuration({ recipients: 10000, line_daily_caps: [500, 500, 500, 500, 500], pacing: BALANCED, window_hours_per_day: 8 });
+  assert.equal(e.total_days, 4);
+  assert.equal(e.binding, 'daily_cap');
+});
+check('مثال الدراسة 3 بالحذرة: النافذة تصبح هي القيد الرابط', () => {
+  const e = estimateDuration({ recipients: 10000, line_daily_caps: [500, 500, 500, 500, 500], pacing: CAUTIOUS, window_hours_per_day: 8 });
+  assert.equal(e.binding, 'window');
+  assert.ok(e.total_days > 4);
+});
+check('حملة صغيرة تنتهي اليوم بلا قيد رابط', () => {
+  const e = estimateDuration({ recipients: 300, line_daily_caps: [400], pacing: BALANCED, window_hours_per_day: 8 });
+  assert.equal(e.total_days, 1);
+  assert.equal(e.binding, 'none');
+});
+check('سقف الحملة الكلي يقيّد مجموع سقوف الخطوط', () => {
+  const p = { ...BALANCED, campaign_daily_cap: 300 };
+  const e = estimateDuration({ recipients: 900, line_daily_caps: [400, 400], pacing: p, window_hours_per_day: 8 });
+  assert.equal(e.total_daily_cap, 300);
+  assert.equal(e.days_by_daily_cap, 3);
+});
+check('planSchedule: فواصل داخل النطاق واستراحة دفعة عند الحد', () => {
+  const offs = planSchedule(35, BALANCED, seededRng(42));
+  assert.equal(offs.length, 35);
+  for (let i = 1; i < offs.length; i++) assert.ok(offs[i] >= offs[i - 1]);
+  const gap = offs[30] - offs[29]; // الرسالة 31 تبدأ دفعة جديدة: فاصل + استراحة 300ث
+  assert.ok(gap >= 20 + 300 && gap <= 45 + 300, `gap=${gap}`);
+  const inner = offs[5] - offs[4];
+  assert.ok(inner >= 20 && inner <= 45, `inner=${inner}`);
+});
+check('نافذة الإرسال: داخل/خارج + عبور منتصف الليل', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 10, 23, h, 0, 0));
+  assert.equal(inSendWindow(at(12), 9, 17, 'UTC'), true);
+  assert.equal(inSendWindow(at(20), 9, 17, 'UTC'), false);
+  assert.equal(inSendWindow(at(23), 22, 8, 'UTC'), true);
+  assert.equal(inSendWindow(at(12), 22, 8, 'UTC'), false);
+  assert.equal(windowHours(9, 17), 8);
+  assert.equal(windowHours(22, 8), 10);
+});
+
+// ── التدوير ─────────────────────────────────────────────
+check('تناوب دوري يوزع بالتساوي وبالترتيب', () => {
+  const a = assignRoundRobin(7, [{ instance: 'a', weight: 1 }, { instance: 'b', weight: 1 }, { instance: 'c', weight: 1 }]);
+  assert.deepEqual(a, ['a', 'b', 'c', 'a', 'b', 'c', 'a']);
+  assert.deepEqual(distributionOf(a), { a: 3, b: 2, c: 2 });
+});
+check('مرجّح بالصحة: حصص متناسبة مع الأوزان (90/30 من 40 = 30/10)', () => {
+  const a = assignLines(40, [{ instance: 'a', weight: 90 }, { instance: 'b', weight: 30 }], 'health_weighted');
+  assert.deepEqual(distributionOf(a), { a: 30, b: 10 });
+  assert.equal(a[0], 'a'); // الأقوى يبدأ
+});
+check('التوزيع الحتمي ثابت عند تكرار الحساب (أساس اللاصقية عند غياب العمود)', () => {
+  const lines = [{ instance: 'a', weight: 80 }, { instance: 'b', weight: 40 }];
+  assert.deepEqual(assignLines(25, lines, 'health_weighted'), assignLines(25, lines, 'health_weighted'));
+  assert.deepEqual(assignLines(25, lines, 'round_robin'), assignLines(25, lines, 'round_robin'));
+});
+check('عشوائي مبذور: داخل المجموعة فقط وبطول صحيح وقابل لإعادة الإنتاج', () => {
+  const lines = [{ instance: 'a', weight: 1 }, { instance: 'b', weight: 1 }];
+  const a1 = assignLines(50, lines, 'random', seededRng(7));
+  const a2 = assignLines(50, lines, 'random', seededRng(7));
+  assert.deepEqual(a1, a2);
+  assert.ok(a1.every((x) => x === 'a' || x === 'b'));
+});
+
+// ── قواطع الدائرة ───────────────────────────────────────
+check('3 أخطاء متتالية تعثّر القاطع (وراثة حارس المخاطر البشري)', () => {
+  let s = { ...FRESH_BREAKER };
+  let r = recordOutcome(s, 'failed', DEFAULT_PROTECTION, NOW);
+  assert.equal(r.just_tripped, false);
+  r = recordOutcome(r.state, 'failed', DEFAULT_PROTECTION, NOW);
+  assert.equal(r.just_tripped, false);
+  r = recordOutcome(r.state, 'failed', DEFAULT_PROTECTION, NOW);
+  assert.equal(r.just_tripped, true);
+  assert.ok(r.state.tripped);
+  assert.ok((r.trip_reason || '').includes('متتالية'));
+});
+check('نجاح واحد يصفّر سلسلة الأخطاء المتتالية', () => {
+  let s = { ...FRESH_BREAKER };
+  s = recordOutcome(s, 'failed', DEFAULT_PROTECTION, NOW).state;
+  s = recordOutcome(s, 'failed', DEFAULT_PROTECTION, NOW).state;
+  s = recordOutcome(s, 'sent', DEFAULT_PROTECTION, NOW).state;
+  assert.equal(s.consecutive_failures, 0);
+  s = recordOutcome(s, 'failed', DEFAULT_PROTECTION, NOW).state;
+  s = recordOutcome(s, 'failed', DEFAULT_PROTECTION, NOW).state;
+  assert.equal(s.tripped, false);
+});
+check('معدل فشل >10% في نافذة 100 يعثّر ولو بلا تتالٍ', () => {
+  const settings = normalizeProtection({ breaker: { consecutive_failures: 999, failure_rate_window: 100, failure_rate_max: 0.1 } });
+  let s = { ...FRESH_BREAKER };
+  let tripped = false;
+  // 90 نجاحاً و11 فشلاً متناثرة: عند المحاولة 101 تصبح النسبة 10.9%
+  const outcomes: ('sent' | 'failed')[] = [];
+  for (let i = 0; i < 90; i++) outcomes.push('sent');
+  for (let i = 0; i < 11; i++) outcomes.push('failed');
+  // تناثر: فشل كل 9 تقريباً
+  const mixed: ('sent' | 'failed')[] = [];
+  let fi = 0;
+  for (let i = 0; i < outcomes.length; i++) {
+    if (i % 9 === 4 && fi < 11) { mixed.push('failed'); fi++; } else mixed.push('sent');
+  }
+  while (fi < 11) { mixed.push('failed'); fi++; }
+  for (const o of mixed) {
+    const r = recordOutcome(s, o, settings, NOW);
+    s = r.state;
+    if (r.just_tripped) tripped = true;
+  }
+  assert.ok(tripped, 'يجب أن يعثّر القاطع عند تجاوز معدل الفشل');
+});
+check('الانسحاب يدخل نافذة المعدل ولا يُحسب فشلاً تقنياً', () => {
+  let s = { ...FRESH_BREAKER };
+  s = recordOutcome(s, 'failed', DEFAULT_PROTECTION, NOW).state;
+  s = recordOutcome(s, 'optout', DEFAULT_PROTECTION, NOW).state;
+  assert.equal(s.consecutive_failures, 0);
+  assert.equal(s.window_optouts, 1);
+  assert.equal(s.window_sent, 1);
+});
+check('قاطع الحملة: انسحاب 3% من 100 يعثّر، وعينة صغيرة لا تعثّر', () => {
+  assert.equal(campaignBreakerCheck(100, 3, DEFAULT_PROTECTION).tripped, true);
+  assert.equal(campaignBreakerCheck(40, 5, DEFAULT_PROTECTION).tripped, false); // دون حد العينة 50
+  assert.equal(campaignBreakerCheck(100, 2, DEFAULT_PROTECTION).tripped, false); // 2% ليست > 2%
+});
+check('normalizeBreaker يرمي القيم الفاسدة لحالة نظيفة', () => {
+  assert.deepEqual(normalizeBreaker(null), FRESH_BREAKER);
+  assert.deepEqual(normalizeBreaker({ tripped: 'yes', window_sent: -3 }), FRESH_BREAKER);
+});
+
+// ── صحة الخط ────────────────────────────────────────────
+const GOOD_LINE = { status: 'connected', in_warmup: false, failure_rate_7d: 0, optout_rate_7d: 0, reply_ratio_7d: 0, negative_events_7d: 0 };
+check('خط مثالي: 100 سليمة ومؤهل للحملات', () => {
+  const h = computeLineHealth(GOOD_LINE);
+  assert.equal(h.score, 100);
+  assert.equal(h.band, 'healthy');
+  assert.equal(h.eligible_for_campaign, true);
+});
+check('خط محظور: 0 وخارج الحملات نهائياً', () => {
+  const h = computeLineHealth({ ...GOOD_LINE, status: 'banned' });
+  assert.equal(h.score, 0);
+  assert.equal(h.eligible_for_campaign, false);
+});
+check('فشل 10% يخصم 40 وانسحاب 2% يخصم 25 وتسخين يخصم 10', () => {
+  assert.equal(computeLineHealth({ ...GOOD_LINE, failure_rate_7d: 0.1 }).score, 60);
+  assert.equal(computeLineHealth({ ...GOOD_LINE, optout_rate_7d: 0.02 }).score, 75);
+  assert.equal(computeLineHealth({ ...GOOD_LINE, in_warmup: true }).score, 90);
+});
+check('خط هشّ مركّب (فشل+انسحاب+تسخين) يسقط دون حد الحملات', () => {
+  const h = computeLineHealth({ ...GOOD_LINE, failure_rate_7d: 0.1, optout_rate_7d: 0.02, in_warmup: true });
+  assert.equal(h.score, 25);
+  assert.equal(h.eligible_for_campaign, false);
+  assert.ok(h.components.length >= 3);
+});
+check('نسبة ردود 30% تمنح مكافأة تفاعل ولا تتجاوز 100', () => {
+  const h = computeLineHealth({ ...GOOD_LINE, reply_ratio_7d: 0.3, failure_rate_7d: 0.05 });
+  assert.equal(h.score, 90); // 100 − 20 (فشل) + 10 (ردود)
+});
+
+// ── الحماية والتسخين والتكرار والموافقة ─────────────────
+check('افتراضيات الحماية = توصيات الدراسة المعتمدة', () => {
+  assert.equal(DEFAULT_PROTECTION.approval_threshold, 500);
+  assert.equal(DEFAULT_PROTECTION.global_freq_per_day, 1);
+  assert.equal(DEFAULT_PROTECTION.global_freq_per_week, 3);
+  assert.deepEqual(
+    [DEFAULT_PROTECTION.quiet_hours.from_hour, DEFAULT_PROTECTION.quiet_hours.to_hour, DEFAULT_PROTECTION.quiet_hours.timezone],
+    [22, 8, 'Asia/Damascus']
+  );
+});
+check('normalizeProtection: فاسد كلياً ← افتراضيات؛ جزئي يحفظ الباقي', () => {
+  assert.deepEqual(normalizeProtection('junk'), DEFAULT_PROTECTION);
+  const p = normalizeProtection({ approval_threshold: 250 });
+  assert.equal(p.approval_threshold, 250);
+  assert.equal(p.global_freq_per_day, 1);
+});
+check('السقف الفعّال أثناء التسخين يتبع المنحنى (يوم 1 ← 50، يوم 10 ← 200)', () => {
+  const created = new Date(NOW.getTime() - 1 * 86400000).toISOString();
+  const until = new Date(NOW.getTime() + 5 * 86400000).toISOString();
+  assert.equal(
+    effectiveDailyCap({ daily_cap: 1000, warmup_until: until, created_at: created, settings: DEFAULT_PROTECTION, now: NOW }),
+    50
+  );
+  const created10 = new Date(NOW.getTime() - 10 * 86400000).toISOString();
+  assert.equal(
+    effectiveDailyCap({ daily_cap: 1000, warmup_until: until, created_at: created10, settings: DEFAULT_PROTECTION, now: NOW }),
+    200
+  );
+});
+check('خارج التسخين يسري السقف اليدوي؛ وبلا سقف يدوي أثناء التسخين يسري سقف المرحلة', () => {
+  const created = new Date(NOW.getTime() - 1 * 86400000).toISOString();
+  const past = new Date(NOW.getTime() - 86400000).toISOString();
+  assert.equal(
+    effectiveDailyCap({ daily_cap: 300, warmup_until: past, created_at: created, settings: DEFAULT_PROTECTION, now: NOW }),
+    300
+  );
+  const until = new Date(NOW.getTime() + 5 * 86400000).toISOString();
+  assert.equal(
+    effectiveDailyCap({ daily_cap: null, warmup_until: until, created_at: created, settings: DEFAULT_PROTECTION, now: NOW }),
+    50
+  );
+});
+check('سقف التكرار العالمي: 1/يوم و3/أسبوع', () => {
+  assert.deepEqual(frequencyAllowed(1, 1, DEFAULT_PROTECTION), { allowed: false, reason: 'freq_day' });
+  assert.deepEqual(frequencyAllowed(0, 3, DEFAULT_PROTECTION), { allowed: false, reason: 'freq_week' });
+  assert.deepEqual(frequencyAllowed(0, 2, DEFAULT_PROTECTION), { allowed: true, reason: null });
+});
+check('قرار الموافقة: حجم >500 أو جمهور بارد', () => {
+  assert.equal(requiresApproval(600, 0.9, DEFAULT_PROTECTION).required, true);
+  assert.equal(requiresApproval(100, 0.9, DEFAULT_PROTECTION).required, false);
+  assert.equal(requiresApproval(100, 0.2, DEFAULT_PROTECTION).required, true);
+  const noCold = normalizeProtection({ approval_for_cold: false });
+  assert.equal(requiresApproval(100, 0.2, noCold).required, false);
+  assert.equal(isColdAudience(0.5), false);
+  assert.equal(isColdAudience(0.49), true);
+});
+
+// ── منشئ الجمهور ────────────────────────────────────────
+check('مرشح فارغ = بلا شروط، وisEmptyFilter يصدق', () => {
+  const p = new SqlParams();
+  assert.deepEqual(buildFilterWhere({}, p), []);
+  assert.equal(isEmptyFilter({}), true);
+  assert.equal(isEmptyFilter({ cities: ['دمشق'] }), false);
+});
+check('وسم «أي من» يقرأ جدول العلاقة ومصفوفة المرآة معاً', () => {
+  const p = new SqlParams();
+  const w = buildFilterWhere({ tag_ids_any: ['11111111-1111-1111-1111-111111111111'] }, p);
+  assert.equal(w.length, 1);
+  assert.ok(w[0].includes('public.contact_tags'));
+  assert.ok(w[0].includes('ct.tags @>'));
+  assert.ok(p.list.includes('11111111-1111-1111-1111-111111111111'));
+});
+check('استبعادات الحماية قسرية في أي جمهور صافي ولو بلا مرشح', () => {
+  const p = new SqlParams();
+  const sql = buildNetAudienceWhere({}, DEFAULT_PROTECTION, p);
+  assert.ok(sql.includes('opt_out'), 'استبعاد المنسحبين');
+  assert.ok(sql.includes('primary_phone_e164 is not null'), 'شرط الهاتف');
+  assert.ok(sql.includes("wa_status = 'no'"), 'استبعاد الرقم الميت');
+  assert.ok(sql.includes("interval '24 hours'"), 'سقف التكرار اليومي');
+  assert.ok(sql.includes("interval '7 days'"), 'سقف التكرار الأسبوعي');
+});
+check('كل معامل $n في SQL المبني له قيمة مقابلة (لا ثقوب ترقيم)', () => {
+  const p = new SqlParams();
+  const sql = buildNetAudienceWhere(
+    {
+      tag_ids_any: ['11111111-1111-1111-1111-111111111111'],
+      tag_ids_none: ['22222222-2222-2222-2222-222222222222'],
+      cities: ['دمشق', 'حلب'],
+      has_inbound: true,
+      min_conversations: 2,
+      last_activity_within_days: 30,
+    },
+    DEFAULT_PROTECTION,
+    p
+  );
+  const refs = new Set([...sql.matchAll(/\$(\d+)/g)].map((m) => Number(m[1])));
+  assert.equal(Math.max(...refs), p.list.length);
+  assert.equal(refs.size, p.list.length);
+});
+check('validateAudienceFilter يسقط الأنواع الفاسدة ويبقي الصالحة', () => {
+  const v = validateAudienceFilter({ cities: ['دمشق', 5, ''], min_conversations: '3', has_inbound: 'yes' });
+  assert.ok(v.ok);
+  if (v.ok) {
+    assert.deepEqual(v.value.cities, ['دمشق']);
+    assert.equal(v.value.min_conversations, 3);
+    assert.equal(v.value.has_inbound, undefined);
+  }
+});
+
+// ── القوالب ─────────────────────────────────────────────
+check('توسيع المتغيرات: اسم واحتياطي واسم أول', () => {
+  assert.equal(expandTemplate('مرحباً {name}', { name: 'أحمد محمد' }), 'مرحباً أحمد محمد');
+  assert.equal(expandTemplate('مرحباً {name}', { name: null }), 'مرحباً عميلنا العزيز');
+  assert.equal(firstNameOf('أحمد محمد'), 'أحمد');
+  assert.equal(expandTemplate('أهلاً {first_name} من {city}', { name: 'سارة خالد', city: 'دمشق' }), 'أهلاً سارة من دمشق');
+});
+check('متغير فارغ يطوي الفراغات ولا يكسر النص', () => {
+  assert.equal(expandTemplate('عرض {company} خاص', { name: 'x', company: null }), 'عرض خاص');
+  assert.equal(expandTemplate('من {staff}', {}), 'من فريق TripYou');
+});
+check('الصياغات: سقف 4 واختيار مبذور داخل النطاق بأحرف A-D', () => {
+  const vs = buildVariants('أساسي', ['ب', 'ج', 'د', 'هـ']);
+  assert.equal(vs.length, 4);
+  const pick = pickVariant(vs, seededRng(3));
+  assert.ok(pick.index >= 0 && pick.index < 4);
+  assert.ok(['A', 'B', 'C', 'D'].includes(pick.label));
+});
+check('سطر الانسحاب يُفرض للبارد فقط ولا يتكرر', () => {
+  const t = appendOptOutLine('عرضنا الجديد', { cold: true, forced: true });
+  assert.ok(t.includes('للإيقاف ردّ بكلمة: إيقاف'));
+  assert.equal(appendOptOutLine('عرضنا الجديد', { cold: false, forced: true }), 'عرضنا الجديد');
+  assert.equal(appendOptOutLine(t, { cold: true, forced: true }), t);
+});
+check('extractVariables يستخرج المعلن فقط', () => {
+  assert.deepEqual(extractVariables('أهلاً {name} في {city}'), ['name', 'city']);
+});
+
+// ── بوابة الإطلاق ───────────────────────────────────────
+check('بوابة الإطلاق: معتمدة/غير لازمة تمر، معلّقة/مرفوضة/نمط قادم تُحظر', () => {
+  assert.equal(launchGate({ mode: 'classic', approval: { status: 'not_required' } }).allowed, true);
+  assert.equal(launchGate({ mode: 'classic', approval: { status: 'approved' } }).allowed, true);
+  const pend = launchGate({ mode: 'classic', approval: { status: 'pending' } });
+  assert.equal(pend.allowed, false);
+  assert.equal(pend.kind, 'approval_pending');
+  assert.equal(launchGate({ mode: 'classic', approval: { status: 'rejected' } }).kind, 'approval_rejected');
+  assert.equal(launchGate({ mode: 'reply_gated', approval: { status: 'approved' } }).kind, 'mode_not_supported');
+  assert.deepEqual(normalizeApproval('junk'), { status: 'not_required' });
+});
+
+// ── عقود مصدرية: المحرك والمسارات تحمل الحماية فعلاً ────
+const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'apps', 'hub-web', 'src');
+const readSrc = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+
+check('المحرك يراجع بوابة الإطلاق ويسجّل تعثّر القاطع في line_events ويشعر المديرين', () => {
+  const runner = readSrc('lib/campaignRunner.ts');
+  assert.ok(runner.includes('launchGate'), 'بوابة الإطلاق في المحرك');
+  assert.ok(runner.includes('campaign_breaker_trip'), 'تسجيل تعثّر القاطع');
+  assert.ok(runner.includes('recordOutcome'), 'تغذية نتائج الإرسال للقواطع');
+  assert.ok(runner.includes('frequencyAllowed'), 'سقف التكرار عند كل إرسال');
+  assert.ok(!/setTimeout\(res,\s*350\)/.test(runner), 'لا فاصل آلي ثابت 350ms بعد اليوم');
+});
+check('مسار الحملات يربط الموافقة بصلاحية campaigns.approve ويدقّق الأحداث', () => {
+  const route = readSrc('app/api/campaigns/route.ts');
+  assert.ok(route.includes("denyUnless(caller, 'campaigns.approve')"));
+  assert.ok(route.includes("action === 'approve'") && route.includes("action === 'reject'"));
+  assert.ok(route.includes('campaign.submit'));
+  assert.ok(route.includes('writeAudit'));
+  assert.ok(route.includes('requiresApproval'));
+});
+check('إعدادات الحماية في hub.app_settings وتشخيص الخطوط يعيد ضبط القاطع بتدقيق', () => {
+  const prot = readSrc('app/api/settings/campaign-protection/route.ts');
+  assert.ok(prot.includes('hub.app_settings') || prot.includes('PROTECTION_KEY'));
+  const diag = readSrc('app/api/lines/diagnostics/route.ts');
+  assert.ok(diag.includes('resetBreaker'));
+  assert.ok(diag.includes('campaign.breaker.reset'));
+});
+
+console.log(`\n✔ الحملات C-1: ${passed} فحصاً ناجحاً`);

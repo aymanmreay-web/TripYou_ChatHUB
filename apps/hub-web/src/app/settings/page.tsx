@@ -18,6 +18,7 @@ import { useApp } from '../../context/AppContext';
 import { fetchCompany, saveCompany, uploadLogo, type CompanyRow } from '../../lib/hubDb';
 import { SettingsNav, type SettingsSectionKey } from '../../components/settings/SettingsNav';
 import { GamificationToggles } from '../../components/settings/GamificationToggles';
+import { CampaignProtectionSettings } from '../../components/settings/CampaignProtectionSettings';
 import { AuditTable } from '../../components/settings/AuditTable';
 import { TrashTable } from '../../components/trash/TrashTable';
 import { PurgeConfirm } from '../../components/trash/PurgeConfirm';
@@ -276,12 +277,15 @@ export default function SettingsCentrePage() {
             )}
 
             {section === 'lines' && (
-              <LinkCard
-                href="/module/lines"
-                title="الخطوط والإرسال"
-                desc="إدارة خطوط واتساب وحدود الإرسال وساعات الهدوء من صفحة الخطوط — لا إعدادات مكررة هنا"
-                icon={Send}
-              />
+              <>
+                <LinkCard
+                  href="/module/lines"
+                  title="الخطوط والإرسال"
+                  desc="إدارة خطوط واتساب وحدود الإرسال وساعات الهدوء من صفحة الخطوط — لا إعدادات مكررة هنا"
+                  icon={Send}
+                />
+                <CampaignProtectionSettings />
+              </>
             )}
 
             {section === 'signatures' && (

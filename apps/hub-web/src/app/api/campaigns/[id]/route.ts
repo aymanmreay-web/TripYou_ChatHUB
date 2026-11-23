@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 
 import { requirePermission } from '../../../../lib/serverAuth';
+import { probeCapabilities } from '../../../../lib/campaigns/server';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -27,8 +28,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       return NextResponse.json({ error: 'not found' }, { status: 404 });
     }
 
+    const caps = await probeCapabilities(q);
+    const extraCols = `${caps.recipient_line ? ', line_instance' : ''}${caps.recipient_variant ? ', variant' : ''}`;
     const recipients = await q(
-      `select id, phone_e164, display_name, status, skip_reason, error, sent_at, created_at
+      `select id, phone_e164, display_name, status, skip_reason, error, sent_at, created_at${extraCols}
        from public.campaign_recipients
        where campaign_id = $1
        ${status ? 'and status = $2' : ''}
@@ -45,7 +48,22 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     const byStatus: Record<string, number> = {};
     counts.forEach((x) => { byStatus[x.status] = x.c; });
 
-    return NextResponse.json({ campaign: campRows[0], recipients, counts: byStatus });
+    // توزيع الصياغات (A/B) عند توفر عمود variant — قياس أداء كل صياغة
+    let byVariant: Record<string, Record<string, number>> | null = null;
+    if (caps.recipient_variant) {
+      const vrows = await q<{ variant: string; status: string; c: number }>(
+        `select coalesce(variant, 'A') as variant, status, count(*)::int c
+         from public.campaign_recipients where campaign_id = $1 group by variant, status`,
+        [params.id]
+      ).catch(() => [] as { variant: string; status: string; c: number }[]);
+      byVariant = {};
+      vrows.forEach((x) => {
+        if (!byVariant![x.variant]) byVariant![x.variant] = {};
+        byVariant![x.variant][x.status] = x.c;
+      });
+    }
+
+    return NextResponse.json({ campaign: campRows[0], recipients, counts: byStatus, byVariant });
   } catch (err: any) {
     console.error('[campaigns/[id] GET]', err?.message);
     return NextResponse.json({ error: err.message }, { status: 500 });
