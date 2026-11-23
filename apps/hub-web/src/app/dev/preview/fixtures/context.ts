@@ -55,6 +55,9 @@ export interface FixtureContextValue {
   mode: AppMode;
   setMode: (mode: AppMode) => void;
   toggleMode: () => void;
+  // NAV-FIX: المعاينة دائماً بلا تثبيت (سلوك WP2 المرجعي للقياسات)
+  railPinned: boolean;
+  setRailPinned: (pinned: boolean) => void;
 }
 
 export function buildFixtureContextValue(opts: {
@@ -86,5 +89,7 @@ export function buildFixtureContextValue(opts: {
     mode: opts.mode,
     setMode: opts.setMode,
     toggleMode: () => opts.setMode(opts.mode === 'dark' ? 'light' : 'dark'),
+    railPinned: false,
+    setRailPinned: () => {},
   };
 }

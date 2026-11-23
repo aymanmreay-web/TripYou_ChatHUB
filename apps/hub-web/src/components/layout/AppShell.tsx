@@ -20,11 +20,14 @@ import { PresenceTracker } from '../attendance/PresenceTracker';
  * (--rail-w)، والشريط الممتد يطفو فوق المحتوى دون تغيير تخطيطه.
  * ATT-1: متتبّع الحضور يُركَّب هنا عند تسجيل الدخول فقط (جلسة دوام +
  * نبضات نشاط) — طبقة قياس صامتة لا تؤثر في التجربة عند أي فشل.
+ * NAV-FIX: عند تثبيت الشريط (railPinned) يحجز التخطيط عرض الشريط
+ * المتمدد كاملاً (--rail-w-open) فلا يغطي الشريط المحتوى أبداً؛
+ * وبلا تثبيت يبقى هامش WP2 كما هو حرفياً.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
-  const { authStatus } = useApp();
+  const { authStatus, railPinned } = useApp();
 
   useEffect(() => {
     if (authStatus === 'anonymous') {
@@ -58,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onCloseMobile={() => setMobileOpen(false)}
       />
 
-      <div className="flex-1 flex flex-col lg:mr-rail">
+      <div className={`flex-1 flex flex-col transition-[margin] duration-300 ${railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
         <main className="flex-1 p-2 sm:p-5 pb-20 lg:pb-6 overflow-x-hidden">{children}</main>
       </div>
 
