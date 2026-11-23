@@ -22,6 +22,24 @@ import { toast } from '../../components/common/Toaster';
 const SWATCH = ['#1A73E8', '#EA4335', '#F9AB00', '#188038', '#7C3AED', '#0369A1', '#C2410C', '#334155'];
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
+/**
+ * محاذاة HUB-103 (بند الثيمات): فئات globals.css الحقيقية هي
+ * theme-google / theme-purple / theme-blue / theme-emerald / theme-sunset /
+ * theme-glow / theme-graphite × (light|dark). أما مفاتيح AppContext فتسمّي
+ * purple→violet وblue→ocean (migrateTheme يرحّل القديم). هذه الخريطة تعرض
+ * الفئة الحقيقية في globals.css بجانب كل ثيم حتى لا يضيع التطابق؛
+ * لا تُعاد تسمية أي فئة CSS هنا — إصلاح التسمية في AppContext/layout بيد المنسق.
+ */
+const GLOBALS_CLASS: Record<string, string> = {
+  'theme-google': 'theme-google',
+  'theme-violet': 'theme-purple',
+  'theme-ocean': 'theme-blue',
+  'theme-emerald': 'theme-emerald',
+  'theme-sunset': 'theme-sunset',
+  'theme-graphite': 'theme-graphite',
+  'theme-glow': 'theme-glow',
+};
+
 /** صف إعداد بنمط v1: عنوان + وصف + عنصر تحكم في الجهة الأخرى */
 function Gr({ title, desc, children, col }: { title: string; desc?: string; children?: React.ReactNode; col?: boolean }) {
   return (
@@ -221,6 +239,7 @@ function AdminAppearanceContent() {
       {tab === 'themes' && (
         <Card className="p-4">
           <p className="text-[0.85em] text-[var(--text-muted)] mb-3">اختر الثيم — هوية جوجل المتحركة (الشريط، الحلقات، الهالات) تعمل في كل الثيمات بألوانه.</p>
+          <p className="text-[0.85em] text-[var(--text-muted)] mb-3">الثيمات السبعة كما هي في globals.css × الوضعان (فاتح/داكن). تُعرض تحت كل ثيم فئته الحقيقية في globals.css؛ لاحظ أن «بنفسجي ملكي» يقابل theme-purple و«محيط» يقابل theme-blue في ملف الأنماط، بينما مفاتيح التطبيق تسمّيهما violet/ocean (محاذاة HUB-103 — انظر HANDOFF).</p>
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
             {THEMES.map((t) => {
               const active = theme === t.key;
@@ -236,6 +255,7 @@ function AdminAppearanceContent() {
                   </span>
                   <b className="text-[0.9em] font-bold flex items-center gap-1.5">{t.label}{active && <Check className="w-3.5 h-3.5 text-[var(--ok)]" />}</b>
                   <small className="text-[0.75em] text-[var(--text-muted)] block mt-0.5">{t.key === 'theme-google' ? 'الافتراضي — هوية v1' : (t.hint || 'ثيم إضافي')}</small>
+                  <small className="text-[0.72em] text-[var(--text-muted)] block mt-0.5" dir="ltr">{GLOBALS_CLASS[t.key] || t.key} · light/dark</small>
                 </button>
               );
             })}
