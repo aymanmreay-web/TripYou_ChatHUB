@@ -347,3 +347,85 @@ idempotent.
 - Integrity spot-checks after the run: hub.tasks 0 rows,
   hub.permissions total 59 (= 55 at backup + tasks.manage_all + 3
   trash.*), legacy signature tables unchanged (6 / 1 rows).
+
+
+### Script 06 run (2026-11-23, after separate user approval)
+
+User approval (main chat, 2026-11-23 04:29 Asia/Damascus): "اعتمد 06
+كاملاً مع تدقيق RLS قبل مقتطفه" — full 06 approved, RLS diff audit
+before the §C excerpt. This supersedes the continuation run's "Not
+applied: 06 only" line above. Executed via the Supabase helper against
+project aypnxljvudjtasofiuhp.
+
+Backup extension (before anything): fresh snapshots
+`hub_permissions_pre06.json` (59 rows) and
+`hub_role_permissions_pre06.json`, plus the full pre-06 live RLS state
+(`pg_policies` for schema hub + `relrowsecurity` for every hub table)
+saved as `rls_state_pre06.json`, all in
+`~/workspace/goals/tripyou-chathub/hidden_files/db-backup-2026-11-23/`.
+
+- **§A — ✅ APPLIED** (HTTP 201). `hub.integrations`,
+  `hub.feature_modules`, `hub.api_keys` created verbatim from repo
+  migration 0008 (with IF NOT EXISTS guards). Post-check:
+  information_schema columns match 0008 exactly (names, types,
+  nullability, defaults), including the feature_modules status CHECK
+  vocabulary ('live','beta','coming_soon','hidden') and the
+  required_permission FK to hub.permissions(key).
+- **§B — ✅ APPLIED** (HTTP 201). All 22 feature_modules rows from
+  db/seed/0001_catalog.sql (lines 192+) inserted (ON CONFLICT DO
+  NOTHING; all 19 referenced permission keys verified live first, so
+  no FK failures). Coordinator wiring flip (owed from HUB-101):
+  tasks row status **'coming_soon' → 'live'** — the seed/CHECK
+  vocabulary has no 'active' value; 'live' is the enabled state.
+  Before/after recorded; final listing: 22 modules, 3 live (inbox,
+  profile, tasks).
+- **§C — RLS diff audit first (read-only), then ✅ APPLIED in full.**
+  Audit method: live per-table relrowsecurity + pg_policy names vs
+  every prescription in repo 0008 (saved pre-state:
+  rls_state_pre06.json). Findings for the §C items: RLS was OFF and
+  zero policies existed on hub.tasks, hub.notifications and
+  hub.feature_modules; policies tasks_read, tasks_write, notif_own,
+  modules_read were all missing live. Every §C item passed the
+  coordinator's gates: (a) missing live, (b) purely additive on the
+  new 0005/06 tables only, (c) touches no existing live policy and
+  changes no pre-existing table's RLS posture. Applied (HTTP 201):
+  `alter table … enable row level security` on the three tables +
+  the 4 policies verbatim from 0008. Post-check: tasks → RLS on,
+  tasks_read + tasks_write; notifications → RLS on, notif_own;
+  feature_modules → RLS on, modules_read. Identity in these policies
+  resolves via hub.has_permission()/hub.current_staff_id() (both
+  exist live); the app's server data layer uses the service role
+  (RLS-bypassing), so server paths are unaffected; direct
+  PostgREST/anon/authenticated reads of tasks/notifications are now
+  filtered by those helpers.
+- **HELD — rest of 0008, outside 06's scope, NOT applied** (needs a
+  separate coordinator decision; live posture differs from 0008 and
+  none of it is in the approved 06 excerpt):
+  - RLS enables 0008 prescribes for hub.audit_log (live: RLS OFF) —
+    pre-existing table, posture change.
+  - Policies staff_read/staff_write (hub.staff), contacts_read/
+    contacts_write (hub.contacts), phones_read/phones_write
+    (hub.contact_phones), audit_read (hub.audit_log) — none exist
+    live under those names; the live tables carry different,
+    pre-existing policies (e.g. staff: "Allow all read for
+    authenticated and service_role" + hub_write_staff). Creating the
+    0008 policies would ADD permission-based filtering alongside
+    them on production tables.
+  - Constraint staff_auth_user_fk (hub.staff → auth.users) — not
+    verified/applied.
+  - Helper redefinitions hub.current_staff_id()/hub.has_permission()
+    — live versions exist (V12); 0008's text was not re-applied.
+  - RLS posture of the other 0005 family tables (task_watchers,
+    task_comments, task_checklist, task_events, task_attachments,
+    meetings, meeting_deliveries, notification_preferences,
+    push_subscriptions, events_outbox): 0008 prescribes nothing for
+    them; live RLS remains OFF, unchanged.
+- **Final integrity post-checks:** hub.permissions = 59 (unchanged —
+  06 adds no permissions); public.staff_signatures = 6; hub.messages
+  = 2,191 rows and a normal ordered read succeeds; hub.integrations
+  = 0, hub.api_keys = 0; hub.feature_modules = 22 rows (3 'live').
+- **Phase 3 loose end closed:** hub.feature_modules now exists live
+  and the tasks module is 'live', so the HUB-101 coordinator wiring
+  flip is DONE at the DB level (the code-side Sidebar gating was the
+  other half). SIGNATURE_AUTO_COMPOSE remains OFF (separate launch
+  decision, unchanged).

@@ -1,4 +1,4 @@
-# Phase 3 — Live application run (2026-11-23) — COMPLETE: full approved package applied (01, 02, 02b, 03 v2, 04, 05); 06 held for separate approval
+# Phase 3 — Live application run (2026-11-23) — COMPLETE: full approved package applied (01, 02, 02b, 03 v2, 04, 05) + script 06 applied after separate approval
 
 User approval (main chat, 2026-11-23 04:21 Asia/Damascus): "اعتمد الحزمة
 كاملة ونفّذها على القاعدة الحية" — full package, decisions D1–D7 as
@@ -47,11 +47,25 @@ the short version.
   Post-checks all passed (flag false via view and base; counts 6/6;
   legacy tables unchanged at 6 / 1 rows).
 
-## What did NOT land
-- **06_0008_remainder_proposal.sql** 📄 authored, NOT applied (D4):
-  integrations/feature_modules/api_keys + tasks/notifications RLS
-  excerpt, with risk note; needs separate approval. (Note: until
-  `hub.feature_modules` exists, the HUB-101 wiring flip stays blocked.)
+## Script 06 — applied after separate approval (2026-11-23)
+User approval (main chat, 04:29 Asia/Damascus): "اعتمد 06 كاملاً مع
+تدقيق RLS قبل مقتطفه". Full record: APPLY_ORDER.md §7 (Script 06 run).
+- **§A ✅** `hub.integrations`, `hub.feature_modules`, `hub.api_keys`
+  created verbatim from 0008; columns verified against 0008.
+- **§B ✅** 22 seed feature_modules rows (db/seed/0001_catalog.sql);
+  coordinator wiring flip: tasks 'coming_soon' → **'live'** (the
+  vocabulary's enabled value). 22 modules, 3 live (inbox, profile,
+  tasks). The HUB-101 wiring flip is now done at the DB level.
+- **§C ✅** after the read-only live-vs-0008 RLS diff audit (pre-state
+  saved as rls_state_pre06.json): RLS enabled on tasks, notifications,
+  feature_modules + policies tasks_read, tasks_write, notif_own,
+  modules_read — all were missing live, purely additive, on the new
+  tables only.
+- **Still HELD (rest of 0008, outside 06):** staff_read/staff_write,
+  contacts_read/contacts_write, phones_read/phones_write, audit_read
+  policies; the audit_log RLS enable; staff_auth_user_fk; helper
+  redefinitions. Live tables carry their own pre-existing policies;
+  these need a separate coordinator decision.
 
 ## Backup (D6)
 Platform backups endpoint: 200, WAL-G enabled, PITR off, no enumerated
@@ -61,7 +75,8 @@ in `~/workspace/goals/tripyou-chathub/hidden_files/db-backup-2026-11-23/`.
 Pre-checks P1–P4 all passed before script 01.
 
 ## Next steps for the coordinator
-1. Present 06 for separate approval.
+1. Decide the HELD rest-of-0008 items (staff/contacts/phones/audit
+   policies, audit_log RLS, staff_auth_user_fk) — see above.
 2. SIGNATURE_AUTO_COMPOSE remains OFF (flag column now exists and is
    false). Enabling it is a separate launch decision after the
    coordinator wires the inbox send path and a real send test passes

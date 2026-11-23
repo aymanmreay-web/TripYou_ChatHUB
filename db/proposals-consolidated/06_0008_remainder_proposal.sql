@@ -1,9 +1,16 @@
 -- =====================================================================
--- 06_0008_remainder_proposal.sql  —  PROPOSAL ONLY — *** NOT APPLIED ***
+-- 06_0008_remainder_proposal.sql  —  *** APPLIED 2026-11-23 ***
 -- Status: authored 2026-11-23 during the Phase 3 application run, per
--- coordinator instruction on decision D4. This file was NOT executed
--- against the live database and must NOT be run without a SEPARATE,
--- explicit user approval.
+-- coordinator instruction on decision D4. Applied in full (§A + §B +
+-- §C) on 2026-11-23 after the user's separate, explicit approval
+-- ("اعتمد 06 كاملاً مع تدقيق RLS قبل مقتطفه", main chat 04:29
+-- Asia/Damascus), with the live-vs-0008 RLS diff audit run before §C.
+-- §B was executed with the 22 seed rows copied verbatim from
+-- db/seed/0001_catalog.sql, followed by the coordinator wiring flip
+-- tasks 'coming_soon' → 'live'. Full record: APPLY_ORDER.md §7
+-- (Script 06 run). The rest of 0008 beyond this file's scope (staff/
+-- contacts/phones/audit policies, staff_auth_user_fk, helper
+-- redefinitions) remains HELD for a separate coordinator decision.
 --
 -- WHY THIS EXISTS: live re-verification (2026-11-23) confirmed that
 -- migration 0008 was never fully applied live. Besides hub.app_settings
