@@ -46,6 +46,7 @@ import {
   ExternalLink,
   Share2,
   Copy,
+  ClipboardList,
   FileSpreadsheet,
   Archive,
   Bookmark,
@@ -75,6 +76,7 @@ import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useMessages } from './useMessages';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
 import { ConversationHeader } from './ConversationHeader';
+import { ResolutionQueue } from './ResolutionQueue';
 import { MessageList } from './MessageList';
 import { Composer } from './Composer';
 import { Modal } from './Modal';
@@ -118,6 +120,8 @@ export function NativeChatInbox() {
 
   // Evolution Real State
   const [instances, setInstances] = useState<EvolutionInstanceSummary[]>([]);
+  // CSAT-1: لوحة طلبات اعتماد الحلّ (طابور المشرف + طلباتي)
+  const [resolutionQueueOpen, setResolutionQueueOpen] = useState(false);
   const [customLineTitles, setCustomLineTitles] = useState<Record<string, string>>({});
   const [selectedInstanceName, setSelectedInstanceName] = useState<string>('Master');
   const [sendingLineInstance, setSendingLineInstance] = useState<string>('');
@@ -1701,9 +1705,40 @@ export function NativeChatInbox() {
     };
   }, []);
 
+  // --- CSAT-1: طلب حلّ المحادثة — «محلولة» لا تُنفَّذ مباشرة (قرار
+  // المالك): تُرسل طلباً إلى المشرف، وعند اعتماده فقط تُحلّ المحادثة
+  // ويُرسل نموذج رضا العميل. الحالة المحلية لا تتغير قبل الاعتماد. ---
+  const requestResolution = async () => {
+    if (!activeConversation) return;
+    try {
+      const res = await fetch('/api/resolution-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_jid: activeConversation.chat_jid,
+          instance: activeConversation.line_id || selectedInstanceName,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'تعذّر إرسال طلب الحلّ');
+      toast({
+        title: 'أُرسل طلب الحلّ إلى المشرف',
+        body: 'ستُحلّ المحادثة عند اعتماد المشرف، وعندها فقط يُرسل للعميل نموذج تقييم الرضا',
+        kind: 'success',
+      });
+    } catch (e: any) {
+      toast({ title: e?.message || 'تعذّر إرسال طلب الحلّ', kind: 'error' });
+    }
+  };
+
   // --- دورة الإسناد: تحديث حالة المحادثة (محلي + قاعدة حقيقية) ---
   const handleUpdateStatus = (newStatus: ConversationStatus) => {
     if (!activeConversation) return;
+    // CSAT-1: اختيار «محلولة» صار طلب اعتماد — لا حلّ مباشراً
+    if (newStatus === 'resolved' && activeConversation.status !== 'resolved') {
+      void requestResolution();
+      return;
+    }
     setConversations((prev) =>
       prev.map((c) => (c.id === activeConversation.id ? { ...c, status: newStatus } : c))
     );
@@ -2696,16 +2731,16 @@ export function NativeChatInbox() {
                     <option value="escalated">🔴 تصعيد للإدارة</option>
                   </select>
 
-                  {/* زر سريع "تم الحل" */}
+                  {/* زر سريع "طلب حلّ" — CSAT-1: الحلّ باعتماد المشرف فقط */}
                   {activeConversation.status !== 'resolved' ? (
                     <Button
                       variant="ghost"
                       onClick={() => handleUpdateStatus('resolved')}
                       className="h-auto gap-1 px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 hover:text-emerald-400 text-emerald-400 border border-emerald-500/30 text-xs"
-                      title="تعليم المحادثة كـ تم الحل بنجاح"
+                      title="طلب حلّ المحادثة — يعتمده المشرف، وعند الاعتماد فقط تُحلّ ويُرسل تقييم الرضا للعميل"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>تم الحل</span>
+                      <span>طلب حلّ</span>
                     </Button>
                   ) : (
                     <Button
@@ -3039,6 +3074,15 @@ export function NativeChatInbox() {
               <Plus className="w-4 h-4" />
               <span>جديدة</span>
             </Button>
+
+            {/* CSAT-1: طلبات اعتماد الحلّ — طابور المشرف وطلباتي */}
+            <IconButton
+              onClick={() => setResolutionQueueOpen(true)}
+              className="w-9 h-9 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              title="طلبات اعتماد الحلّ"
+              aria-label="طلبات اعتماد الحلّ"
+              icon={<ClipboardList className="w-4 h-4" />}
+            />
           </div>
 
           {/* قائمة اختيار الخط */}
@@ -4508,6 +4552,13 @@ export function NativeChatInbox() {
             </div>
         </Modal>
       )}
+
+      {/* CSAT-1: لوحة طلبات اعتماد الحلّ (طابور المشرف + طلباتي) */}
+      <ResolutionQueue
+        open={resolutionQueueOpen}
+        onClose={() => setResolutionQueueOpen(false)}
+        canApprove={can('inbox.approve_resolution')}
+      />
 
     </div>
   );

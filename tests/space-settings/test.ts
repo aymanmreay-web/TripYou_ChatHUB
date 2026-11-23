@@ -2,6 +2,8 @@
  * اختبارات تثبيت سلوك المرحلتين 10+11: مسارات الوحدات (مركز الإعدادات
  * الموحّد)، أقسام المركز وحجبها، قاعدة التحكم في التحفيز، بطاقات
  * «مساحتي» (لا أرقام مختلقة)، بوابات «مهامي»، وحسابات قصّ الصورة.
+ * CSAT-1: أضيف قسم «رضا العملاء» (csat) بعد التحفيز — ظاهر للجميع،
+ * وتعديل قوالبه يُفرض في الخادم بصلاحية csat.manage_templates.
  * التشغيل من جذر المستودع: node tests/space-settings/run.mjs
  */
 import assert from 'node:assert/strict';
@@ -48,18 +50,18 @@ check('isSettingsPath covers centre + legacy path only', () => {
 });
 
 // ── أقسام مركز الإعدادات ──
-check('centre has exactly 7 sections in plan order', () => {
+check('centre has exactly 8 sections in plan order (csat added by CSAT-1)', () => {
   assert.deepEqual(
     SETTINGS_SECTIONS_META.map((s) => s.key),
-    ['general', 'appearance', 'lines', 'signatures', 'gamification', 'trash', 'audit']
+    ['general', 'appearance', 'lines', 'signatures', 'gamification', 'csat', 'trash', 'audit']
   );
 });
 check('non-super does not see trash/audit sections', () => {
   const keys = visibleSettingsSections(false).map((s) => s.key);
-  assert.deepEqual(keys, ['general', 'appearance', 'lines', 'signatures', 'gamification']);
+  assert.deepEqual(keys, ['general', 'appearance', 'lines', 'signatures', 'gamification', 'csat']);
 });
-check('super sees all 7 sections', () => {
-  assert.equal(visibleSettingsSections(true).length, 7);
+check('super sees all 8 sections', () => {
+  assert.equal(visibleSettingsSections(true).length, 8);
 });
 check('gamification control is super-only (§9b)', () => {
   assert.equal(canEditGamification(true), true);

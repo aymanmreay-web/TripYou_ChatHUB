@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { AppShell } from '../../components/layout/AppShell';
+import { CsatTodayCard } from '../../components/admin/CsatTodayCard';
 
 /**
  * م6 — لوحة مؤشرات الإدارة: بيانات حقيقية 100% من /api/admin/kpis
@@ -233,6 +234,9 @@ function AdminDashboardContent() {
 
           {/* C4: طلبات إذن الرد من خطوط — للمشرفين فقط */}
           <LineGrantRequestsCard />
+
+          {/* CSAT-1: رضا العملاء اليوم + طلبات الحلّ المعلّقة */}
+          <CsatTodayCard />
 
           {/* الخطوط الفعلية + سلسلة 14 يوم */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

@@ -9,6 +9,7 @@ import {
 import { insertNotification, getLineStaff } from '../../../../lib/webhookHandlers/notify';
 import { tryAutoAssign } from '../../../../lib/webhookHandlers/autoAssign';
 import { handleAfterHours } from '../../../../lib/webhookHandlers/afterHours';
+import { tryCaptureCsatResponse } from '../../../../lib/csat/server';
 import { broadcastInboxNudge } from '../../../../lib/inboxNudge';
 
 export const dynamic = 'force-dynamic';
@@ -130,6 +131,13 @@ async function processOneInbound(instance: string, msg: InboundMessage, original
 
   // لا إشعارات/أتمتة لرسائلنا الصادرة
   if (msg.fromMe) return;
+
+  // 0) التقاط ردّ رضا العملاء (CSAT-1): إن كانت الرسالة ضغطة زر/خيار من
+  // نموذج تقييم معلّق تُسجَّل درجته وتُستكمل رسائل الشكر/الأسباب.
+  // الفشل هنا (بما فيه غياب جداول المقترح) لا يعطّل أي مسار آخر أبداً.
+  await tryCaptureCsatResponse(instance, msg).catch((e: any) =>
+    console.warn('[csat capture] non-critical:', e?.message)
+  );
 
   // 1) الإشعارات: للموظف المسند عند رسالة بعد انقطاع، أو للفريق عند أول غير مقروء لمحادثة غير مسندة
   if (stored.conversationId) {

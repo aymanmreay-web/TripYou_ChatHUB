@@ -4,7 +4,8 @@
  * مركز الإعدادات (HUB-103، القسم 15-ج) — صفحة واحدة بأقسام جانبية:
  * عام (هوية الشركة عبر lib/hubDb نفسها — لا تخزين مكرر)، المظهر والثيمات
  * (رابط لمركز التحكم بالمظهر)، الخطوط والإرسال (رابط فقط)، التواقيع
- * (رابط فقط)، مساحتي والتحفيز، سلة المحذوفات، سجل التدقيق.
+ * (رابط فقط)، مساحتي والتحفيز، رضا العملاء (CSAT-1: مكتبة قوالب
+ * التقييم)، سلة المحذوفات، سجل التدقيق.
  * الأقسام الأخيرة للمدير الأعلى فقط في الواجهة، والفرض الحقيقي في الخادم.
  * التوفيق (المرحلة 11): هذا المركز هو سطح الإعدادات الوحيد؛ صفحة
  * /module/settings القديمة صارت إعادة توجيه إلى هنا، وقدرتها الوحيدة
@@ -18,6 +19,7 @@ import { useApp } from '../../context/AppContext';
 import { fetchCompany, saveCompany, uploadLogo, type CompanyRow } from '../../lib/hubDb';
 import { SettingsNav, type SettingsSectionKey } from '../../components/settings/SettingsNav';
 import { GamificationToggles } from '../../components/settings/GamificationToggles';
+import { CsatTemplates } from '../../components/settings/CsatTemplates';
 import { AuditTable } from '../../components/settings/AuditTable';
 import { TrashTable } from '../../components/trash/TrashTable';
 import { PurgeConfirm } from '../../components/trash/PurgeConfirm';
@@ -294,6 +296,8 @@ export default function SettingsCentrePage() {
             )}
 
             {section === 'gamification' && <GamificationToggles isSuper={isSuper} />}
+
+            {section === 'csat' && <CsatTemplates />}
 
             {section === 'trash' && isSuper && (
               <>

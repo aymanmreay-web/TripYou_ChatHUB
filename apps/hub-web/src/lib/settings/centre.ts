@@ -5,6 +5,8 @@
  * tests/space-settings.
  * الأقسام الأخيرة (السلة/التدقيق) للمدير الأعلى فقط (الخطة 16-ز)،
  * والتحكم في مفاتيح «مساحتي» للمدير الأعلى فقط (الخطة 9ب).
+ * قسم «رضا العملاء» (CSAT-1) ظاهر للجميع؛ تعديل القوالب وتفعيلها
+ * يُفرض في الخادم بصلاحية csat.manage_templates.
  */
 export type SettingsSectionKey =
   | 'general'
@@ -12,6 +14,7 @@ export type SettingsSectionKey =
   | 'lines'
   | 'signatures'
   | 'gamification'
+  | 'csat'
   | 'trash'
   | 'audit';
 
@@ -27,6 +30,7 @@ export const SETTINGS_SECTIONS_META: SettingsSectionMeta[] = [
   { key: 'lines', label: 'الخطوط والإرسال' },
   { key: 'signatures', label: 'التواقيع' },
   { key: 'gamification', label: 'مساحتي والتحفيز' },
+  { key: 'csat', label: 'رضا العملاء' },
   { key: 'trash', label: 'سلة المحذوفات', superOnly: true },
   { key: 'audit', label: 'سجل التدقيق', superOnly: true },
 ];
