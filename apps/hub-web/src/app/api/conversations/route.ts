@@ -195,6 +195,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // ASSIGN-C2: الوسوم مدخل مرشحات قواعد الفتح — أي تغيير وسم يعيد
+    // تقييم المحادثة فوراً (تجسيد المنح صفوفاً) دون تعطيل رد الوسم.
+    try {
+      const { evaluateConversation } = await import('../../../lib/autoOpen');
+      await evaluateConversation(convId);
+    } catch { /* فشل التقييم لا يعطّل عملية الوسم */ }
+
     const tags = await q(
       `select t.id, t.key, t.name_ar, t.color
        from hub.conversation_tags ct

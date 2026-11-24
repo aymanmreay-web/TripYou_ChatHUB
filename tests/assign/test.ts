@@ -29,6 +29,10 @@ import * as convRoute from '../../apps/hub-web/src/app/api/conversations/route';
 import * as inboxRoute from '../../apps/hub-web/src/app/api/inboxes/route';
 import * as policyRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/policy/route';
 import * as policyDefaultsRoute from '../../apps/hub-web/src/app/api/inboxes/policy-defaults/route';
+import * as rulesRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/auto-open-rules/route';
+import * as ruleRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/auto-open-rules/[ruleId]/route';
+import * as previewRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/auto-open-rules/preview/route';
+import { evaluateConversation, tryFirstResponderClaim, releaseSilentClaims, closeExpiredGrants, scheduleActive, filtersMatch } from '../../apps/hub-web/src/lib/autoOpen';
 import * as msgRoute from '../../apps/hub-web/src/app/api/evolution/instances/[name]/messages/route';
 import { computeConversationAccess, computeAccessForJids, accessLevelFromFacts } from '../../apps/hub-web/src/lib/conversationAccess';
 import { denyConversation } from '../../apps/hub-web/src/lib/access';
@@ -55,6 +59,8 @@ const JID_R = '333333333333333333@g.us';
 const JID_U = '444444444444444444@g.us';
 const JID_T = '555555555555555555@g.us'; // محادثة النقل (محلولة، مسندة للزميل)
 const JID_C1 = '666666666666666666@g.us'; // محادثة C1 النظيفة (مسندة للزميل، بلا منح)
+const JID_FR = '777777777777777777@s.whatsapp.net'; // فردية غير مسندة (مستجيب أول)
+const JID_FR2 = '888888888888888888@s.whatsapp.net'; // فردية غير مسندة ثانية
 
 const POLICY_KEYS = ['inbox.policy_auto_assign', 'inbox.policy_auto_open', 'inbox.policy_visibility', 'inbox.manage_supervisors'];
 const ALL_KEYS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox.approve_access', 'inbox.assign', 'inbox.change_status', 'inbox.view_all', 'inboxes.manage', ...POLICY_KEYS];
@@ -137,7 +143,10 @@ const IB3 = '93333333-3333-4333-8333-333333333333'; // مشرفه SUP_NOKEY
     { id: 'conv-u', chat_jid: JID_U, line_id: L1, assigned_staff_id: null, status: 'open', resolved_at: null, title: 'U' },
     { id: 'conv-t', chat_jid: JID_T, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'resolved', resolved_at: '2026-11-22T00:00:00Z', title: 'T' },
     // ASSIGN-C1: محادثة نظيفة بلا أي منح/طلبات سابقة — لمصفوفة السياسات والتعلم
-    { id: 'conv-c1', chat_jid: JID_C1, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'in_progress', resolved_at: null, title: 'C1' },
+    { id: 'conv-c1', chat_jid: JID_C1, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'in_progress', resolved_at: null, title: 'C1', is_group: true, contact_id: null },
+    // ASSIGN-C2: محادثتان فرديتان غير مسندتين — لاختبارات المستجيب الأول
+    { id: 'conv-fr', chat_jid: JID_FR, line_id: L1, assigned_staff_id: null, status: 'open', resolved_at: null, title: 'FR', is_group: false, contact_id: null },
+    { id: 'conv-fr2', chat_jid: JID_FR2, line_id: L1, assigned_staff_id: null, status: 'open', resolved_at: null, title: 'FR2', is_group: false, contact_id: null },
   ],
   resolution_requests: [{ id: 'rr1', chat_jid: JID_R, status: 'approved' }],
   requests: [
@@ -164,6 +173,12 @@ const IB3 = '93333333-3333-4333-8333-333333333333'; // مشرفه SUP_NOKEY
   inbox_policies: [] as any[],
   policy_events: [] as any[],
   app_settings: [] as any[],
+  // ASSIGN-C2: قواعد الفتح + تاريخ الإسناد الجديد + الرسائل + الوسوم
+  auto_open_rules: [] as any[],
+  assignment_history: [] as any[],
+  messages: [] as any[],
+  conversation_tags: [] as any[],
+  contact_tags: [] as any[],
 };
 const DB = () => (globalThis as any).__DB;
 process.env.LINE_ACCESS_MODE = 'enforce';
@@ -788,5 +803,142 @@ const reqRow = (id: string) => DB().requests.find((r: any) => r.id === id);
   eq(db.app_settings.find((x: any) => x.key === 'inbox_policy_defaults')?.value?.learning_enabled, true, 'C1/افتراضيات: القيمة في hub.app_settings');
 }
 
-console.log(`\nASSIGN (A+B+TRANSFER+C1): ${passed} passed, ${failed} failed`);
+/* ═══════════ 12) ASSIGN-C2: قواعد الفتح التلقائي + المستجيب الأول (Q-024، §12.3–12.4) ═══════════ */
+{
+  const db = DB();
+  const denis = caller(DENIS, AGENT_PERMS);
+  const col = caller(COLLEAGUE, AGENT_PERMS);
+  const sup = { ...caller(SUPERVISOR, []), roleKey: 'sales_lead' } as any;
+  const owner = { ...caller(OWNER, [], true), roleKey: 'super_admin' } as any;
+
+  // ── أ) دوال نقية: الجدولة والمرشحات ──
+  const monday9 = new Date('2026-11-23T06:00:00Z'); // اثنين 09:00 دمشق (UTC+3 الدائم)
+  eq(scheduleActive({}, monday9), true, 'C2/جدولة: فارغة = دائماً');
+  eq(scheduleActive({ weekdays: [1] }, monday9), true, 'C2/جدولة: يوم الاثنين منطبق');
+  eq(scheduleActive({ weekdays: [2] }, monday9), false, 'C2/جدولة: الثلاثاء غير منطبق');
+  eq(scheduleActive({ daily_start: '08:00', daily_end: '17:00' }, monday9), true, 'C2/جدولة: داخل النطاق النهاري');
+  eq(scheduleActive({ daily_start: '10:00', daily_end: '17:00' }, monday9), false, 'C2/جدولة: قبل بداية النطاق');
+  eq(scheduleActive({ daily_start: '22:00', daily_end: '06:00' }, new Date('2026-11-23T21:30:00Z')), true, 'C2/جدولة: نطاق ليلي عابر لمنتصف الليل (23:30)');
+  eq(scheduleActive({ date_from: '2026-12-01' }, monday9), false, 'C2/جدولة: قبل مدى التاريخ');
+  const convC1 = { id: 'conv-c1', chat_jid: JID_C1, line_id: L1, is_group: true, assigned_staff_id: COLLEAGUE, status: 'in_progress', contact_id: null };
+  eq(filtersMatch({}, convC1, new Set()), true, 'C2/مرشح: فارغ ينطبق');
+  eq(filtersMatch({ is_group: false }, convC1, new Set()), false, 'C2/مرشح: نوع المحادثة');
+  eq(filtersMatch({ assignment: 'unassigned' }, convC1, new Set()), false, 'C2/مرشح: حالة الإسناد');
+  eq(filtersMatch({ tag_ids: ['t1', 't2'], tag_match: 'any' }, convC1, new Set(['t2'])), true, 'C2/مرشح: وسوم ANY');
+  eq(filtersMatch({ tag_ids: ['t1', 't2'], tag_match: 'all' }, convC1, new Set(['t2'])), false, 'C2/مرشح: وسوم ALL ناقصة');
+
+  // ── ب) CRUD القواعد بالنطاق نفسه + المعاينة الحية ──
+  const create = await call(rulesRoute, 'POST', 't_sup', `http://localhost/api/inboxes/${IB1}/auto-open-rules`,
+    { name: 'فتح قراءة للكل', enabled: true, mode: 'read', audience: { type: 'all' }, filters: {}, schedule: {} }, { id: IB1 });
+  eq(create.status, 200, 'C2/قواعد: مشرف الصندوق ينشئ قاعدة');
+  const ruleRead = create.json.rule;
+  ok(!!ruleRead?.id, 'C2/قواعد: القاعدة لها معرف');
+  const createOther = await call(rulesRoute, 'POST', 't_sup', `http://localhost/api/inboxes/${IB2}/auto-open-rules`,
+    { name: 'x', enabled: true, mode: 'read' }, { id: IB2 });
+  eq(createOther.status, 403, 'C2/قواعد: إنشاء في صندوق غيره = 403');
+  const createAgent = await call(rulesRoute, 'POST', 't_denis', `http://localhost/api/inboxes/${IB1}/auto-open-rules`,
+    { name: 'x', enabled: true, mode: 'read' }, { id: IB1 });
+  eq(createAgent.status, 403, 'C2/قواعد: موظف عادي = 403');
+  const createBad = await call(rulesRoute, 'POST', 't_sup', `http://localhost/api/inboxes/${IB1}/auto-open-rules`,
+    { name: 'x', mode: 'bogus' }, { id: IB1 });
+  eq(createBad.status, 400, 'C2/قواعد: أثر غير صالح = 400');
+  const preview = await call(previewRoute, 'POST', 't_sup', `http://localhost/api/inboxes/${IB1}/auto-open-rules/preview`,
+    { filters: { is_group: false, assignment: 'unassigned' } }, { id: IB1 });
+  eq(preview.status, 200, 'C2/معاينة: 200');
+  const expectedPreview = db.conversations.filter((c: any) => c.line_id === L1 && !c.is_group && !c.assigned_staff_id).length;
+  eq(preview.json.count, expectedPreview, 'C2/معاينة: العدد يطابق حالة الجدول الحقيقية (فردية + غير مسندة)');
+  ok(preview.json.count >= 2, 'C2/معاينة: يشمل FR وFR2 على الأقل');
+  eq(preview.json.schedule_active_now, true, 'C2/معاينة: جدولة فارغة نشطة');
+
+  // ── ج) التقييم يجسّد المنح صفوفاً، والأقوى يحدّث الصف ──
+  const ev1 = await evaluateConversation('conv-c1');
+  ok(ev1.granted >= 4, 'C2/تقييم: منح لأعضاء الصندوق أصحاب قراءة الخط');
+  const v2row = db.participants.find((x: any) => x.conversation_id === 'conv-c1' && x.staff_id === VIEWER2 && x.source === 'auto_rule');
+  ok(!!v2row, 'C2/تقييم: صف auto_rule للقارئ الثاني');
+  eq(v2row?.can_send, false, 'C2/تقييم: أثر قراءة = بلا إرسال');
+  eq(v2row?.rule_id, ruleRead.id, 'C2/تقييم: الصف يحمل معرّف القاعدة');
+  ok(!db.participants.some((x: any) => x.conversation_id === 'conv-c1' && x.staff_id === NOREAD), 'C2/تقييم: الحارس الأجوف — بلا تصريح خط لا منح');
+  eq((await computeConversationAccess(caller(VIEWER2, AGENT_PERMS), JID_C1)).level, 'readonly', 'C2/تقييم: المنح الآلي يظهر في السلّم قراءة فقط');
+  ok(db.policy_events.some((e: any) => e.action === 'auto_open_grant' && e.rule_id === ruleRead.id), 'C2/تقييم: حدث auto_open_grant سُجّل');
+
+  const createStrong = await call(rulesRoute, 'POST', 't_sup', `http://localhost/api/inboxes/${IB1}/auto-open-rules`,
+    { name: 'مشاركة بالرد', enabled: true, mode: 'participate_reply', audience: { type: 'staff', staff_ids: [VIEWER2] }, filters: {}, priority: 5 }, { id: IB1 });
+  eq(createStrong.status, 200, 'C2/قواعد: قاعدة أقوى أُنشئت');
+  const ev2 = await evaluateConversation('conv-c1');
+  eq(ev2.updated, 1, 'C2/تقييم: الأقوى حدّث الصف القائم');
+  const v2row2 = db.participants.find((x: any) => x.conversation_id === 'conv-c1' && x.staff_id === VIEWER2 && x.source === 'auto_rule');
+  eq(v2row2?.can_send, true, 'C2/تقييم: الصف صار بإرسال');
+  eq(v2row2?.rule_id, createStrong.json.rule.id, 'C2/تقييم: الصف انتقل للقاعدة الأقوى');
+  eq((await computeConversationAccess(caller(VIEWER2, AGENT_PERMS), JID_C1)).level, 'full', 'C2/تقييم: مشاركة بالرد = وصول كامل');
+
+  // منح صريح يعلو القواعد ولا يُمسّ (صف آلي سابق من ev1 يبقى كما هو، ولا يُستبدل)
+  const denisAutoBefore = db.participants.filter((x: any) => x.conversation_id === 'conv-c1' && x.staff_id === DENIS && x.source === 'auto_rule').length;
+  db.participants.push({ id: 'part-manual-denis', conversation_id: 'conv-c1', staff_id: DENIS, source: 'manual', rule_id: null, can_send: false, expires_at: null, removed_at: null, removed_by: null, granted_via_request_id: null, added_by: SUPERVISOR, created_at: new Date().toISOString() });
+  await evaluateConversation('conv-c1');
+  eq(db.participants.filter((x: any) => x.conversation_id === 'conv-c1' && x.staff_id === DENIS && x.source === 'auto_rule').length, denisAutoBefore, 'C2/تقييم: وجود منح صريح يجمّد الصف الآلي (لا يُحدّث ولا يُستبدل)');
+  eq(db.participants.find((x: any) => x.id === 'part-manual-denis')?.can_send, false, 'C2/تقييم: الصف الصريح لم يُمسّ');
+
+  // مرشح الوسوم: لا منح قبل الوسم، ومنح بعده
+  const createTag = await call(rulesRoute, 'POST', 't_owner', `http://localhost/api/inboxes/${IB1}/auto-open-rules`,
+    { name: 'وسم B2B', enabled: true, mode: 'participate', audience: { type: 'staff', staff_ids: [COLLEAGUE] }, filters: { tag_ids: ['tag-b2b'], tag_match: 'any' } }, { id: IB1 });
+  eq(createTag.status, 200, 'C2/قواعد: قاعدة وسوم أُنشئت');
+  await evaluateConversation('conv-fr');
+  ok(!db.participants.some((x: any) => x.conversation_id === 'conv-fr' && x.rule_id === createTag.json.rule.id), 'C2/وسوم: بلا وسم لا منح');
+  db.conversation_tags.push({ conversation_id: 'conv-fr', tag_id: 'tag-b2b' });
+  await evaluateConversation('conv-fr');
+  ok(db.participants.some((x: any) => x.conversation_id === 'conv-fr' && x.rule_id === createTag.json.rule.id && x.staff_id === COLLEAGUE), 'C2/وسوم: بعد الوسم يُمنح');
+
+  // ── د) المستجيب الأول: اقتناص ذرّي + رقابة لا تقتنص + سجل ──
+  const createFR = await call(rulesRoute, 'POST', 't_sup', `http://localhost/api/inboxes/${IB1}/auto-open-rules`,
+    { name: 'مستجيب أول', enabled: true, mode: 'participate_reply', audience: { type: 'all' }, filters: { is_group: false, assignment: 'unassigned' }, first_responder: true, first_responder_opts: { silence_hours: 24 } }, { id: IB1 });
+  eq(createFR.status, 200, 'C2/مستجيب: قاعدة المستجيب أُنشئت');
+  const claim1 = await tryFirstResponderClaim(denis, JID_FR, 'Sells_2');
+  eq(claim1.outcome, 'claimed', 'C2/مستجيب: أول رد يقتنص');
+  eq(conv(JID_FR).assigned_staff_id, DENIS, 'C2/مستجيب: الإسناد كُتب للمقتنِص');
+  ok(db.assignment_history.some((h: any) => h.chat_jid === JID_FR && h.reason === 'first_responder' && h.to_staff_id === DENIS), 'C2/مستجيب: صف تاريخ بسبب first_responder');
+  ok(db.policy_events.some((e: any) => e.action === 'first_responder_claim' && e.chat_jid === JID_FR), 'C2/مستجيب: حدث الاقتناص سُجّل');
+  ok(db.notifications.some((n: any) => n.staff_id === SUPERVISOR && n.kind === 'first_responder_claim'), 'C2/مستجيب: المشرف أُشعر');
+  const claim2 = await tryFirstResponderClaim(col, JID_FR, 'Sells_2');
+  eq(claim2.outcome, 'not_unassigned', 'C2/مستجيب: ثاني رد لا يقتنص — صارت مسندة');
+  const claimSup = await tryFirstResponderClaim(sup, JID_FR2, 'Sells_2');
+  eq(claimSup.outcome, 'oversight', 'C2/مستجيب: رد المشرف رقابي لا يقتنص');
+  eq(conv(JID_FR2).assigned_staff_id, null, 'C2/مستجيب: بقيت غير مسندة بعد رد المشرف');
+  const claimOwner = await tryFirstResponderClaim(owner, JID_FR2, 'Sells_2');
+  eq(claimOwner.outcome, 'oversight', 'C2/مستجيب: رد المدير الأعلى لا يقتنص');
+  const claimGroup = await tryFirstResponderClaim(denis, JID_C1, 'Sells_2');
+  eq(claimGroup.outcome, 'not_covered', 'C2/مستجيب: المجموعات خارج المستجيب الأول');
+
+  // ── هـ) مهلة الصمت: صامت يُحرَّر، ومتفاعل يبقى ──
+  const claimEvent = db.policy_events.find((e: any) => e.action === 'first_responder_claim' && e.chat_jid === JID_FR);
+  claimEvent.created_at = new Date(Date.now() - 25 * 3600_000).toISOString();
+  const released = await releaseSilentClaims(new Date());
+  eq(released, 1, 'C2/صمت: مقتنِص صامت 25 ساعة حُرّر');
+  eq(conv(JID_FR).assigned_staff_id, null, 'C2/صمت: المحادثة عادت للتجمع');
+  ok(db.policy_events.some((e: any) => e.action === 'first_responder_release' && e.chat_jid === JID_FR), 'C2/صمت: حدث التحرير سُجّل');
+  // اقتناص جديد ثم رسالة لاحقة من المقتنِص = لا تحرير
+  const claim3 = await tryFirstResponderClaim(col, JID_FR, 'Sells_2');
+  eq(claim3.outcome, 'claimed', 'C2/صمت: اقتناص ثانٍ بعد التحرير يعمل');
+  const claimEvent2 = db.policy_events.filter((e: any) => e.action === 'first_responder_claim' && e.chat_jid === JID_FR).pop();
+  claimEvent2.created_at = new Date(Date.now() - 30 * 3600_000).toISOString();
+  db.messages.push({ chat_jid: JID_FR, sent_by: COLLEAGUE, created_at: new Date(Date.now() - 1 * 3600_000).toISOString() });
+  const released2 = await releaseSilentClaims(new Date());
+  eq(released2, 0, 'C2/صمت: مقتنِص أرسل لاحقاً لا يُحرَّر');
+  eq(conv(JID_FR).assigned_staff_id, COLLEAGUE, 'C2/صمت: الإسناد بقي للمتفاعل');
+
+  // ── و) إغلاق المنح المنتهية + إنهاء منح قاعدة عند تعطيلها بخيار الإنهاء ──
+  db.participants.push({ id: 'part-expired', conversation_id: 'conv-c1', staff_id: VIEWER, source: 'auto_rule', rule_id: ruleRead.id, can_send: false, expires_at: new Date(Date.now() - 3600_000).toISOString(), removed_at: null, removed_by: null, granted_via_request_id: null, added_by: null, created_at: new Date().toISOString() });
+  const closed = await closeExpiredGrants();
+  ok(closed >= 1, 'C2/انتهاء: المنح المنتهي أُغلق');
+  ok(!!db.participants.find((x: any) => x.id === 'part-expired')?.removed_at, 'C2/انتهاء: الصف خُتم removed_at');
+  ok(db.policy_events.some((e: any) => e.action === 'grant_expire' && e.rule_id === ruleRead.id), 'C2/انتهاء: حدث grant_expire سُجّل');
+  const upd = await call(ruleRoute, 'PUT', 't_sup', `http://localhost/api/inboxes/${IB1}/auto-open-rules/${ruleRead.id}`,
+    { enabled: false, terminate_grants: true }, { id: IB1, ruleId: ruleRead.id });
+  eq(upd.status, 200, 'C2/قواعد: تعطيل مع إنهاء المنح 200');
+  ok((upd.json.terminated_grants || 0) >= 1, 'C2/قواعد: منح قائمة أُنهيت');
+  ok(!db.participants.some((x: any) => x.rule_id === ruleRead.id && !x.removed_at), 'C2/قواعد: لا منح نشطاً للقاعدة المعطّلة');
+  const del = await call(ruleRoute, 'DELETE', 't_sup', `http://localhost/api/inboxes/${IB1}/auto-open-rules/${ruleRead.id}`, undefined, { id: IB1, ruleId: ruleRead.id });
+  eq(del.status, 409, 'C2/قواعد: حذف قاعدة ذات تاريخ منح = 409 (تعطيل بدلاً)');
+}
+
+console.log(`\nASSIGN (A+B+TRANSFER+C1+C2): ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;
