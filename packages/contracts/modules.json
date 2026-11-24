@@ -22,6 +22,6 @@
     {"key":"audit","area":"admin","title_ar":"سجل التدقيق","status":"coming_soon","required_permission":"audit.view","sort":210},
     {"key":"settings","area":"admin","title_ar":"الإعدادات","status":"live","required_permission":"settings.manage","sort":220},
     {"key":"health","area":"admin","title_ar":"صحة النظام","status":"coming_soon","required_permission":"system.health","sort":230},
-    {"key":"campaigns_admin","area":"admin","title_ar":"إدارة الحملات","status":"coming_soon","required_permission":"campaigns.manage","sort":240}
+    {"key":"campaigns_admin","area":"admin","title_ar":"إدارة الحملات","status":"live","required_permission":"campaigns.manage","sort":240}
   ]
 }
