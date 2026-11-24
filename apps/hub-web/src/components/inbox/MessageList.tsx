@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { MessageBubble, MessageBubbleActions } from './MessageBubble';
+import { groupMessages, MESSAGE_GROUPING_ENABLED } from '../../lib/inbox/messageGroups';
 import { Button } from '../ui';
 
 export interface MessageListProps {
@@ -37,6 +38,8 @@ export interface MessageListProps {
   setRequestAccessModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   loadingMessages: boolean;
   messages: ChatMessage[];
+  /** WP6: تظليلات بحث داخل المحادثة بحسب معرّف الرسالة */
+  searchHighlights?: Map<string, { start: number; end: number }[]>;
   favoriteMsgIds: Set<string>;
   msgSelectionMode: boolean;
   selectedMsgIds: Set<string>;
@@ -52,10 +55,17 @@ export function MessageList({
   setRequestAccessSent, setRequestAccessSending, setRequestAccessError,
   setRequestAccessReason, setRequestAccessType, setRequestAccessModalOpen,
   loadingMessages, messages, favoriteMsgIds, msgSelectionMode,
-  selectedMsgIds, bubbleActions, selectedInstanceName,
+  selectedMsgIds, bubbleActions, selectedInstanceName, searchHighlights,
 }: MessageListProps) {
+  // WP5 (G14): التجميع البصري مفعّل بعد مقارنة البنية على بيانات حية.
+  // الرسائل المحددة تُكسر من مجموعاتها (standaloneIds) فتظهر بكامل
+  // بياناتها. عند إطفاء المفتاح يعود الرندر المسطح حرفياً كما كان.
+  const groups = React.useMemo(
+    () => (MESSAGE_GROUPING_ENABLED ? groupMessages(messages, selectedMsgIds) : []),
+    [messages, selectedMsgIds]
+  );
   return (
-    <div ref={messagesContainerRef} onScroll={handleMessagesScroll} className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5 bg-[var(--bg-main)]">
+    <div ref={messagesContainerRef} onScroll={handleMessagesScroll} className={`flex-1 min-h-0 overflow-y-auto p-4 bg-[var(--bg-main)] ${MESSAGE_GROUPING_ENABLED ? '' : 'space-y-3.5'}`}>
       {/* ══════════════════════════════════════════════════════════════
           🔐 بوابة الأمان — مبنية على contentAccess (قرار المالك)
           ══════════════════════════════════════════════════════════════ */}
@@ -202,21 +212,61 @@ export function MessageList({
         <div className="flex flex-col items-center justify-center h-48 text-[var(--text-muted)] text-xs">
           <span>لا توجد رسائل سابقة في هذه المحادثة</span>
         </div>
-      ) : (
-        messages.map((msg) => (
-          <MessageBubble
-            key={msg.id}
-            msg={msg}
-            convTitle={activeConversation?.title}
-            convLineId={activeConversation?.line_id}
-            convIsGroup={!!activeConversation?.is_group}
-            fallbackInstance={selectedInstanceName}
-            isFavorite={favoriteMsgIds.has(msg.id)}
-            selectionMode={msgSelectionMode}
-            isSelected={selectedMsgIds.has(msg.id)}
-            actions={bubbleActions}
-          />
+      ) : MESSAGE_GROUPING_ENABLED ? (
+        /* WP5: مجموعات بصرية — فجوة ٢px داخل المجموعة و١٠px بين المجموعات.
+           كل غلاف رسالة يبقى [id^="msg-"] نفسه فلا تتغير قياسات اللوحة. */
+        groups.map((g) => (
+          <div key={g.id} className="mb-[10px] flex flex-col gap-[2px]">
+            {g.messages.map((msg, i) => (
+              <MessageBubble
+                key={msg.id}
+                msg={msg}
+                convTitle={activeConversation?.title}
+                convLineId={activeConversation?.line_id}
+                convIsGroup={!!activeConversation?.is_group}
+                fallbackInstance={selectedInstanceName}
+                isFavorite={favoriteMsgIds.has(msg.id)}
+                selectionMode={msgSelectionMode}
+                isSelected={selectedMsgIds.has(msg.id)}
+                actions={bubbleActions}
+                groupPosition={
+                  g.messages.length === 1
+                    ? 'single'
+                    : i === 0
+                      ? 'first'
+                      : i === g.messages.length - 1
+                        ? 'last'
+                        : 'middle'
+                }
+              />
+            ))}
+          </div>
         ))
+      ) : (
+        messages.map((msg, idx) => {
+          // WP6: أول رسالة في سلسلة مرسل واحد (لصورة المرسل في المجموعات)
+          const prev = idx > 0 ? messages[idx - 1] : null;
+          const isGroupFirst =
+            !prev ||
+            prev.direction !== msg.direction ||
+            (prev.key_participant || prev.sender_name) !== (msg.key_participant || msg.sender_name);
+          return (
+            <MessageBubble
+              key={msg.id}
+              msg={msg}
+              convTitle={activeConversation?.title}
+              convLineId={activeConversation?.line_id}
+              convIsGroup={!!activeConversation?.is_group}
+              fallbackInstance={selectedInstanceName}
+              isFavorite={favoriteMsgIds.has(msg.id)}
+              selectionMode={msgSelectionMode}
+              isSelected={selectedMsgIds.has(msg.id)}
+              actions={bubbleActions}
+              isGroupFirst={isGroupFirst}
+              highlightRanges={searchHighlights?.get(msg.id)}
+            />
+          );
+        })
       )}
       <div ref={messagesEndRef} />
     </div>

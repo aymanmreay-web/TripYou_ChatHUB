@@ -10,13 +10,10 @@ import {
   Send,
   Search,
   Paperclip,
-  CheckCheck,
-  Check,
   Phone,
   MoreVertical,
   Users,
   User,
-  Sparkles,
   ArrowRight,
   ShieldAlert,
   ArrowLeftRight,
@@ -60,18 +57,23 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  SmilePlus,
+  CornerUpRight,
   SlidersHorizontal,
   CheckSquare,
   PhoneCall,
   Ban
 } from 'lucide-react';
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
-import { resolveDisplayMessage } from '../../lib/inbox/messageDisplay';
+import { resolveDisplayMessage, parseSignatureLine } from '../../lib/inbox/messageDisplay';
+import { renderWhatsAppText } from '../../lib/inbox/whatsappText';
+import { AR } from '../../lib/i18n/ar';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
+import { MessageStatusTicks } from './MessageStatus';
 import { ChatMessage } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
 import { toast } from '../common/Toaster';
-import { Button, IconButton } from '../ui';
+import { Avatar, Button, IconButton } from '../ui';
 
 export interface MessageBubbleActions {
   setReplyingToMessage: (m: ChatMessage | null) => void;
@@ -82,7 +84,18 @@ export interface MessageBubbleActions {
   handleToggleFavorite: (...args: any[]) => any;
   toggleMsgSelection: (id: string) => void;
   handleVotePoll: (msgId: string, optionId: string) => void;
+  /** WP5: إعادة محاولة رسالة فاشلة (اختياري — غيابه يخفي زر الإعادة فقط) */
+  handleRetryMessage?: (m: ChatMessage) => void;
+  /** WP6: إرسال/إزالة تفاعلنا على الرسالة (رمز فارغ = إزالة) */
+  onReact?: (m: ChatMessage, emoji: string) => void;
+  /** WP6: حذف عندي (إخفاء في الـHub + تسجيل في السلة) */
+  onDeleteForMe?: (m: ChatMessage) => void;
+  /** WP6: حذف للجميع عبر واتساب */
+  onDeleteForEveryone?: (m: ChatMessage) => void;
 }
+
+/** موضع الفقاعة داخل مجموعتها البصرية (WP5 — G14)؛ single = سلوك اليوم الكامل */
+export type MessageGroupPosition = 'single' | 'first' | 'middle' | 'last';
 
 interface MessageBubbleProps {
   msg: ChatMessage;
@@ -94,27 +107,100 @@ interface MessageBubbleProps {
   selectionMode: boolean;
   isSelected: boolean;
   actions: MessageBubbleActions;
+  groupPosition?: MessageGroupPosition;
+  /** WP6: أول رسالة في مجموعة مرسل واحد داخل مجموعة واتساب (لصورة المرسل) */
+  isGroupFirst?: boolean;
+  /** WP6: نطاقات تظليل بحث داخل المحادثة على نص الرسالة الأصلي */
+  highlightRanges?: { start: number; end: number }[];
+}
+
+/** WP6: رموز التفاعل السريعة (محتوى واتساب نفسه — ليست أيقونات واجهة) */
+const REACTION_PRESETS = ['❤️', '👍', '😂', '😮', '😢', '🙏'];
+
+/** WP6: تظليل نطاقات البحث داخل نص الرسالة (يُستخدم بدل محلل الروابط أثناء البحث) */
+function renderHighlightedBody(body: string, ranges: { start: number; end: number }[]) {
+  const sorted = [...ranges].sort((a, b) => a.start - b.start);
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  sorted.forEach((r, i) => {
+    if (r.start > cursor) parts.push(<span key={`t${i}`}>{body.slice(cursor, r.start)}</span>);
+    parts.push(
+      <mark key={`m${i}`} className="bg-[var(--accent-soft)] text-[var(--text-main)] rounded px-0.5">
+        {body.slice(r.start, r.end)}
+      </mark>
+    );
+    cursor = Math.max(cursor, r.end);
+  });
+  if (cursor < body.length) parts.push(<span key="tail">{body.slice(cursor)}</span>);
+  return parts;
 }
 
 function MessageBubbleImpl({
   msg, convTitle, convLineId, convIsGroup, fallbackInstance, isFavorite, selectionMode, isSelected, actions,
+  groupPosition = 'single',
+  isGroupFirst, highlightRanges,
 }: MessageBubbleProps) {
   const {
     setReplyingToMessage, setForwardModalMsg, setPinModalMsg, setSenderMenu,
-    setLightboxMedia, handleToggleFavorite, toggleMsgSelection, handleVotePoll,
+    setLightboxMedia, handleToggleFavorite, toggleMsgSelection, handleVotePoll, handleRetryMessage,
+    onReact, onDeleteForMe, onDeleteForEveryone,
   } = actions;
   const isOut = msg.direction === 'out';
   // عرض فقط (القسم 8 + 17-د): فصل التوقيع من ذيل النص عند غياب الحقل — لا يمس المخزّن ولا msg الأصلي
   const display = useMemo(() => resolveDisplayMessage(msg), [msg.body, msg.signature]);
+  // WP5: تفكيك التوقيع (اسم + نقطة لون + خط) لسطر التعريف أسفل الفقاعة
+  const sigParts = useMemo(() => parseSignatureLine(display.signature), [display.signature]);
+  // داخل المجموعة: اسم المرسل على الأولى فقط، وسطر التعريف على الأخيرة فقط
+  const showSenderName = groupPosition === 'single' || groupPosition === 'first';
+  const showMeta = groupPosition === 'single' || groupPosition === 'last';
   const isImage = msg.media_type === 'image';
   const isDoc = msg.media_type === 'document';
   const isAudio = msg.media_type === 'audio';
   const isVideo = msg.media_type === 'video';
 
+  // WP6: منتقي التفاعل وقائمة الحذف (حالة محلية للفقاعة) + ضغط مطوّل باللمس
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
+  const longPressRef = useRef<number | null>(null);
+  const startLongPress = () => {
+    if (longPressRef.current) window.clearTimeout(longPressRef.current);
+    longPressRef.current = window.setTimeout(() => setPickerOpen(true), 550);
+  };
+  const cancelLongPress = () => {
+    if (longPressRef.current) window.clearTimeout(longPressRef.current);
+    longPressRef.current = null;
+  };
+  useEffect(() => cancelLongPress, []);
+
+  const myEmoji = useMemo(
+    () => msg.reactions?.find((r) => r.mine)?.emoji,
+    [msg.reactions]
+  );
+
+  // WP6 (G20): المحذوفة للجميع — شاهدة بلا محتوى وبلا إجراءات محتوى
+  if (msg.is_deleted) {
+    return (
+      <div id={`msg-${msg.id}`} className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative`}>
+        <div className="max-w-[85%] sm:max-w-xl px-4 py-2.5 text-sm border border-dashed border-[var(--border)] rounded-2xl opacity-75">
+          <span className="flex items-center gap-2 text-[var(--text-muted)] italic text-[13px]">
+            <Ban className="w-4 h-4 shrink-0" />
+            {AR.chat.deletedMessage}
+          </span>
+          <div className="flex items-center justify-end gap-1.5 text-[10px] mt-1 opacity-75 tabular-nums">
+            <span>{msg.created_at}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
                       <div
                                                 id={`msg-${msg.id}`}
                         className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative`}
+                        onTouchStart={startLongPress}
+                        onTouchEnd={cancelLongPress}
+                        onTouchMove={cancelLongPress}
                       >
                         {/* ⚡ شريط إجراءات الرسالة عند التمرير: تحويل - تثبيت - مفضلة - رد - نسخ */}
                         <div
@@ -182,10 +268,84 @@ function MessageBubbleImpl({
                             aria-label="نسخ النص"
                             icon={<Copy className="w-3.5 h-3.5" />}
                           />
+                          {/* WP6: تفاعل + حذف */}
+                          {onReact && msg.msg_key_id && (
+                            <IconButton
+                              onClick={() => { setDeleteMenuOpen(false); setPickerOpen((v) => !v); }}
+                              className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
+                              title={AR.chat.react}
+                              aria-label={AR.chat.react}
+                              icon={<SmilePlus className="w-3.5 h-3.5" />}
+                            />
+                          )}
+                          {(onDeleteForMe || onDeleteForEveryone) && msg.msg_key_id && (
+                            <IconButton
+                              onClick={() => { setPickerOpen(false); setDeleteMenuOpen((v) => !v); }}
+                              className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-rose-600/30 text-n-300 hover:text-rose-300"
+                              title={AR.common.delete}
+                              aria-label={AR.common.delete}
+                              icon={<Trash2 className="w-3.5 h-3.5" />}
+                            />
+                          )}
                         </div>
 
+                        {/* WP6: منتقي التفاعل السريع */}
+                        {pickerOpen && onReact && (
+                          <div className={`absolute -top-12 ${isOut ? 'left-2' : 'right-2'} z-40 flex items-center gap-0.5 bg-[var(--card-bg)] border border-[var(--border)] rounded-full px-1.5 py-1 shadow-xl`}>
+                            {REACTION_PRESETS.map((e) => (
+                              <Button
+                                key={e}
+                                variant="ghost"
+                                onClick={() => { setPickerOpen(false); onReact(msg, myEmoji === e ? '' : e); }}
+                                className={`h-9 w-9 min-h-0 p-0 rounded-full text-lg leading-none hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0 ${myEmoji === e ? 'bg-[var(--accent-soft)]' : ''}`}
+                                aria-label={`${AR.chat.react} ${e}`}
+                              >
+                                {e}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* WP6: قائمة الحذف (عندي / للجميع) */}
+                        {deleteMenuOpen && (
+                          <div className={`absolute -top-3 ${isOut ? 'left-2' : 'right-2'} translate-y-[-100%] z-40 flex flex-col min-w-[170px] bg-[var(--card-bg)] border border-[var(--border)] rounded-xl p-1 shadow-xl`}>
+                            {onDeleteForMe && (
+                              <Button
+                                variant="ghost"
+                                onClick={() => { setDeleteMenuOpen(false); onDeleteForMe(msg); }}
+                                className="h-10 min-h-0 justify-start px-3 text-xs rounded-lg hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                {AR.chat.deleteForMe}
+                              </Button>
+                            )}
+                            {onDeleteForEveryone && msg.key_from_me && (
+                              <Button
+                                variant="ghost"
+                                onClick={() => { setDeleteMenuOpen(false); onDeleteForEveryone(msg); }}
+                                className="h-10 min-h-0 justify-start px-3 text-xs rounded-lg text-rose-300 hover:bg-rose-600/20 [@media(hover:none)]:min-h-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                {AR.chat.deleteForEveryone}
+                              </Button>
+                            )}
+                          </div>
+                        )}
+
+                        <div className={`flex items-end gap-2 ${isOut ? 'flex-row-reverse' : ''}`}>
+                          {/* WP6: صورة مرسل المجموعة عند أول رسالة في مجموعته — حرف أول احتياطياً
+                              (مصغّرات Storage تنتظر سياسة حاوية الصور المسجّلة) */}
+                          {convIsGroup && !isOut && isGroupFirst && (
+                            <div
+                              className="w-8 h-8 rounded-full shrink-0 bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[11px] font-bold text-[var(--text-main)]"
+                              title={msg.sender_name}
+                              aria-label={msg.sender_name}
+                            >
+                              {initialsOrLetter(msg.sender_name, '؟')}
+                            </div>
+                          )}
                         <div
-                          className={`max-w-[85%] sm:max-w-xl px-4 py-2.5 text-sm ${
+                          className={`max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
                             isOut
                               ? 'bubble-user'
                               : 'bubble-peer'
@@ -200,13 +360,20 @@ function MessageBubbleImpl({
                               icon={<CheckSquare className="w-3.5 h-3.5" />}
                             />
                           )}
+                          {/* WP6: وسم «محوّلة» */}
+                          {msg.is_forwarded && (
+                            <div className="flex items-center gap-1 text-[10px] text-[var(--text-muted)] mb-1 italic">
+                              <CornerUpRight className="w-3 h-3" />
+                              {AR.chat.forwarded}
+                            </div>
+                          )}
                           {msg.reply_to && (
                             <div className="mb-2 p-2 rounded-xl bg-black/30 border-r-2 border-purple-400 text-xs">
                               <div className="font-semibold text-purple-300 text-[11px]">{msg.reply_to.sender_name}</div>
                               <div className="text-n-300 truncate text-[10px]">{msg.reply_to.body}</div>
                             </div>
                           )}
-                          {!isOut && convIsGroup && (
+                          {!isOut && convIsGroup && showSenderName && (
                             <div className="text-[11px] font-bold text-purple-300 mb-1">
                               {/* طلب المالك: قائمة لكل مرسل — جهة اتصال / نسخ المعرف */}
                               <Button
@@ -478,31 +645,65 @@ function MessageBubbleImpl({
 
                           {/* النص الفعلي للرسالة — يظهر فقط إذا كان هناك نص حقيقي ولم يكن تسجيلاً صوتياً أو تصويتاً أو ملصقاً مع دعم فتح الروابط */}
                           {display.body && !isDoc && !isAudio && msg.media_type !== 'poll' && msg.media_type !== 'sticker' && (
-                            <p dir="auto" className="whitespace-pre-wrap leading-relaxed mt-1">{formatMessageWithLinks(display.body)}</p>
+                            <p dir="auto" className="whitespace-pre-wrap mt-1">
+                              {highlightRanges && highlightRanges.length
+                                ? renderHighlightedBody(display.body, highlightRanges)
+                                : renderWhatsAppText(display.body)}
+                            </p>
                           )}
 
-                          {/* القسم 8: التوقيع والوقت والعلامات في سطر واحد أصغر وهادئ */}
+                          {/* WP5: سطر التعريف — أفاتار مصغّر واسم ونقطة لون وخط (من التوقيع
+                              المفكك) ثم الوقت وعلامات الإيصال الست؛ يظهر على آخر فقاعة
+                              في المجموعة فقط، وكاملاً للفقاعة المنفردة */}
+                          {showMeta && (
                           <div
                             className="flex items-center justify-end gap-1.5 text-[10px] mt-1.5 opacity-75 tabular-nums"
                           >
-                            {display.signature && (
-                              <span className="flex items-center gap-1 font-mono text-[11px] opacity-90 flex-1 min-w-0">
-                                <Sparkles className="w-3 h-3 text-purple-300 shrink-0" />
-                                <span className="truncate">{display.signature}</span>
+                            {sigParts && (
+                              <span className="flex items-center gap-1.5 text-micro opacity-90 flex-1 min-w-0">
+                                <Avatar name={sigParts.name} size={18} shape="circle" className="shrink-0" />
+                                <span className="truncate font-medium">{sigParts.name}</span>
+                                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--primary)]" aria-hidden />
+                                {sigParts.lineLabel && (
+                                  <span className="truncate">{sigParts.lineLabel}</span>
+                                )}
                               </span>
                             )}
                             <span>{msg.created_at}</span>
                             {isOut && (
-                              <span>
-                                {msg.status === 'read' ? (
-                                  <CheckCheck className="w-3.5 h-3.5 text-cyan-200" />
-                                ) : (
-                                  <CheckCheck className="w-3.5 h-3.5 text-[var(--text-main)]/80" />
-                                )}
-                              </span>
+                              <MessageStatusTicks
+                                status={msg.status}
+                                onRetry={handleRetryMessage ? () => handleRetryMessage(msg) : undefined}
+                              />
                             )}
                           </div>
+                          )}
                         </div>
+                        </div>
+
+                        {/* WP6: رقاقات التفاعلات تحت الفقاعة — الضغط على رقاقة فيها تفاعلنا يبدّله/يزيله */}
+                        {msg.reactions && msg.reactions.length > 0 && (
+                          <div className={`flex flex-wrap gap-1 mt-1 ${isOut ? 'justify-end' : 'justify-start'} ${convIsGroup && !isOut && isGroupFirst ? 'ms-10' : ''}`}>
+                            {msg.reactions.map((r) => (
+                              <Button
+                                key={r.emoji}
+                                variant="ghost"
+                                disabled={!onReact || !msg.msg_key_id}
+                                onClick={() => onReact && msg.msg_key_id && onReact(msg, r.mine ? '' : r.emoji)}
+                                className={`h-6 min-h-0 px-1.5 rounded-full text-[11px] leading-none border [@media(hover:none)]:min-h-0 ${
+                                  r.mine
+                                    ? 'bg-[var(--accent-soft)] border-[var(--border-glow)]'
+                                    : 'bg-[var(--card-bg)] border-[var(--border)]'
+                                }`}
+                                title={r.names.join('، ')}
+                                aria-label={`${AR.chat.reactionBy} ${r.emoji} — ${r.names.join('، ')}`}
+                              >
+                                <span className="text-[13px]">{r.emoji}</span>
+                                {r.count > 1 && <span className="tabular-nums">{r.count}</span>}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
                       </div>
   );
 }

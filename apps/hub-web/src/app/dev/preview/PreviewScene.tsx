@@ -21,6 +21,8 @@ import { THEME_KEYS } from '../../../lib/themes';
 import { AppShell } from '../../../components/layout/AppShell';
 import { ConversationList } from '../../../components/inbox/ConversationList';
 import { ConversationHeader } from '../../../components/inbox/ConversationHeader';
+import { ContactCard } from '../../../components/inbox/ContactCard';
+import { isQuietHoursNow } from '../../../lib/inbox/time';
 import { MessageList } from '../../../components/inbox/MessageList';
 import { Composer } from '../../../components/inbox/Composer';
 import { ConversationInfoPanel } from '../../../components/inbox/ConversationInfoPanel';
@@ -112,6 +114,7 @@ export function PreviewScene({
   const [showMobileChat, setShowMobileChat] = useState(true);
   const [infoPanelOpen, setInfoPanelOpen] = useState(scene === 'shell-inbox');
   const [contactMenuOpen, setContactMenuOpen] = useState(false);
+  const [contactCardOpen, setContactCardOpen] = useState(false);
   const [msgSelectionMode, setMsgSelectionMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
@@ -197,6 +200,7 @@ export function PreviewScene({
         setInfoPanelOpen={setInfoPanelOpen}
         setShowMobileChat={setShowMobileChat}
         setTagMenuOpen={setTagMenuOpen}
+        onOpenContactCard={() => setContactCardOpen(true)}
       />
       <MessageList
         messagesContainerRef={messagesContainerRef}
@@ -281,6 +285,16 @@ export function PreviewScene({
         isBreakerTripped={false}
         hasText={hasText}
         handleStartVoiceRecording={noopAsync}
+        isQuietHoursActive={isQuietHoursNow()}
+      />
+      <ContactCard
+        open={contactCardOpen}
+        onClose={() => setContactCardOpen(false)}
+        jid={activeConversation.chat_jid}
+        phoneOrJid={activeConversation.phone_or_jid}
+        fallbackName={activeConversation.title}
+        avatarUrl={activeConversation.avatar_url}
+        isGroup={!!activeConversation.is_group}
       />
     </div>
   );

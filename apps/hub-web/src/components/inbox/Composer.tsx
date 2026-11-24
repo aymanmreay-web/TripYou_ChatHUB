@@ -9,10 +9,11 @@
  */
 import React from 'react';
 import {
-  Ban, Check, ChevronDown, GraduationCap, Loader2, Mic, Paperclip, PhoneCall,
+  Ban, Check, ChevronDown, GraduationCap, Loader2, Mic, Moon, Paperclip, PhoneCall,
   Reply, Send, ShieldAlert, Smile, Trash2, X, Zap,
 } from 'lucide-react';
 import { Button, IconButton } from '../ui';
+import { AR } from '../../lib/i18n/ar';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { toast } from '../common/Toaster';
 import { ComposerInput, ComposerInputHandle } from './ComposerInput';
@@ -81,6 +82,8 @@ export interface ComposerProps {
   isBreakerTripped: boolean;
   hasText: boolean;
   handleStartVoiceRecording: () => any;
+  /** WP5 (G24): ساعات الهدوء نشطة الآن — تُعرض رقاقتها في سطر حالة المؤلّف */
+  isQuietHoursActive: boolean;
 }
 
 export function Composer({
@@ -97,12 +100,36 @@ export function Composer({
   handleInsertEmoji, sendLineMenuOpen, setSendLineMenuOpen,
   allowedSendInstances, handleChooseSendLine, getLineDisplayTitle,
   composerRef, handleComposerTextChange, handleComposerKeyDown, isSending,
-  isBreakerTripped, hasText, handleStartVoiceRecording,
+  isBreakerTripped, hasText, handleStartVoiceRecording, isQuietHoursActive,
 }: ComposerProps) {
   return (
     <>
     {/* Chat Input Bar with Risk Guard Checks */}
     <div className="bg-[var(--card-bg)] border-t border-[var(--border-subtle)] p-3 shrink-0 space-y-2">
+
+      {/* WP5 (G24): سطر حالة النظام وحارس المخاطر — موطنه النهائي هنا
+          بعد نقله من أسفل الشريط الجانبي (حالة الاتصال + التسخين +
+          ساعات الهدوء عند نشاطها) في صف واحد نحيف */}
+      <div className="flex items-center gap-1.5 flex-wrap" data-composer-status>
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[var(--text-muted)]" title={AR.chat.systemOnline}>
+          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+          {AR.chat.systemOnline}
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]" title={AR.chat.warmupChip}>
+          <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-purple-400" />
+          {AR.chat.warmupChip}
+        </span>
+        {isQuietHoursActive && (
+          <span
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold"
+            style={{ background: 'color-mix(in srgb, var(--warn) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--warn) 40%, transparent)', color: 'var(--warn)' }}
+            title={AR.chat.quietHoursChip}
+          >
+            <Moon className="w-3.5 h-3.5 shrink-0" />
+            {AR.chat.quietHoursChip}
+          </span>
+        )}
+      </div>
 
       {/* م8: شريط إجراءات التحديد المتعدد */}
       {msgSelectionMode && selectedMsgIds.size > 0 && (
@@ -537,7 +564,7 @@ export function Composer({
             onKeyDown={handleComposerKeyDown}
             placeholder="اكتب رسالتك... ( / للردود الجاهزة، Enter للإرسال)"
             disabled={isSending || isBreakerTripped}
-            className="flex-1 bg-[var(--card-elevated)] text-sm text-[var(--text-main)] px-4 py-2.5 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] disabled:opacity-50"
+            className="flex-1 h-ctl bg-[var(--card-elevated)] text-sm text-[var(--text-main)] px-4 py-1.5 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] disabled:opacity-50"
           />
 
           {!hasText ? (
