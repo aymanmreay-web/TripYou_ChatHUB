@@ -169,6 +169,11 @@ export interface TagRow {
   description?: string | null;
   /** نشط/مؤرشف — عمود حي في hub_tags؛ المؤرشف لا يظهر في المنتقيات */
   is_active: boolean;
+  /** TAGS-V3: عدّادات استخدام منفصلة لكل سطح (count = مجموعها) */
+  conv_count?: number;
+  contact_count?: number;
+  campaign_count?: number;
+  task_count?: number;
 }
 
 export async function fetchTags(): Promise<TagRow[]> {
@@ -186,19 +191,41 @@ export async function fetchTags(): Promise<TagRow[]> {
     usedContact = (ctt.data ?? []) as any[];
   } catch { /* contact_tags غير موجود بعد — يُعاد بعد المايقريشن */ }
 
-  return (tags ?? []).map((t) => ({
-    id: t.id,
-    name: t.name_ar || t.name || t.key || '',
-    hex_color: t.color || t.hex_color || '#8b5cf6',
-    scope: (t.scope as TagRow['scope']) || 'both',
-    // select * يعيد category_key/description بعد تطبيق مقترح FIX-TAGS؛ قبلهما undefined ⇒ null
-    category_key: (t.category_key as string | null | undefined) ?? null,
-    description: (t.description as string | null | undefined) ?? null,
-    is_active: t.is_active !== false,
-    count:
-      (usedConv ?? []).filter((u) => u.tag_id === t.id).length +
-      (usedContact ?? []).filter((u) => u.tag_id === t.id).length,
-  }));
+  // TAGS-V3: روابط الحملات والمهام (جدولا hub.campaign_tags / hub.task_tags)
+  let usedCampaign: any[] = [];
+  let usedTask: any[] = [];
+  try {
+    const cpt = await supabase.from('campaign_tags').select('tag_id');
+    usedCampaign = (cpt.data ?? []) as any[];
+  } catch { /* الجدول غير موجود — العدّاد صفر */ }
+  try {
+    const tst = await supabase.from('task_tags').select('tag_id');
+    usedTask = (tst.data ?? []) as any[];
+  } catch { /* الجدول غير موجود — العدّاد صفر */ }
+
+  const countFor = (rows: any[], id: string) => rows.filter((u) => u.tag_id === id).length;
+
+  return (tags ?? []).map((t) => {
+    const conv = countFor(usedConv ?? [], t.id);
+    const contact = countFor(usedContact, t.id);
+    const campaign = countFor(usedCampaign, t.id);
+    const task = countFor(usedTask, t.id);
+    return {
+      id: t.id,
+      name: t.name_ar || t.name || t.key || '',
+      hex_color: t.color || t.hex_color || '#8b5cf6',
+      scope: (t.scope as TagRow['scope']) || 'both',
+      // select * يعيد category_key/description عبر العرض المُصلَح (TAGS-V3)؛ قبلها undefined ⇒ null
+      category_key: (t.category_key as string | null | undefined) ?? null,
+      description: (t.description as string | null | undefined) ?? null,
+      is_active: t.is_active !== false,
+      conv_count: conv,
+      contact_count: contact,
+      campaign_count: campaign,
+      task_count: task,
+      count: conv + contact + campaign + task,
+    };
+  });
 }
 
 export async function createTag(

@@ -276,6 +276,9 @@ export function NativeChatInbox() {
   const [statusDefs, setStatusDefs] = useState<DynamicStatusDef[]>([]);
   const [activeConvTagIds, setActiveConvTagIds] = useState<string[]>([]);
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
+  // TAGS-V3: مسودة وسوم المحادثة — لا تُحفَظ إلا بزر «حفظ»
+  const [tagDraftIds, setTagDraftIds] = useState<string[]>([]);
+  const [tagSaving, setTagSaving] = useState(false);
   // م8-ج3: قائمة خيارات الجهة (اسم المحادثة قابل للنقر)
   const [contactMenuOpen, setContactMenuOpen] = useState(false);
   // نافذة «الرقم غير متواجد في المجموعة» — تظهر عند محاولة اختيار خط غير عضو في مجموعة (اختيار حر + خيارا الحل)
@@ -2902,6 +2905,7 @@ export function NativeChatInbox() {
                       <Button
                         variant="ghost"
                         onClick={() => {
+                          if (!tagMenuOpen) setTagDraftIds(activeConvTagIds);
                           setTagMenuOpen((v) => !v);
                           // إعادة جلب الوسوم عند كل فتح — الوسم المخصص الجديد يظهر فوراً
                           // FIX-TAGS: الوسوم المؤرشفة تُستبعد أيضاً هنا
@@ -2929,16 +2933,51 @@ export function NativeChatInbox() {
                           <div className="fixed inset-0 z-40" onClick={() => setTagMenuOpen(false)} />
                           <div className="absolute left-0 mt-2 w-72 max-h-96 overflow-y-auto bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 p-2" dir="rtl">
                             <div className="px-2 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
-                              وسم هذه المحادثة (محفوظ مباشرة بالقاعدة)
+                              وسم هذه المحادثة — اختر من التصنيفات ثم اضغط «حفظ»
                             </div>
-                            {/* FIX-TAGS: المنتقي المصنّف الموحّد — تصنيفات المالك المتسلسلة + بحث + عدّادات */}
+                            {/* TAGS-V3: المنتقي المصنّف الموحّد بحالة مسودة — الحفظ بزرّ صريح يُغلق مع إشعار */}
                             <TagPicker
                               tags={dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count }))}
                               categories={tagCategories}
-                              selectedIds={activeConvTagIds}
-                              onToggle={(tag) => { void handleToggleConversationTag(tag.id); }}
+                              selectedIds={tagDraftIds}
+                              onToggle={(tag) =>
+                                setTagDraftIds((prev) =>
+                                  prev.includes(tag.id) ? prev.filter((x) => x !== tag.id) : [...prev, tag.id]
+                                )
+                              }
                               scope="conversation"
                             />
+                            <div className="flex items-center gap-2 pt-2 mt-1 border-t border-[var(--border-subtle)]">
+                              <Button
+                                variant="ghost"
+                                disabled={tagSaving}
+                                onClick={async () => {
+                                  const changes = [
+                                    ...tagDraftIds.filter((id) => !activeConvTagIds.includes(id)),
+                                    ...activeConvTagIds.filter((id) => !tagDraftIds.includes(id)),
+                                  ];
+                                  if (changes.length === 0) { setTagMenuOpen(false); return; }
+                                  setTagSaving(true);
+                                  for (const id of changes) {
+                                    // handleToggleConversationTag يقرأ العضوية من المجموعة المحفوظة الأصلية — كل معرّف يتغيّر مرة واحدة بالضبط
+                                    await handleToggleConversationTag(id);
+                                  }
+                                  setTagSaving(false);
+                                  setTagMenuOpen(false);
+                                  toast({ title: 'حُفظت الوسوم بنجاح', kind: 'success' });
+                                }}
+                                className="h-auto flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold transition-all"
+                              >
+                                {tagSaving ? 'جارٍ الحفظ…' : 'حفظ'}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                onClick={() => setTagMenuOpen(false)}
+                                className="h-auto px-4 py-2 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-bold transition-all"
+                              >
+                                إلغاء
+                              </Button>
+                            </div>
                           </div>
                         </>
                       )}
