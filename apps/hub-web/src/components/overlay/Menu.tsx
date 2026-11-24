@@ -15,9 +15,16 @@ export interface MenuProps {
   /** موضع حرّ يحسبه المستدعي بجانب عنصر الفتح. */
   style?: React.CSSProperties;
   className?: string;
+  /**
+   * محتوى غني يدير حشوته وأهداف لمسه بنفسه (منتقي إيموجي، منتقي ردود
+   * جاهزة ببحث): يُسقِط حشوة القائمة القياسية وقاعدة أزرار 44px، وتبقى
+   * قشرة القائمة (الطبقة والإغلاق والحركة) كما هي. قوائم الخيارات
+   * القياسية لا تستخدمه — أهدافها 44px بمعيار النظام.
+   */
+  flush?: boolean;
 }
 
-export function Menu({ open, onClose, ariaLabel, children, style, className = '' }: MenuProps) {
+export function Menu({ open, onClose, ariaLabel, children, style, className = '', flush = false }: MenuProps) {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -46,7 +53,7 @@ export function Menu({ open, onClose, ariaLabel, children, style, className = ''
       role="menu"
       aria-label={ariaLabel}
       style={{ zIndex: 'var(--z-menu)', ...style }}
-      className={`overlay-dialog-in fixed min-w-[180px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] p-1.5 shadow-2xl [&_button]:min-h-[44px] ${className}`}
+      className={`overlay-dialog-in fixed min-w-[180px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl ${flush ? '' : 'p-1.5 [&_button]:min-h-[44px]'} ${className}`}
     >
       {children}
     </div>

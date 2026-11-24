@@ -168,8 +168,11 @@ check('sidebar drawer is capped at 86vw', () => {
 });
 
 check('WP2: inbox top row is one 44px row above the list column', () => {
-  assert.ok(inbox.includes('data-inbox-top-row'));
-  assert.ok(inbox.includes('h-[44px] shrink-0 flex items-center gap-1.5'), 'top row is exactly 44px (px, not rem — rem scales with the root font)');
+  // WP10: الصف العلوي استُخرج إلى InboxTopRow.tsx — أُعيد توجيه فحصَي
+  // الارتفاع/العلامة إلى موطنه الجديد بنفس الصياغة والقصد.
+  const topRow = read(`${SRC}/components/inbox/InboxTopRow.tsx`);
+  assert.ok(topRow.includes('data-inbox-top-row'));
+  assert.ok(topRow.includes('h-[44px] shrink-0 flex items-center gap-1.5'), 'top row is exactly 44px (px, not rem — rem scales with the root font)');
   assert.ok(!inbox.includes('>الصندوق:<'), 'the old «الصندوق:» label row is gone');
 });
 

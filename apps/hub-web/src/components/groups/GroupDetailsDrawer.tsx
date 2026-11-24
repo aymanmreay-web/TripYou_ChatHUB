@@ -6,7 +6,8 @@ import {
   ChevronDown, LogOut, ImageUp, Pencil, AlertTriangle, Users2, RefreshCw,
 } from 'lucide-react';
 import { toast } from '../../components/common/Toaster';
-import { Modal } from '../inbox/Modal';
+import { Dialog } from '../overlay/Dialog';
+import { WindowHeader } from '../overlay/WindowHeader';
 import { Switch } from '../ui';
 import {
   GroupItem, ParticipantRow, manageGroup, actingInstance, fmtDigits,
@@ -220,7 +221,7 @@ export function GroupDetailsDrawer({ group, canManage, onClose, onChanged }: Dra
 
   return (
     <>
-      <Modal open={!!group} onClose={onClose} level="drawer" ariaLabel="تفاصيل المجموعة" panelClassName="max-w-2xl rounded-l-3xl">
+      <Dialog open={!!group} onClose={onClose} ariaLabel="تفاصيل المجموعة" panelClassName="max-w-2xl rounded-l-3xl">
         {/* رأس الدرج */}
         <div className="p-4 border-b border-[var(--border-subtle)] flex items-center gap-3 sticky top-0 bg-[var(--card-bg)] z-10">
           {group.picture_url || group.avatar_url ? (
@@ -458,17 +459,17 @@ export function GroupDetailsDrawer({ group, canManage, onClose, onChanged }: Dra
             </section>
           )}
         </div>
-      </Modal>
+      </Dialog>
 
       {/* تأكيد الإجراءات الحساسة */}
-      <Modal
+      <Dialog
         open={!!confirmState}
         onClose={() => setConfirmState(null)}
         ariaLabel="تأكيد"
         panelClassName="max-w-sm rounded-3xl p-5"
+        title={<WindowHeader title={confirmState?.title} />}
       >
-        <h3 className="text-sm font-black text-[var(--text-main)] mb-1.5">{confirmState?.title}</h3>
-        <p className="text-xs text-[var(--text-muted)] leading-relaxed">{confirmState?.body}</p>
+        <p className="mt-1.5 text-xs text-[var(--text-muted)] leading-relaxed">{confirmState?.body}</p>
         <div className="flex items-center justify-end gap-2 mt-4">
           <button onClick={() => setConfirmState(null)} className="px-4 py-2 rounded-xl border border-[var(--border-subtle)] text-xs font-bold text-[var(--text-muted)]">
             إلغاء
@@ -484,7 +485,7 @@ export function GroupDetailsDrawer({ group, canManage, onClose, onChanged }: Dra
             تأكيد
           </button>
         </div>
-      </Modal>
+      </Dialog>
     </>
   );
 }

@@ -53,19 +53,25 @@ check('NativeChatInbox contains no scrollIntoView at all', () => {
 });
 
 check('conversation scroll targets the messages container only (scrollTop/scrollTo)', () => {
-  assert.ok(inbox.includes('scrollListToBottom'), 'container scroll helper missing');
-  assert.ok(inbox.includes('el.scrollTop = el.scrollHeight'), 'initial bottom scroll must set container scrollTop');
+  // WP10: منطق التمرير استُخرج إلى useMessagePolling.ts — أُعيد توجيه
+  // الفحص إلى موطنه الجديد بنفس الصياغات والقصد.
+  const polling = read(`${SRC}/components/inbox/useMessagePolling.ts`);
+  assert.ok(polling.includes('scrollListToBottom'), 'container scroll helper missing');
+  assert.ok(polling.includes('el.scrollTop = el.scrollHeight'), 'initial bottom scroll must set container scrollTop');
   assert.ok(
-    inbox.includes("el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })"),
+    polling.includes("el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })"),
     'follow-up bottom scroll must use container scrollTo'
   );
-  assert.ok(inbox.includes('messagesContainerRef'), 'scroll must go through messagesContainerRef');
+  assert.ok(polling.includes('messagesContainerRef'), 'scroll must go through messagesContainerRef');
 });
 
 check('pinned-message jump centers within the container, not the document', () => {
-  assert.ok(inbox.includes('box.scrollTo('), 'pins jump must scroll the container');
+  // WP10: شريط الرسائل المثبتة استُخرج إلى PinnedMessagesBar.tsx —
+  // أُعيد توجيه فحصَي القفز إلى موطنه الجديد بنفس الصياغة والقصد.
+  const pinsBar = read(`${SRC}/components/inbox/PinnedMessagesBar.tsx`);
+  assert.ok(pinsBar.includes('box.scrollTo('), 'pins jump must scroll the container');
   assert.ok(
-    inbox.includes('el.getBoundingClientRect().top - box.getBoundingClientRect().top'),
+    pinsBar.includes('el.getBoundingClientRect().top - box.getBoundingClientRect().top'),
     'pins jump must use container-relative delta math'
   );
 });

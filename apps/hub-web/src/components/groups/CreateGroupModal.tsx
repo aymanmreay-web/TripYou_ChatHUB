@@ -3,7 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { Loader2, Users2 } from 'lucide-react';
 import { toast } from '../../components/common/Toaster';
-import { Modal } from '../inbox/Modal';
+import { Dialog } from '../overlay/Dialog';
+import { WindowHeader } from '../overlay/WindowHeader';
 import { Switch } from '../ui';
 import { LineRow, manageGroup } from './groupsApi';
 
@@ -70,17 +71,20 @@ export function CreateGroupModal({
   };
 
   return (
-    <Modal open={open} onClose={saving ? () => {} : onClose} ariaLabel="إنشاء مجموعة" panelClassName="max-w-lg rounded-3xl p-5 gap-0">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="p-2.5 rounded-2xl bg-purple-500/15 border border-purple-500/30 text-purple-300">
-          <Users2 className="w-5 h-5" />
-        </div>
-        <div>
-          <h3 className="text-sm font-black text-[var(--text-main)]">إنشاء مجموعة جديدة</h3>
-          <p className="text-[10px] text-[var(--text-muted)]">من خط متصل — سيصبح الخط مالك المجموعة</p>
-        </div>
-      </div>
-
+    <Dialog
+      open={open}
+      onClose={saving ? () => {} : onClose}
+      ariaLabel="إنشاء مجموعة"
+      panelClassName="max-w-lg rounded-3xl p-5 gap-0"
+      title={
+        <WindowHeader
+          icon={<Users2 className="w-5 h-5" />}
+          title="إنشاء مجموعة جديدة"
+          subtitle="من خط متصل — سيصبح الخط مالك المجموعة"
+        />
+      }
+    >
+     <div className="mt-4 flex flex-col">
       <div className="space-y-3">
         <div>
           <label className="text-[10px] font-bold text-[var(--text-muted)] mb-1 block">الخط المنشئ (متصل)</label>
@@ -156,6 +160,7 @@ export function CreateGroupModal({
           إنشاء المجموعة
         </button>
       </div>
-    </Modal>
+     </div>
+    </Dialog>
   );
 }

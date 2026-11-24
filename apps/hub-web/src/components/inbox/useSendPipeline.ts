@@ -1,0 +1,365 @@
+'use client';
+
+/**
+ * خط إرسال الرسائل (WP10 — استخراج بنيوي من NativeChatInbox):
+ * بناء التوقيع، الإرسال الفعلي، بوابة الإرسال (حارس المخاطر/ساعات
+ * الهدوء)، الردود الجاهزة، وبدء محادثة جديدة — حرفياً كما كان.
+ * منطق الإرسال نفسه لم يُمسّ (قاعدة الخطة: hub.messages + الإرسال).
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { isQuietHoursNow } from '../../lib/inbox/time';
+import { resolveSendText } from '../../lib/inbox/signatureSend';
+import { AR } from '../../lib/i18n/ar';
+import type { NewChatStartPayload } from './NewChatDialog';
+import { toast } from '../common/Toaster';
+import { notify } from '../overlay/notify';
+import type { ChatMessage, ConversationItem } from '../../types';
+
+export interface UseSendPipelineParams {
+  user: any;
+  activeConversation: ConversationItem | null;
+  selectedInstanceName: string;
+  effectiveSendInstance: string;
+  sendLineStatus: Map<string, { allowed: boolean; reason: string }>;
+  isSuperAdmin: boolean;
+  signatureConfig: any;
+  staffSignaturesList: any[];
+  getLineDisplayTitle: (name: string) => string;
+  setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
+  setConversations: React.Dispatch<React.SetStateAction<ConversationItem[]>>;
+  replyingToMessage: ChatMessage | null;
+  setReplyingToMessage: React.Dispatch<React.SetStateAction<ChatMessage | null>>;
+  setComposerText: (v: string) => void;
+  inputTextRef: React.MutableRefObject<string>;
+  setShowEmojiPicker: React.Dispatch<React.SetStateAction<boolean>>;
+  persistDraft: (jid: string, text: string) => void;
+  draftsRef: React.MutableRefObject<Record<string, string>>;
+  isSending: boolean;
+  setIsSending: React.Dispatch<React.SetStateAction<boolean>>;
+  isBreakerTripped: boolean;
+  setIsBreakerTripped: React.Dispatch<React.SetStateAction<boolean>>;
+  consecutiveErrors: number;
+  setConsecutiveErrors: React.Dispatch<React.SetStateAction<number>>;
+  setQuietConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setPendingSendText: React.Dispatch<React.SetStateAction<string>>;
+  lockedLinesMap: Record<string, string>;
+  fetchChats: (targetInstances?: string[]) => Promise<void>;
+  waitForConversationItem: (jid: string) => Promise<ConversationItem | undefined>;
+  setActiveConvId: React.Dispatch<React.SetStateAction<string>>;
+  fetchMessagesForChat: (chatJid: string, instanceName: string, opts?: any) => Promise<void>;
+  setSendingLineInstance: React.Dispatch<React.SetStateAction<string>>;
+  includeSignature: boolean;
+  selectConvRef: React.MutableRefObject<(id: string) => void>;
+  setLockedLinesMap: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  isQuietHoursActive: boolean;
+}
+
+export function useSendPipeline({
+  user, activeConversation, selectedInstanceName, effectiveSendInstance,
+  sendLineStatus, isSuperAdmin, signatureConfig, staffSignaturesList,
+  getLineDisplayTitle, setMessages, setConversations,
+  replyingToMessage, setReplyingToMessage, setComposerText, inputTextRef,
+  setShowEmojiPicker, persistDraft, draftsRef,
+  isSending, setIsSending, isBreakerTripped, setIsBreakerTripped,
+  consecutiveErrors, setConsecutiveErrors, setQuietConfirmOpen, setPendingSendText,
+  lockedLinesMap, fetchChats, waitForConversationItem, setActiveConvId,
+  fetchMessagesForChat, setSendingLineInstance, includeSignature,
+  selectConvRef, setLockedLinesMap, isQuietHoursActive,
+}: UseSendPipelineParams) {
+  const handleStartNewConversation = async (payload: NewChatStartPayload) => {
+    if (isBreakerTripped) throw new Error(AR.newChat.breakerBlocked);
+    const jid = `${payload.phone}@s.whatsapp.net`;
+    const res = await fetch('/api/conversations/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: payload.phone,
+        instance: payload.instance,
+        contact_name: payload.contactName,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || AR.newChat.startFailed);
+
+    if (data.existed) {
+      await fetchChats();
+      const existing = await waitForConversationItem(jid);
+      if (existing) selectConvRef.current(existing.id);
+      notify({ title: AR.newChat.startedExisting, kind: 'success' });
+      return;
+    }
+
+    const legacySignature = buildSignature(payload.instance);
+    const resolvedSend = await resolveSendText({
+      text: payload.text,
+      line: payload.instance,
+      staffId: user?.id,
+      legacySignature,
+    });
+    const sendRes = await fetch(`/api/evolution/instances/${payload.instance}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: jid,
+        text: resolvedSend.textToSend,
+        ...(resolvedSend.storedSignature
+          ? { signature: resolvedSend.storedSignature, staff_id: user?.id }
+          : {}),
+      }),
+    });
+    if (!sendRes.ok) {
+      const errData = await sendRes.json().catch(() => ({}));
+      const newErrCount = consecutiveErrors + 1;
+      setConsecutiveErrors(newErrCount);
+      if (newErrCount >= 3) setIsBreakerTripped(true);
+      throw new Error(errData.error || AR.newChat.startFailed);
+    }
+    setConsecutiveErrors(0);
+    await fetchChats();
+    const created = await waitForConversationItem(jid);
+    if (created) selectConvRef.current(created.id);
+    notify({ title: AR.newChat.startedNew, kind: 'success' });
+  };
+
+  // --- CSAT-1: طلب حلّ المحادثة — «محلولة» لا تُنفَّذ مباشرة (قرار
+  // المالك): تُرسل طلباً إلى المشرف، وعند اعتماده فقط تُحلّ المحادثة
+  // ويُرسل نموذج رضا العميل. الحالة المحلية لا تتغير قبل الاعتماد. ---
+  const buildSignature = useCallback((lineName: string): string => {
+    if (!includeSignature) return '';
+    if (signatureConfig && signatureConfig.send_mode !== 'disabled') {
+      const parts: string[] = [];
+      const staffSig = staffSignaturesList.find(
+        (s) => s.id === user?.id || s.name === user?.full_name
+      );
+      // قرار المالك: التوقيع ثلاثي — اسم الموظف / القسم الذي يعمل به / الخط المُرسل منه
+      if (signatureConfig.part1?.enabled) {
+        parts.push(staffSig?.custom_part1 || `*${user?.full_name || 'خدمة العملاء'}*`);
+      }
+      if (signatureConfig.part2?.enabled) {
+        parts.push(staffSig?.custom_part2 || (staffSig as any)?.department || 'قسم خدمة العملاء');
+      }
+      if (signatureConfig.part3?.enabled) {
+        // قرار المالك: Part 3 دائماً من النظام — اسم خط الإرسال المُختار وقت الإرسال — لا يُعدَّل
+        parts.push(`واتساب ${getLineDisplayTitle(lineName)}`);
+      }
+      if (parts.length > 0) {
+        return `\n\n${parts.join(signatureConfig.separator || ' — ')}`;
+      }
+      return '';
+    }
+    return `\n\n*${user?.full_name || 'خدمة العملاء'}* — ${getLineDisplayTitle(lineName)}`;
+  }, [includeSignature, signatureConfig, staffSignaturesList, user, getLineDisplayTitle]);
+
+  // ─── اختيار خط الإرسال — حر دائماً؛ الخط غير العضو/غير المصرح يفتح نافذة الحل ───
+  const executeSendMessage = async (textToSend: string) => {
+    if (!activeConversation || isSending) return;
+
+    // C4: حارس خط الإرسال — لا إرسال من خط غير مصرح (خط الوارد فقط أو بمنح مدير)
+    if (!isSuperAdmin && sendLineStatus.get(effectiveSendInstance)?.allowed === false) {
+      toast({
+        title: '⛔ الإرسال من هذا الخط محظور — يلزم إذن المدير',
+        body: 'استخدم خط الوارد، أو اطلب إذناً من المدير عبر التنبيه أعلى صندوق الإرسال',
+        kind: 'error',
+      });
+      return;
+    }
+
+    // تدقيق قاطع الدائرة
+    if (isBreakerTripped) {
+      toast({ title: 'قاطع الدائرة مفعل! تم تعليق الإرسال التلقائي لحماية الخط من الحظر. يرجى إعادة الضبط يدوياً بعد التأكد من صحة الرقم والاتصال.', kind: 'error', durationMs: 8000 });
+      return;
+    }
+
+    setIsSending(true);
+
+    const effectiveLine = effectiveSendInstance;
+
+    // التوقيع الموحد: تركيب الخادم أولاً (HUB-102) — عند تفعيل مفتاح
+    // SIGNATURE_AUTO_COMPOSE يركّب الخادم وحده؛ عند إطفائه (أو أي فشل)
+    // يعود الحسم إلى buildSignature المحلي حرفياً كما كان قبل الربط.
+    const legacySignature = buildSignature(effectiveLine);
+    const resolvedSend = await resolveSendText({
+      text: textToSend,
+      line: effectiveLine,
+      staffId: user?.id,
+      legacySignature,
+    });
+
+    const fullMessage = resolvedSend.textToSend;
+
+    try {
+      const res = await fetch(`/api/evolution/instances/${effectiveLine}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: activeConversation.chat_jid,
+          text: fullMessage,
+          // تركيب الخادم مطبّق فقط: يملأ الخادم عمود messages.signature القائم.
+          // المفتاح مُطفأ ⇒ لا حقل يُرسل أصلاً — جسم الطلب مطابق لما قبل الربط حرفياً.
+          ...(resolvedSend.storedSignature
+            ? { signature: resolvedSend.storedSignature, staff_id: user?.id }
+            : {}),
+          // م8: الرد المقتبس — الرسالة تُرسل كرد مباشر على الرسالة الأصلية في واتساب
+          ...(replyingToMessage?.id && !replyingToMessage.id.startsWith('msg-')
+            ? { quoted_message_id: replyingToMessage.id }
+            : {}),
+        }),
+      });
+
+      if (res.ok) {
+        // نجاح الإرسال: تصفير أخطاء قاطع الدائرة وقفل خط الإرسال
+        setConsecutiveErrors(0);
+        setLockedLinesMap((prev) => ({ ...prev, [activeConversation.chat_jid]: effectiveLine }));
+
+        const newMsg: ChatMessage = {
+          id: `msg-${Date.now()}`,
+          conversation_id: activeConversation.id,
+          chat_jid: activeConversation.chat_jid,
+          direction: 'out',
+          body: textToSend,
+          signature: resolvedSend.localSignature,
+          media_type: 'text',
+          sender_name: user.full_name,
+          status: 'sent',
+          line_id: effectiveLine,
+          created_at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+        };
+
+        setMessages((prev) => [...prev, newMsg]);
+        setReplyingToMessage(null); // الرد أُرسل — إزالة شريط الاقتباس
+
+        // تحديث حالة المحادثة
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === activeConversation.id
+              ? {
+                  ...c,
+                  last_message_text: textToSend,
+                  last_message_at: 'الآن',
+                  status: c.status === 'open' ? 'in_progress' : c.status,
+                }
+              : c
+          )
+        );
+
+        setComposerText('');
+        setShowEmojiPicker(false);
+        // WP6: الإرسال الناجح يمسح مسودة هذه المحادثة من الخادم والذاكرة
+        if (activeConversation?.chat_jid) {
+          delete draftsRef.current[activeConversation.chat_jid];
+          persistDraft(activeConversation.chat_jid, '');
+        }
+      } else {
+        const errData = await res.json();
+        const newErrCount = consecutiveErrors + 1;
+        setConsecutiveErrors(newErrCount);
+
+        if (newErrCount >= 3) {
+          setIsBreakerTripped(true);
+          toast({ title: `⚡ تحذير قاطع الدائرة (Circuit Breaker): تم إيقاف الإرسال بعد 3 أخطاء متتالية لحماية خط واتساب من الحظر!`, kind: 'error', durationMs: 8000 });
+        } else {
+          toast({ title: `فشل الإرسال عبر واتساب (محاولة ${newErrCount}/3): ${errData.error || res.statusText}`, kind: 'error' });
+        }
+      }
+    } catch (err: any) {
+      const newErrCount = consecutiveErrors + 1;
+      setConsecutiveErrors(newErrCount);
+      if (newErrCount >= 3) {
+        setIsBreakerTripped(true);
+      }
+      toast({ title: `خطأ في الاتصال أثناء الإرسال: ${err.message}`, kind: 'error' });
+    } finally {
+      setIsSending(false);
+      setQuietConfirmOpen(false);
+      setPendingSendText('');
+    }
+  };
+
+  // ─── م4: منتقي الردود الجاهزة (زر ⚡ أو اختصار "/") ───
+  interface CannedQuick { id: string; title: string; body: string; shortcut: string | null; category: string | null; }
+  const [cannedList, setCannedList] = useState<CannedQuick[]>([]);
+  const [cannedOpen, setCannedOpen] = useState(false);
+  const [cannedSearch, setCannedSearch] = useState('');
+
+  // تحميل قائمة الردود الجاهزة مرة واحدة عند فتح الصندوق
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/canned-responses', { cache: 'no-store' });
+        if (!res.ok) return;
+        const json = await res.json();
+        setCannedList(json.data || []);
+      } catch { /* صامت */ }
+    })();
+  }, []);
+
+  /** استبدال متغيرات القالب: {name} اسم العميل، {staff} اسم الموظف الحالي */
+  const expandCannedBody = useCallback((body: string): string => {
+    const conv = activeConversation;
+    return body
+      .replace(/\{name\}/g, (conv?.title || '').replace(/^مجموعة.*/, 'الجميع') || 'عميلنا العزيز')
+      .replace(/\{staff\}/g, user?.full_name || 'فريق الدعم');
+  }, [activeConversation, user]);
+
+  /** إدراج رد جاهز في صندوق الإرسال مع استبدال المتغيرات + عدّاد الاستخدام */
+  const handleInsertCanned = async (item: CannedQuick) => {
+    {
+      // استبدال الاختصار المكتوب "/" أو الإلحاق في النهاية
+      const prev = inputTextRef.current;
+      const slashIdx = prev.lastIndexOf('/');
+      setComposerText(
+        slashIdx >= 0 && prev.slice(slashIdx).startsWith('/')
+          ? prev.slice(0, slashIdx) + expandCannedBody(item.body)
+          : (prev ? prev + ' ' : '') + expandCannedBody(item.body)
+      );
+    }
+    setCannedOpen(false);
+    setCannedSearch('');
+    try {
+      fetch('/api/canned-responses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'use', id: item.id }),
+      }).catch(() => {});
+    } catch { /* صامت */ }
+  };
+
+  // اختصار "/" يفتح المنتقي عندما يكون صندوق الإرسال فارغاً تقريباً
+  const handleComposerKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === '/' && !cannedOpen && (inputTextRef.current === '' || inputTextRef.current === '/')) {
+      e.preventDefault();
+      setCannedOpen(true);
+    }
+  };
+
+  // فحص حارس المخاطر قبل الإرسال (ساعات الهدوء وقاطع الدائرة)
+  const handleSendMessage = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = inputTextRef.current.trim();
+    if (!trimmed || !activeConversation || isSending) return;
+
+    if (isBreakerTripped) {
+      toast({ title: 'قاطع الدائرة مفعل حالياً! اضغط على زر إعادة ضبط القاطع في الأعلى بعد مراجعة اتصال الخط.', kind: 'error', durationMs: 8000 });
+      return;
+    }
+
+    // فحص ساعات الهدوء
+    if (isQuietHoursActive) {
+      setPendingSendText(trimmed);
+      setQuietConfirmOpen(true);
+      return;
+    }
+
+    executeSendMessage(trimmed);
+  };
+
+  // ─── إدارة تثبيت الرسائل (حتى 5 رسائل بخيارات مدة واتساب) ───
+  // م8-ج3: التثبيت محفوظ في القاعدة (metadata.pinned) — يصمد بعد الخروج وتحديث الصفحة
+
+
+  return {
+    buildSignature, executeSendMessage, handleSendMessage, handleStartNewConversation,
+    cannedList, cannedOpen, setCannedOpen, cannedSearch, setCannedSearch,
+    handleInsertCanned, handleComposerKeyDown, expandCannedBody,
+  };
+}
