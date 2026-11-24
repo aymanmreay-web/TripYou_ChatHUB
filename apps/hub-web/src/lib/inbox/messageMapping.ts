@@ -7,7 +7,56 @@
  * بـ _originInstance (الخط الذي جُلب منه). المخرج: رسائل مفرّدة (بمفتاح
  * واتساب)، مرتبة زمنياً تصاعدياً، ومحوّلة إلى شكل العرض.
  */
-import type { ChatMessage } from '../../types';
+import type { ChatMessage, MessageReactionChip } from '../../types';
+
+/** WP6: حقيقة تفاعل واحدة مستخرجة من رسالة reactionMessage خام */
+interface ReactionFact {
+  targetId: string;
+  emoji: string;
+  /** هوية المتفاعل: participant في المجموعات، والطرف الآخر فردياً، و«me» لرسائلنا */
+  senderKey: string;
+  senderName: string;
+  mine: boolean;
+}
+
+/** WP6: هل تحمل الرسالة علم التحويل في أي سياق محتوى؟ */
+function extractIsForwarded(msgObj: any): boolean {
+  if (!msgObj) return false;
+  for (const k of Object.keys(msgObj)) {
+    const v = (msgObj as any)[k];
+    if (v && typeof v === 'object' && v.contextInfo && v.contextInfo.isForwarded) return true;
+  }
+  return false;
+}
+
+/**
+ * WP6: طيّ التفاعلات على رسائلها الهدف — تفاعل واحد لكل مشارك (الأحدث يلغي
+ * السابق، والرمز الفارغ إزالة)، وتُجمَّع في رقاقات بحسب الرمز.
+ */
+export function foldReactions(messages: ChatMessage[], facts: ReactionFact[]): ChatMessage[] {
+  if (!facts.length) return messages;
+  const byTarget = new Map<string, Map<string, ReactionFact>>();
+  for (const f of facts) {
+    if (!f.targetId) continue;
+    let per = byTarget.get(f.targetId);
+    if (!per) { per = new Map(); byTarget.set(f.targetId, per); }
+    if (f.emoji) per.set(f.senderKey, f); else per.delete(f.senderKey);
+  }
+  if (!byTarget.size) return messages;
+  return messages.map((m) => {
+    const per = m.msg_key_id ? byTarget.get(m.msg_key_id) : undefined;
+    if (!per || !per.size) return m;
+    const chips = new Map<string, MessageReactionChip>();
+    for (const f of Array.from(per.values())) {
+      const chip: MessageReactionChip = chips.get(f.emoji) || { emoji: f.emoji, count: 0, mine: false, names: [] };
+      chip.count += 1;
+      if (f.mine) chip.mine = true;
+      if (f.senderName) chip.names.push(f.senderName);
+      chips.set(f.emoji, chip);
+    }
+    return { ...m, reactions: Array.from(chips.values()) };
+  });
+}
 
 export function mapEvolutionMessages(
   allRawList: any[],
@@ -27,12 +76,17 @@ export function mapEvolutionMessages(
   // ترتيب الرسائل زمنياً تصاعدياً
   uniqueRawMsgs.sort((a, b) => (a.messageTimestamp || 0) - (b.messageTimestamp || 0));
 
-  return uniqueRawMsgs.map((m: any, msgIdx: number) => {
+  // WP6: حقائق التفاعلات ومعرّفات المحذوفة للجميع تُجمع أثناء التحويل ثم تُطوى
+  const reactionFacts: ReactionFact[] = [];
+  const revokedTargetIds = new Set<string>();
+
+  const mappedAll = uniqueRawMsgs.map((m: any, msgIdx: number) => {
     const fromMe = m.key?.fromMe ?? false;
     let text = ``;
     let mediaType: any = `text`;
     const msgKeyId: string | undefined = m.key?.id || undefined;
     let docFileName: string | undefined = undefined;
+    let isForwarded = false;
 
     if (m.message) {
       // م8: فتح أغلفة واتساب — الملصقات و"عرض لمرة واحدة" والرسائل المؤقتة مغلفة
@@ -43,6 +97,27 @@ export function mapEvolutionMessages(
         m.message.ephemeralMessage?.message ||
         m.message.documentWithCaptionMessage?.message ||
         m.message;
+      // WP6 (G19): رسالة تفاعل — لا تُنشئ فقاعة؛ تُطوى على رسالتها الهدف
+      if (msgObj.reactionMessage) {
+        const targetId = msgObj.reactionMessage.key?.id;
+        if (targetId) {
+          reactionFacts.push({
+            targetId,
+            emoji: msgObj.reactionMessage.text || '',
+            senderKey: fromMe ? 'me' : (m.key?.participant || m.key?.participantAlt || chatJid),
+            senderName: fromMe ? 'أنا' : (m.pushName || 'العميل'),
+            mine: fromMe,
+          });
+        }
+        return null;
+      }
+      // WP6 (G20): بروتوكول حذف للجميع (REVOKE = 0) — شاهدة على الهدف لا فقاعة
+      if (msgObj.protocolMessage && Number(msgObj.protocolMessage.type) === 0) {
+        const targetId = msgObj.protocolMessage.key?.id;
+        if (targetId) revokedTargetIds.add(targetId);
+        return null;
+      }
+      isForwarded = extractIsForwarded(msgObj);
       if (msgObj.conversation) {
         text = msgObj.conversation;
       } else if (msgObj.extendedTextMessage?.text) {
@@ -63,8 +138,6 @@ export function mapEvolutionMessages(
       } else if (msgObj.stickerMessage) {
         mediaType = `sticker`;
         text = ``;
-      } else if (msgObj.reactionMessage) {
-        text = msgObj.reactionMessage.text || ``;
       } else if (msgObj.pollCreationMessage || msgObj.pollCreationMessageV2 || msgObj.pollCreationMessageV3) {
         mediaType = `poll`;
         const pollObj = msgObj.pollCreationMessage || msgObj.pollCreationMessageV2 || msgObj.pollCreationMessageV3;
@@ -97,11 +170,24 @@ export function mapEvolutionMessages(
       media_url: undefined,
       file_name: docFileName,
       sender_name: fromMe ? `أنا` : (m.pushName || `العميل`),
-      status: fromMe ? (m.status === `READ` ? `read` : `delivered`) : `delivered`,
+      // PLAYED = شُغّلت رسالة صوتية عند الطرف الآخر (WP5 — حالة الإيصال السادسة، عرض فقط)
+      status: fromMe ? (m.status === `PLAYED` ? `played` : m.status === `READ` ? `read` : `delivered`) : `delivered`,
       line_id: m._originInstance || instanceName,
       created_at: timeStr || `الآن`,
       // طابع زمني رقمي (مللي ثانية) — إضافي اختياري لدالة التجميع groupMessages (القسم 8)
       ts: m.messageTimestamp ? m.messageTimestamp * 1000 : undefined,
+      // WP6: وسم «محوّلة» من سياق المحتوى
+      is_forwarded: isForwarded || undefined,
     } as ChatMessage;
   });
+
+  const mapped = (mappedAll.filter(Boolean) as ChatMessage[]).map((m) => {
+    if (m.msg_key_id && revokedTargetIds.has(m.msg_key_id)) {
+      // WP6: المحذوفة للجميع تبقى شاهدة بلا محتوى (كواتساب تماماً)
+      return { ...m, is_deleted: true, body: '', media_url: undefined };
+    }
+    return m;
+  });
+
+  return foldReactions(mapped, reactionFacts);
 }

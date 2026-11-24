@@ -14,6 +14,32 @@ export interface DisplayMessage {
   signature?: string;
 }
 
+export interface SignatureParts {
+  /** اسم الموقّع (الجزء الأول) */
+  name: string;
+  /** تسمية الخط إن وُجدت (آخر جزء يبدأ بـ«واتساب») */
+  lineLabel?: string;
+}
+
+/**
+ * يفكك سطر التوقيع المعتمد «الاسم · ● · واتساب الخط» إلى اسم وخط
+ * لعرضه في سطر التعريف أسفل الفقاعة (WP5 — G14): الاسم أول جزء،
+ * والخط آخر جزء إن بدأ بـ«واتساب»، ونقطة اللون الحرفية تُستبدل عند
+ * العرض بنقطة ملوّنة بمتغير الثيم. دالة نقية.
+ */
+export function parseSignatureLine(signature?: string): SignatureParts | undefined {
+  const raw = signature?.trim();
+  if (!raw) return undefined;
+  const parts = raw
+    .split(/\s·\s|\s—\s/)
+    .map((p) => p.trim())
+    .filter((p) => p && p !== '●');
+  if (parts.length === 0) return undefined;
+  const last = parts[parts.length - 1];
+  const lineLabel = parts.length > 1 && last.startsWith('واتساب') ? last : undefined;
+  return { name: parts[0], lineLabel };
+}
+
 export function resolveDisplayMessage(
   msg: Pick<ChatMessage, 'body' | 'signature'>
 ): DisplayMessage {

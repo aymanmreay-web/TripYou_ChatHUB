@@ -61,17 +61,20 @@ export function useMessages() {
       if (activeChatJidRef.current && activeChatJidRef.current !== chatJid) return;
 
       // م8: لا نستبدل المصفوفة إلا عند تغير فعلي (المعرّف أو الحالة) — يمنع إعادة الرسم والسكرول المزعج
+      // WP6: البصمة تشمل التفاعلات وعلم الحذف حتى يصل طيّ التفاعلات في التحديث الصامت
+      const sigOf = (m: ChatMessage) =>
+        `${m.id}:${m.status}:${m.is_deleted ? 1 : 0}:${(m.reactions || []).map((r) => `${r.emoji}×${r.count}`).join(',')}`;
       setMessages((prev) => {
         if (prev.length === mapped.length) {
-          const prevSig = prev.map((m) => `${m.id}:${m.status}`).join('|');
-          const newSig = mapped.map((m) => `${m.id}:${m.status}`).join('|');
+          const prevSig = prev.map(sigOf).join('|');
+          const newSig = mapped.map(sigOf).join('|');
           if (prevSig === newSig) return prev;
         }
         // أعد استخدام كائنات الرسائل غير المتغيرة — فلا تُعاد رسم فقاعاتها (React.memo)
         const prevById = new Map(prev.map((m) => [m.id, m]));
         return mapped.map((m) => {
           const old = prevById.get(m.id);
-          return old && old.status === m.status && old.body === m.body ? old : m;
+          return old && sigOf(old) === sigOf(m) && old.body === m.body ? old : m;
         });
       });
       currentMsgChatRef.current = chatJid;

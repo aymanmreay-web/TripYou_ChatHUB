@@ -127,7 +127,9 @@ check('composer primary buttons are 44px on mobile, 40px from md up', () => {
 
 check('conversation header: back button and panel toggle reach 44px on mobile', () => {
   assert.ok(convHeader.includes('md:hidden p-1.5 min-h-[44px] min-w-[44px]'));
-  assert.ok(convHeader.includes('h-11 md:h-8'), 'selection-mode toggle');
+  // WP5: ارتفاع سطح المكتب لزر التحديد صار رمز التحكم الموحّد h-ctl
+  // (36px — سطر control_height في لوحة القياس) والجوال يبقى h-11.
+  assert.ok(convHeader.includes('h-11 md:h-ctl'), 'selection-mode toggle');
   assert.ok(convHeader.includes('min-h-[44px] md:min-h-0'), 'info panel toggle');
 });
 
