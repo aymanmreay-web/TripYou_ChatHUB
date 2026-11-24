@@ -59,6 +59,14 @@ export const AR = {
     trainee: 'متدرب',
     observer: 'مراقب جودة',
   },
+  /** نصوص قائمة المحادثات (WP4) */
+  list: {
+    pinned: 'المثبتة',
+    empty: 'لا توجد محادثات',
+    emptySearch: 'لا توجد محادثات مطابقة للبحث',
+    loadError: 'تعذّر تحميل المحادثات',
+    loadErrorHint: 'تحقق من الاتصال ثم أعد المحاولة',
+  },
 } as const;
 
 /**

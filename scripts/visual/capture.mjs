@@ -132,6 +132,10 @@ const MEASURE_FN = () => {
   const rowBtns = listCol ? [...listCol.querySelectorAll('button')].filter(isRowBtn) : [];
   out.rowHeightPx = num(rect(rowBtns[0])?.height);
   const nameEl =
+    // WP4: اسم الصف يحمل وسمًا صريحًا [data-row-name] — أحرف الصورة
+    // الرمزية تحمل font-semibold أيضًا، فالمحدد العام قد يقيس خطّها
+    // بدل خط الاسم (13.5 المطلوب).
+    rowBtns[0]?.querySelector('[data-row-name]') ||
     rowBtns[0]?.querySelector('span.font-semibold') ||
     rowBtns[0]?.querySelector('.font-semibold, .font-bold');
   out.listFontPx = num(nameEl ? parseFloat(getComputedStyle(nameEl).fontSize) : null);
