@@ -414,8 +414,13 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   ok(ticks.includes("case 'played'") && ticks.includes('AR.chat.statusPlayed'), 'wp5-src: played state rendered with Arabic label');
   ok(ticks.includes("status === 'failed'") && ticks.includes('AR.chat.statusRetry'), 'wp5-src: failed state offers retry');
   ok(header.includes('onOpenContactCard') && header.includes('avatar-ring p-[2px]'), 'wp5-src: header photo ring animated + opens contact card');
-  ok(card.includes("method: 'PUT'") && card.includes('/api/contacts/'), 'wp5-src: contact card saves through the existing contacts API');
-  ok(card.includes('AR.chat.cardEditDirect') && card.includes('AR.chat.cardQuickRead'), 'wp5-src: contact card has quick-read + direct-edit modes');
+  // البطاقة المشتركة الواحدة كما بنتها WP7 عند بوابتها — تُستهلك حرفياً
+  // (ملاحظة توجيه المنسق: نسخة WP7 هي المعتمدة ومسودة WP5 حُذفت)
+  ok(card.includes('WP7 (إضافة المالك على صفحة الرؤية)'), 'wp5-src: shared ContactCard is WP7 gated version, consumed verbatim');
+  ok(card.includes("method: 'PUT'") && card.includes('/api/contacts/check'), 'wp5-src: contact card saves through the existing contacts API');
+  ok(card.includes('const T = AR.infoPanel') && card.includes('T.editDirect') && card.includes('T.cardTitle'), 'wp5-src: contact card quick-read + direct-edit with its AR texts');
+  const inbox = read('components/inbox/NativeChatInbox.tsx');
+  ok(inbox.includes('<ContactCard') && inbox.includes('jid={activeConversation.chat_jid}') && inbox.includes('onChanged={handleContactCardChanged}'), 'wp5-src: header path renders the shared card with instant reflection');
 }
 
 console.log(`tests/inbox (p89): ${passed} passed, ${failed} failed`);

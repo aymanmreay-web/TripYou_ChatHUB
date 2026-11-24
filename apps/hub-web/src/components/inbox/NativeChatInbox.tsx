@@ -84,7 +84,7 @@ import { useMessages } from './useMessages';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
 import { lineKindBadgeColor } from '../../lib/inbox/uiMaps';
 import { ConversationHeader } from './ConversationHeader';
-import { ContactCard } from './ContactCard';
+import { ContactCard, type ContactCardChange } from './ContactCard';
 import { ResolutionQueue } from './ResolutionQueue';
 import { MessageList } from './MessageList';
 import { Composer } from './Composer';
@@ -3432,6 +3432,21 @@ export function NativeChatInbox() {
     [activeConversationId]
   );
 
+  // انعكاس حفظ البطاقة فوراً: حالة الحفظ + الاسم/الصورة الجديدان في
+  // الترويسة والقائمة واللوحة (عقد onChanged في البطاقة المشتركة)
+  const handleContactCardChanged = useCallback(
+    (change: ContactCardChange) => {
+      setIsContactSaved(change.saved);
+      if (change.contact) {
+        const patch: Partial<ConversationItem> = {};
+        if (change.contact.display_name) patch.title = change.contact.display_name;
+        if (change.contact.avatar_url) patch.avatar_url = change.contact.avatar_url;
+        if (Object.keys(patch).length > 0) patchActiveConversation(patch);
+      }
+    },
+    [patchActiveConversation]
+  );
+
   // WP5: إعادة محاولة رسالة فاشلة — طبقة عرض فقط: تُزال الفقاعة الفاشلة
   // ويعود نصها إلى المؤلّف ليُرسَل من جديد عبر مسار الإرسال القائم نفسه
   // (منطق الإرسال لا يُمسّ). الوسائط بلا نص فتُحذف مع تنبيه بإعادة الإرفاق.
@@ -3999,14 +4014,19 @@ export function NativeChatInbox() {
         </div>
       </div>
 
-      {/* WP5 (G15): بطاقة جهة الاتصال العائمة — مكوّن مشترك واحد */}
-      {contactCardOpen && activeConversation && (
+      {/* WP5 (G15): بطاقة جهة الاتصال العائمة — المكوّن المشترك الواحد
+          كما بنته WP7 عند بوابتها (يُستهلك حرفياً؛ تفتحه الترويسة هنا
+          وتفتحه لوحة المعلومات في WP7 من نفس المكوّن) */}
+      {activeConversation && (
         <ContactCard
-          conversation={activeConversation}
+          open={contactCardOpen}
           onClose={() => setContactCardOpen(false)}
-          onQuickSaveContact={handleQuickSaveContact}
-          isContactSaved={isContactSaved}
-          onUpdated={patchActiveConversation}
+          jid={activeConversation.chat_jid}
+          phoneOrJid={activeConversation.phone_or_jid}
+          fallbackName={activeConversation.title}
+          avatarUrl={activeConversation.avatar_url}
+          isGroup={!!activeConversation.is_group}
+          onChanged={handleContactCardChanged}
         />
       )}
 

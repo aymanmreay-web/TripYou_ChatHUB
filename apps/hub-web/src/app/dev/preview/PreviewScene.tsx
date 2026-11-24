@@ -287,15 +287,15 @@ export function PreviewScene({
         handleStartVoiceRecording={noopAsync}
         isQuietHoursActive={isQuietHoursNow()}
       />
-      {contactCardOpen && (
-        <ContactCard
-          conversation={activeConversation}
-          onClose={() => setContactCardOpen(false)}
-          onQuickSaveContact={noop}
-          isContactSaved={true}
-          onUpdated={noop}
-        />
-      )}
+      <ContactCard
+        open={contactCardOpen}
+        onClose={() => setContactCardOpen(false)}
+        jid={activeConversation.chat_jid}
+        phoneOrJid={activeConversation.phone_or_jid}
+        fallbackName={activeConversation.title}
+        avatarUrl={activeConversation.avatar_url}
+        isGroup={!!activeConversation.is_group}
+      />
     </div>
   );
 
