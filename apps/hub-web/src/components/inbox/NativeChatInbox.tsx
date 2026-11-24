@@ -3668,14 +3668,19 @@ export function NativeChatInbox() {
               />
             )}
 
-            {/* محادثة جديدة — الزر موجود في موضعه من لوحة v3 لكنه معطّل
-                حتى حزمة WP9 التي تربط إذن chat.start وتدفق الإنشاء؛
-                لا تدفق مخترع هنا (قرار الحزمة) */}
+            {/* محادثة جديدة — الزر في موضعه من لوحة v3. WP8 ربطت إذن
+                chat.start (الكتالوج والمنح): من لا يملكه يرى التعطيل بسبب
+                الصلاحية، ومن يملكه يبقى الزر معطّلاً حتى تدفق الإنشاء في
+                WP9؛ لا تدفق مخترع هنا (قرار الحزمة) */}
             <Button
               variant="primary"
               disabled
               className="h-9 px-3 text-white text-xs font-bold gap-1.5 opacity-60 cursor-not-allowed"
-              title="تُفعَّل مع حزمة المحادثة الجديدة (WP9)"
+              title={
+                can('chat.start')
+                  ? 'تُفعَّل مع حزمة المحادثة الجديدة (WP9)'
+                  : 'لا تملك صلاحية بدء محادثة جديدة (chat.start)'
+              }
             >
               <Plus className="w-4 h-4" />
               <span>جديدة</span>

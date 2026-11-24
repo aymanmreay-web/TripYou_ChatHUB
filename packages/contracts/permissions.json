@@ -380,6 +380,13 @@
       "super_only": true
     },
     {
+      "key": "chat.start",
+      "group": "inbox",
+      "label_ar": "بدء محادثة جديدة",
+      "desc_ar": "يبدأ محادثة جديدة مع جهة أو رقم من زر «جديدة» في صندوق المحادثات (تدفق الإنشاء يُبنى في WP9).",
+      "super_only": false
+    },
+    {
       "key": "contacts.delete",
       "group": "contacts",
       "label_ar": "حذف جهات الاتصال",
