@@ -1381,7 +1381,7 @@ export function NativeChatInbox() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversation?.chat_jid, activeConversation?.line_id, selectedInstanceName, ask]);
 
-  // WP6: التنقل بين نتائج البحث — تمرير الحاوية فقط (scrollIntoView محظور بالحراس)
+  // WP6: التنقل بين نتائج البحث — تمرير الحاوية فقط (التمرير المباشر للعنصر محظور بالحراس)
   const goToSearchMatch = useCallback((idx: number) => {
     const target = chatSearchMatches[idx];
     if (!target) return;
