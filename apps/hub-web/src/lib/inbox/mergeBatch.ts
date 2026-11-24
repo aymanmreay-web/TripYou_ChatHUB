@@ -20,6 +20,8 @@ export interface DbConversationBatchItem {
   access_via?: string;
   access_keep_options?: boolean;
   resolved_title?: string | null;
+  /** WP9: المحادثة في سلة المحذوفات (trash_registry بحالة trashed) — تُخفى من القائمة كلها حتى تُستعاد */
+  trashed?: boolean;
   avatar_url?: string | null;
   tags?: { id: string; name: string; color: string }[];
 }

@@ -69,6 +69,10 @@ import { notify } from '../overlay/notify';
 import { AR } from '../../lib/i18n/ar';
 import { findMatchesInMessages, type MessageMatch } from '../../lib/inbox/searchNormalize';
 import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from '../../lib/inbox/mergeBatch';
+import { isMuteActive, muteUntilFor, type MuteDuration } from '../../lib/inbox/personalLists';
+import * as bulk from '../../lib/inbox/bulkActions';
+import { BulkActionBar } from './BulkActionBar';
+import { NewChatDialog, type NewChatStartPayload } from './NewChatDialog';
 import { fetchTags } from '../../lib/hubDb';
 import { toast } from '../common/Toaster';
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
@@ -83,7 +87,7 @@ import { ConversationInfoPanel, type PanelContactInfo, type PanelMediaItem } fro
 import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useMessages } from './useMessages';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
-import { lineKindBadgeColor } from '../../lib/inbox/uiMaps';
+import { lineKindBadgeColor, STATUS_META, statusLabel } from '../../lib/inbox/uiMaps';
 import { ConversationHeader } from './ConversationHeader';
 import { ContactCard, type ContactCardChange } from './ContactCard';
 import { ResolutionQueue } from './ResolutionQueue';
@@ -97,7 +101,7 @@ import { TagPicker } from '../tags/TagPicker';
 import {
   groupTagsByCategory, DEFAULT_CATEGORY, type TagCategoryDef,
 } from '../../lib/tags/grouping';
-import { setDynamicStatuses, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
+import { setDynamicStatuses, getDynamicStatuses, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
 
 interface EvolutionInstanceSummary {
   id: string;
@@ -526,6 +530,21 @@ export function NativeChatInbox() {
   const [pinModalMode, setPinModalMode] = useState<'set' | 'unlock'>('unlock');
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
+
+  // ─── WP9 (G27–G29): التحديد الجماعي + القوائم الشخصية + محادثة جديدة ───
+  // القوائم الشخصية (مثبتات WP8، أرشيف WP8، كتم، أعلام غير مقروء) تُحمل
+  // في refs لأن الدمج يقرأها داخل setConversations بلا إعادة رسم إضافية؛
+  // تُرطَّب في رأس كل دورة دمج (loadPersonalLists).
+  const [selectMode, setSelectMode] = useState<boolean>(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<boolean>(false);
+  const [newChatOpen, setNewChatOpen] = useState<boolean>(false);
+  /** نافذة PIN مفتوحة من إجراء القفل الجماعي (تُكتب لكل المحدد عند التأكيد) */
+  const [pinModalBulk, setPinModalBulk] = useState<boolean>(false);
+  const pinsRef = useRef<Set<string>>(new Set());
+  const archivesRef = useRef<Set<string>>(new Set());
+  const mutesRef = useRef<Map<string, string>>(new Map());
+  const unreadFlagsRef = useRef<Set<string>>(new Set());
   const [requestAccessModalOpen, setRequestAccessModalOpen] = useState<boolean>(false);
   const [requestAccessSent, setRequestAccessSent] = useState<boolean>(false);
   const [requestAccessSending, setRequestAccessSending] = useState<boolean>(false);
@@ -1954,6 +1973,16 @@ export function NativeChatInbox() {
           body: JSON.stringify({ chat_jid: chatJid, instance: conv.line_id || selectedInstanceName, mark_read: true }),
         }).catch(() => {});
       }
+
+      // WP9: فتح المحادثة يلغي علم «غير مقروء» اليدوي لهذا الموظف (محلي + خادم)
+      if (unreadFlagsRef.current.has(chatJid)) {
+        unreadFlagsRef.current.delete(chatJid);
+        fetch('/api/inbox/unread-flags', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entries: { [chatJid]: null } }),
+        }).catch(() => {});
+      }
     },
     [user?.id, selectedInboxId, selectedInstanceName]
   );
@@ -2061,11 +2090,40 @@ export function NativeChatInbox() {
   // فيفشل كلياً وبصمت. الفشل الآن يُعلَن للمستخدم (مرة واحدة لكل سلسلة
   // فشل) وتُدمج نتائج الدفعات الناجحة رغم فشل غيرها.
   const mergeFailureNotifiedRef = useRef(false);
+  // WP9: تحميل القوائم الشخصية للموظف الحالي من نقاطها الخادمية (مثبتات
+  // وأرشيف WP8 + كتم الموظف + أعلام «غير مقروء» اليدوية) — تُستدعى في رأس
+  // كل دورة دمج حتى تعكس القائمة أحدث حالة دون آلية تحديث موازية.
+  const loadPersonalLists = useCallback(async () => {
+    const grab = (url: string) =>
+      fetch(url)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+    const [pinsRes, archRes, muteRes, unreadRes] = await Promise.all([
+      grab('/api/conversations/pins'),
+      grab('/api/conversations/archives'),
+      grab('/api/inbox/mutes'),
+      grab('/api/inbox/unread-flags'),
+    ]);
+    if (Array.isArray(pinsRes?.data)) {
+      pinsRef.current = new Set(pinsRes.data.map((p: any) => p.chat_jid).filter(Boolean));
+    }
+    if (Array.isArray(archRes?.data)) {
+      archivesRef.current = new Set(archRes.data.map((p: any) => p.chat_jid).filter(Boolean));
+    }
+    if (muteRes?.data && typeof muteRes.data === 'object') {
+      mutesRef.current = new Map(Object.entries(muteRes.data as Record<string, string>));
+    }
+    if (unreadRes?.data && typeof unreadRes.data === 'object') {
+      unreadFlagsRef.current = new Set(Object.keys(unreadRes.data as Record<string, string>));
+    }
+  }, []);
+
   const mergeDbTagsAndStatus = useCallback(async (list: ConversationItem[]) => {
     if (list.length === 0) return;
     const jids = Array.from(new Set(list.map((c) => c.chat_jid)));
     const insts = Array.from(new Set(list.map((c) => c.line_id).filter(Boolean))) as string[];
     if (insts.length === 0) return;
+    await loadPersonalLists();
     const { items, failedChunks } = await fetchConversationsBatch(jids, insts);
     if (failedChunks > 0) {
       if (!mergeFailureNotifiedRef.current) {
@@ -2077,6 +2135,8 @@ export function NativeChatInbox() {
     }
     if (items.length === 0) return;
     const byJid = new Map<string, DbConversationBatchItem>(items.map((x) => [x.chat_jid, x]));
+    // WP9: أي صف قاعدة مهمل (سلة) لأي خط من خطوط المحادثة يُهمل العنصر كله
+    const trashedJids = new Set(items.filter((x) => x.trashed).map((x) => x.chat_jid));
     setConversations((prev) => {
       let changed = false;
       const next = prev.map((c) => {
@@ -2097,6 +2157,17 @@ export function NativeChatInbox() {
         const newTitle = db.resolved_title || c.title;
         // FIX-INBOX-2: معرّف صف القاعدة الحقيقي لخطّ هذا العنصر — لبطاقة المهام
         const newDbId = pickDbId(items, c.chat_jid, c.line_id) || c.db_id;
+        // WP9: أعلام القوائم الشخصية بمفتاح chat_jid (فلسفة «نفس العميل =
+        // نفس المحادثة» عبر الخطوط كما في الوسوم): تثبيت/أرشفة WP8، كتم
+        // الموظف الحالي، سلة المدير الأعلى، وعلم «غير مقروء» اليدوي.
+        const newIsPinned = pinsRef.current.has(c.chat_jid);
+        const newIsArchived = archivesRef.current.has(c.chat_jid);
+        const muteUntil = mutesRef.current.get(c.chat_jid);
+        const newIsMuted = muteUntil ? isMuteActive(muteUntil, Date.now()) : false;
+        const newIsTrashed = trashedJids.has(c.chat_jid);
+        const newUnreadCount = unreadFlagsRef.current.has(c.chat_jid)
+          ? Math.max(c.unread_count || 0, 1)
+          : c.unread_count;
         // تجاهل الصف إن لم يتغير فعلاً — منع إعادة الرسم المزعجة للقائمة
         if (
           mergedTags.length === (c.tags || []).length &&
@@ -2108,7 +2179,12 @@ export function NativeChatInbox() {
           newServerKeepOptions === ((c as any).server_keep_options ?? true) &&
           newAvatar === c.avatar_url &&
           newTitle === c.title &&
-          newDbId === c.db_id
+          newDbId === c.db_id &&
+          newIsPinned === !!c.is_pinned &&
+          newIsArchived === !!c.is_archived &&
+          newIsMuted === !!c.is_muted &&
+          newIsTrashed === !!c.is_trashed &&
+          newUnreadCount === c.unread_count
         ) {
           return c;
         }
@@ -2125,11 +2201,17 @@ export function NativeChatInbox() {
           server_keep_options: newServerKeepOptions,
           avatar_url: newAvatar,
           db_id: newDbId,
+          is_pinned: newIsPinned,
+          is_archived: newIsArchived,
+          is_muted: newIsMuted,
+          muted_until: newIsMuted ? muteUntil : undefined,
+          is_trashed: newIsTrashed,
+          unread_count: newUnreadCount,
         } as ConversationItem;
       });
       return changed ? next : prev;
     });
-  }, []);
+  }, [loadPersonalLists]);
 
   // الصور الحقيقية الناقصة تُجلب من واتساب تدريجياً وتُخزَّن في hub.contacts (قرار المالك)
   const avatarRequestedRef = useRef<Set<string>>(new Set());
@@ -2196,6 +2278,393 @@ export function NativeChatInbox() {
       supabase.removeChannel(channel);
     };
   }, []);
+
+  // ─── WP9 (G27): وضع التحديد الجماعي — الدخول/الخروج/التبديل ───
+  const exitSelectMode = useCallback(() => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  }, []);
+
+  const toggleSelectId = useCallback((id: string) => {
+    setSelectedIds((prev) => bulk.toggleSelected(prev, id));
+  }, []);
+
+  const enterSelectModeWith = useCallback((id: string) => {
+    setSelectMode(true);
+    setSelectedIds(new Set([id]));
+  }, []);
+
+  /** أهداف التحديد الحالية (instance في أهداف الإجراءات = line_id للعنصر) */
+  const selectedTargets = (): bulk.BulkTarget[] =>
+    filteredConversations
+      .filter((c) => selectedIds.has(c.id))
+      .map((c) => ({
+        id: c.id,
+        chat_jid: c.chat_jid,
+        instance: c.line_id || selectedInstanceName,
+        title: c.title,
+        db_id: c.db_id,
+        is_group: !!c.is_group,
+        is_pinned: !!c.is_pinned,
+        is_archived: !!c.is_archived,
+      }));
+
+  const notifyBulkResult = (actionLabel: string, outcome: bulk.BulkOutcome) => {
+    if (outcome.failCount === 0) {
+      notify({ title: AR.select.done(actionLabel, outcome.okCount), kind: 'success' });
+      return;
+    }
+    const failedNames = outcome.results
+      .filter((r) => !r.ok)
+      .map((r) => r.target.title || r.target.chat_jid)
+      .slice(0, 3);
+    notify({
+      title: AR.select.partial(actionLabel, outcome.okCount, outcome.results.length),
+      body: failedNames.length ? AR.select.failedItems(failedNames.join('، ')) : undefined,
+      kind: 'error',
+      durationMs: 8000,
+    });
+  };
+
+  /** تطبيق رقعة أعلام محلياً على كل العناصر الحاملة لأحد الـjids المعطاة */
+  const applyLocalFlags = (jids: Set<string>, patch: Partial<ConversationItem>) => {
+    if (jids.size === 0) return;
+    setConversations((prev) => prev.map((c) => (jids.has(c.chat_jid) ? { ...c, ...patch } : c)));
+  };
+
+  const okJidsOf = (outcome: bulk.BulkOutcome): Set<string> =>
+    new Set(outcome.results.filter((r) => r.ok).map((r) => r.target.chat_jid));
+
+  /** غلاف التنفيذ الجماعي: انشغال + تنفيذ مجزّأ + ملخص صادق + خروج من الوضع */
+  const runBulkFlow = async (
+    actionLabel: string,
+    fn: (t: bulk.BulkTarget) => Promise<void>,
+    targets: bulk.BulkTarget[]
+  ): Promise<bulk.BulkOutcome | null> => {
+    if (targets.length === 0 || bulkBusy) return null;
+    setBulkBusy(true);
+    try {
+      const outcome = await bulk.runBulk(targets, fn);
+      notifyBulkResult(actionLabel, outcome);
+      return outcome;
+    } finally {
+      setBulkBusy(false);
+      exitSelectMode();
+    }
+  };
+
+  // تثبيت/إلغاء تثبيت جماعي — عبر مسارات WP8 (حدّ 10 يفرضه مشغّل القاعدة)
+  const handleBulkPinToggle = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0) return;
+    const unpin = targets.every((t) => t.is_pinned);
+    const outcome = await runBulkFlow(
+      unpin ? AR.select.unpin : AR.select.pin,
+      unpin ? bulk.unpinAction(fetch) : bulk.pinAction(fetch),
+      targets
+    );
+    if (!outcome) return;
+    const jids = okJidsOf(outcome);
+    jids.forEach((j) => (unpin ? pinsRef.current.delete(j) : pinsRef.current.add(j)));
+    applyLocalFlags(jids, { is_pinned: !unpin });
+  };
+
+  // أرشفة/إخراج من الأرشيف — عبر مسارات WP8 أيضاً، لا آلية موازية
+  const handleBulkArchiveToggle = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0) return;
+    const unarchive = targets.every((t) => t.is_archived);
+    const outcome = await runBulkFlow(
+      unarchive ? AR.select.unarchive : AR.select.archive,
+      unarchive ? bulk.unarchiveAction(fetch) : bulk.archiveAction(fetch),
+      targets
+    );
+    if (!outcome) return;
+    const jids = okJidsOf(outcome);
+    jids.forEach((j) => (unarchive ? archivesRef.current.delete(j) : archivesRef.current.add(j)));
+    applyLocalFlags(jids, { is_archived: !unarchive });
+  };
+
+  /** كتابة قائمة شخصية (كتم/أعلام قراءة) بمقاطع ≤500 مدخل لكل طلب */
+  const putPersonalEntries = async (url: string, entries: Record<string, string | null>) => {
+    const keys = Object.keys(entries);
+    for (let i = 0; i < keys.length; i += 500) {
+      const slice: Record<string, string | null> = {};
+      keys.slice(i, i + 500).forEach((k) => {
+        slice[k] = entries[k];
+      });
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries: slice }),
+      });
+      await bulk.ensureOk(res, 'تعذّر حفظ القائمة');
+    }
+  };
+
+  // كتم بمدة / إلغاء كتم — قائمة الموظف الحالي في app_settings
+  const handleBulkMute = async (duration: MuteDuration | 'unmute') => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    const until = duration === 'unmute' ? null : muteUntilFor(duration, Date.now());
+    const entries: Record<string, string | null> = {};
+    targets.forEach((t) => {
+      entries[t.chat_jid] = until;
+    });
+    setBulkBusy(true);
+    try {
+      await putPersonalEntries('/api/inbox/mutes', entries);
+      targets.forEach((t) => {
+        if (until) mutesRef.current.set(t.chat_jid, until);
+        else mutesRef.current.delete(t.chat_jid);
+      });
+      applyLocalFlags(
+        new Set(targets.map((t) => t.chat_jid)),
+        until
+          ? { is_muted: true, muted_until: until }
+          : { is_muted: false, muted_until: undefined }
+      );
+      notify({
+        title: AR.select.done(duration === 'unmute' ? AR.select.unmute : AR.select.mute, targets.length),
+        kind: 'success',
+      });
+      exitSelectMode();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر حفظ الكتم', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // تعليم جماعي كمقروء — PATCH القائم + إيصال قراءة كما في المسار الفردي
+  const handleBulkMarkRead = async () => {
+    const outcome = await runBulkFlow(
+      AR.select.markRead,
+      async (t) => {
+        await bulk.patchAction(fetch, { mark_read: true })(t);
+        if (user?.id) {
+          await fetch('/api/inboxes/read', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user_id: user.id,
+              inbox_id: selectedInboxId || 'all',
+              chat_jid: t.chat_jid,
+            }),
+          }).catch(() => {});
+        }
+      },
+      selectedTargets()
+    );
+    if (!outcome) return;
+    const jids = okJidsOf(outcome);
+    const now = Date.now();
+    jids.forEach((j) => {
+      readChatsSet.current.add(j);
+      lastReadAtRef.current.set(j, now);
+      unreadFlagsRef.current.delete(j);
+    });
+    if (jids.size > 0) {
+      setReadChatJids((prev) => new Set([...Array.from(prev), ...Array.from(jids)]));
+    }
+    applyLocalFlags(jids, { unread_count: 0 });
+  };
+
+  // تعليم جماعي كغير مقروء — علم يدوي للموظف الحالي (يُرفع عند الفتح)
+  const handleBulkMarkUnread = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    const stamp = new Date().toISOString();
+    const entries: Record<string, string | null> = {};
+    targets.forEach((t) => {
+      entries[t.chat_jid] = stamp;
+    });
+    setBulkBusy(true);
+    try {
+      await putPersonalEntries('/api/inbox/unread-flags', entries);
+      targets.forEach((t) => unreadFlagsRef.current.add(t.chat_jid));
+      const jids = new Set(targets.map((t) => t.chat_jid));
+      setConversations((prev) =>
+        prev.map((c) =>
+          jids.has(c.chat_jid) ? { ...c, unread_count: Math.max(c.unread_count || 0, 1) } : c
+        )
+      );
+      notify({ title: AR.select.done(AR.select.markUnread, targets.length), kind: 'success' });
+      exitSelectMode();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر حفظ التعليم', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // إسناد/إلغاء إسناد جماعي — PATCH القائم (الخادم يفرض الصلاحية لكل عنصر)
+  const handleBulkAssign = async (staffId: string | null) => {
+    const outcome = await runBulkFlow(
+      staffId ? AR.select.assign : AR.select.unassign,
+      bulk.patchAction(fetch, { staff_id: staffId }),
+      selectedTargets()
+    );
+    if (!outcome) return;
+    const staffName = staffId ? availableStaff.find((s) => s.id === staffId)?.name : undefined;
+    applyLocalFlags(
+      okJidsOf(outcome),
+      { assigned_staff_id: staffId ?? undefined, assigned_staff_name: staffName } as any
+    );
+  };
+
+  // حالة جماعية — PATCH القائم بـall_lines، مفهرسة بالـjid (بلا «محلولة»:
+  // الحلّ يبقى طلب اعتماد لكل محادثة على حدة — CSAT-1)
+  const handleBulkStatus = async (statusKey: string) => {
+    const targets = selectedTargets();
+    const uniq = Array.from(new Map(targets.map((t) => [t.chat_jid, t])).values());
+    const outcome = await runBulkFlow(
+      AR.select.status,
+      bulk.patchAction(fetch, { status: statusKey, all_lines: true }),
+      uniq
+    );
+    if (!outcome) return;
+    applyLocalFlags(okJidsOf(outcome), { status: statusKey as ConversationStatus });
+  };
+
+  // وسوم جماعية إضافة/إزالة — POST القائم لكل وسم × محادثة (بالـjid)
+  const handleBulkTags = async (tagIds: string[], mode: 'add' | 'remove') => {
+    const targets = selectedTargets();
+    const uniq = Array.from(new Map(targets.map((t) => [t.chat_jid, t])).values());
+    await runBulkFlow(
+      mode === 'add' ? AR.select.tagAdd : AR.select.tagRemove,
+      async (t) => {
+        for (const tagId of tagIds) {
+          await bulk.tagAction(fetch, tagId, mode)(t);
+        }
+      },
+      uniq
+    );
+    // وسوم القائمة تُرطَّب من القاعدة في دورة الدمج التالية (مصدر الحقيقة)
+  };
+
+  // مهمة من كل محادثة محددة — POST المهام القائم بمعرّف القاعدة الحقيقي
+  const handleBulkTask = async (title: string) => {
+    await runBulkFlow(
+      AR.select.task,
+      bulk.taskAction(fetch, (t) => title || `متابعة محادثة: ${t.title || t.chat_jid}`),
+      selectedTargets()
+    );
+  };
+
+  // قفل جماعي (المدير الأعلى فقط في الواجهة): نافذة PIN القائمة بوضع
+  // جماعي — التأكيد يكتب الرمز لكل المحدد في خريطة القفل نفسها.
+  const handleBulkLock = () => {
+    if (selectedIds.size === 0) return;
+    setPinModalBulk(true);
+    setPinModalMode('set');
+    setPinInput('');
+    setPinError('');
+    setPinModalOpen(true);
+  };
+
+  const closePinModal = () => {
+    setPinModalOpen(false);
+    setPinModalBulk(false);
+  };
+
+  // نقل جماعي إلى السلة (المدير الأعلى فقط): تأكيد موحّد ثم طلب واحد —
+  // الخادم يفرض requireSuper ويعيد نتيجة مستقلة لكل عنصر.
+  const handleBulkTrash = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    const res = await ask({
+      title: AR.select.trashConfirmTitle,
+      body: AR.select.trashConfirmBody(targets.length),
+      confirmLabel: AR.select.trash,
+      danger: true,
+    });
+    if (!res.confirmed) return;
+    setBulkBusy(true);
+    try {
+      const outcome = await bulk.trashConversations(fetch, targets);
+      notifyBulkResult(AR.select.trash, outcome);
+      applyLocalFlags(okJidsOf(outcome), { is_trashed: true });
+      exitSelectMode();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر نقل المحادثات إلى السلة', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // ─── WP9 (G29): بدء محادثة جديدة ───
+  /** انتظار ظهور محادثة في مرجع القائمة بعد تحديثها (الحالة تُرطَّب لا تزامنياً) */
+  const waitForConversationItem = async (jid: string): Promise<ConversationItem | undefined> => {
+    for (let i = 0; i < 8; i++) {
+      const found = conversationsRef.current.find((c) => c.chat_jid === jid);
+      if (found) return found;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return conversationsRef.current.find((c) => c.chat_jid === jid);
+  };
+
+  /**
+   * تسلسل البدء: مسار الخادم أولاً (يفرض chat.start، يعيد فحص وجود الرقم
+   * على واتساب، ينشئ الصف أو يعيد القائم + تدقيق). قائمة أصلاً؟ تُفتح كما
+   * هي ولا يُرسل شيء تلقائياً. جديدة؟ الرسالة الأولى عبر نقطة الإرسال
+   * القائمة نفسها وبتركيب التوقيع نفسه وحساب قاطع الدائرة نفسه — منطق
+   * الإرسال ذاته (executeSendMessage) لم يُمسّ.
+   */
+  const handleStartNewConversation = async (payload: NewChatStartPayload) => {
+    if (isBreakerTripped) throw new Error(AR.newChat.breakerBlocked);
+    const jid = `${payload.phone}@s.whatsapp.net`;
+    const res = await fetch('/api/conversations/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: payload.phone,
+        instance: payload.instance,
+        contact_name: payload.contactName,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || AR.newChat.startFailed);
+
+    if (data.existed) {
+      await fetchChats();
+      const existing = await waitForConversationItem(jid);
+      if (existing) handleSelectConversation(existing.id);
+      notify({ title: AR.newChat.startedExisting, kind: 'success' });
+      return;
+    }
+
+    const legacySignature = buildSignature(payload.instance);
+    const resolvedSend = await resolveSendText({
+      text: payload.text,
+      line: payload.instance,
+      staffId: user?.id,
+      legacySignature,
+    });
+    const sendRes = await fetch(`/api/evolution/instances/${payload.instance}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: jid,
+        text: resolvedSend.textToSend,
+        ...(resolvedSend.storedSignature
+          ? { signature: resolvedSend.storedSignature, staff_id: user?.id }
+          : {}),
+      }),
+    });
+    if (!sendRes.ok) {
+      const errData = await sendRes.json().catch(() => ({}));
+      const newErrCount = consecutiveErrors + 1;
+      setConsecutiveErrors(newErrCount);
+      if (newErrCount >= 3) setIsBreakerTripped(true);
+      throw new Error(errData.error || AR.newChat.startFailed);
+    }
+    setConsecutiveErrors(0);
+    await fetchChats();
+    const created = await waitForConversationItem(jid);
+    if (created) handleSelectConversation(created.id);
+    notify({ title: AR.newChat.startedNew, kind: 'success' });
+  };
 
   // --- CSAT-1: طلب حلّ المحادثة — «محلولة» لا تُنفَّذ مباشرة (قرار
   // المالك): تُرسل طلباً إلى المشرف، وعند اعتماده فقط تُحلّ المحادثة
@@ -3567,6 +4036,36 @@ export function NativeChatInbox() {
   );
   const favoriteMsgIds = useMemo(() => new Set(favoritesList.map((f) => f.id)), [favoritesList]);
 
+  // WP9: قيم مشتقة للرسم — أهداف التحديد الحالية، خيارات الحالة الجماعية
+  // (نظام + مخصّصة، بلا «محلولة»)، وخطوط نافذة المحادثة الجديدة.
+  const selTargetsNow = selectedTargets();
+  const bulkAllPinned = selTargetsNow.length > 0 && selTargetsNow.every((t) => t.is_pinned);
+  const bulkAllArchived = selTargetsNow.length > 0 && selTargetsNow.every((t) => t.is_archived);
+  const bulkStatusOptions = [
+    ...Object.keys(STATUS_META)
+      .filter((k) => k !== 'resolved')
+      .map((k) => ({ key: k, label: statusLabel(k as ConversationStatus) })),
+    ...getDynamicStatuses()
+      .filter((d) => !d.is_system && d.key !== 'resolved')
+      .map((d) => ({ key: d.key, label: d.title_ar })),
+  ];
+  const newChatLines = instances.map((inst) => ({
+    name: inst.name,
+    title: inst.profileName || inst.name,
+    allowed: inst.connectionStatus === 'open',
+    reason: inst.connectionStatus === 'open' ? undefined : 'الخط غير متصل حالياً',
+  }));
+  /** «تحديد كل الظاهر»: نفس ترتيب العرض في القائمة (المثبتة أولاً) وبحدّ نافذة العرض */
+  const selectAllVisibleIds = () => {
+    const pinnedFirst = filteredConversations.some((c) => c.is_pinned)
+      ? [
+          ...filteredConversations.filter((c) => c.is_pinned),
+          ...filteredConversations.filter((c) => !c.is_pinned),
+        ]
+      : filteredConversations;
+    setSelectedIds(new Set(pinnedFirst.slice(0, visibleCount).map((c) => c.id)));
+  };
+
   return (
     <div className="flex flex-col h-full min-h-0 rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
       
@@ -3669,18 +4168,16 @@ export function NativeChatInbox() {
             )}
 
             {/* محادثة جديدة — الزر في موضعه من لوحة v3. WP8 ربطت إذن
-                chat.start (الكتالوج والمنح): من لا يملكه يرى التعطيل بسبب
-                الصلاحية، ومن يملكه يبقى الزر معطّلاً حتى تدفق الإنشاء في
-                WP9؛ لا تدفق مخترع هنا (قرار الحزمة) */}
+                chat.start (الكتالوج والمنح) وWP9 فعّلت التدفق الكامل:
+                من لا يملك الصلاحية يرى الزر معطّلاً بسببها (قبول الخطة)،
+                ومن يملكها يفتح نافذة البدء بثلاث خطوات (NewChatDialog)
+                ومسار الخادم يعيد فرض الصلاحية وفحص الرقم قبل أي إنشاء */}
             <Button
               variant="primary"
-              disabled
-              className="h-9 px-3 text-white text-xs font-bold gap-1.5 opacity-60 cursor-not-allowed"
-              title={
-                can('chat.start')
-                  ? 'تُفعَّل مع حزمة المحادثة الجديدة (WP9)'
-                  : 'لا تملك صلاحية بدء محادثة جديدة (chat.start)'
-              }
+              disabled={!can('chat.start')}
+              onClick={() => setNewChatOpen(true)}
+              className="h-9 px-3 text-white text-xs font-bold gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+              title={can('chat.start') ? AR.newChat.title : AR.newChat.noPermission}
             >
               <Plus className="w-4 h-4" />
               <span>جديدة</span>
@@ -3833,6 +4330,52 @@ export function NativeChatInbox() {
           loadError={chatsLoadError}
           onRetry={() => fetchChats()}
           getLineBadgeColor={getLineBadgeColor}
+          selectMode={selectMode}
+          selectedIds={selectedIds}
+          onToggleSelect={toggleSelectId}
+          onLongPressRow={enterSelectModeWith}
+          onEnterSelectMode={() => {
+            setSelectMode(true);
+            setSelectedIds(new Set());
+          }}
+          selectionBar={(
+            <BulkActionBar
+              count={selectedIds.size}
+              busy={bulkBusy}
+              isManager={isManager}
+              isSuperAdmin={isSuperAdmin}
+              allPinned={bulkAllPinned}
+              allArchived={bulkAllArchived}
+              statusOptions={bulkStatusOptions}
+              staffOptions={availableStaff
+                .filter((s) => s.id)
+                .map((s) => ({ id: s.id, name: s.name }))}
+              tags={dbTags.map((t) => ({
+                id: t.id,
+                name: t.name,
+                color: t.hex_color,
+                scope: t.scope,
+                category_key: t.category_key ?? null,
+                count: t.count,
+              }))}
+              tagCategories={tagCategories}
+              onExit={exitSelectMode}
+              onSelectAllVisible={selectAllVisibleIds}
+              onClear={() => setSelectedIds(new Set())}
+              onPinToggle={handleBulkPinToggle}
+              onArchiveToggle={handleBulkArchiveToggle}
+              onMute={(d) => void handleBulkMute(d)}
+              onUnmute={() => void handleBulkMute('unmute')}
+              onMarkRead={() => void handleBulkMarkRead()}
+              onMarkUnread={() => void handleBulkMarkUnread()}
+              onAssign={(staffId) => void handleBulkAssign(staffId)}
+              onStatus={(key) => void handleBulkStatus(key)}
+              onTags={(ids, mode) => void handleBulkTags(ids, mode)}
+              onTask={(title) => void handleBulkTask(title)}
+              onLock={handleBulkLock}
+              onTrash={() => void handleBulkTrash()}
+            />
+          )}
         />
         </div>
 
@@ -5068,9 +5611,20 @@ export function NativeChatInbox() {
         </div>
       )}
 
+      {/* WP9 (G29): نافذة «محادثة جديدة» بثلاث خطوات */}
+      <NewChatDialog
+        open={newChatOpen}
+        onClose={() => setNewChatOpen(false)}
+        lines={newChatLines}
+        defaultLine={selectedInstanceName}
+        isQuietHoursActive={isQuietHoursActive}
+        breakerTripped={isBreakerTripped}
+        onStart={handleStartNewConversation}
+      />
+
       {/* 🔒 نافذة إدخال / تعيين رمز PIN (Modal الموحدة) */}
       {pinModalOpen && (
-        <Modal open onClose={() => setPinModalOpen(false)} contained ariaLabel="رمز حماية المحادثة" panelClassName="border border-purple-500/30 rounded-3xl p-6 max-w-sm space-y-4 shadow-2xl" >
+        <Modal open onClose={closePinModal} contained ariaLabel="رمز حماية المحادثة" panelClassName="border border-purple-500/30 rounded-3xl p-6 max-w-sm space-y-4 shadow-2xl" >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center">
@@ -5086,7 +5640,7 @@ export function NativeChatInbox() {
                 </div>
               </div>
               <IconButton
-                onClick={() => setPinModalOpen(false)}
+                onClick={closePinModal}
                 className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
                 aria-label="إغلاق"
                 icon={<X className="w-4 h-4" />}
@@ -5118,6 +5672,25 @@ export function NativeChatInbox() {
                     setPinError('يجب أن يتكون الرمز من 4 أرقام على الأقل');
                     return;
                   }
+                  if (pinModalBulk) {
+                    // WP9: قفل جماعي — الرمز يُكتب لكل محادثة محددة في
+                    // خريطة القفل نفسها وتُعدّ مقفلة فوراً لهذه الجلسة
+                    const updated = { ...lockedChatsPinMap };
+                    const unlocked = { ...unlockedSessionChats };
+                    selectedIds.forEach((id) => {
+                      updated[id] = pinInput;
+                      unlocked[id] = true;
+                    });
+                    setLockedChatsPinMap(updated);
+                    try {
+                      localStorage.setItem('hub_locked_chats_pins', JSON.stringify(updated));
+                    } catch { /* تجاوز الحصة — غير حرج */ }
+                    setUnlockedSessionChats(unlocked);
+                    notify({ title: AR.select.done(AR.select.lock, selectedIds.size), kind: 'success' });
+                    closePinModal();
+                    exitSelectMode();
+                    return;
+                  }
                   if (!activeConversation) return;
 
                   if (pinModalMode === 'set') {
@@ -5144,7 +5717,7 @@ export function NativeChatInbox() {
               </Button>
               <Button
                 variant="secondary"
-                onClick={() => setPinModalOpen(false)}
+                onClick={closePinModal}
                 className="h-auto px-4 py-2.5 text-xs"
               >
                 إلغاء

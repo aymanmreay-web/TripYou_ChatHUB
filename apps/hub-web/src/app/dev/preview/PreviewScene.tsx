@@ -20,6 +20,8 @@ import { AppContext, type AppTheme, type AppMode } from '../../../context/AppCon
 import { THEME_KEYS } from '../../../lib/themes';
 import { AppShell } from '../../../components/layout/AppShell';
 import { ConversationList } from '../../../components/inbox/ConversationList';
+import { BulkActionBar } from '../../../components/inbox/BulkActionBar';
+import { NewChatDialog } from '../../../components/inbox/NewChatDialog';
 import { ConversationHeader } from '../../../components/inbox/ConversationHeader';
 import { ContactCard } from '../../../components/inbox/ContactCard';
 import { isQuietHoursNow } from '../../../lib/inbox/time';
@@ -91,12 +93,18 @@ export function PreviewScene({
   mode: initialMode,
   density,
   width,
+  wp9Select = false,
+  wp9NewChat = false,
 }: {
   scene: PreviewSceneName;
   theme: AppTheme;
   mode: AppMode;
   density: 'comfortable' | 'compact';
   width?: number;
+  /** WP9: لقطة وضع التحديد الجماعي (حزام فقط — بلا أي أثر إنتاجي) */
+  wp9Select?: boolean;
+  /** WP9: لقطة نافذة «محادثة جديدة» مفتوحة (حزام فقط) */
+  wp9NewChat?: boolean;
 }) {
   const [theme, setTheme] = useState<AppTheme>(initialTheme);
   const [mode, setMode] = useState<AppMode>(initialMode);
@@ -112,6 +120,12 @@ export function PreviewScene({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState<ConversationFilterTab>('all');
   const [visibleCount, setVisibleCount] = useState(50);
+  /* WP9: حالة لقطتَي التحديد الجماعي والمحادثة الجديدة (حزام فقط) */
+  const [fxSelectMode, setFxSelectMode] = useState(wp9Select);
+  const [fxSelected, setFxSelected] = useState<Set<string>>(
+    () => new Set(wp9Select ? FIXTURE_CONVERSATIONS.slice(0, 3).map((c) => c.id) : [])
+  );
+  const [fxNewChatOpen, setFxNewChatOpen] = useState(wp9NewChat);
   const [showMobileChat, setShowMobileChat] = useState(true);
   const [infoPanelOpen, setInfoPanelOpen] = useState(scene === 'shell-inbox');
   const [contactMenuOpen, setContactMenuOpen] = useState(false);
@@ -319,6 +333,63 @@ export function PreviewScene({
       getLineDisplayTitle={fixtureLineDisplayTitle}
       multiLine={true}
       getLineBadgeColor={(conv) => lineKindBadgeColor(FIXTURE_LINES.find((l) => l.id === conv.line_id)?.kind)}
+      selectMode={fxSelectMode}
+      selectedIds={fxSelected}
+      onToggleSelect={(id) =>
+        setFxSelected((prev) => {
+          const next = new Set(prev);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        })
+      }
+      onLongPressRow={(id) => {
+        setFxSelectMode(true);
+        setFxSelected(new Set([id]));
+      }}
+      onEnterSelectMode={() => setFxSelectMode(true)}
+      selectionBar={(
+        <BulkActionBar
+          count={fxSelected.size}
+          busy={false}
+          isManager={true}
+          isSuperAdmin={true}
+          allPinned={false}
+          allArchived={false}
+          statusOptions={[
+            { key: 'open', label: 'مفتوحة' },
+            { key: 'in_progress', label: 'قيد المعالجة' },
+            { key: 'pending', label: 'بانتظار الموافقة' },
+          ]}
+          staffOptions={[{ id: 'staff-1', name: 'موظف تجريبي' }]}
+          tags={FIXTURE_DB_TAGS.map((t) => ({
+            id: t.id,
+            name: t.name,
+            color: t.hex_color,
+            scope: 'both' as const,
+            category_key: null,
+          }))}
+          tagCategories={[{ key: 'general', name_ar: 'عام' }]}
+          onExit={() => {
+            setFxSelectMode(false);
+            setFxSelected(new Set());
+          }}
+          onSelectAllVisible={() => setFxSelected(new Set(FIXTURE_CONVERSATIONS.map((c) => c.id)))}
+          onClear={() => setFxSelected(new Set())}
+          onPinToggle={() => undefined}
+          onArchiveToggle={() => undefined}
+          onMute={() => undefined}
+          onUnmute={() => undefined}
+          onMarkRead={() => undefined}
+          onMarkUnread={() => undefined}
+          onAssign={() => undefined}
+          onStatus={() => undefined}
+          onTags={() => undefined}
+          onTask={() => undefined}
+          onLock={() => undefined}
+          onTrash={() => undefined}
+        />
+      )}
     />
   );
 
@@ -489,6 +560,26 @@ export function PreviewScene({
           </div>
         </AppShell>
       </div>
+      {/* WP9: لقطة نافذة المحادثة الجديدة (حزام فقط — تُفتح بـ?newchat=1).
+          الغلاف fixed لأن نافذة Modal المحتواة تتموضع absolute داخل أقرب
+          سلف متموضع — في الإنتاج هو جذر الصندوق (relative)، وهنا الغلاف. */}
+      {fxNewChatOpen && (
+        <div className="fixed inset-0 z-[90]">
+          <NewChatDialog
+            open={fxNewChatOpen}
+            onClose={() => setFxNewChatOpen(false)}
+            lines={[
+              { name: 'Master', title: 'الرئيسي', allowed: true },
+              { name: 'Sells_2', title: 'المبيعات 2', allowed: true },
+              { name: 'Sells_1', title: 'المبيعات 1', allowed: false, reason: 'الخط غير متصل حالياً' },
+            ]}
+            defaultLine="Master"
+            isQuietHoursActive={false}
+            breakerTripped={false}
+            onStart={async () => undefined}
+          />
+        </div>
+      )}
     </AppContext.Provider>
   );
 }

@@ -139,6 +139,14 @@ export interface ConversationItem {
   last_message_from_me?: boolean;
   /** WP4: تثبيت المحادثة — بيانات WP8 (conversation_pins)؛ غائب حتى تصل، وقسم «المثبتة» لا يُرسم بلا مثبتات */
   is_pinned?: boolean;
+  /** WP9: أرشفة المحادثة لهذا الموظف (WP8 — conversation_archives)؛ المؤرشفة تخرج من كل التبويبات إلى تبويب «المؤرشفة» */
+  is_archived?: boolean;
+  /** WP9: كتم المحادثة لهذا الموظف سارٍ الآن (inbox_mutes) — شارة الكتم والخروج من «غير مقروءة» لهذا الموظف */
+  is_muted?: boolean;
+  /** WP9: نهاية الكتم المخزّنة (ISO أو 'always') لعرضها في تلميح الشارة */
+  muted_until?: string;
+  /** WP9: المحادثة في سلة المحذوفات (trash_registry) — تُستبعد من القائمة والعدّادات كلها حتى تُستعاد من وحدة السلة */
+  is_trashed?: boolean;
 }
 
 export interface RoadmapInfo {

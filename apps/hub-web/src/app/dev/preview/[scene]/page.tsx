@@ -33,7 +33,7 @@ export default function PreviewPage({
   searchParams,
 }: {
   params: { scene: string };
-  searchParams: { theme?: string; density?: string; w?: string };
+  searchParams: { theme?: string; density?: string; w?: string; select?: string; newchat?: string };
 }) {
   if (process.env.PREVIEW_FIXTURES !== '1') {
     notFound();
@@ -51,6 +51,8 @@ export default function PreviewPage({
       mode={mode}
       density={density}
       width={Number.isFinite(w) && w > 0 ? w : undefined}
+      wp9Select={searchParams.select === '1'}
+      wp9NewChat={searchParams.newchat === '1'}
     />
   );
 }

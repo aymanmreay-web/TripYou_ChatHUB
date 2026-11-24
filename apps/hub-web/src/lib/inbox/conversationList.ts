@@ -29,7 +29,8 @@ export type ConversationFilterTab =
   | 'rescue'
   | 'direct'
   | 'groups'
-  | 'escalated';
+  | 'escalated'
+  | 'archived';
 
 export interface ScopeInbox {
   id: string;
@@ -61,7 +62,9 @@ export function scopeConversations(
 ): ConversationItem[] {
   const { currentInbox, inboxesList, selectedInboxId, user, isManager, isStaffWithoutInboxes, tagFilter } = opts;
   if (isStaffWithoutInboxes) return [];
-  let list = conversations;
+  // WP9: المحذوفة إلى السلة تُستبعد من النطاق نفسه — فلا تصل أي عدّادات
+  // لاحقة (تبويبات/خطوط/«جميع الخطوط») إليها أصلاً حتى تُستعاد
+  let list = conversations.filter((c) => !c.is_trashed);
 
   if (currentInbox) {
     // فلترة نوع المحادثات في الصندوق (فردي / مجموعات)
@@ -186,9 +189,15 @@ export function matchesFilterTab(
   user: ScopeUser | null | undefined,
   now: number
 ): boolean {
+  // WP9: المحذوفة إلى السلة خارج كل تبويب وعدّاد حتى تُستعاد من وحدة السلة
+  if (c.is_trashed) return false;
+  // WP9: المؤرشفة (لهذا الموظف) تعيش في تبويبها فقط وتخرج من كل الباقي
+  if (filterTab === 'archived') return !!c.is_archived;
+  if (c.is_archived) return false;
   if (filterTab === 'mine') return c.assigned_staff_name === user?.full_name || (c as any).assigned_staff_id === user?.id;
   if (filterTab === 'unassigned') return c.status !== 'resolved' && !(c as any).assigned_staff_id && (!c.assigned_staff_name || c.assigned_staff_name === 'غير مسند');
-  if (filterTab === 'unread') return c.status !== 'resolved' && c.unread_count > 0;
+  // WP9: المكتومة (لهذا الموظف) خارج «غير مقروءة» وعدّادها له وحده — كتم واتساب صمتٌ شخصي
+  if (filterTab === 'unread') return c.status !== 'resolved' && c.unread_count > 0 && !c.is_muted;
   if (filterTab === 'rescue') {
     if (c.status === 'resolved') return false;
     const delay = now - (c.last_customer_message_timestamp || 0);
@@ -226,6 +235,7 @@ export interface ConversationCounts {
   direct: number;
   groups: number;
   escalated: number;
+  archived: number;
 }
 
 /**
@@ -240,7 +250,9 @@ export function computeConversationCounts(
   now: number
 ): ConversationCounts {
   const counts: ConversationCounts = {
-    all: sourceList.length,
+    // WP9: «الكل» بعدّاد المسند نفسه لا بطول المصدر — حتى لا تدخل المحذوفة/
+    // المؤرشفة في الرقم بينما تبويبها لا يعرضها (درس FIX-INBOX-2)
+    all: 0,
     mine: 0,
     unassigned: 0,
     unread: 0,
@@ -248,8 +260,10 @@ export function computeConversationCounts(
     direct: 0,
     groups: 0,
     escalated: 0,
+    archived: 0,
   };
   for (const c of sourceList) {
+    if (matchesFilterTab(c, 'all', user, now)) counts.all++;
     if (matchesFilterTab(c, 'mine', user, now)) counts.mine++;
     if (matchesFilterTab(c, 'unassigned', user, now)) counts.unassigned++;
     if (matchesFilterTab(c, 'unread', user, now)) counts.unread++;
@@ -257,6 +271,7 @@ export function computeConversationCounts(
     if (matchesFilterTab(c, 'direct', user, now)) counts.direct++;
     if (matchesFilterTab(c, 'groups', user, now)) counts.groups++;
     if (matchesFilterTab(c, 'escalated', user, now)) counts.escalated++;
+    if (matchesFilterTab(c, 'archived', user, now)) counts.archived++;
   }
   return counts;
 }
