@@ -74,6 +74,23 @@ alter table hub.line_send_requests
 - بوابة VPS على الشجرة المدموجة + ملحق الدمج والنشر: يُستكملان أدناه بعد
   الدمج (نمط الحزم السابقة).
 
-## ملحق الدمج والنشر
+## ملحق الدمج والنشر (2026-11-24)
 
-(يُضاف بعد اكتمال خط الأنابيب — PR والدمج والنشر والدخان.)
+- **البوابة**: أول تشغيل على الفرع (ad1d16e) أظهر كل الحزم خضراء لكن tsc
+  أخطأ TS2339 في engine.ts: إسناد `transferEffect` داخل إغلاق المعاملة لم
+  يُبطل تضييق «null» التحليلي عند قراءته بعد التثبيت. أُصلح بصندوق حامل
+  (`transferEffectBox.value`) — سلوك التشغيل مطابق، assign بقي 191/191،
+  وtsc نظيف (TSC_EXIT=0 على الشجرة نفسها ثم بوابة كاملة ثانية).
+- **البوابة النهائية** (VPS، شجرة 9886624 مُتحقق من رأسها): بناء Next ناجح،
+  tsc نظيف، **892 فحصاً، 0 فشل** — assign ‏191/191، الصلاحيات 168/168،
+  الحملات 66، التواقيع 69، inbox ‏63+63، fix-ops ‏48، attendance ‏29،
+  csat ‏24، fixtags ‏20، trash ‏18، tasks ‏20، overlay ‏22، space-settings
+  ‏21، responsive ‏19، nav ‏15، dialogs ‏13، inbox-appearance ‏13،
+  fix-conversation ‏10، وحراس WP3 خضراء.
+- **الدمج**: PR #63 — merge commit **a2d378037a180ff4dc012c9e9b94c82996daef42**
+  (أُعيدت قراءة main قبل الدمج: 63bd1fad لم يتحرك).
+- **النشر**: صورة **tripyou-chathub-web:a2d3780**، BUILD_ID
+  **XV5vIsVXXTDuUzMsugB1G**، rollback-pre-a2d3780 (= صورة d26c927)، نسخة
+  compose ‏.bak-20261124-012238، والحاوية Up وبقية خدمات الخادم لم تُلمس.
+- **الدخان**: / و/inbox و/settings و/module/notifications ‏200،
+  /api/permission-requests ‏401 (لا 404)، وسجلات الحاوية نظيفة.
