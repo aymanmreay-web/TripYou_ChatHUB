@@ -36,6 +36,7 @@ import {
   groupTagsByCategory, filterTagGroups,
   DEFAULT_CATEGORY, type TagCategoryDef,
 } from '../../../lib/tags/grouping';
+import { TAG_COLOR_FAMILIES, familyBaseColor } from '../../../lib/tags/palette';
 
 interface TagItem {
   id: string;
@@ -46,6 +47,11 @@ interface TagItem {
   category_key?: string | null;
   description?: string | null;
   is_active: boolean;
+  /** TAGS-V3: عدّادات منفصلة لكل سطح */
+  conv_count?: number;
+  contact_count?: number;
+  campaign_count?: number;
+  task_count?: number;
 }
 
 interface StatusDef {
@@ -317,8 +323,26 @@ export default function LabelsAndTagsPage() {
     }
   };
 
+  // TAGS-V3: فلترا التصنيف والاستخدام — شرائح موحّدة المقاس فوق الشبكة
+  const [catFilter, setCatFilter] = useState<string>('all');
+  const [usageFilter, setUsageFilter] = useState<'all' | 'conversation' | 'contact' | 'campaign' | 'task'>('all');
+
+  const usageCountOf = (t: TagItem, u: typeof usageFilter): number => {
+    if (u === 'conversation') return t.conv_count ?? 0;
+    if (u === 'contact') return t.contact_count ?? 0;
+    if (u === 'campaign') return t.campaign_count ?? 0;
+    if (u === 'task') return t.task_count ?? 0;
+    return t.count;
+  };
+
+  const visibleTags = tags.filter((t) => {
+    if (catFilter !== 'all' && (t.category_key || DEFAULT_CATEGORY.key) !== catFilter) return false;
+    if (usageFilter !== 'all' && usageCountOf(t, usageFilter) <= 0) return false;
+    return true;
+  });
+
   // FIX-TAGS: التجميع المصنّف — نفس دالة المنتقي الموحّد، والبحث يحافظ على البنية
-  const tagGroups = filterTagGroups(groupTagsByCategory(tags, categories), searchQuery);
+  const tagGroups = filterTagGroups(groupTagsByCategory(visibleTags, categories), searchQuery);
 
   return (
     <AppShell>
@@ -520,13 +544,73 @@ export default function LabelsAndTagsPage() {
               </span>
             </div>
 
+            {/* TAGS-V3: فلتر التصنيفات — شرائح موحّدة المقاس */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {[{ key: 'all', name_ar: 'كل التصنيفات' }, ...categories].map((c) => {
+                  const active = catFilter === c.key;
+                  const n = c.key === 'all' ? tags.length : tags.filter((t) => (t.category_key || DEFAULT_CATEGORY.key) === c.key).length;
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setCatFilter(c.key)}
+                      aria-pressed={active}
+                      className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-full text-[11px] font-bold border transition-all ${
+                        active
+                          ? 'bg-purple-600 text-white border-purple-400/50 shadow'
+                          : 'bg-[var(--card-bg)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-main)]'
+                      }`}
+                    >
+                      {c.key !== 'all' && (
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: familyBaseColor(c.key) }} />
+                      )}
+                      <span>{c.name_ar}</span>
+                      <span className="font-mono text-[10px] opacity-75">{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {/* TAGS-V3: فلتر «حسب الاستخدام» — نفس المقاس الموحّد */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-[var(--text-muted)]">حسب الاستخدام:</span>
+                {([
+                  ['all', 'الكل'],
+                  ['conversation', 'المحادثات'],
+                  ['contact', 'جهات الاتصال'],
+                  ['campaign', 'الحملات'],
+                  ['task', 'المهام'],
+                ] as const).map(([key, label]) => {
+                  const active = usageFilter === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setUsageFilter(key)}
+                      aria-pressed={active}
+                      className={`h-8 inline-flex items-center px-3 rounded-full text-[11px] font-bold border transition-all ${
+                        active
+                          ? 'bg-cyan-600 text-white border-cyan-400/50 shadow'
+                          : 'bg-[var(--card-bg)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-main)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+                {(usageFilter === 'campaign' || usageFilter === 'task') && (
+                  <span className="text-[10px] text-n-400">الحملات والمهام أصبحت قابلة للوسم مع هذه الحزمة — الربط من بطاقة الحملة أو تفاصيل المهمة.</span>
+                )}
+              </div>
+            </div>
+
             {/* FIX-TAGS: شبكة الوسوم مجمّعة بالتصنيفات — نفس بنية المنتقي الموحّد */}
             {tagGroups.map((group) => (
               <div key={group.category.key} className="space-y-3">
                 <div className="flex items-center gap-2">
                   <span
                     className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: group.category.color || '#8b5cf6' }}
+                    style={{ backgroundColor: group.category.color || familyBaseColor(group.category.key) }}
                   />
                   <h3 className="text-xs font-extrabold text-[var(--text-main)]">{group.category.name_ar}</h3>
                   <span className="text-[10px] text-n-400 font-mono">({group.tags.length})</span>
@@ -547,7 +631,7 @@ export default function LabelsAndTagsPage() {
                         <div>
                           <span className="text-xs font-bold text-[var(--text-main)]">{t.name}</span>
                           <div className="text-[10px] text-n-400 font-mono mt-0.5">
-                            {t.count} استخدام
+                            محادثات: {t.conv_count ?? 0} · جهات اتصال: {t.contact_count ?? 0} · حملات: {t.campaign_count ?? 0} · مهام: {t.task_count ?? 0}
                           </div>
                           {t.description && (
                             <div className="text-[9px] text-n-400 mt-0.5 max-w-[140px] truncate" title={t.description}>
@@ -603,6 +687,98 @@ export default function LabelsAndTagsPage() {
             {tagGroups.length === 0 && (
               <p className="text-xs text-n-400 text-center py-6">لا وسوم مطابقة — جرّب بحثاً آخر أو أضف وسماً جديداً.</p>
             )}
+
+            {/* TAGS-V3: دليل الألوان — كل تصنيف عائلة لونية بثماني درجات متدرجة */}
+            <div className="p-5 rounded-2xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] space-y-3">
+              <h3 className="text-xs font-bold text-[var(--text-main)] flex items-center gap-2">
+                <Palette className="w-4 h-4 text-purple-400" />
+                دليل الألوان — لون كل وسم يأتي من عائلة تصنيفه
+              </h3>
+              <p className="text-[11px] text-n-400">
+                لكل تصنيف عائلة لونية واحدة بثماني درجات من الفاتح إلى العميق؛ يُلوَّن الوسم افتراضياً بدرجة عائلته بحسب ترتيبه داخل التصنيف، فيبقى لون أي وسم دالاًّ على تصنيفه أينما ظهر.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {TAG_COLOR_FAMILIES.filter((f) => categories.some((c) => c.key === f.key)).map((f) => (
+                  <div key={f.key} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-[var(--text-main)]">{f.name_ar}</span>
+                      <span className="text-[10px] text-n-400 font-mono">
+                        {tags.filter((t) => (t.category_key || DEFAULT_CATEGORY.key) === f.key).length} وسم
+                      </span>
+                    </div>
+                    <div className="flex h-3 rounded-full overflow-hidden border border-white/10">
+                      {f.shades.map((s) => (
+                        <span key={s} className="flex-1" style={{ backgroundColor: s }} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* TAGS-V3: قواعد الوسم التلقائي — مصممة بالكامل ومعطّلة حتى التفعيل اللاحق (لا ربط بـ hub.tag_rules بعد) */}
+            <div className="p-5 rounded-2xl bg-[var(--card-elevated)] border border-dashed border-[var(--border-subtle)] space-y-4 opacity-70" aria-disabled="true">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-xs font-bold text-[var(--text-main)] flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  قواعد الوسم التلقائي
+                </h3>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                  قيد الإنجاز — ستُفعَّل لاحقاً
+                </span>
+              </div>
+              <p className="text-[11px] text-n-400">
+                عند التفعيل ستُسنِد القواعد الوسوم تلقائياً عند تحقق شرطها — مثال: كل محادثة تحوي كلمة «تأشيرة» تأخذ وسم «فيزا». القسم مصمم الآن بكامل خياراته ومعطّل حتى نعالجه في خطوة لاحقة؛ لا يُحفَظ أي شيء منه حالياً.
+              </p>
+              <fieldset disabled className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs text-n-300">اسم القاعدة:</label>
+                  <input type="text" placeholder="مثال: تأشيرة تلقائياً" className={inputCls} />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-n-300">نوع المطابقة:</label>
+                  <select className={inputCls} defaultValue="contains">
+                    <option value="contains">يحتوي النص على كلمة</option>
+                    <option value="starts">يبدأ الرقم بـ</option>
+                    <option value="saved">جهة محفوظة</option>
+                    <option value="unsaved">رقم غير محفوظ</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-n-300">الشرط:</label>
+                  <input type="text" placeholder="الكلمة أو البادئة…" className={inputCls} />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-n-300">الوسم الهدف:</label>
+                  <select className={inputCls} defaultValue="">
+                    <option value="">اختر وسماً…</option>
+                    {tags.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-n-300">الأولوية:</label>
+                  <input type="number" placeholder="1" className={inputCls} />
+                </div>
+              </fieldset>
+              <button type="button" disabled className="px-4 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--border-subtle)] text-xs font-bold text-n-500 cursor-not-allowed">
+                إضافة قاعدة (معطّل)
+              </button>
+              <div className="space-y-1.5">
+                {[
+                  ['فيزا ← تأشيرة', 'يحتوي النص على «تأشيرة»'],
+                  ['أرقام سعودية ← السعودية', 'يبدأ الرقم بـ ‎+966'],
+                  ['غير المحفوظة ← رقم غير محفوظ', 'المرسل ليس جهة محفوظة'],
+                ].map(([name, cond]) => (
+                  <div key={name} className="flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--border-subtle)]">
+                    <span className="text-[11px] font-bold text-n-400">{name}</span>
+                    <span className="text-[10px] text-n-500">{cond}</span>
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-n-800 text-n-500">معطّلة</span>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             {/* Modal تعديل الوسم مع منتقي الألوان العصري */}
             {editingTag && (

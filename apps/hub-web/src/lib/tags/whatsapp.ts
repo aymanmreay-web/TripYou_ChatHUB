@@ -29,7 +29,14 @@ export interface WaLabel {
 
 function colorFromRaw(raw: unknown): string {
   if (typeof raw === 'string' && raw.trim()) {
-    return raw.startsWith('#') ? raw : `#${raw}`;
+    const s = raw.trim();
+    if (s.startsWith('#')) return s;
+    // TAGS-V3: Evolution يعيد اللون غالباً كرقم فهرسي داخل نص ("1"، "13") —
+    // تحويله إلى «#1» كان ينتج لوناً غير صالح؛ الرقم النصي = فهرس اللوحة.
+    if (/^\d+$/.test(s)) {
+      return WA_LABEL_COLORS[Number.parseInt(s, 10) % WA_LABEL_COLORS.length];
+    }
+    return `#${s}`;
   }
   if (typeof raw === 'number' && Number.isFinite(raw)) {
     return WA_LABEL_COLORS[Math.abs(Math.trunc(raw)) % WA_LABEL_COLORS.length];
@@ -37,13 +44,19 @@ function colorFromRaw(raw: unknown): string {
   return WA_LABEL_FALLBACK_COLOR;
 }
 
-/** تطبيع تسمية واحدة من أي شكل يعيده Evolution — null إن غاب المعرّف أو الاسم */
+/** اسم بديل صادق للتسميات التي تصل من واتساب بلا اسم (مسافات فقط أو فارغة) */
+export const WA_UNNAMED_LABEL = 'تسمية واتساب بلا اسم';
+
+/** تطبيع تسمية واحدة من أي شكل يعيده Evolution — null إن غاب المعرّف فقط.
+ *  TAGS-V3: أسماء فارغة/مسافات في المصدر (حالة حية مثبتة على الخطوط الثلاثة)
+ *  لم تعد تُسقِط التسمية ولا تترك بطاقتها بلا اسم: تُحفَظ باسم بديل واضح. */
 export function normalizeWaLabel(raw: any): WaLabel | null {
   if (!raw || typeof raw !== 'object') return null;
   const id = raw.id ?? raw.labelId ?? raw.label_id;
-  const name = raw.name ?? raw.labelName ?? raw.title;
-  if (id === undefined || id === null || !name) return null;
-  return { id: String(id), name: String(name), color: colorFromRaw(raw.color) };
+  if (id === undefined || id === null) return null;
+  const rawName = raw.name ?? raw.labelName ?? raw.title;
+  const name = typeof rawName === 'string' ? rawName.trim() : '';
+  return { id: String(id), name: name || WA_UNNAMED_LABEL, color: colorFromRaw(raw.color) };
 }
 
 export function normalizeWaLabels(payload: any): WaLabel[] {

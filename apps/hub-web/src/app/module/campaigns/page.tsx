@@ -12,6 +12,7 @@ import {
 } from '../../../lib/campaigns/pacing';
 import type { CampaignMode, PacingConfig, RotationStrategy } from '../../../lib/campaigns/types';
 import { TagPicker } from '../../../components/tags/TagPicker';
+import { EntityTagEditor } from '../../../components/tags/EntityTagEditor';
 import type { CategorizedTag, TagCategoryDef } from '../../../lib/tags/grouping';
 import {
   buildAudienceFilter,
@@ -766,6 +767,10 @@ function CampaignsPageContent() {
                       <button type="button" onClick={() => act(c, 'cancel')} className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:hover:bg-rose-950/30">إلغاء</button>
                     )}
                     <button type="button" onClick={() => openDetail(c)} className="rounded-lg border border-n-200 px-3 py-1.5 text-xs font-bold text-n-600 hover:bg-n-50 dark:border-n-700 dark:text-n-300 dark:hover:bg-n-800">المستلمون</button>
+                  </div>
+                  {/* TAGS-V3: وسوم الحملة — مرتبطة فعلياً عبر hub.campaign_tags */}
+                  <div className="mt-3 border-t border-n-100 pt-3 dark:border-n-800">
+                    <EntityTagEditor endpoint={`/api/campaigns/${c.id}/tags`} title={`وسوم حملة «${c.title}»`} scope="all" />
                   </div>
                 </article>
               );

@@ -210,11 +210,13 @@ async function main() {
   });
 
   /* ─── تسميات واتساب: تطبيع + ارتباطات ─── */
-  await check('normalizeWaLabel: لون نصي يمر، رقمي من اللوحة، ناقص يُرفض', () => {
+  await check('normalizeWaLabel: لون نصي يمر، رقمي من اللوحة، ناقص المعرّف يُرفض', () => {
     assert.deepEqual(normalizeWaLabel({ id: 3, name: 'VIP', color: '#123456' }), { id: '3', name: 'VIP', color: '#123456' });
     assert.equal(normalizeWaLabel({ id: '9', name: 'جديد', color: 1 })?.color, WA_LABEL_COLORS[1]);
     assert.equal(normalizeWaLabel({ name: 'بلا معرّف' }), null);
-    assert.equal(normalizeWaLabel({ id: '1' }), null);
+    // TAGS-V3 (اعتماد المالك): تسمية بمعرّف وبلا اسم حقيقي (حالة حية: أسماء
+    // فارغة/مسافات في واتساب نفسه) لا تُرفَض — تُحفَظ بالاسم البديل الصادق.
+    assert.equal(normalizeWaLabel({ id: '1' })?.name, 'تسمية واتساب بلا اسم');
     assert.equal(normalizeWaLabel(null), null);
   });
 

@@ -21,6 +21,7 @@ import { TaskList } from '../../../components/tasks/TaskList';
 import { TaskForm, type StaffOption } from '../../../components/tasks/TaskForm';
 import { TaskQuickCreate } from '../../../components/tasks/TaskQuickCreate';
 import { DueBadge } from '../../../components/tasks/DueBadge';
+import { EntityTagEditor } from '../../../components/tags/EntityTagEditor';
 
 type ViewMode = 'list' | 'week';
 
@@ -319,6 +320,11 @@ export default function TasksPage() {
                   <div className="flex justify-between"><dt>أنشأها</dt><dd>{selected.creator_name || '—'}</dd></div>
                   <div className="flex items-center justify-between"><dt>الموعد</dt><dd><DueBadge task={selected} timeZone={tz} /></dd></div>
                 </dl>
+                {/* TAGS-V3: وسوم المهمة — مرتبطة فعلياً عبر hub.task_tags */}
+                <div>
+                  <p className="mb-1.5 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>الوسوم</p>
+                  <EntityTagEditor endpoint={`/api/tasks/${selected.id}/tags`} title={`وسوم مهمة «${selected.title}»`} scope="all" />
+                </div>
                 <div>
                   <p className="mb-1.5 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>تغيير الحالة</p>
                   <div className="flex flex-wrap gap-1.5">
