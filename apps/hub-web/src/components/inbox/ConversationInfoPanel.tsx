@@ -1,21 +1,62 @@
 'use client';
 
 /**
- * لوحة تفاصيل المحادثة — تنزلق من اليسار بنقرة واحدة (التصميم المعتمد).
- * تجمع كل ما يخص المحادثة: الجهة، الحالة، الخط، الإسناد، عدّاد الانتظار الحي،
- * الوسوم الملونة، المفضلة، جهة الاتصال، وإحصاءات سريعة.
- * عرض فقط — كل الإجراءات تبقى في مكانها (ترويسة المحادثة وقوائمها).
+ * لوحة المعلومات — WP7 (خطة التنفيذ v2، G25/G26) على لوحة v3 ‏InfoPanel.
+ *
+ * عرضها من رمز WP1 ‏(--info-w = 320px، ويحترم تخصيص المظهر)، وجانبها
+ * من سمة المظهر infoPanelSide (نهاية افتراضياً). تبويبان فقط كما في
+ * اللوحة: «المحادثة» لما يخص هذه المحادثة (مهلة الرد، التحكم، الخط
+ * والإسناد، وسومها، مهامها، وسائطها) و«جهة الاتصال» لما يخص الشخص
+ * عبر كل الخطوط — وللمجموعات يحلّ محلّه تبويب «الأعضاء».
+ *
+ * معلومات الجهة قابلة للضغط: تفتح بطاقة جهة الاتصال العائمة المشتركة
+ * (ContactCard) بقراءة سريعة وتعديل مباشر. وللمحادثات المشفّرة @lid
+ * تُعرَض الجهة باسمها ورقمها المحلولَين من /api/contacts/check (G26)
+ * بدل أرقام المعرّف المشفّر.
+ *
+ * عرض وتنقّل فقط — الإجراءات تبقى في مواضعها (فتحة actions القادمة
+ * من NativeChatInbox تحمل الإسناد/الحالة/الوسوم/الحلّ كما هي).
  */
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  X, Star, Lock, Users, Phone, Tag, UserPlus, ShieldCheck,
-  MessageSquare, Clock, Save,
+  Building2, Clock, Copy, FileText, IdCard, Image as ImageIcon, Info, Lock,
+  Mail, MapPin, MessageSquare, Music, NotebookPen, Phone, Save, ShieldCheck,
+  SlidersHorizontal, Star, Tag, UserPlus, Users, Video, X,
 } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
-import { statusBadge, statusBadgeStyle, statusLabel } from '../../lib/inbox/uiMaps';
+import { statusBadge, statusBadgeStyle, statusLabel, slaAppliesTo, slaLevelFor, SLA_CRITICAL_MIN } from '../../lib/inbox/uiMaps';
+import { isLidJid } from '../../lib/contacts/phoneMatch';
 import { SlaTimer } from './SlaTimer';
-import { IconButton } from '../ui';
+import { ContactCard, type ContactCardChange, type ContactCardContact } from './ContactCard';
+import { Avatar, Badge, Button, IconButton, Segmented, TagChip } from '../ui';
+import { notify } from '../overlay/notify';
+import { AR } from '../../lib/i18n/ar';
+
+const T = AR.infoPanel;
+/** لون وسم افتراضي يُستخدَم فقط عند غياب hex_color في البيانات */
+const FALLBACK_TAG_COLOR = '#8b5cf6';
+
+export interface PanelMediaItem {
+  id: string;
+  kind: 'image' | 'video' | 'document' | 'audio' | 'other';
+  url: string;
+  thumbUrl?: string | null;
+}
+
+/** بيانات الجهة المحفوظة كما تصل من /api/contacts/check الموسّع (WP7) */
+export interface PanelContactInfo {
+  id: string;
+  display_name: string;
+  primary_phone_e164?: string | null;
+  avatar_url?: string | null;
+  company?: string | null;
+  city?: string | null;
+  district?: string | null;
+  email?: string | null;
+  notes?: string | null;
+  is_favorite?: boolean | null;
+}
 
 interface ConversationInfoPanelProps {
   open: boolean;
@@ -27,191 +68,632 @@ interface ConversationInfoPanelProps {
   pinnedCount: number;
   getLineDisplayTitle: (id: string) => string;
   currentUserName: string;
-  /** أدوات التحكم الكاملة (إسناد، حالة، حل، وسوم، مفضلة، قفل) — الترويسة نظيفة وكل شيء هنا */
+  /** أدوات التحكم الكاملة (إسناد، حالة، حل، وسوم، مفضلة، قفل) — تبويب المحادثة */
   actions?: React.ReactNode;
-  /** قسم «المهام القادمة» (المرحلة 9 — ربط وحدة المهام HUB-101 باللوحة، مثبّتة في تبويب المحادثة) */
+  /** قسم «المهام القادمة» (وحدة المهام — تبويب المحادثة) */
   tasksSection?: React.ReactNode;
+  /** WP7: الجهة المحفوظة المحلولة (من فحص /api/contacts/check) لتبويب الجهة */
+  contactInfo?: PanelContactInfo | null;
+  /** WP7: الرقم المحلول لمعرّف @lid من بيانات الأعضاء */
+  resolvedPhone?: string | null;
+  /** WP7: حفظ سريع للجهة من شريط «غير محفوظة» (نفس مسار الترويسة) */
+  onQuickSaveContact?: () => void | Promise<void>;
+  /** WP7: وسائط الرسائل المحمّلة فعلياً في المحادثة (لا أرقام مختلقة) */
+  mediaItems?: PanelMediaItem[];
+  /** WP7: فتح وسائط في العارض القائم */
+  onMediaItemClick?: (item: PanelMediaItem) => void;
+  /** WP7: انعكاس فوري لأي حفظ/تعديل من البطاقة العائمة في الأب */
+  onContactChanged?: (change: ContactCardChange) => void;
 }
 
 function InfoRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 border-t border-[var(--border-subtle)] first:border-t-0">
-      <span className="flex items-center gap-2 text-[0.78em] font-semibold text-[var(--text-muted)] shrink-0">
+      <span className="flex items-center gap-2 text-meta font-semibold text-[var(--text-muted)] shrink-0">
         {icon}
         {label}
       </span>
-      <span className="text-[0.8em] text-[var(--text-main)] font-medium truncate">{children}</span>
+      <span className="text-list text-[var(--text-main)] font-medium truncate">{children}</span>
     </div>
   );
 }
 
+function SectionCard({
+  icon, title, extra, children,
+}: {
+  icon: React.ReactNode; title: string; extra?: React.ReactNode; children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
+      <header className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
+        <h3 className="flex items-center gap-1.5 text-list font-bold text-[var(--text-main)]">
+          <span className="text-[var(--text-muted)]">{icon}</span>
+          {title}
+        </h3>
+        {extra}
+      </header>
+      <div className="px-3.5 pb-3 pt-1">{children}</div>
+    </section>
+  );
+}
+
+/** بطاقة مهلة الرد: عدّاد حي + شريط تقدّم حقيقي نحو عتبة الحرج (10 دقائق) */
+function SlaCard({ conv }: { conv: ConversationItem }) {
+  const since = conv.last_customer_message_timestamp;
+  const active = !!since && slaAppliesTo(conv.status);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [active, since]);
+
+  let pct = 0;
+  let levelClass = 'bg-[var(--primary)]';
+  if (active && since) {
+    const elapsedMin = Math.max(0, (now - new Date(since).getTime()) / 60000);
+    pct = Math.min(100, Math.round((elapsedMin / SLA_CRITICAL_MIN) * 100));
+    const level = slaLevelFor(elapsedMin, conv.status);
+    levelClass = level === 'critical' ? 'bg-rose-500' : level === 'warning' ? 'bg-amber-500' : 'bg-emerald-500';
+  }
+
+  return (
+    <SectionCard
+      icon={<Clock className="w-4 h-4" />}
+      title={T.slaTitle}
+      extra={active ? <SlaTimer since={since} status={conv.status} isGroup={conv.is_group} showLabel /> : undefined}
+    >
+      {active ? (
+        <>
+          <div className="h-1.5 rounded-full bg-[var(--card-surface)] overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className={`h-full rounded-full transition-[width] duration-1000 ${levelClass}`} style={{ width: `${pct}%` }} />
+          </div>
+          <p className="mt-2 text-meta leading-relaxed text-[var(--text-muted)]">{T.slaRule}</p>
+        </>
+      ) : (
+        <p className="text-meta leading-relaxed text-[var(--text-muted)]">{T.slaIdle}</p>
+      )}
+    </SectionCard>
+  );
+}
+
+interface GroupMember {
+  participant_jid: string;
+  phone_number: string | null;
+  participant_name: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_admin: boolean;
+  is_super_admin: boolean;
+  is_our_line: boolean | string;
+  our_line_title: string | null;
+}
+
 export function ConversationInfoPanel({
-  open, onClose, conv, dbTags, isFavoriteChat, isContactSaved, pinnedCount, getLineDisplayTitle, currentUserName, actions, tasksSection,
+  open, onClose, conv, dbTags, isFavoriteChat, isContactSaved, pinnedCount, getLineDisplayTitle, currentUserName,
+  actions, tasksSection, contactInfo, resolvedPhone, onQuickSaveContact, mediaItems, onMediaItemClick, onContactChanged,
 }: ConversationInfoPanelProps) {
+  const [tab, setTab] = useState<'conversation' | 'party'>('conversation');
+  const [side, setSide] = useState<'end' | 'start'>('end');
+  const [mediaExpanded, setMediaExpanded] = useState(false);
+  const [members, setMembers] = useState<GroupMember[] | null>(null);
+  const [membersState, setMembersState] = useState<'idle' | 'loading' | 'error' | 'done'>('idle');
+  const membersRequestedFor = React.useRef<string | null>(null);
+  const [contactTags, setContactTags] = useState<{ id: string; name: string; color: string }[] | null>(null);
+  const [cardTarget, setCardTarget] = useState<{
+    jid: string; phoneOrJid?: string; fallbackName?: string; avatarUrl?: string | null; isGroup?: boolean;
+  } | null>(null);
+  // انعكاس فوري من البطاقة قبل وصول تحديث الأب
+  const [contactOverride, setContactOverride] = useState<PanelContactInfo | null>(null);
+  const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
+
+  // جانب اللوحة من سمة المظهر (WP-IA-1) — يُقرأ عند كل فتح
+  useEffect(() => {
+    if (open) setSide(document.documentElement.dataset.infoSide === 'start' ? 'start' : 'end');
+  }, [open ]);
+
+  // تصفير حالة اللوحة عند تبديل المحادثة
+  useEffect(() => {
+    setTab('conversation');
+    setMediaExpanded(false);
+    setMembers(null);
+    setMembersState('idle');
+    membersRequestedFor.current = null;
+    setContactTags(null);
+    setContactOverride(null);
+    setSavedOverride(null);
+    setCardTarget(null);
+  }, [conv?.id]);
+
+  const effContact: PanelContactInfo | null = contactOverride ?? contactInfo ?? null;
+  const effSaved = savedOverride ?? isContactSaved;
+  const lid = conv ? isLidJid(conv.chat_jid) : false;
+  const displayPhone = conv
+    ? resolvedPhone || effContact?.primary_phone_e164 || (lid ? null : conv.phone_or_jid)
+    : null;
+  const displayName = conv
+    ? lid && effContact?.display_name
+      ? effContact.display_name
+      : conv.title
+    : '';
+
+  // أعضاء المجموعة عند فتح تبويب الأعضاء (مسار الأعضاء القائم).
+  // الحارس مرجع لا حالة: تغيير membersState نفسه كان يعيد تشغيل الأثر
+  // فيلغي نتيجة الجلب الأول ويترك التبويب على «جارٍ الجلب» للأبد.
+  useEffect(() => {
+    if (!open || tab !== 'party' || !conv?.is_group) return;
+    if (membersRequestedFor.current === conv.chat_jid) return;
+    membersRequestedFor.current = conv.chat_jid;
+    let alive = true;
+    setMembersState('loading');
+    fetch(`/api/groups/participants?group_jid=${encodeURIComponent(conv.chat_jid)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!alive) return;
+        if (json && Array.isArray(json.participants)) {
+          setMembers(json.participants);
+          setMembersState('done');
+        } else {
+          setMembersState('error');
+        }
+      })
+      .catch(() => { if (alive) setMembersState('error'); });
+    return () => { alive = false; };
+  }, [open, tab, conv?.is_group, conv?.chat_jid]);
+
+  // وسوم الجهة (قراءة فقط هنا — التعديل في البطاقة) عند فتح تبويب الجهة
+  useEffect(() => {
+    if (!open || tab !== 'party' || conv?.is_group || !effContact?.id || contactTags !== null) return;
+    let alive = true;
+    fetch(`/api/contacts/${effContact.id}/tags`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!alive) return;
+        setContactTags(
+          (json?.tags || []).map((t: any) => ({ id: t.id, name: t.name_ar, color: t.color }))
+        );
+      })
+      .catch(() => { if (alive) setContactTags([]); });
+    return () => { alive = false; };
+  }, [open, tab, conv?.is_group, effContact?.id, contactTags]);
+
+  const copyPhone = useCallback(async () => {
+    if (!displayPhone) return;
+    try {
+      await navigator.clipboard.writeText(displayPhone);
+      notify({ title: T.numberCopied, kind: 'success' });
+    } catch {
+      notify({ title: T.copyFailed, kind: 'error' });
+    }
+  }, [displayPhone]);
+
+  const handleCardChanged = useCallback(
+    (change: ContactCardChange) => {
+      // الانعكاس المحلي يخص جهة هذه المحادثة فقط لا أعضاء المجموعة
+      if (cardTarget && conv && cardTarget.jid === conv.chat_jid) {
+        setSavedOverride(change.saved);
+        setContactOverride(
+          change.contact
+            ? {
+                id: change.contact.id,
+                display_name: change.contact.display_name,
+                primary_phone_e164: change.contact.primary_phone_e164,
+                avatar_url: change.contact.avatar_url,
+                company: change.contact.company,
+                city: change.contact.city,
+                district: change.contact.district,
+                email: change.contact.email,
+                notes: change.contact.notes,
+                is_favorite: change.contact.is_favorite,
+              }
+            : null
+        );
+        setContactTags(null); // تُعاد قراءتها عند بقاء التبويب مفتوحاً
+      }
+      onContactChanged?.(change);
+    },
+    [cardTarget, conv, onContactChanged]
+  );
+
+  const media = useMemo(() => mediaItems || [], [mediaItems]);
+  const shownMedia = mediaExpanded ? media : media.slice(0, 8);
+
+  const sideCls =
+    side === 'start'
+      ? `right-0 border-s ${open ? 'translate-x-0' : 'translate-x-full'}`
+      : `left-0 border-e ${open ? 'translate-x-0' : '-translate-x-full'}`;
+
   return (
     <>
-      {/* حجاب النقر للإغلاق */}
-      {open && <div className="absolute inset-0 z-30" onClick={onClose} aria-hidden="true" />}
-
       <aside
-        aria-label="تفاصيل المحادثة"
+        aria-label={T.panelTitle}
         aria-hidden={!open}
-        className={`absolute inset-y-0 left-0 z-40 w-[300px] max-w-[85%] bg-[var(--card-bg)] border-e border-[var(--border-subtle)] shadow-2xl flex flex-col transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col transition-transform duration-300 ease-out ${sideCls}`}
       >
         {!conv ? (
-          <div className="flex-1 flex items-center justify-center text-xs text-[var(--text-muted)] p-6 text-center">
-            اختر محادثة لعرض تفاصيلها
+          <div className="flex-1 flex items-center justify-center text-meta text-[var(--text-muted)] p-6 text-center">
+            {T.pickConversation}
           </div>
         ) : (
           <>
-            {/* الترويسة: الجهة */}
-            <div className="relative px-4 pt-4 pb-3.5 border-b border-[var(--border-subtle)] text-center">
+            {/* التبويبان + الإغلاق */}
+            <div className="flex items-center gap-2 px-3 pt-3 pb-2 shrink-0">
+              <Segmented
+                block
+                ariaLabel={T.panelTitle}
+                value={tab}
+                onChange={(v) => setTab(v)}
+                options={[
+                  { value: 'conversation', label: T.tabConversation },
+                  { value: 'party', label: conv.is_group ? T.tabMembers : T.tabContact },
+                ]}
+              />
               <IconButton
                 onClick={onClose}
-                aria-label="إغلاق التفاصيل"
-                className="absolute top-3 left-3 p-1.5 min-h-[44px] min-w-[44px] rounded-xl"
+                aria-label={T.close}
+                className="p-1.5 min-h-[44px] min-w-[44px] rounded-xl shrink-0"
                 icon={<X className="w-4 h-4" />}
               />
-              {/* WP2: حلقة ثابتة — سقف الحركة §5-WP2 */}
-              <div className="w-16 h-16 mx-auto rounded-full avatar-ring-static p-[2.5px]">
-                <div className={`w-full h-full rounded-full flex items-center justify-center font-bold overflow-hidden border ${
-                  conv.is_group
-                    ? 'bg-purple-600/20 text-purple-300 border-purple-500/30'
-                    : 'bg-[var(--card-surface)] text-[var(--text-main)] border-[var(--border-subtle)]'
-                } text-xl`}>
-                  {conv.avatar_url ? (
-                    <img src={conv.avatar_url} alt={conv.title} className="w-full h-full object-cover" />
-                  ) : conv.is_group ? (
-                    <Users className="w-7 h-7" />
-                  ) : (
-                    initialsOrLetter(conv.title, conv.avatar_letter)
-                  )}
-                </div>
-              </div>
-              <b className="block mt-2 text-[0.95em] text-[var(--text-main)] truncate" style={{ fontFamily: 'var(--font-head)' }}>
-                {conv.title}
-              </b>
-              <small className="text-[0.75em] text-[var(--text-muted)]">
-                {conv.is_group ? `مجموعة واتساب${conv.participant_count ? ` · ${conv.participant_count} عضو` : ''}` : 'محادثة فردية'}
-              </small>
-              <div className="flex items-center justify-center gap-1.5 mt-2 flex-wrap">
-                <span
-                  className={`text-[0.7em] px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
-                  style={statusBadgeStyle(conv.status)}
-                >
-                  {statusLabel(conv.status)}
-                </span>
-                <SlaTimer since={conv.last_customer_message_timestamp} status={conv.status} showLabel />
-              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto">
-              {/* أدوات التحكم الكاملة — نُقلت هنا لتبقى ترويسة المحادثة نظيفة */}
-              {actions && (
-                <div className="px-3.5 pt-3.5">
-                  <span className="text-[0.75em] font-bold text-[var(--text-muted)]">التحكم بالمحادثة</span>
-                  <div className="mt-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] p-2.5 flex flex-col items-stretch gap-2 [&_>*]:min-w-0">
-                    {actions}
-                  </div>
-                </div>
-              )}
+            <div className="flex-1 overflow-y-auto px-3 pb-3 flex flex-col gap-3">
+              {tab === 'conversation' ? (
+                <>
+                  <SlaCard conv={conv} />
 
-              {/* بطاقة الخط والإسناد */}
-              <div className="p-3.5">
-                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
-                  <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label="الخط">
-                    <bdi dir="ltr">{getLineDisplayTitle(conv.line_id || 'Master')}</bdi>
-                  </InfoRow>
-                  {conv.assigned_staff_name && (
-                    <InfoRow icon={<UserPlus className="w-3.5 h-3.5" />} label="المسندة إلى">
-                      {conv.assigned_staff_name}
+                  {actions && (
+                    <SectionCard icon={<SlidersHorizontal className="w-4 h-4" />} title={T.controlsTitle}>
+                      <div className="flex flex-col items-stretch gap-2 [&>*]:min-w-0">{actions}</div>
+                    </SectionCard>
+                  )}
+
+                  <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
+                    <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label={T.line}>
+                      <bdi dir="ltr">{getLineDisplayTitle(conv.line_id || 'Master')}</bdi>
                     </InfoRow>
-                  )}
-                  <InfoRow icon={<ShieldCheck className="w-3.5 h-3.5" />} label="صلاحية ردّك">
-                    {conv.assigned_staff_name && conv.assigned_staff_name !== currentUserName
-                      ? 'اقتراح فقط — المحادثة لزميلك'
-                      : 'رد وإدارة كاملة'}
-                  </InfoRow>
-                  {conv.available_lines && conv.available_lines.length > 1 && (
-                    <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label="خطوط مشتركة">
-                      <bdi dir="ltr">{conv.available_lines.map((l) => getLineDisplayTitle(l)).join(' • ')}</bdi>
+                    <InfoRow icon={<UserPlus className="w-3.5 h-3.5" />} label={T.assignedTo}>
+                      {conv.assigned_staff_name || T.unassigned}
                     </InfoRow>
-                  )}
-                </div>
-              </div>
-
-              {/* الوسوم */}
-              <div className="px-3.5 pb-3.5">
-                <span className="flex items-center gap-1.5 text-[0.75em] font-bold text-[var(--text-muted)] mb-2">
-                  <Tag className="w-3.5 h-3.5" /> الوسوم
-                </span>
-                <div className="flex gap-1.5 flex-wrap">
-                  {(conv.tags || []).length > 0 ? (
-                    (conv.tags || []).map((tagName) => {
-                      const t = dbTags.find((x) => x.name === tagName);
-                      return (
-                        <span
-                          key={tagName}
-                          className="text-[0.72em] px-2.5 py-1 rounded-full font-semibold border"
-                          style={{
-                            background: `${t?.hex_color || '#8b5cf6'}22`,
-                            color: t?.hex_color || '#8b5cf6',
-                            borderColor: `${t?.hex_color || '#8b5cf6'}55`,
-                          }}
-                        >
-                          {tagName}
-                        </span>
-                      );
-                    })
-                  ) : (
-                    <span className="text-[0.75em] text-[var(--text-muted)]">لا وسوم — أضفها من ترويسة المحادثة</span>
-                  )}
-                </div>
-              </div>
-
-              {/* بيانات الجهة */}
-              <div className="px-3.5 pb-3.5">
-                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
-                  <InfoRow icon={<Phone className="w-3.5 h-3.5" />} label={conv.is_group ? 'معرّف المجموعة' : 'الرقم'}>
-                    <bdi dir="ltr" className="font-mono">{conv.phone_or_jid}</bdi>
-                  </InfoRow>
-                  <InfoRow icon={<Save className="w-3.5 h-3.5" />} label="جهة الاتصال">
-                    {isContactSaved ? 'محفوظة ✓' : 'غير محفوظة'}
-                  </InfoRow>
-                  <InfoRow
-                    icon={<Star className={`w-3.5 h-3.5 ${isFavoriteChat ? 'text-amber-400' : ''}`} />}
-                    label="المفضلة"
-                  >
-                    {isFavoriteChat ? (
-                      <span className="text-amber-400">★ في المفضلة</span>
-                    ) : (
-                      'ليست في المفضلة'
+                    <InfoRow icon={<ShieldCheck className="w-3.5 h-3.5" />} label={T.replyRight}>
+                      {conv.assigned_staff_name && conv.assigned_staff_name !== currentUserName
+                        ? T.replySuggestOnly
+                        : T.replyFull}
+                    </InfoRow>
+                    {conv.available_lines && conv.available_lines.length > 1 && (
+                      <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label={T.sharedLines}>
+                        <bdi dir="ltr">{conv.available_lines.map((l) => getLineDisplayTitle(l)).join(' • ')}</bdi>
+                      </InfoRow>
                     )}
-                  </InfoRow>
-                  <InfoRow icon={<Lock className="w-3.5 h-3.5" />} label="رسائل مثبّتة">
-                    {pinnedCount > 0 ? `${pinnedCount} / 5` : 'لا شيء'}
-                  </InfoRow>
-                  <InfoRow icon={<Clock className="w-3.5 h-3.5" />} label="آخر رسالة">
-                    {conv.last_message_at}
-                  </InfoRow>
-                  <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label="غير المقروء">
-                    {conv.unread_count > 0 ? `${conv.unread_count} رسالة` : 'لا شيء — كل شيء مقروء'}
-                  </InfoRow>
-                </div>
-              </div>
+                    <InfoRow
+                      icon={<Star className={`w-3.5 h-3.5 ${isFavoriteChat ? 'fill-amber-400 text-amber-400' : ''}`} />}
+                      label={T.favorite}
+                    >
+                      {isFavoriteChat ? T.isFavorite : T.notFavorite}
+                    </InfoRow>
+                    <InfoRow icon={<Lock className="w-3.5 h-3.5" />} label={AR.list.pinned}>
+                      {pinnedCount > 0 ? `${pinnedCount} / 5` : '—'}
+                    </InfoRow>
+                  </section>
 
-              {/* المهام القادمة لهذه المحادثة + إنشاء سريع (وحدة المهام) */}
-              {tasksSection}
+                  <SectionCard icon={<Tag className="w-4 h-4" />} title={T.convTags}>
+                    <div className="flex gap-1.5 flex-wrap">
+                      {(conv.tags || []).length > 0 ? (
+                        (conv.tags || []).map((tagName) => {
+                          const t = dbTags.find((x) => x.name === tagName);
+                          return <TagChip key={tagName} name={tagName} color={t?.hex_color || FALLBACK_TAG_COLOR} />;
+                        })
+                      ) : (
+                        <span className="text-meta text-[var(--text-muted)]">{T.noConvTags}</span>
+                      )}
+                    </div>
+                  </SectionCard>
 
-              <p className="text-[0.7em] text-[var(--text-muted)] text-center pb-4 px-4 leading-relaxed">
-                كل ما يخص هذه المحادثة في مكان واحد — والإجراءات (إسناد، وسوم، تثبيت، مفضلة) من ترويسة المحادثة.
-              </p>
+                  {tasksSection}
+
+                  {media.length > 0 && (
+                    <SectionCard
+                      icon={<ImageIcon className="w-4 h-4" />}
+                      title={T.mediaTitle}
+                      extra={
+                        media.length > 8 ? (
+                          <Button variant="ghost" onClick={() => setMediaExpanded((v) => !v)} className="h-auto px-2 py-1 text-meta">
+                            {mediaExpanded ? T.showLess : T.showAll}
+                          </Button>
+                        ) : undefined
+                      }
+                    >
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {shownMedia.map((m) => {
+                          const clickable = (m.kind === 'image' || m.kind === 'video') && !!onMediaItemClick;
+                          const inner =
+                            m.kind === 'image' ? (
+                              <img src={m.thumbUrl || m.url} alt={T.mediaImage} className="w-full h-full object-cover" loading="lazy" />
+                            ) : (
+                              <span className="w-full h-full flex items-center justify-center bg-[var(--card-surface)] text-[var(--text-muted)]">
+                                {m.kind === 'video' ? <Video className="w-5 h-5" /> : m.kind === 'document' ? <FileText className="w-5 h-5" /> : m.kind === 'audio' ? <Music className="w-5 h-5" /> : <ImageIcon className="w-5 h-5" />}
+                              </span>
+                            );
+                          return clickable ? (
+                            <Button
+                              key={m.id}
+                              variant="ghost"
+                              aria-label={m.kind === 'video' ? T.mediaVideo : T.mediaImage}
+                              onClick={() => onMediaItemClick?.(m)}
+                              className="aspect-square h-auto w-full overflow-hidden rounded-lg p-0"
+                            >
+                              {inner}
+                            </Button>
+                          ) : (
+                            <div key={m.id} className="aspect-square overflow-hidden rounded-lg">
+                              {inner}
+                            </div>
+                          );
+                        })}
+                        {!mediaExpanded && media.length > 8 && (
+                          <div className="aspect-square rounded-lg bg-[var(--card-surface)] flex items-center justify-center text-list font-bold text-[var(--text-muted)]">
+                            +{media.length - 8}
+                          </div>
+                        )}
+                      </div>
+                      <p className="mt-2 text-meta text-[var(--text-muted)]">
+                        {T.mediaFromLoaded} · {media.length}
+                      </p>
+                    </SectionCard>
+                  )}
+                </>
+              ) : conv.is_group ? (
+                /* ─── تبويب الأعضاء (للمجموعات — يحلّ محلّ تبويب الجهة) ─── */
+                <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
+                  <header className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
+                    <h3 className="flex items-center gap-1.5 text-list font-bold text-[var(--text-main)]">
+                      <span className="text-[var(--text-muted)]"><Users className="w-4 h-4" /></span>
+                      {T.tabMembers}
+                      {members ? ` (${members.length})` : conv.participant_count ? ` (${conv.participant_count})` : ''}
+                    </h3>
+                  </header>
+                  <div className="pb-2">
+                    {membersState === 'loading' && (
+                      <p className="px-3.5 py-4 text-meta text-[var(--text-muted)] text-center">{T.membersLoading}</p>
+                    )}
+                    {membersState === 'error' && (
+                      <p className="px-3.5 py-4 text-meta text-[var(--text-muted)] text-center">{T.membersError}</p>
+                    )}
+                    {membersState === 'done' && (members?.length || 0) === 0 && (
+                      <p className="px-3.5 py-4 text-meta text-[var(--text-muted)] text-center">{T.membersEmpty}</p>
+                    )}
+                    {(members || []).map((m) => {
+                      const name = m.display_name || m.participant_name || m.phone_number || m.participant_jid;
+                      const rowInner = (
+                        <>
+                          <Avatar name={name} src={m.avatar_url || undefined} size={34} />
+                          <span className="flex-1 min-w-0 text-start">
+                            <span className="block truncate text-list font-medium text-[var(--text-main)]">{name}</span>
+                            <span className="block truncate text-meta text-[var(--text-muted)]">
+                              {m.phone_number ? (
+                                <bdi dir="ltr" className="font-mono">{`+${m.phone_number}`}</bdi>
+                              ) : (
+                                T.lidAccount
+                              )}
+                            </span>
+                          </span>
+                          {m.is_super_admin ? (
+                            <Badge tone="brand">{T.memberSuperAdmin}</Badge>
+                          ) : m.is_admin ? (
+                            <Badge tone="neutral">{T.memberAdmin}</Badge>
+                          ) : null}
+                          {(m.is_our_line === true || m.is_our_line === 'true') && (
+                            <Badge tone="ok">{m.our_line_title || T.ourLine}</Badge>
+                          )}
+                        </>
+                      );
+                      return m.phone_number ? (
+                        <Button
+                          key={m.participant_jid}
+                          variant="ghost"
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2 h-auto min-h-[44px] justify-start"
+                          onClick={() =>
+                            setCardTarget({
+                              jid: `${m.phone_number}@s.whatsapp.net`,
+                              phoneOrJid: `+${m.phone_number}`,
+                              fallbackName: name,
+                              avatarUrl: m.avatar_url,
+                            })
+                          }
+                        >
+                          {rowInner}
+                        </Button>
+                      ) : (
+                        <div key={m.participant_jid} className="flex w-full items-center gap-2.5 px-3.5 py-2 min-h-[44px]">
+                          {rowInner}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : (
+                /* ─── تبويب جهة الاتصال (للفردية) ─── */
+                <>
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3.5 py-4 flex flex-col items-center text-center gap-1.5">
+                    <Button
+                      variant="ghost"
+                      aria-label={T.openCardHint}
+                      onClick={() =>
+                        setCardTarget({
+                          jid: conv.chat_jid,
+                          phoneOrJid: conv.phone_or_jid,
+                          fallbackName: displayName,
+                          avatarUrl: effContact?.avatar_url || conv.avatar_url,
+                        })
+                      }
+                      className="h-auto flex-col gap-1.5 px-3 py-1"
+                    >
+                      <span className="relative block">
+                        {effContact?.avatar_url || conv.avatar_url ? (
+                          <Avatar name={displayName} src={effContact?.avatar_url || conv.avatar_url} size={64} />
+                        ) : (
+                          <span className="w-16 h-16 rounded-[34%] bg-[var(--card-surface)] border border-[var(--border-subtle)] flex items-center justify-center font-bold text-xl text-[var(--text-main)] overflow-hidden">
+                            {conv.is_group ? <Users className="w-7 h-7" /> : initialsOrLetter(displayName, conv.avatar_letter)}
+                          </span>
+                        )}
+                      </span>
+                      <b className="block text-base-ui text-[var(--text-main)] leading-snug" style={{ fontFamily: 'var(--font-head)' }}>
+                        {displayName}
+                      </b>
+                    </Button>
+                    {displayPhone ? (
+                      <span className="flex items-center gap-1 text-list text-[var(--text-muted)]">
+                        <bdi dir="ltr" className="font-mono">{displayPhone}</bdi>
+                        <IconButton
+                          aria-label={T.copyNumber}
+                          onClick={() => void copyPhone()}
+                          className="min-h-[44px] min-w-[44px]"
+                          icon={<Copy className="w-4 h-4" />}
+                        />
+                      </span>
+                    ) : (
+                      <span className="text-meta text-[var(--text-muted)]">{T.lidUnresolved}</span>
+                    )}
+                    <span className="flex items-center gap-2 flex-wrap justify-center">
+                      <span
+                        className={`text-meta px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
+                        style={statusBadgeStyle(conv.status)}
+                      >
+                        {statusLabel(conv.status)}
+                      </span>
+                      <Badge tone={effSaved ? 'ok' : 'warn'}>{effSaved ? T.savedYes : T.savedNo}</Badge>
+                      {lid && resolvedPhone && <Badge tone="neutral">{T.resolvedViaMembers}</Badge>}
+                    </span>
+                    <small className="text-meta text-[var(--text-muted)]">
+                      {conv.is_group ? `${T.groupChat}${conv.participant_count ? ` · ${conv.participant_count} ${T.memberCount}` : ''}` : T.directChat}
+                    </small>
+                    <Button
+                      variant="secondary"
+                      className="mt-1.5 min-h-[44px] w-full"
+                      onClick={() =>
+                        setCardTarget({
+                          jid: conv.chat_jid,
+                          phoneOrJid: conv.phone_or_jid,
+                          fallbackName: displayName,
+                          avatarUrl: effContact?.avatar_url || conv.avatar_url,
+                        })
+                      }
+                    >
+                      <IdCard className="w-4 h-4" aria-hidden />
+                      {T.fullCard}
+                    </Button>
+                  </div>
+
+                  {!effSaved && (
+                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3.5 py-3">
+                      <p className="flex items-start gap-1.5 text-meta leading-relaxed text-[var(--text-muted)]">
+                        <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+                        {T.unsavedBanner}
+                      </p>
+                      <Button
+                        variant="primary"
+                        className="mt-2 min-h-[44px] w-full"
+                        disabled={!onQuickSaveContact}
+                        onClick={() => void onQuickSaveContact?.()}
+                      >
+                        <Save className="w-4 h-4" aria-hidden />
+                        {T.saveContact}
+                      </Button>
+                    </div>
+                  )}
+
+                  {(effContact || effSaved) && (
+                    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
+                      <InfoRow icon={<UserPlus className="w-3.5 h-3.5" />} label={T.name}>
+                        {displayName}
+                      </InfoRow>
+                      <InfoRow icon={<Phone className="w-3.5 h-3.5" />} label={T.phone}>
+                        {displayPhone ? (
+                          <bdi dir="ltr" className="font-mono">{displayPhone}</bdi>
+                        ) : (
+                          T.lidAccount
+                        )}
+                      </InfoRow>
+                      {effContact && (
+                        <>
+                          <InfoRow icon={<Building2 className="w-3.5 h-3.5" />} label={T.company}>
+                            {effContact.company || <span className="text-[var(--text-muted)]">{T.notAdded}</span>}
+                          </InfoRow>
+                          <InfoRow icon={<MapPin className="w-3.5 h-3.5" />} label={T.city}>
+                            {effContact.city || <span className="text-[var(--text-muted)]">{T.notAdded}</span>}
+                          </InfoRow>
+                          {effContact.district && (
+                            <InfoRow icon={<MapPin className="w-3.5 h-3.5" />} label={T.district}>
+                              {effContact.district}
+                            </InfoRow>
+                          )}
+                          {effContact.email && (
+                            <InfoRow icon={<Mail className="w-3.5 h-3.5" />} label={T.email}>
+                              <bdi dir="ltr">{effContact.email}</bdi>
+                            </InfoRow>
+                          )}
+                          <InfoRow icon={<NotebookPen className="w-3.5 h-3.5" />} label={T.notes}>
+                            {effContact.notes || <span className="text-[var(--text-muted)]">{T.notAdded}</span>}
+                          </InfoRow>
+                        </>
+                      )}
+                    </section>
+                  )}
+
+                  {!effContact && !effSaved && (
+                    <p className="text-meta leading-relaxed text-[var(--text-muted)] text-center px-2">
+                      {T.saveDetailsHint}
+                    </p>
+                  )}
+
+                  {effContact && contactTags && contactTags.length > 0 && (
+                    <SectionCard icon={<Tag className="w-4 h-4" />} title={T.contactTags}>
+                      <div className="flex gap-1.5 flex-wrap">
+                        {contactTags.map((t) => (
+                          <TagChip key={t.id} name={t.name} color={t.color || FALLBACK_TAG_COLOR} />
+                        ))}
+                      </div>
+                    </SectionCard>
+                  )}
+
+                  <SectionCard icon={<MessageSquare className="w-4 h-4" />} title={T.contactLines}>
+                    <div className="flex flex-col">
+                      {(conv.available_lines && conv.available_lines.length > 0 ? conv.available_lines : [conv.line_id || 'Master']).map(
+                        (lineId) => (
+                          <div
+                            key={lineId}
+                            className="flex items-center justify-between gap-2 py-1.5 border-t border-[var(--border-subtle)] first:border-t-0"
+                          >
+                            <span className="flex items-center gap-2 text-list text-[var(--text-main)] font-medium">
+                              <span className={`w-2 h-2 rounded-full ${lineId === conv.line_id ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'}`} aria-hidden />
+                              <bdi dir="ltr">{getLineDisplayTitle(lineId)}</bdi>
+                            </span>
+                            {lineId === conv.line_id && <Badge tone="ok">{T.currentLine}</Badge>}
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </SectionCard>
+                </>
+              )}
             </div>
           </>
         )}
       </aside>
+
+      {/* بطاقة جهة الاتصال العائمة المشتركة (WP5/WP7) */}
+      {cardTarget && conv && (
+        <ContactCard
+          key={cardTarget.jid}
+          open={!!cardTarget}
+          onClose={() => setCardTarget(null)}
+          jid={cardTarget.jid}
+          phoneOrJid={cardTarget.phoneOrJid}
+          fallbackName={cardTarget.fallbackName}
+          avatarUrl={cardTarget.avatarUrl}
+          isGroup={cardTarget.isGroup}
+          onChanged={handleCardChanged}
+        />
+      )}
     </>
   );
 }
