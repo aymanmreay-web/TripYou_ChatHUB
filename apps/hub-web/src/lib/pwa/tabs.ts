@@ -1,0 +1,47 @@
+/**
+ * تعريف تبويبات هيكل الجوال (FOUNDATIONS §3) ومنطق شاراتها — نقي وقابل
+ * للاختبار. التبويبات الخمسة ثابتة؛ «المزيد» ورقة سفلية لا وجهة.
+ */
+
+export type MobileTabKey = 'chats' | 'tasks' | 'contacts' | 'notifications' | 'more';
+
+export interface MobileTabDef {
+  key: MobileTabKey;
+  /** وجهة التبويب — «المزيد» بلا وجهة (ورقة) */
+  href: string | null;
+  /** مفتاح الوحدة في كتالوج الوحدات إن وُجدت بوابة صلاحية */
+  moduleKey: string | null;
+}
+
+export const MOBILE_TABS: MobileTabDef[] = [
+  { key: 'chats', href: '/inbox', moduleKey: null },
+  { key: 'tasks', href: '/module/tasks', moduleKey: 'tasks' },
+  { key: 'contacts', href: '/module/contacts', moduleKey: 'contacts' },
+  { key: 'notifications', href: '/module/notifications', moduleKey: 'notifications' },
+  { key: 'more', href: null, moduleKey: null },
+];
+
+/** التبويب النشط من المسار الحالي — المحادثات تشمل الجذر وصندوق الوارد */
+export function activeTabForPath(pathname: string): MobileTabKey | null {
+  if (pathname === '/' || pathname === '/inbox' || pathname.startsWith('/inbox')) {
+    return 'chats';
+  }
+  if (pathname.startsWith('/module/tasks')) return 'tasks';
+  if (pathname.startsWith('/module/contacts')) return 'contacts';
+  if (pathname.startsWith('/module/notifications')) return 'notifications';
+  return null;
+}
+
+/**
+ * نص شارة عدّاد التبويب: لا شارة عند الصفر، وسقف 99+.
+ * (شارة المحادثات عدد صغير بلون التمييز — لا دائرة خضراء أبداً.)
+ */
+export function formatTabBadge(count: number): string | null {
+  if (!Number.isFinite(count) || count <= 0) return null;
+  return count > 99 ? '99+' : String(count);
+}
+
+/** ارتفاع الورقة السفلية: قصيرة ~55%، طويلة (تفاصيل/بطاقة) ~92% */
+export function sheetHeightClass(variant: 'short' | 'tall'): string {
+  return variant === 'tall' ? 'h-[92dvh]' : 'h-[55dvh]';
+}

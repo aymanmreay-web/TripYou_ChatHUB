@@ -49,6 +49,7 @@ import { lineKindBadgeColor } from '../../../lib/inbox/uiMaps';
 
 import type { PreviewSceneName } from './scenes';
 export type { PreviewSceneName } from './scenes';
+import { MobilePreviewScene } from './MobilePreviewScene';
 /* WP3: مشهد ui-kit يعرض مجموعة components/ui الموحّدة بلا بوابة
    مصادقة (صفحة design-kit الحقيقية خلف AppShell) */
 import {
@@ -392,6 +393,19 @@ export function PreviewScene({
       )}
     />
   );
+
+  /* PWA-1 — مشهد صندوق الجوال: مكوّنات الجوال الإنتاجية فوق بيانات
+     الحزام الثابتة (قائمة ← محادثة ← ورقة التفاصيل/المهام ← بطاقة
+     جهة الاتصال) للتحقق بالنقر عند عرض الهاتف. */
+  if (scene === 'mobile-inbox') {
+    return (
+      <AppContext.Provider value={contextValue}>
+        <div data-preview-scene={scene} data-preview-ready="true">
+          <MobilePreviewScene />
+        </div>
+      </AppContext.Provider>
+    );
+  }
 
   /* WP3 — مشهد مجموعة المكوّنات الموحّدة: نفس محتوى قسم WP3 في
      صفحة design-kit لكن داخل الحزام (بلا AppShell/مصادقة) حتى

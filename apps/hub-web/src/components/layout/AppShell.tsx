@@ -4,7 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '../../context/AppContext';
 import { Sidebar } from '../navigation/Sidebar';
-import { MobileNav } from '../navigation/MobileNav';
+import { MobileTabBar } from '../mobile/MobileTabBar';
+import { MobileShellProvider } from '../mobile/MobileShellContext';
+import { PwaManager } from '../pwa/PwaManager';
 import { Toaster } from '../common/Toaster';
 import { OverlayProvider } from '../overlay/OverlayProvider';
 
@@ -58,6 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <OverlayProvider>
     <VoiceOfficeProvider>
+    <MobileShellProvider>
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
       <InboxAppearanceLoader />
       <Sidebar
@@ -69,12 +72,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="flex-1 p-2 sm:p-5 pb-20 lg:pb-6 overflow-x-hidden">{children}</main>
       </div>
 
-      <MobileNav onOpenSidebar={() => setMobileOpen(true)} />
+      {/* PWA-1: شريط تبويبات الجوال (FOUNDATIONS) يحل محل MobileNav —
+          يختفي داخل المحادثة وأثناء شريط الإجراءات الجماعي */}
+      <MobileTabBar />
+      <PwaManager />
       <Toaster />
       <PresenceTracker />
       {/* VO-1: تراكب النداء الصوتي الوارد فوق أي شاشة */}
       <IncomingPageOverlay />
     </div>
+    </MobileShellProvider>
     </VoiceOfficeProvider>
     </OverlayProvider>
   );

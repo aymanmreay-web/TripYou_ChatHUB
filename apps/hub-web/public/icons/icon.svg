@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="تريب يو — مركز المحادثات">
+  <defs>
+    <linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+  <!-- خلفية سكويركل بهوية الخلفية الرئيسية الداكنة -->
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="#07040E"/>
+  <!-- حلقة غوغل الثابتة: أربعة أقواس بألوان الهوية -->
+  <g fill="none" stroke-width="15" stroke-linecap="round">
+    <path d="M256 96 A160 160 0 0 1 416 256" stroke="#4285F4"/>
+    <path d="M416 256 A160 160 0 0 1 256 416" stroke="#EA4335"/>
+    <path d="M256 416 A160 160 0 0 1 96 256" stroke="#FBBC04"/>
+    <path d="M96 256 A160 160 0 0 1 256 96" stroke="#34A853"/>
+  </g>
+  <!-- فقاعة محادثة -->
+  <path d="M176 186 h160 a28 28 0 0 1 28 28 v74 a28 28 0 0 1 -28 28 h-96 l-38 34 v-34 h-26 a28 28 0 0 1 -28 -28 v-74 a28 28 0 0 1 28 -28 z" fill="url(#bubble)"/>
+  <g fill="#FFFFFF">
+    <circle cx="216" cy="251" r="12"/>
+    <circle cx="256" cy="251" r="12"/>
+    <circle cx="296" cy="251" r="12"/>
+  </g>
+</svg>
