@@ -352,6 +352,34 @@
       "super_only": false
     },
     {
+      "key": "inbox.policy_auto_assign",
+      "group": "inbox",
+      "label_ar": "ضبط الإسناد التلقائي للصناديق",
+      "desc_ar": "تفعيل وضبط الإسناد التلقائي لمحادثات الصندوق (الاستراتيجية والمؤهلون والأسقف والنوافذ) — للصناديق التي يشرف عليها حامل الصلاحية",
+      "super_only": false
+    },
+    {
+      "key": "inbox.policy_auto_open",
+      "group": "inbox",
+      "label_ar": "ضبط قواعد الفتح التلقائي والمستجيب الأول",
+      "desc_ar": "بناء وضبط قواعد الفتح التلقائي (قراءة/مشاركة) وخيار المستجيب الأول — للصناديق التي يشرف عليها حامل الصلاحية",
+      "super_only": false
+    },
+    {
+      "key": "inbox.policy_visibility",
+      "group": "inbox",
+      "label_ar": "ضبط رؤية المحتوى بعد الإسناد ووضع التعلم",
+      "desc_ar": "ضبط وضع رؤية محادثات الصندوق بعد إسنادها للغير ووضع التعلم للمتدربين — للصناديق التي يشرف عليها حامل الصلاحية",
+      "super_only": false
+    },
+    {
+      "key": "inbox.manage_supervisors",
+      "group": "inbox",
+      "label_ar": "تعيين مشرفي الصناديق",
+      "desc_ar": "تعيين مشرف لكل صندوق وارد أو تغييره — للمدير الأعلى فقط",
+      "super_only": true
+    },
+    {
       "key": "contacts.delete",
       "group": "contacts",
       "label_ar": "حذف جهات الاتصال",
