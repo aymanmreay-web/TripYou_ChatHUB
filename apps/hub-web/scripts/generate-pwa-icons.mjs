@@ -86,6 +86,9 @@ try {
     const out = path.join(OUT_DIR, t.file);
     await page.screenshot({ path: out, omitBackground: t.variant === 'any' });
     await page.close();
+    // صلاحية قراءة عامة إلزامية: صورة الإنتاج تعمل كمستخدم nextjs
+    // (uid 1001) — ملف 640 يملكه root يُخدَم 400 (درس نشر PWA-1).
+    fs.chmodSync(out, 0o644);
     const bytes = fs.statSync(out).size;
     console.log(`✓ ${t.file} (${t.size}×${t.size}, ${t.variant}) — ${bytes} bytes`);
     if (bytes === 0) throw new Error(`أيقونة فارغة: ${t.file}`);
