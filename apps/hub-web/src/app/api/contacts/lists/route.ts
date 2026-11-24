@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -55,6 +55,8 @@ export async function POST(req: NextRequest) {
     );
     const totalMembers = countRes[0]?.count || contactIds.length;
 
+    // R-0: تدقيق
+    await writeAudit(auth.staffId, 'contacts.list_create', 'contact_list', listId, { title, members_count: totalMembers });
     return NextResponse.json({
       success: true,
       list_id: listId,

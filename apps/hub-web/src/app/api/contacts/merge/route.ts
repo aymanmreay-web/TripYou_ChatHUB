@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const maxDuration = 300;
@@ -351,6 +351,10 @@ export async function POST(req: NextRequest) {
        from hub.contacts`
     );
 
+    // R-0: تدقيق
+    if (!dryRun) {
+      await writeAudit(auth.staffId, 'contacts.merge', 'contact', '', { merged_groups: mergedGroups, deleted_rows: deletedRows, reference_updates: refUpdates });
+    }
     return NextResponse.json({
       success: true,
       dry_run: dryRun,

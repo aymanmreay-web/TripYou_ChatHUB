@@ -3,7 +3,7 @@ import { q } from '../../../../lib/pg';
 import { evoFetch, EvolutionError } from '../../../../lib/evolution';
 import { upsertGroupMeta, rebuildGroupMembers, extractParticipants } from '../../../../lib/groupsSync';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const maxDuration = 300;
@@ -48,6 +48,8 @@ export async function POST(req: Request) {
       }
     }
 
+    // R-0: تدقيق مزامنة المجموعات
+    await writeAudit(auth.staffId, 'groups.sync', 'whatsapp_group', 'all', { groups: totalGroups, members: totalMembers, instances: results.length });
     return NextResponse.json({ ok: true, groups: totalGroups, members: totalMembers, instances: results });
   } catch (err: any) {
     console.error('[groups sync]', err?.message);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
-import { requirePermission, requireStaff } from '../../../../lib/serverAuth';
+import { requirePermission, requireStaff, writeAudit } from '../../../../lib/serverAuth';
 import { evoFetch } from '../../../../lib/evolution';
 import {
   normalizeWaLabels,
@@ -171,6 +171,8 @@ export async function POST(req: NextRequest) {
       lines_ok: results.filter((r) => !r.error).length,
       lines_failed: results.filter((r) => r.error).length,
     };
+    // R-0: تدقيق مزامنة تسميات واتساب
+    await writeAudit(auth.staffId, 'tags.whatsapp_sync', 'tag', 'whatsapp', { ...totals });
     return NextResponse.json({ results, totals });
   } catch (err: any) {
     console.error('[POST /api/tags/whatsapp/sync]', err.message);

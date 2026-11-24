@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
 
-import { requireAny, requirePermission } from '../../../lib/serverAuth';
+import { requireAny, requirePermission, writeAudit } from '../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -102,10 +102,14 @@ export async function PATCH(req: NextRequest) {
            values ($1, $2, $3, 'connected', 'sales') returning *`,
           [instance_name, title_ar || instance_name, daily_cap ?? 200]
         );
+        // R-0: تدقيق إنشاء خط (إدراج عند غيابه أثناء التحديث)
+        await writeAudit(auth.staffId, 'lines.create', 'line', inserted[0]?.id || instance_name, { instance_name });
         return NextResponse.json({ success: true, line: inserted[0] });
       }
     }
 
+    // R-0: تدقيق تحديث خط
+    await writeAudit(auth.staffId, 'lines.update', 'line', updated?.[0]?.id || id || instance_name, { instance_name: instance_name ?? null, title_ar: title_ar ?? null, daily_cap: daily_cap ?? null });
     return NextResponse.json({
       success: true,
       message:

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q, withClient } from '../../../../lib/pg';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const maxDuration = 300;
@@ -639,6 +639,10 @@ export async function POST(req: NextRequest) {
     }
 
     const hasAnySuccess = summary.lines_processed.length > 0;
+    // R-0: تدقيق
+    if (hasAnySuccess) {
+      await writeAudit(auth.staffId, 'contacts.sync_evolution', 'contact', '', { lines_processed: summary.lines_processed.length, total_inserted: summary.total_inserted, total_updated: summary.total_updated, total_individuals: summary.total_individuals, total_groups: summary.total_groups, errors: summary.errors.length });
+    }
     return NextResponse.json({
       success: hasAnySuccess,
       ...summary,

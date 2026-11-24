@@ -4,7 +4,7 @@ import { evoFetch, digitsOnly, EvolutionError } from '../../../../lib/evolution'
 import { rebuildGroupMembers, extractParticipants, auditGroup } from '../../../../lib/groupsSync';
 import { insertNotification } from '../../../../lib/webhookHandlers/notify';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -98,6 +98,12 @@ export async function POST(req: NextRequest) {
         `update hub.line_send_requests set status = 'approved', decided_by = $2, decided_at = now() where id = $1`,
         [request_id, decided_by || null]
       );
+      // R-0: تدقيق قرار انضمام مجموعة — مسار «عضو أصلاً» كان بلا تسجيل (auditGroup)
+      await writeAudit(auth.staffId, 'groups.join_decide', 'group_join_request', String(request_id), {
+        decision,
+        group_jid: reqRow.chat_jid,
+        already_member: true,
+      });
       return NextResponse.json({ success: true, decision, already_member: true });
     }
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
 
-import { requirePermission } from '../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -323,6 +323,8 @@ export async function POST(req: NextRequest) {
            returning *`,
           [row.id, display_name || null, company || null, city || null, source_detail || null]
         );
+        // R-0: تدقيق
+        await writeAudit(auth.staffId, 'contacts.create', 'contact', row.id, { is_merged: true });
         return NextResponse.json({ contact: updated[0], is_merged: true });
       }
     }
@@ -359,6 +361,8 @@ export async function POST(req: NextRequest) {
             notes || null,
           ]
         );
+        // R-0: تدقيق
+        await writeAudit(auth.staffId, 'contacts.create', 'contact', row.id, { is_merged: true });
         return NextResponse.json({ contact: updated[0], is_merged: true });
       }
     }
@@ -406,6 +410,8 @@ export async function POST(req: NextRequest) {
       ).catch(() => {});
     }
 
+    // R-0: تدقيق
+    await writeAudit(auth.staffId, 'contacts.create', 'contact', newContact?.id || '', { is_merged: false, display_name: newContact?.display_name || null });
     return NextResponse.json({ contact: newContact, is_merged: false }, { status: 201 });
   } catch (err: any) {
     console.error('[API /api/contacts POST Error]:', err);
@@ -442,6 +448,8 @@ export async function DELETE(req: NextRequest) {
     const delRes = await q(`delete from hub.contacts returning id`);
     const deletedCount = delRes.length;
 
+    // R-0: تدقيق
+    await writeAudit(auth.staffId, 'contacts.delete', 'contact', '', { all: true, deleted_count: deletedCount });
     return NextResponse.json({
       success: true,
       message: 'تم مسح كافة جهات الاتصال بنجاح وتصفير الدليل بالكامل',

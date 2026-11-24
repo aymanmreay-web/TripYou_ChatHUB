@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -98,6 +98,8 @@ export async function PUT(
       }
     }
 
+    // R-0: تدقيق
+    await writeAudit(auth.staffId, 'contacts.update', 'contact', id, { display_name: updated.display_name || null });
     return NextResponse.json({ contact: updated });
   } catch (err: any) {
     console.error('[contacts/[id] PUT]', err.message);
@@ -129,6 +131,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'جهة الاتصال غير موجودة' }, { status: 404 });
     }
 
+    // R-0: تدقيق
+    await writeAudit(auth.staffId, 'contacts.delete', 'contact', id, {});
     return NextResponse.json({ success: true, deleted_id: id });
   } catch (err: any) {
     console.error('[contacts/[id] DELETE]', err.message);

@@ -33,6 +33,7 @@ import {
 import { evaluateCsatEligibility } from './eligibility';
 import { extractInteractiveDisplayText, extractInteractiveReplyId, parseCsatReplyId } from './responseMatch';
 import { sendCsatForm, sendCsatReasonForm, sendCsatText } from './send';
+import { recordStatusConversationEvent } from '../reports/conversationEvents';
 import { PERM_APPROVE_RESOLUTION } from './validation';
 
 // ─── إعدادات القوالب (app_settings — تعمل قبل تطبيق المقترح) ───
@@ -217,6 +218,11 @@ export async function decideResolutionRequest(
   const reqRow = claimed[0];
 
   const convStatus = conversationStatusAfterDecision(decision);
+  // R-0/G-2: حالات الصفوف قبل الأثر لتسجيل أحداث المحادثة بعده (محروس)
+  const prevConvRows = await q<{ id: string; status: string }>(
+    `select id, status from hub.conversations where chat_jid = $1`,
+    [reqRow.chat_jid]
+  ).catch(() => [] as { id: string; status: string }[]);
   if (decision === 'approve') {
     // نفس دلالة all_lines في PATCH المحادثات: حالة العميل موحّدة عبر خطوطه
     await q(
@@ -230,6 +236,20 @@ export async function decideResolutionRequest(
        where chat_jid = $1 and status <> 'resolved'`,
       [reqRow.chat_jid]
     );
+  }
+  // R-0/G-2: حدث لكل صف تغيّرت حالته فعلاً (الحلّ عند الاعتماد حدث مستقل).
+  // عند الرفض لا يمسّ التحديث الصفوف المحلولة (شرط status <> 'resolved')
+  // فلا حدث لها — تسجيل «reopened» لها كان سيكون كذباً.
+  for (const row of prevConvRows) {
+    if (decision === 'reject' && row.status === 'resolved') continue;
+    await recordStatusConversationEvent(q, {
+      conversationId: row.id,
+      chatJid: reqRow.chat_jid,
+      actorId: auth.staffId || null,
+      fromStatus: row.status,
+      toStatus: convStatus,
+      detail: { via: 'csat_decision', request_id: requestId, decision },
+    });
   }
 
   const conv = await q<{ contact_name: string | null; instance_name: string | null }>(

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../../lib/pg';
-import { requirePermission, requireStaff } from '../../../../../lib/serverAuth';
+import { requirePermission, requireStaff, writeAudit } from '../../../../../lib/serverAuth';
 import { isUuidLike, sanitizeTagIds } from '../../../../../lib/tags/entityTags';
 
 export const dynamic = 'force-dynamic';
@@ -62,6 +62,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         [params.id, tagId, auth.staffId]
       );
     }
+    // R-0: تدقيق تحديث وسوم حملة
+    await writeAudit(auth.staffId, 'campaigns.tags_update', 'campaign', params.id, { tag_ids: tagIds });
     return NextResponse.json({ tag_ids: tagIds });
   } catch (err: any) {
     console.error('[PUT /api/campaigns/[id]/tags]', err.message);
