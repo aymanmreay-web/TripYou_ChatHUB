@@ -17,12 +17,14 @@ import { AvatarEditor } from '../../components/profile/AvatarEditor';
 import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useApp } from '../../context/AppContext';
 import { AppShell } from '../../components/layout/AppShell';
+import { PhoneSwitch } from '../../components/mobile/PhoneSwitch';
+import { MobileProfile } from '../../components/mobile/MobileProfile';
 import { Card, Avatar, Badge, Input } from '@tripyou/ui';
 import { gamificationApi } from '../../lib/trash/trashApi';
 import { DEFAULT_GAMIFICATION, type GamificationSettings } from '../../lib/settings/gamification';
 import { buildMySpaceCards, canCreateMyTask, canSeeMyTasks } from '../../lib/profile/mySpace';
 
-export default function ProfilePage() {
+function ProfilePageContent() {
   const { user, selectedLine, refreshAuth } = useApp();
   const [filterQuery, setFilterQuery] = useState('');
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -206,5 +208,18 @@ export default function ProfilePage() {
         </Card>
       </div>
     </AppShell>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileProfile />
+        </AppShell>
+      }
+      desktop={<ProfilePageContent />}
+    />
   );
 }

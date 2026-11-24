@@ -24,6 +24,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight, Info, Paperclip, Smile, Send, X, Zap, Moon, Ban, PhoneCall,
+  Lock, Unlock, Fingerprint,
   Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Copy,
   FileText, Image as ImageIcon, Video as VideoIcon, Music, ChevronDown, Search,
 } from 'lucide-react';
@@ -39,6 +40,8 @@ import { groupMessages, MESSAGE_GROUPING_ENABLED } from '../../lib/inbox/message
 import { ContactCard } from '../inbox/ContactCard';
 import type { PanelMediaItem } from '../inbox/ConversationInfoPanel';
 import type { MobileInboxData } from './useMobileInboxData';
+import { findMatchesInMessages, findMatchesInText } from '../../lib/inbox/searchNormalize';
+import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { MobileSheet } from './MobileSheet';
 import { MobileConversationDetails } from './MobileConversationDetails';
 
@@ -83,6 +86,17 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   const [attachOpen, setAttachOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [contactCardOpen, setContactCardOpen] = useState(false);
+  /* W-04.15 / LOCK-DB: ورقة قفل المحادثة (إعداد رمز شخصي / فكّ قفل) —
+     نفس حالات نافذة سطح المكتب وحقولها عبر lockApi المشترك */
+  const [pinSheetMode, setPinSheetMode] = useState<'setup' | 'unlock' | null>(null);
+  const [pinValue, setPinValue] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+  /* W-04.8: بحث داخل المحادثة (تطبيع عربي — lib/inbox/searchNormalize) */
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [searchTargetId, setSearchTargetId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{ type: 'image' | 'video'; src: string } | null>(null);
   const [forwardMsg, setForwardMsg] = useState<ChatMessage | null>(null);
   const [pinMsg, setPinMsg] = useState<ChatMessage | null>(null);
@@ -393,6 +407,32 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   const groups = MESSAGE_GROUPING_ENABLED ? groupMessages(messages, selectedMsgIds) : [];
   const pinnedHere = pinnedMap[conv.id] || [];
   const canSend = contentAccess === 'full';
+  /* LOCK-DB: بوابة القفل من حالة الخادم — مقفلة بقفلي وبلا منحة فكّ سارية */
+  const lockEntry = data.locksByJid[conv.chat_jid];
+  const isChatLocked = !!lockEntry;
+  const isUnlockedNow = !!lockEntry?.unlocked;
+  const withheld = isChatLocked && !isUnlockedNow;
+  const hasLockIdentity = data.lockIdentity.pin_set || data.lockIdentity.credentials.length > 0;
+  const openPinSheet = (mode: 'setup' | 'unlock') => {
+    setPinValue('');
+    setPinConfirm('');
+    setPinError('');
+    setPinSheetMode(mode);
+  };
+  /* W-04.8: تطابقات البحث داخل المحادثة */
+  const searchMatches = useMemo(
+    () => (searchOpen && searchText.trim() ? findMatchesInMessages(messages, searchText) : []),
+    [searchOpen, searchText, messages]
+  );
+  const scrollToMessage = useCallback((messageId: string) => {
+    const container = scrollRef.current;
+    const el = document.getElementById(`mmsg-${messageId}`);
+    if (!container || !el) return;
+    const r = el.getBoundingClientRect();
+    const cr = container.getBoundingClientRect();
+    container.scrollTop += r.top - cr.top - 90;
+    setSearchTargetId(messageId);
+  }, []);
   const typingLabel = customerTyping
     ? AR.mobile.chat.typing
     : staffTypingNames.length > 0
@@ -565,6 +605,57 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             </span>
           </span>
         </button>
+        {!withheld && contentAccess !== 'shell' && contentAccess !== 'unassigned_locked' && (
+          <button
+            type="button"
+            onClick={() => { setSearchText(''); setSearchTargetId(null); setSearchOpen(true); }}
+            aria-label="بحث داخل المحادثة"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
+          >
+            <Search className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        {!withheld && (contentAccess === 'full' || contentAccess === 'learning' || contentAccess === 'readonly') && (
+          isChatLocked && isUnlockedNow ? (
+            <button
+              type="button"
+              onClick={() => {
+                void data.relockConversation(conv)
+                  .then(() => notify({ title: 'أُعيد قفل المحادثة', kind: 'success' }))
+                  .catch((e: any) => notify({ title: e?.message || 'تعذّرت إعادة قفل المحادثة', kind: 'error' }));
+              }}
+              aria-label="إعادة قفل المحادثة"
+              title="المحادثة مفتوحة مؤقتاً — اضغط لإعادة القفل فوراً"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--warn)]"
+            >
+              <Unlock className="h-5 w-5" aria-hidden="true" />
+            </button>
+          ) : !isChatLocked ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (!hasLockIdentity) {
+                  openPinSheet('setup');
+                  return;
+                }
+                void data.lockConversation(conv)
+                  .then(() => notify({ title: 'تم قفل المحادثة', kind: 'success' }))
+                  .catch((e: any) => {
+                    if (e?.code === 'LOCK_IDENTITY_REQUIRED') {
+                      openPinSheet('setup');
+                      return;
+                    }
+                    notify({ title: e?.message || 'تعذّر قفل المحادثة', kind: 'error' });
+                  });
+              }}
+              aria-label="قفل المحادثة"
+              title="قفل هذه المحادثة بقفلك الشخصي (رمز أو بصمة)"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
+            >
+              <Lock className="h-5 w-5" aria-hidden="true" />
+            </button>
+          ) : null
+        )}
         <button
           type="button"
           onClick={() => setDetailsOpen(true)}
@@ -584,7 +675,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       )}
 
       {/* شريط الرسائل المثبتة */}
-      {canSend && pinnedHere.length > 0 && (
+      {canSend && !withheld && pinnedHere.length > 0 && (
         <button
           type="button"
           onClick={() => setPinsBarOpen(true)}
@@ -605,7 +696,27 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
           تُظهر شريط إجراءات الرسالة دائماً؛ تصميم الجوال المعتمد يضع
           الإجراءات في قائمة الضغط المطوّل داخل MessageBubble نفسه
           (W-04.7) والفقاعات نظيفة كما في المعاينة. سطح المكتب لا يتأثر. */}
-      {contentAccess === 'shell' || contentAccess === 'unassigned_locked' ? (
+      {withheld ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-[var(--bad)]/30 bg-[var(--bad)]/10 text-[var(--bad)]">
+            <Lock className="h-8 w-8" aria-hidden="true" />
+          </div>
+          <div className="max-w-xs space-y-1">
+            <p className="text-[15px] font-bold text-[var(--text-main)]">هذه المحادثة مقفلة بقفلك الشخصي</p>
+            <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
+              محتوى هذه المحادثة محجوب على الخادم نفسه ولا يصلك حتى تفكّ القفل برمزك أو ببصمتك. الفكّ يفتح المحادثة 30 دقيقة ثم تُقفل تلقائياً.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => openPinSheet('unlock')}
+            className="flex min-h-[48px] items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--on-accent)]"
+          >
+            <Unlock className="h-4 w-4" aria-hidden="true" />
+            فكّ القفل
+          </button>
+        </div>
+      ) : contentAccess === 'shell' || contentAccess === 'unassigned_locked' ? (
         <div className="min-h-0 flex-1">{renderGate()}</div>
       ) : (
         <div
@@ -645,9 +756,14 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                     )}
                     <div className={gi > 0 && !showDay ? 'mt-2.5' : ''}>
                       {group.messages.map((msg, mi) => (
-                        <div key={msg.id} className={mi > 0 ? 'mt-0.5' : ''}>
+                        <div key={msg.id} id={`mmsg-${msg.id}`} className={mi > 0 ? 'mt-0.5' : ''}>
                           <MessageBubble
                             msg={msg}
+                            highlightRanges={
+                              searchTargetId === msg.id && searchText.trim()
+                                ? findMatchesInText(msg.body || '', searchText)
+                                : undefined
+                            }
                             convTitle={conv.title}
                             convLineId={conv.line_id}
                             convIsGroup={!!conv.is_group}
@@ -725,7 +841,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       )}
 
       {/* شريط قاطع الدائرة فوق المؤلّف */}
-      {canSend && data.isBreakerTripped && (
+      {canSend && !withheld && data.isBreakerTripped && (
         <div className="flex shrink-0 items-center gap-2 border-t border-[var(--bad)]/40 bg-[var(--bad)]/10 px-3 py-2">
           <Ban className="h-5 w-5 shrink-0 text-[var(--bad)]" aria-hidden="true" />
           <span className="flex-1 text-[12.5px] font-medium leading-snug text-[var(--bad)]">
@@ -742,7 +858,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       )}
 
       {/* المؤلّف — ملتصق بالأسفل بلا فجوة */}
-      {canSend && (
+      {canSend && !withheld && (
         <div
           className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--card-bg)]"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
@@ -862,6 +978,249 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       />
 
       {/* ورقة المرفقات */}
+      {/* W-04.15 / LOCK-DB: ورقة قفل المحادثة — إعداد رمز شخصي أو فكّ
+          قفل (رمز/بصمة) أو إزالة القفل نهائياً بإثبات، كسطح المكتب */}
+      <MobileSheet
+        open={pinSheetMode !== null}
+        onClose={() => setPinSheetMode(null)}
+        title={pinSheetMode === 'setup' ? 'تعيين رمز قفل شخصي' : 'فك قفل المحادثة'}
+        ariaLabel="قفل المحادثة"
+      >
+        <div className="space-y-3 px-4 pb-5" dir="rtl">
+          <p className="text-center text-[12px] leading-relaxed text-[var(--text-muted)]">
+            {pinSheetMode === 'setup'
+              ? 'رمز واحد لكل محادثاتك المقفلة — يُحفظ مشفّراً على الخادم ويعمل على كل أجهزتك'
+              : 'فكّ القفل يفتح المحادثة 30 دقيقة ثم تُقفل تلقائياً'}
+          </p>
+
+          {pinSheetMode === 'setup' ? (
+            <>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pinValue}
+                onChange={(e) => { setPinValue(e.target.value.replace(/\D/g, '')); setPinError(''); }}
+                placeholder="الرمز الجديد (4–6 أرقام)"
+                aria-label="رمز القفل"
+                className="min-h-[52px] w-full rounded-xl border border-[var(--accent)]/50 bg-[var(--card-bg)] px-4 text-center font-mono text-lg tracking-[0.5em] text-[var(--text-main)] outline-none"
+              />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pinConfirm}
+                onChange={(e) => { setPinConfirm(e.target.value.replace(/\D/g, '')); setPinError(''); }}
+                placeholder="تأكيد الرمز الجديد"
+                aria-label="تأكيد رمز القفل"
+                className="min-h-[52px] w-full rounded-xl border border-[var(--accent)]/50 bg-[var(--card-bg)] px-4 text-center font-mono text-lg tracking-[0.5em] text-[var(--text-main)] outline-none"
+              />
+              {pinError && <p className="text-center text-xs font-medium text-[var(--bad)]">{pinError}</p>}
+              <button
+                type="button"
+                disabled={pinBusy}
+                onClick={() => {
+                  if (!/^\d{4,6}$/.test(pinValue)) {
+                    setPinError('يجب أن يتكوّن الرمز من 4 إلى 6 أرقام');
+                    return;
+                  }
+                  if (pinValue !== pinConfirm) {
+                    setPinError('تأكيد الرمز لا يطابق الرمز الجديد');
+                    return;
+                  }
+                  setPinBusy(true);
+                  void data.setLockPin(pinValue)
+                    .then(() => data.lockConversation(conv))
+                    .then(() => {
+                      setPinSheetMode(null);
+                      notify({ title: 'تم قفل المحادثة', kind: 'success' });
+                    })
+                    .catch((e: any) => setPinError(e?.message || 'تعذّر تعيين رمز القفل'))
+                    .finally(() => setPinBusy(false));
+                }}
+                className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-40"
+              >
+                تعيين الرمز وقفل المحادثة
+              </button>
+            </>
+          ) : (
+            <>
+              {data.lockIdentity.pin_set ? (
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pinValue}
+                  onChange={(e) => { setPinValue(e.target.value.replace(/\D/g, '')); setPinError(''); }}
+                  placeholder="أدخل رمز قفلك الشخصي..."
+                  aria-label="رمز القفل"
+                  className="min-h-[52px] w-full rounded-xl border border-[var(--accent)]/50 bg-[var(--card-bg)] px-4 text-center font-mono text-lg tracking-[0.5em] text-[var(--text-main)] outline-none"
+                />
+              ) : (
+                <p className="text-center text-xs leading-relaxed text-[var(--text-muted)]">
+                  لا رمز قفل معيّناً لحسابك — فكّ ببصمتك، أو عيّن رمزاً من «ملفي ← قفل المحادثات والبصمة».
+                </p>
+              )}
+              {pinError && <p className="text-center text-xs font-medium text-[var(--bad)]">{pinError}</p>}
+              {data.lockIdentity.pin_set && (
+                <button
+                  type="button"
+                  disabled={pinBusy}
+                  onClick={() => {
+                    if (pinValue.length < 4) {
+                      setPinError('يجب أن يتكون الرمز من 4 أرقام على الأقل');
+                      return;
+                    }
+                    setPinBusy(true);
+                    void data.unlockConversationWithPin(conv, pinValue)
+                      .then(() => {
+                        setPinSheetMode(null);
+                        notify({ title: 'تم فكّ قفل المحادثة — مفتوحة 30 دقيقة', kind: 'success' });
+                      })
+                      .catch((e: any) => setPinError(e?.message || 'تعذّر فكّ القفل'))
+                      .finally(() => setPinBusy(false));
+                  }}
+                  className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-40"
+                >
+                  فك القفل بالرمز
+                </button>
+              )}
+              {data.lockIdentity.credentials.length > 0 && (
+                <button
+                  type="button"
+                  disabled={pinBusy}
+                  onClick={() => {
+                    setPinBusy(true);
+                    void data.unlockConversationWithFingerprint(conv)
+                      .then(() => {
+                        setPinSheetMode(null);
+                        notify({ title: 'تم فكّ قفل المحادثة — مفتوحة 30 دقيقة', kind: 'success' });
+                      })
+                      .catch((e: any) => setPinError(e?.message || 'تعذّر فكّ القفل بالبصمة'))
+                      .finally(() => setPinBusy(false));
+                  }}
+                  className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] text-[15px] font-bold text-[var(--text-main)] disabled:opacity-40"
+                >
+                  <Fingerprint className="h-5 w-5" aria-hidden="true" />
+                  فك القفل بالبصمة
+                </button>
+              )}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {data.lockIdentity.pin_set && (
+                  <button
+                    type="button"
+                    disabled={pinBusy}
+                    onClick={() => {
+                      if (pinValue.length < 4) {
+                        setPinError('أدخل رمزك أولاً لإزالة القفل نهائياً');
+                        return;
+                      }
+                      setPinBusy(true);
+                      void data.removeLock(conv, { pin: pinValue })
+                        .then(() => {
+                          setPinSheetMode(null);
+                          notify({ title: 'أُزيل قفل المحادثة نهائياً', kind: 'success' });
+                        })
+                        .catch((e: any) => setPinError(e?.message || 'تعذّرت إزالة القفل'))
+                        .finally(() => setPinBusy(false));
+                    }}
+                    className="min-h-[44px] px-3 text-[12px] font-semibold text-[var(--bad)] disabled:opacity-40"
+                  >
+                    إزالة القفل نهائياً (بالرمز المدخل)
+                  </button>
+                )}
+                {data.lockIdentity.credentials.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={pinBusy}
+                    onClick={() => {
+                      setPinBusy(true);
+                      void lockApi.stepUpWithFingerprint()
+                        .then((token) => data.removeLock(conv, { stepup_token: token }))
+                        .then(() => {
+                          setPinSheetMode(null);
+                          notify({ title: 'أُزيل قفل المحادثة نهائياً', kind: 'success' });
+                        })
+                        .catch((e: any) => setPinError(e?.message || 'تعذّرت إزالة القفل'))
+                        .finally(() => setPinBusy(false));
+                    }}
+                    className="min-h-[44px] px-3 text-[12px] font-semibold text-[var(--bad)] disabled:opacity-40"
+                  >
+                    إزالة القفل نهائياً (بالبصمة)
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </MobileSheet>
+
+      {/* W-04.8: بحث داخل المحادثة — شاشة كاملة فوق المحادثة */}
+      {searchOpen && (
+        <div className="fixed inset-0 z-40 flex flex-col bg-[var(--bg-main)] lg:hidden" dir="rtl" role="dialog" aria-modal="true" aria-label="بحث داخل المحادثة">
+          <div
+            className="flex shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--card-bg)] px-2"
+            style={{ paddingTop: 'env(safe-area-inset-top)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setSearchOpen(false)}
+              aria-label="إغلاق البحث"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-main)]"
+            >
+              <ArrowRight className="h-6 w-6" aria-hidden="true" />
+            </button>
+            <div className="flex min-h-[44px] flex-1 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-bg)] px-3">
+              <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+              <input
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="ابحث في هذه المحادثة…"
+                aria-label="نص البحث"
+                autoFocus
+                className="min-w-0 flex-1 bg-transparent text-[15px] text-[var(--text-main)] outline-none"
+              />
+              {searchText && (
+                <span className="shrink-0 text-[12px] tabular-nums text-[var(--text-muted)]">
+                  {searchMatches.length} نتيجة
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+            {!searchText.trim() ? (
+              <p className="p-6 text-center text-[13px] text-[var(--text-muted)]">اكتب كلمة للبحث في رسائل هذه المحادثة (يتجاهل التشكيل واختلاف الألف والياء).</p>
+            ) : searchMatches.length === 0 ? (
+              <p className="p-6 text-center text-[13px] text-[var(--text-muted)]">لا نتائج مطابقة</p>
+            ) : (
+              <div className="space-y-2">
+                {searchMatches.map((m, i) => {
+                  const msg = messages.find((x) => x.id === m.messageId);
+                  if (!msg) return null;
+                  const body = msg.body || '';
+                  const snippetStart = Math.max(0, m.match.start - 30);
+                  const snippet = `${snippetStart > 0 ? '…' : ''}${body.slice(snippetStart, m.match.end + 30)}…`;
+                  return (
+                    <button
+                      key={`${m.messageId}-${i}`}
+                      type="button"
+                      onClick={() => { setSearchOpen(false); requestAnimationFrame(() => scrollToMessage(m.messageId)); }}
+                      className="block min-h-[56px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-bg)] px-3 py-2.5 text-right"
+                    >
+                      <span className="block truncate text-[13.5px] leading-relaxed text-[var(--text-main)]">{snippet}</span>
+                      <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+                        {new Date(msg.ts ?? Date.parse(msg.created_at)).toLocaleString('ar', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                        {msg.direction === 'out' ? ' • أنت' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <MobileSheet open={attachOpen} onClose={() => setAttachOpen(false)} title={AR.mobile.chat.attach} ariaLabel={AR.mobile.chat.attach}>
         <div className="flex flex-col px-2 pb-4" dir="rtl">
           <SheetRow icon={ImageIcon} label="صورة أو فيديو" onClick={() => { setAttachOpen(false); fileImageRef.current?.click(); }} />

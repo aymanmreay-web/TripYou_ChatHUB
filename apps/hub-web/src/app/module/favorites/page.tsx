@@ -20,6 +20,8 @@ import {
   Filter,
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileFavorites } from '../../../components/mobile/MobileFavorites';
 
 interface FavoriteItem {
   id: string;
@@ -31,7 +33,7 @@ interface FavoriteItem {
   created_at: string;
 }
 
-export default function FavoritesPage() {
+function FavoritesPageContent() {
   const [activeTab, setActiveTab] = useState<'all' | 'message' | 'file' | 'media' | 'direct_chat' | 'group' | 'contact'>('all');
   const [search, setSearch] = useState('');
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
@@ -343,5 +345,18 @@ export default function FavoritesPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function FavoritesPage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileFavorites />
+        </AppShell>
+      }
+      desktop={<FavoritesPageContent />}
+    />
   );
 }

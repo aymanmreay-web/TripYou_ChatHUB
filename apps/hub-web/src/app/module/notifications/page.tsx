@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, CheckCheck, RefreshCw, ShieldCheck, ShieldAlert, Loader2, CheckCircle, XCircle } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileNotifications } from '../../../components/mobile/MobileNotifications';
 import { useApp } from '../../../context/AppContext';
 import { supabase } from '../../../lib/supabase';
 import { NotificationItem, kindIcon, kindLabel, timeAgo } from '../../../lib/notificationsUi';
@@ -441,7 +443,7 @@ function NotificationsPageContent() {
 export default function NotificationsPage() {
   return (
     <AppShell>
-      <NotificationsPageContent />
+      <PhoneSwitch mobile={<MobileNotifications />} desktop={<NotificationsPageContent />} />
     </AppShell>
   );
 }

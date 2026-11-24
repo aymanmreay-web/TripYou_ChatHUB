@@ -257,4 +257,77 @@ check('الأيقونات: مولّد الأيقونات موثّق ويرسم �
   assert.ok(svg.includes('#4285F4') && svg.includes('#34A853'), 'حلقة قوقل في البديل المتجهي');
 });
 
-console.log(`\nPWA-1: ${passed} checks passed`);
+/* ─── PWA-2: نوافذ العمليات اليومية ─── */
+
+check('المرحلة ٢: الصفحات تُبدّل عند عرض الهاتف فقط والمكتبي كما هو', () => {
+  for (const [page, mobile] of [
+    ['app/module/notifications/page.tsx', 'MobileNotifications'],
+    ['app/module/tasks/page.tsx', 'MobileTasks'],
+    ['app/module/contacts/page.tsx', 'MobileContacts'],
+    ['app/module/favorites/page.tsx', 'MobileFavorites'],
+    ['app/module/canned/page.tsx', 'MobileCanned'],
+    ['app/profile/page.tsx', 'MobileProfile'],
+  ] as const) {
+    const src = read(`apps/hub-web/src/${page}`);
+    assert.ok(src.includes('PhoneSwitch'), `${page}: PhoneSwitch`);
+    assert.ok(src.includes(mobile), `${page}: ${mobile}`);
+    assert.ok(src.includes('(max-width: 1023.5px)') === false, 'العتبة في usePhoneWidth فقط');
+  }
+  const hook = read('apps/hub-web/src/lib/pwa/usePhoneWidth.ts');
+  assert.ok(hook.includes('(max-width: 1023.5px)'));
+});
+
+check('الإشعارات: عدّاد غير المقروء من حقل API وقرارات من الطلبات الحقيقية', () => {
+  const src = read('apps/hub-web/src/components/mobile/MobileNotifications.tsx');
+  assert.ok(src.includes('data.unread'), 'غير المقروء من استجابة الخادم لا من الصفوف');
+  assert.ok(src.includes('fetchPendingRequests'));
+  assert.ok(src.includes('decidePermissionRequest'));
+  assert.ok(src.includes('isRequestExpired'), 'انتهاء ٢٤ ساعة معروض بلا أزرار');
+  assert.ok(src.includes('/api/notifications?staff_id='));
+  assert.ok(!src.includes('emerald') && !src.includes('rose'), 'ألوان القرار من متغيرات الثيم');
+});
+
+check('المهام والجهات والمفضلة والردود: نفس مسارات سطح المكتب', () => {
+  const tasks = read('apps/hub-web/src/components/mobile/MobileTasks.tsx');
+  assert.ok(tasks.includes('tasksApi') && tasks.includes('TaskList') && tasks.includes('EntityTagEditor'));
+  const contacts = read('apps/hub-web/src/components/mobile/MobileContacts.tsx');
+  for (const route of ['/api/contacts?${params.toString()}', '/api/contacts/stats', '/api/contacts/bulk-tag', 'ImportModal', 'MergePreviewModal']) {
+    assert.ok(contacts.includes(route), `جهات: ${route}`);
+  }
+  const favorites = read('apps/hub-web/src/components/mobile/MobileFavorites.tsx');
+  assert.ok(favorites.includes('/api/favorites'));
+  assert.ok(!favorites.includes('localStorage'), 'المفضلة من الخادم فقط — لا مصدر موازٍ');
+  const canned = read('apps/hub-web/src/components/mobile/MobileCanned.tsx');
+  assert.ok(canned.includes('/api/canned-responses?all=1'));
+});
+
+check('عمق الوارد: بحث مُطبّع عربياً وقفل LOCK-DB الخادمي وطابور الحلّ', () => {
+  const conv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
+  assert.ok(conv.includes('findMatchesInMessages'), 'بحث WP6 نفسه');
+  assert.ok(conv.includes('highlightRanges'));
+  assert.ok(conv.includes('isWithheldJid') || conv.includes('withheld'), 'بوابة الحجب قبل المحتوى');
+  assert.ok(conv.includes('هذه المحادثة مقفلة بقفلك الشخصي'), 'نص البوابة كسطح المكتب');
+  const hook = read('apps/hub-web/src/components/mobile/useMobileInboxData.ts');
+  assert.ok(hook.includes("grab('/api/conversations/locks')"), 'الأقفال في دورة القوائم الشخصية');
+  assert.ok(hook.includes("from '../../lib/profile/lockSecurityClient'"), 'عميل القفل المشترك lockApi');
+  assert.ok(hook.includes('lockApi.unlockWithPin') && hook.includes('lockApi.unlockWithFingerprint'));
+  assert.ok(!hook.includes('hub_locked_chats_pins'), 'لا خريطة localStorage بعد LOCK-DB');
+  assert.ok(!hook.includes("'1234'"), 'لا رمز رئيسي خلفي');
+  const list = read('apps/hub-web/src/components/mobile/MobileConversationList.tsx');
+  assert.ok(list.includes('conv.is_locked'), 'شارة القفل في الصف');
+  const inbox = read('apps/hub-web/src/components/mobile/MobileInbox.tsx');
+  assert.ok(inbox.includes('<ResolutionQueue'), 'طابور اعتماد الحلّ W-04.11');
+  assert.ok(inbox.includes('bulk.lockAction(fetch)'), 'قفل جماعي عبر المسار الخادمي');
+  assert.ok(!inbox.includes('يُدار حالياً من واجهة سطح المكتب'), 'زال تنبيه التأجيل');
+});
+
+check('مشهد المرحلة ٢: مُعترض fetch لمسارات النوافذ الحقيقية فقط', () => {
+  const scene = read('apps/hub-web/src/app/dev/preview/MobileStage2Scene.tsx');
+  for (const route of ['/api/notifications', '/api/permission-requests', '/api/tasks', '/api/contacts', '/api/favorites', '/api/canned-responses']) {
+    assert.ok(scene.includes(route), `المشهد يخدم: ${route}`);
+  }
+  const scenes = read('apps/hub-web/src/app/dev/preview/scenes.ts');
+  assert.ok(scenes.includes('mobile-stage2'));
+});
+
+console.log(`\nPWA: ${passed} checks passed`);

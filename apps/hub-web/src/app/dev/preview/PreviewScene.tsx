@@ -50,6 +50,7 @@ import { lineKindBadgeColor } from '../../../lib/inbox/uiMaps';
 import type { PreviewSceneName } from './scenes';
 export type { PreviewSceneName } from './scenes';
 import { MobilePreviewScene } from './MobilePreviewScene';
+import { MobileStage2Scene } from './MobileStage2Scene';
 /* WP3: مشهد ui-kit يعرض مجموعة components/ui الموحّدة بلا بوابة
    مصادقة (صفحة design-kit الحقيقية خلف AppShell) */
 import {
@@ -400,6 +401,18 @@ export function PreviewScene({
       <AppContext.Provider value={contextValue}>
         <div data-preview-scene={scene} data-preview-ready="true">
           <MobilePreviewScene />
+        </div>
+      </AppContext.Provider>
+    );
+  }
+
+  /* PWA-2 — مشهد نوافذ العمليات اليومية على الجوال (إشعارات/مهام/
+     جهات/مفضلة/ردود جاهزة/ملفي) فوق مُعترض fetch ثابت المسارات. */
+  if (scene === 'mobile-stage2') {
+    return (
+      <AppContext.Provider value={contextValue}>
+        <div data-preview-scene={scene} data-preview-ready="true">
+          <MobileStage2Scene />
         </div>
       </AppContext.Provider>
     );

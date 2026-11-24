@@ -27,6 +27,8 @@ import { useMobileInboxData } from './useMobileInboxData';
 import { useMobileShell } from './MobileShellContext';
 import { MobileConversationList, type MobileRowAction } from './MobileConversationList';
 import { MobileConversation } from './MobileConversation';
+import { MobileSheet } from './MobileSheet';
+import { ResolutionQueue } from '../inbox/ResolutionQueue';
 
 export function MobileInbox() {
   const data = useMobileInboxData();
@@ -41,6 +43,13 @@ export function MobileInbox() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [resolutionOpen, setResolutionOpen] = useState(false);
+  /* W-04.15: قفل جماعي برمز PIN — ورقة إدخال الرمز (عقد سطح المكتب) */
+  const [bulkPinOpen, setBulkPinOpen] = useState(false);
+  const [bulkPinValue, setBulkPinValue] = useState('');
+  const [bulkPinConfirm, setBulkPinConfirm] = useState('');
+  const [bulkPinError, setBulkPinError] = useState('');
+  const [bulkPinBusy, setBulkPinBusy] = useState(false);
 
   const conversationsRef = useRef<ConversationItem[]>([]);
   conversationsRef.current = conversations;
@@ -148,6 +157,30 @@ export function MobileInbox() {
       targets
     );
     if (outcome) applyLocalFlags(okJidsOf(outcome), { is_pinned: !unpin });
+  };
+
+  /* LOCK-DB: قفل جماعي عبر مسار القفل الخادمي الفردي نفسه (bulk.lockAction) —
+     بلا هوية قفل تُفتح ورقة إعداد الرمز الشخصي أولاً ثم يُنفَّذ القفل عند تأكيدها */
+  const runBulkLockNow = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0) return;
+    const outcome = await runBulkFlow(AR.select.lock, bulk.lockAction(fetch), targets);
+    if (outcome) {
+      applyLocalFlags(okJidsOf(outcome), { is_locked: true });
+      void data.refreshLocks();
+    }
+  };
+
+  const handleBulkLock = async () => {
+    if (selectedIds.size === 0) return;
+    if (!data.lockIdentity.pin_set && data.lockIdentity.credentials.length === 0) {
+      setBulkPinValue('');
+      setBulkPinConfirm('');
+      setBulkPinError('');
+      setBulkPinOpen(true);
+      return;
+    }
+    await runBulkLockNow();
   };
 
   const handleBulkArchiveToggle = async () => {
@@ -505,6 +538,7 @@ export function MobileInbox() {
               data={data}
               onOpen={openConversation}
               onNewChat={() => setNewChatOpen(true)}
+              onOpenResolutionQueue={() => setResolutionOpen(true)}
               selectMode={selectMode}
               selectedIds={selectedIds}
               onToggleSelect={toggleSelectId}
@@ -545,7 +579,7 @@ export function MobileInbox() {
                 onStatus={(key) => void handleBulkStatus(key)}
                 onTags={(ids, mode) => void handleBulkTags(ids, mode)}
                 onTask={(title) => void handleBulkTask(title)}
-                onLock={() => notify({ title: 'قفل المحادثات برمز PIN يُدار حالياً من واجهة سطح المكتب', kind: 'info', durationMs: 6000 })}
+                onLock={() => void handleBulkLock()}
                 onTrash={() => void handleBulkTrash()}
               />
             </div>
@@ -562,6 +596,75 @@ export function MobileInbox() {
         breakerTripped={data.isBreakerTripped}
         onStart={handleStartNewConversation}
       />
+
+      {/* W-04.11: طلبات اعتماد الحلّ — نفس مكوّن سطح المكتب (لوحته
+          ورقة سفلية على الجوال بطبيعتها) */}
+      <ResolutionQueue
+        open={resolutionOpen}
+        onClose={() => setResolutionOpen(false)}
+        canApprove={data.can('inbox.approve_resolution')}
+      />
+
+      {/* W-04.15 / LOCK-DB: إعداد الرمز الشخصي قبل أول قفل جماعي —
+          الرمز يُعيَّن مرة واحدة على الخادم ثم يُقفل المحدد */}
+      <MobileSheet
+        open={bulkPinOpen}
+        onClose={() => setBulkPinOpen(false)}
+        title="تعيين رمز قفل شخصي"
+        ariaLabel="تعيين رمز قفل شخصي"
+      >
+        <div className="space-y-3 px-4 pb-5" dir="rtl">
+          <p className="text-center text-[12px] leading-relaxed text-[var(--text-muted)]">
+            رمز واحد لكل محادثاتك المقفلة — يُحفظ مشفّراً على الخادم ويعمل على كل أجهزتك
+          </p>
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={6}
+            value={bulkPinValue}
+            onChange={(e) => { setBulkPinValue(e.target.value.replace(/\D/g, '')); setBulkPinError(''); }}
+            placeholder="الرمز الجديد (4–6 أرقام)"
+            aria-label="رمز القفل"
+            className="min-h-[52px] w-full rounded-xl border border-[var(--accent)]/50 bg-[var(--card-bg)] px-4 text-center font-mono text-lg tracking-[0.5em] text-[var(--text-main)] outline-none"
+          />
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={6}
+            value={bulkPinConfirm}
+            onChange={(e) => { setBulkPinConfirm(e.target.value.replace(/\D/g, '')); setBulkPinError(''); }}
+            placeholder="تأكيد الرمز الجديد"
+            aria-label="تأكيد رمز القفل"
+            className="min-h-[52px] w-full rounded-xl border border-[var(--accent)]/50 bg-[var(--card-bg)] px-4 text-center font-mono text-lg tracking-[0.5em] text-[var(--text-main)] outline-none"
+          />
+          {bulkPinError && <p className="text-center text-xs font-medium text-[var(--bad)]">{bulkPinError}</p>}
+          <button
+            type="button"
+            disabled={bulkPinBusy}
+            onClick={() => {
+              if (!/^\d{4,6}$/.test(bulkPinValue)) {
+                setBulkPinError('يجب أن يتكوّن الرمز من 4 إلى 6 أرقام');
+                return;
+              }
+              if (bulkPinValue !== bulkPinConfirm) {
+                setBulkPinError('تأكيد الرمز لا يطابق الرمز الجديد');
+                return;
+              }
+              setBulkPinBusy(true);
+              void data.setLockPin(bulkPinValue)
+                .then(() => {
+                  setBulkPinOpen(false);
+                  return runBulkLockNow();
+                })
+                .catch((e: any) => setBulkPinError(e?.message || 'تعذّر تعيين رمز القفل'))
+                .finally(() => setBulkPinBusy(false));
+            }}
+            className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-40"
+          >
+            تعيين الرمز وقفل المحدد
+          </button>
+        </div>
+      </MobileSheet>
     </div>
   );
 }

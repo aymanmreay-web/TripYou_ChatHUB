@@ -41,6 +41,8 @@ import {
   ListPlus,
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileContacts } from '../../../components/mobile/MobileContacts';
 import { ContactsStats } from '../../../components/contacts/ContactsStats';
 import { useApp } from '../../../context/AppContext';
 import { ImportModal } from '../../../components/contacts/ImportModal';
@@ -2269,7 +2271,7 @@ function ContactsPageContent() {
 export default function ContactsPage() {
   return (
     <AppShell>
-      <ContactsPageContent />
+      <PhoneSwitch mobile={<MobileContacts />} desktop={<ContactsPageContent />} />
     </AppShell>
   );
 }
