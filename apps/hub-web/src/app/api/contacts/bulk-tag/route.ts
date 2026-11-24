@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 
 /**
@@ -56,6 +56,8 @@ export async function POST(req: NextRequest) {
       affected = res.length;
     }
 
+    // R-0: تدقيق
+    await writeAudit(auth.staffId, 'contacts.bulk_tag', 'tag', tagId, { tag_id: tagId, action, affected_count: affected, contact_count: contactIds.length });
     return NextResponse.json({
       success: true,
       action,

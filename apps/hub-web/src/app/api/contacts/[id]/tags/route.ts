@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../../lib/pg';
 
-import { requirePermission } from '../../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -114,6 +114,8 @@ export async function POST(
       [contactId]
     );
 
+    // R-0: تدقيق
+    await writeAudit(auth.staffId, 'contacts.tags_update', 'contact', contactId, { tag_id, action });
     return NextResponse.json({ success: true, tags: tags || [] });
   } catch (err: any) {
     console.error('[POST /api/contacts/:id/tags]', err.message);

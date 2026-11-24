@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 import * as XLSX from 'xlsx';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const maxDuration = 300;
@@ -405,6 +405,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // R-0: تدقيق
+    await writeAudit(auth.staffId, 'contacts.import', 'contact', '', { total_processed: contactsToImport.length, imported_count: importedCount, merged_count: mergedCount, failed_count: failedCount, source });
     return NextResponse.json({
       success: true,
       total_processed: contactsToImport.length,

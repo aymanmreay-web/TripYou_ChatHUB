@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 import { evoFetch, digitsOnly, EvolutionError } from '../../../../lib/evolution';
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 import {
   upsertGroupMeta,
   rebuildGroupMembers,
@@ -217,6 +217,8 @@ export async function POST(req: NextRequest) {
           `update hub.whatsapp_groups set invite_code = $2, invite_url = $3, synced_at = now() where group_jid = $1`,
           [group_jid, code, url]
         );
+        // R-0: تدقيق حفظ كود دعوة المجموعة (الحالة الوحيدة في هذا المسار بلا auditGroup)
+        await writeAudit(auth.staffId, 'groups.invite_code', 'whatsapp_group', group_jid, { instance });
         return NextResponse.json({ success: true, invite_code: code, invite_url: url });
       }
 

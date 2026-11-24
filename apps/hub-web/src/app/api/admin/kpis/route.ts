@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
+import { FIRST_RESPONSE_CTES } from '../../../../lib/reports/firstResponse';
 
 import { requireAny } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
@@ -29,32 +30,21 @@ export async function GET(req: Request) {
          (select count(*)::int from hub.messages where is_auto = true and created_at >= now() - interval '24 hours') as auto_replies_24h`
     );
 
-    // ─── 2) أداء الموظفين: متوسط زمن أول رد + نشاط آخر 7 أيام ───
-    // أول رسالة صادرة بعد أول واردة لكل محادثة مسندة للموظف
+    // ─── 2) أداء الموظفين: زمن أول رد + نشاط آخر 7 أيام ───
+    // R-0: الصيغة المصحّحة في lib/reports/firstResponse.ts — تجميع بالمحادثة
+    // وحدها وأول صادرة منسوبة لاحقة لأول واردة (الصيغة القديمة ربطت على
+    // sent_by الواردة وهو NULL دائماً فكان المتوسط غير موثوق بنيوياً).
+    // يعرض الوسيط وp90 بجانب المتوسط (المتوسط وحده تسمّمه القيم الشاذة).
     const staffPerf = await q<any>(
-      `with first_in as (
-         select m.conversation_id, m.sent_by, min(m.created_at) as at
-         from hub.messages m
-         where m.direction = 'in'
-         group by m.conversation_id, m.sent_by
-       ),
-       first_out as (
-         select m.conversation_id, m.sent_by, min(m.created_at) as at
-         from hub.messages m
-         where m.direction = 'out' and m.sent_by is not null
-         group by m.conversation_id, m.sent_by
-       ),
-       fr as (
-         select fo.sent_by as staff_id, fo.conversation_id,
-                extract(epoch from (fo.at - fi.at)) as seconds
-         from first_out fo
-         join first_in fi on fi.conversation_id = fo.conversation_id and fi.sent_by = fo.sent_by and fi.at <= fo.at
-       )
+      `with ${FIRST_RESPONSE_CTES}
        select s.id, s.full_name, coalesce(r.title_ar, r.key) as role_name,
               count(distinct c.id) filter (where c.assigned_staff_id = s.id) as assigned_conversations,
               count(distinct c.id) filter (where c.assigned_staff_id = s.id and c.status = 'resolved') as resolved,
               count(distinct c.id) filter (where c.assigned_staff_id = s.id and c.status = 'escalated') as escalated,
               round(avg(fr.seconds) filter (where fr.seconds < 86400) / 60.0, 1) as avg_first_reply_min,
+              round(((percentile_cont(0.5) within group (order by fr.seconds) filter (where fr.seconds < 86400)) / 60.0)::numeric, 1) as median_first_reply_min,
+              round(((percentile_cont(0.9) within group (order by fr.seconds) filter (where fr.seconds < 86400)) / 60.0)::numeric, 1) as p90_first_reply_min,
+              count(fr.seconds) filter (where fr.seconds < 86400) as first_responses_count,
               count(m.id) filter (where m.direction = 'out' and m.created_at >= now() - interval '7 days') as msgs_out_7d
        from hub.staff s
        left join hub.roles r on r.id = s.role_id
