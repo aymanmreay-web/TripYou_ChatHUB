@@ -178,6 +178,7 @@ export function ConversationInfoPanel({
   const [mediaExpanded, setMediaExpanded] = useState(false);
   const [members, setMembers] = useState<GroupMember[] | null>(null);
   const [membersState, setMembersState] = useState<'idle' | 'loading' | 'error' | 'done'>('idle');
+  const membersRequestedFor = React.useRef<string | null>(null);
   const [contactTags, setContactTags] = useState<{ id: string; name: string; color: string }[] | null>(null);
   const [cardTarget, setCardTarget] = useState<{
     jid: string; phoneOrJid?: string; fallbackName?: string; avatarUrl?: string | null; isGroup?: boolean;
@@ -197,6 +198,7 @@ export function ConversationInfoPanel({
     setMediaExpanded(false);
     setMembers(null);
     setMembersState('idle');
+    membersRequestedFor.current = null;
     setContactTags(null);
     setContactOverride(null);
     setSavedOverride(null);
@@ -215,9 +217,13 @@ export function ConversationInfoPanel({
       : conv.title
     : '';
 
-  // أعضاء المجموعة عند فتح تبويب الأعضاء (مسار الأعضاء القائم)
+  // أعضاء المجموعة عند فتح تبويب الأعضاء (مسار الأعضاء القائم).
+  // الحارس مرجع لا حالة: تغيير membersState نفسه كان يعيد تشغيل الأثر
+  // فيلغي نتيجة الجلب الأول ويترك التبويب على «جارٍ الجلب» للأبد.
   useEffect(() => {
-    if (!open || tab !== 'party' || !conv?.is_group || membersState !== 'idle') return;
+    if (!open || tab !== 'party' || !conv?.is_group) return;
+    if (membersRequestedFor.current === conv.chat_jid) return;
+    membersRequestedFor.current = conv.chat_jid;
     let alive = true;
     setMembersState('loading');
     fetch(`/api/groups/participants?group_jid=${encodeURIComponent(conv.chat_jid)}`, { cache: 'no-store' })
@@ -233,7 +239,7 @@ export function ConversationInfoPanel({
       })
       .catch(() => { if (alive) setMembersState('error'); });
     return () => { alive = false; };
-  }, [open, tab, conv?.is_group, conv?.chat_jid, membersState]);
+  }, [open, tab, conv?.is_group, conv?.chat_jid]);
 
   // وسوم الجهة (قراءة فقط هنا — التعديل في البطاقة) عند فتح تبويب الجهة
   useEffect(() => {
