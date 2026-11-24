@@ -241,3 +241,9 @@
 - على main: **PR #56، merge commit e2421e1e**؛ PR #55 أُغلق كمُستبدَل (اتّسخ بـSTATUS فقط بعد هبوط وثائق ASSIGN-FIX ‏#54). التوفيق أثناء الخط (TAGPICKER ‏#50 وASSIGN-FIX ‏#51 وWP4 ‏#53 ووثائقهما): اتحاد STATUS/QUESTIONS/tests-campaigns فقط (الحملات 66 = 52 أساس + TAGPICKER ‏6 + إدارة الحملات 8؛ Q-016 وQ-020 معاً)، لا تعارضات في كود التطبيق.
 - بوابة الشجرة المدموجة (VPS): build ناجح و/module/campaigns_admin ‏prerendered، tsc نظيف، **786 فحصاً أخضر 0 فشل** (assign ‏85، الحملات 66، الصلاحيات 168، البريد 63+63، التواقيع 69، الباقي أخضر) وحراس WP3 خضراء؛ tests/visual استثناء بيئي موثق منذ WP0.
 - النشر: صورة tripyou-chathub-web:e2421e1 (BUILD_ID ‏v3q6H9vLCRVUoVPPILwuS، تراجع rollback-pre-e2421e1، نسخة compose احتياطية docker-compose.hub.yml.bak-20261124-002121)؛ الدخان أخضر: / و/inbox و/settings و/module/campaigns و/module/campaigns_admin ‏200، وGET /api/campaigns/suppressions ‏401 (لا 404/500)، وBUILD_ID المخدوم مطابق لصورة النشر. التفاصيل: coordination/HANDOFFS/2026-11-24-CAMPAIGNS-ADMIN.md (ملحق الدمج والنشر).
+
+## تحديث WP4 — اكتمل خط الأنابيب: دُمج ونُشر (2026-11-24)
+
+- WP4 على main: **PR #53، merge commit b45c82b** (توفيق طازج على f0cb3acb ثم 3aeb4f4f بعد TAGPICKER؛ ASSIGN-FIX هبط أثناء الدمج فصار سلفاً، واتحاد NativeChatInbox مُتحقق منه علامةً علامة وبوابته أُعيدت على الشجرة المتحدة).
+- بوابة الشجرة المتحدة النهائية: بناء + tsc نظيفان، **778 فحصاً أخضر** (assign ‏85، الصلاحيات 168/168، الحملات 58، inbox ‏63+63 بتكافؤ العدّادات)، الحراس خضراء، بوابة المعاينة 3/3، الالتقاط 105: **المقاييس 14/23 وخط القائمة 13.5** (التسعة الباقية نطاق WP5/WP7).
+- النشر: الحيّ tripyou-chathub-web:e2421e1 (يحمل WP4 بملفات مطابقة بايتاً للشجرة المبوّبة؛ فرق ملفات WP4 بين b45c82b وe2421e1 = صفر)؛ الدخان أخضر (/ و/inbox و/settings و/module/notifications ‏200، و/api/permission-requests ‏401، وBUILD_ID ‏v3q6H9vLCRVUoVPPILwuS). التفاصيل: coordination/HANDOFFS/2026-11-24-WP4.md (ملحق الدمج والنشر).
