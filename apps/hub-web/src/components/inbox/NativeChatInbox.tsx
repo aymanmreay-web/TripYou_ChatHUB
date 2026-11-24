@@ -504,8 +504,10 @@ export function NativeChatInbox() {
   const [requestAccessSent, setRequestAccessSent] = useState<boolean>(false);
   const [requestAccessSending, setRequestAccessSending] = useState<boolean>(false);
   const [requestAccessError, setRequestAccessError] = useState<string | null>(null);
-  const [requestAccessType, setRequestAccessType] = useState<'read' | 'reply' | 'reassign' | 'participate'>('read');
+  const [requestAccessType, setRequestAccessType] = useState<'read' | 'reply' | 'reassign' | 'participate' | 'transfer'>('read');
   const [requestAccessReason, setRequestAccessReason] = useState<string>('');
+  // ASSIGN-B-TRANSFER (Q-021): الزميل المستهدف بطلب نقل الإسناد
+  const [requestTransferTargetId, setRequestTransferTargetId] = useState<string>('');
 
   // ─── تحويل الرسائل (Forward Message) ───
   const [forwardModalMsg, setForwardModalMsg] = useState<ChatMessage | null>(null);
@@ -1858,12 +1860,17 @@ export function NativeChatInbox() {
   // إشعارات فقط بلا صف طلب — طلبات لا يستطيع أحد قرارها. الآن طلب حقيقي:
   // read→read، reply→read_write، reassign→assignment.
   // ASSIGN-B: participate→participate (مشاركة نشطة بلا إسناد).
+  // ASSIGN-B-TRANSFER (Q-021): transfer→transfer مع target_staff_id للزميل المختار.
   const submitAccessRequest = async () => {
     if (!activeConversation || !user?.id) return;
+    if (requestAccessType === 'transfer' && !requestTransferTargetId) {
+      setRequestAccessError('اختر الزميل المستهدف لنقل الإسناد إليه أولاً');
+      return;
+    }
     setRequestAccessSending(true);
     setRequestAccessError(null);
     try {
-      const typeMap: Record<string, string> = { read: 'read', reply: 'read_write', reassign: 'assignment', participate: 'participate' };
+      const typeMap: Record<string, string> = { read: 'read', reply: 'read_write', reassign: 'assignment', participate: 'participate', transfer: 'transfer' };
       const lineName = activeConversation.available_lines?.[0] || activeConversation.line_id;
       const res = await fetch('/api/permission-requests', {
         method: 'POST',
@@ -1875,6 +1882,7 @@ export function NativeChatInbox() {
           chat_jid: activeConversation.chat_jid,
           inbox_id: currentInbox?.id || null,
           reason: requestAccessReason || 'طلب من واجهة الصندوق',
+          ...(requestAccessType === 'transfer' ? { target_staff_id: requestTransferTargetId } : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -4637,8 +4645,42 @@ export function NativeChatInbox() {
                         <span className="text-[10px] text-n-400">تنضم كمشارك نشط: ترى المحتوى وترد مع زميلك دون أن تصبح المسند إليه، وتبقى مشاركتك حتى بعد إسناد المحادثة لغيرك</span>
                       </div>
                     </label>
+
+                    <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                      requestAccessType === 'transfer' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="accessType"
+                        value="transfer"
+                        checked={requestAccessType === 'transfer'}
+                        onChange={() => setRequestAccessType('transfer')}
+                        className="text-purple-600 focus:ring-0"
+                      />
+                      <div>
+                        <span className="font-bold block">5. طلب نقل الإسناد إلى زميل</span>
+                        <span className="text-[10px] text-n-400">تنتقل مسؤولية المحادثة ومتابعتها إلى الزميل الذي تختاره فور اعتماد المشرف، ويُوثَّق النقل في سجل المحادثة</span>
+                      </div>
+                    </label>
                   </div>
                 </div>
+
+                {/* منتقي هدف النقل — من قائمة موظفي القاعدة نفسها (availableStaff) */}
+                {requestAccessType === 'transfer' && (
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-purple-300">الزميل المستهدف بالنقل:</label>
+                    <select
+                      value={requestTransferTargetId}
+                      onChange={(e) => setRequestTransferTargetId(e.target.value)}
+                      className="w-full text-xs p-2.5 bg-n-950 border border-white/10 rounded-xl text-white outline-none focus:border-purple-400"
+                    >
+                      <option value="">— اختر زميلاً —</option>
+                      {availableStaff.filter((s) => s.id && s.id !== user?.id).map((s) => (
+                        <option key={s.id} value={s.id}>{s.name} — {s.role}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* حقل كتابة المبررات وسبب الطلب */}
                 <div className="space-y-1">

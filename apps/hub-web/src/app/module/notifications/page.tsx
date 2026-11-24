@@ -311,6 +311,11 @@ function NotificationsPageContent() {
                       {r.line_title ? ` • ${r.line_title}` : ''}
                       {r.inbox_name ? ` • ${r.inbox_name}` : ''}
                     </div>
+                    {r.type === 'transfer' && (
+                      <div className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
+                        نقل الإسناد: من {r.assignee_name || 'غير مسند حالياً'} ← إلى {r.target_name || 'زميل'}
+                      </div>
+                    )}
                     {r.reason && <div className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">السبب: {r.reason}</div>}
                     <div className="text-[10px] text-[var(--text-muted)] mt-1.5">{timeAgo(r.created_at)}</div>
                   </div>

@@ -25,6 +25,10 @@ export interface PendingRequest {
   escalated: boolean;
   /** ASSIGN-B: منتهٍ قراءةً (أكثر من 24 ساعة) — يعيّنه الخادم أو يُحسب هنا */
   expired?: boolean;
+  /** ASSIGN-B-TRANSFER (Q-021): هدف طلب النقل واسمه + اسم المسند إليه الحالي */
+  target_staff_id?: string | null;
+  target_name?: string | null;
+  assignee_name?: string | null;
   staff_name: string | null;
   line_title: string | null;
   instance_name: string | null;

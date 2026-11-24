@@ -33,7 +33,7 @@ export interface MessageListProps {
   setRequestAccessSending: React.Dispatch<React.SetStateAction<boolean>>;
   setRequestAccessError: React.Dispatch<React.SetStateAction<string | null>>;
   setRequestAccessReason: React.Dispatch<React.SetStateAction<string>>;
-  setRequestAccessType: React.Dispatch<React.SetStateAction<'read' | 'reply' | 'reassign' | 'participate'>>;
+  setRequestAccessType: React.Dispatch<React.SetStateAction<'read' | 'reply' | 'reassign' | 'participate' | 'transfer'>>;
   setRequestAccessModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   loadingMessages: boolean;
   messages: ChatMessage[];

@@ -88,7 +88,7 @@ async function dispatch(sql, p = []) {
     if (!r) return [];
     // created_at: للطلبات المجهزة بلا تاريخ نعيد «الآن» (طلب طازج) كما في الحي
     // حيث العمود NOT NULL — والطلبات القديمة تحمل تاريخها الصريح في التجهيزات.
-    return [{ staff_id: r.staff_id, type: r.type, chat_jid: r.chat_jid, line_id: r.line_id, status: r.status, created_at: r.created_at ?? new Date().toISOString(), staff_name: staffById(r.staff_id)?.full_name ?? null }];
+    return [{ staff_id: r.staff_id, type: r.type, chat_jid: r.chat_jid, line_id: r.line_id, status: r.status, created_at: r.created_at ?? new Date().toISOString(), staff_name: staffById(r.staff_id)?.full_name ?? null, target_staff_id: r.target_staff_id ?? null, target_name: staffById(r.target_staff_id)?.full_name ?? null }];
   }
   if (s.startsWith('select can_read from hub.line_access')) {
     const row = db.line_access.find((r) => r.staff_id === p[0] && r.line_id === p[1]);
@@ -100,7 +100,7 @@ async function dispatch(sql, p = []) {
     const r = db.requests.find((x) => x.id === p[0] && x.status === 'pending');
     if (!r) return [];
     r.status = p[1]; r.decided_by = p[2]; r.decided_at = 'now';
-    return [{ staff_id: r.staff_id, type: r.type, chat_jid: r.chat_jid, line_id: r.line_id }];
+    return [{ staff_id: r.staff_id, type: r.type, chat_jid: r.chat_jid, line_id: r.line_id, target_staff_id: r.target_staff_id ?? null }];
   }
   if (s.includes('select distinct assigned_staff_id from hub.conversations')) {
     const set = [...new Set(db.conversations.filter((c) => c.chat_jid === p[0] && c.assigned_staff_id).map((c) => c.assigned_staff_id))];
@@ -160,10 +160,15 @@ async function dispatch(sql, p = []) {
 
   /* ─── مسار الطلبات: قوائم وقراءات ─── */
   if (s.includes('i.name_ar as inbox_name')) {
-    return db.requests.filter((r) => r.status === 'pending').map((r) => ({
-      ...r, staff_name: staffById(r.staff_id)?.full_name, line_title: lineById(r.line_id)?.title_ar,
-      instance_name: lineById(r.line_id)?.instance_name, inbox_name: null, chat_name: r.chat_jid,
-    }));
+    return db.requests.filter((r) => r.status === 'pending').map((r) => {
+      const convs = db.conversations.filter((c) => c.chat_jid === r.chat_jid && c.assigned_staff_id);
+      return {
+        ...r, staff_name: staffById(r.staff_id)?.full_name, line_title: lineById(r.line_id)?.title_ar,
+        instance_name: lineById(r.line_id)?.instance_name, inbox_name: null, chat_name: r.chat_jid,
+        target_name: staffById(r.target_staff_id)?.full_name ?? null,
+        assignee_name: convs.length ? staffById(convs[0].assigned_staff_id)?.full_name ?? null : null,
+      };
+    });
   }
   if (s.includes('c.display_name as contact_name')) {
     return db.requests.filter((r) => r.status === 'pending').map((r) => ({
@@ -206,7 +211,7 @@ async function dispatch(sql, p = []) {
     if (s.includes("'line_reply'")) {
       db.requests.push({ id, staff_id: p[0], type: 'line_reply', line_id: p[1], chat_jid: p[2], inbox_id: null, reason: p[3], status: 'pending', escalated: false, created_at: new Date().toISOString() });
     } else {
-      db.requests.push({ id, staff_id: p[0], type: p[1], line_id: p[2], chat_jid: p[3], inbox_id: p[4], reason: p[5], status: 'pending', escalated: false, created_at: new Date().toISOString() });
+      db.requests.push({ id, staff_id: p[0], type: p[1], line_id: p[2], chat_jid: p[3], inbox_id: p[4], reason: p[5], status: 'pending', escalated: false, created_at: new Date().toISOString(), target_staff_id: s.includes('target_staff_id') ? (p[6] ?? null) : null });
     }
     return [{ id }];
   }
@@ -288,6 +293,10 @@ async function dispatch(sql, p = []) {
   }
   if (s.startsWith('select inbox_id from hub.inbox_access')) {
     return db.inbox_access.filter((a) => a.staff_id === p[0]).map((a) => ({ inbox_id: a.inbox_id }));
+  }
+  if (s.startsWith('select id, full_name from hub.staff where id = $1::uuid')) {
+    const st = db.staff.find((x) => x.id === p[0] && x.status === 'active');
+    return st ? [{ id: st.id, full_name: st.full_name }] : [];
   }
   if (s.startsWith('select id from hub.staff where id = $1::uuid')) {
     const st = db.staff.find((x) => x.id === p[0] && x.status === 'active');

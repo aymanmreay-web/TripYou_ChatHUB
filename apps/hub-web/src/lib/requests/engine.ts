@@ -19,8 +19,9 @@ export const TYPE_LABEL: Record<string, string> = {
   // ASSIGN-B: مشاركة نشطة بالمحادثة — منح معتمد يعلو المنح العادية في سلّم
   // الرؤية (§12.1: مشارك نشط فوق منح الطلبات) ويبقى بعد أي إسناد يدوي لاحق.
   participate: 'طلب مشاركة بالمحادثة',
-  // ملاحظة: نوع «transfer» (نقل الإسناد) غير مبني بعد — تخزين هدفه يحتاج
-  // عمود target_staff_id المقترح فقط في Q-021؛ لا يُخترع له تخزين بديل.
+  // ASSIGN-B-TRANSFER (Q-021، معتمد ومطبّق حياً 2026-11-24): نقل إسناد
+  // المحادثة إلى زميل مُسمّى يُخزَّن في hub.line_send_requests.target_staff_id.
+  transfer: 'طلب نقل إسناد محادثة',
 };
 
 /** أنواع يمنح اعتمادها وصولاً لمحتوى محادثة — تخضع لحارس المنح الأجوف */
@@ -54,6 +55,8 @@ export async function notifyApprovers(p: {
   lineId: string | null;
   chatJid: string | null;
   inboxId: string | null;
+  /** نقل الإسناد: اسم الموظف المستهدف بالنقل (يُذكر في نص الإشعار) */
+  targetName?: string | null;
 }): Promise<void> {
   try {
     const meta = await q<{ staff_name: string; line_title: string; chat_name: string }>(
@@ -89,9 +92,10 @@ export async function notifyApprovers(p: {
     }
 
     const notifLink = `/module/notifications?request_id=${p.requestId}&chat=${encodeURIComponent(p.chatJid || '')}`;
+    const transferDetail = p.type === 'transfer' && p.targetName ? ` — نقل الإسناد إلى ${p.targetName}` : '';
     const params: any[] = [
       `🔔 ${tLabel} — بانتظار الموافقة`,
-      `${staffName}: ${chatName}${lineTitle ? ` • ${lineTitle}` : ''} — انقر للموافقة أو الرفض في الإشعارات`,
+      `${staffName}: ${chatName}${transferDetail}${lineTitle ? ` • ${lineTitle}` : ''} — انقر للموافقة أو الرفض في الإشعارات`,
       notifLink,
       p.chatJid,
     ];
@@ -172,10 +176,12 @@ export async function decideRequest(p: {
 }): Promise<DecideResult> {
   const { requestId, decision, decidedBy } = p;
 
-  const found = await q<{ staff_id: string; type: string; chat_jid: string | null; line_id: string | null; status: string; staff_name: string | null; created_at: string | null }>(
-    `select r.staff_id, r.type, r.chat_jid, r.line_id, r.status, r.created_at, s.full_name as staff_name
+  const found = await q<{ staff_id: string; type: string; chat_jid: string | null; line_id: string | null; status: string; staff_name: string | null; created_at: string | null; target_staff_id: string | null; target_name: string | null }>(
+    `select r.staff_id, r.type, r.chat_jid, r.line_id, r.status, r.created_at, r.target_staff_id,
+            s.full_name as staff_name, ts.full_name as target_name
      from hub.line_send_requests r
      left join hub.staff s on s.id = r.staff_id
+     left join hub.staff ts on ts.id = r.target_staff_id
      where r.id = $1
      limit 1`,
     [requestId]
@@ -193,6 +199,17 @@ export async function decideRequest(p: {
       status: 403,
       body: {
         error: 'لا يمكنك اتخاذ القرار على طلب أنشأته بنفسك — القرار لمعتمِد آخر، وبقي الطلب معلقاً بانتظاره.',
+      },
+    };
+  }
+
+  // ASSIGN-B-TRANSFER (Q-021): المنع الذاتي من جهة الهدف — مستهدف النقل لا
+  // يعتمد نقلاً وارداً إليه بنفسه؛ القرار لمعتمِد آخر والطلب يبقى معلقاً.
+  if (req.type === 'transfer' && decidedBy && req.target_staff_id && decidedBy === req.target_staff_id) {
+    return {
+      status: 403,
+      body: {
+        error: 'لا يمكنك اعتماد نقل إسنادٍ واردٍ إليك بنفسك — القرار لمعتمِد آخر، وبقي الطلب معلقاً بانتظاره.',
       },
     };
   }
@@ -239,7 +256,38 @@ export async function decideRequest(p: {
     }
   }
 
+  // ASSIGN-B-TRANSFER (Q-021): حارس النقل الأجوف يُفحص على الهدف لا الطالب —
+  // نقل إسناد محادثة إلى زميل لا يملك تصريح قراءة على خطها نقلٌ بلا أثر:
+  // سيستلم مسؤولية محادثة لا يستطيع رؤية محتواها. يُمنع ويبقى الطلب معلقاً.
+  if (decision === 'approved' && req.type === 'transfer') {
+    if (!req.target_staff_id) {
+      return {
+        status: 422,
+        body: {
+          error: 'لا يمكن اعتماد هذا الطلب: طلب النقل بلا موظف مستهدف مخزّن — بقي الطلب معلقاً، ويمكن للموظف إنشاء طلب نقل جديد بهدف محدد.',
+        },
+      };
+    }
+    if (req.line_id) {
+      const la = await q<{ can_read: boolean }>(
+        `select can_read from hub.line_access where staff_id = $1 and line_id = $2 limit 1`,
+        [req.target_staff_id, req.line_id]
+      );
+      if (!la[0]?.can_read) {
+        return {
+          status: 422,
+          body: {
+            error: `لا يمكن اعتماد هذا النقل: الموظف المستهدف «${req.target_name || 'الزميل'}» لا يملك تصريح قراءة على خط هذه المحادثة، فسيكون النقل بلا أثر. امنحه تصريح الخط من إدارة الموظفين أولاً ثم أعد القرار — بقي الطلب معلقاً.`,
+          },
+        };
+      }
+    }
+  }
+
   const tLabel = TYPE_LABEL[req.type] || req.type;
+
+  // أثر نقل معتمد (يُملأ داخل المعاملة ويُستخدم لإشعارات الأطراف بعد التثبيت)
+  let transferEffect: { fromStaffId: string | null; toStaffId: string } | null = null;
 
   // ─── المعاملة الذرّية: القرار + الإسناد/إعادة الفتح + سجل التاريخ ───
   try {
@@ -252,7 +300,7 @@ export async function decideRequest(p: {
           `update hub.line_send_requests
            set status = $2, decided_by = $3, decided_at = now()
            where id = $1 and status = 'pending'
-           returning staff_id, type, chat_jid, line_id`,
+           returning staff_id, type, chat_jid, line_id, target_staff_id`,
           [requestId, decision, decidedBy]
         );
         if (rows.length === 0) {
@@ -261,7 +309,11 @@ export async function decideRequest(p: {
         }
         const r = rows[0];
 
-        if (decision === 'approved' && r.type === 'assignment' && r.chat_jid) {
+        // الإسناد المباشر (assignment): الوجهة هي الطالب نفسه.
+        // النقل (transfer — Q-021): الوجهة هي الهدف المخزّن target_staff_id،
+        // والأثر والفتح والتاريخ بذات دلالات الإسناد (من ← إلى).
+        const effectTo = r.type === 'assignment' ? r.staff_id : r.type === 'transfer' ? r.target_staff_id : null;
+        if (decision === 'approved' && effectTo && r.chat_jid) {
           const prev = await cq(
             `select distinct assigned_staff_id from hub.conversations where chat_jid = $1 and assigned_staff_id is not null`,
             [r.chat_jid]
@@ -275,16 +327,19 @@ export async function decideRequest(p: {
                  status = case when status in ('open', 'resolved') then 'in_progress' else status end,
                  resolved_at = case when status = 'resolved' then null else resolved_at end
              where chat_jid = $1`,
-            [r.chat_jid, r.staff_id]
+            [r.chat_jid, effectTo]
           );
           await writeAssignmentHistory(cq, {
             actorId: decidedBy,
             chatJid: r.chat_jid,
             fromStaffId,
-            toStaffId: r.staff_id,
+            toStaffId: effectTo,
             via: 'permission_request',
             requestId,
           });
+          if (r.type === 'transfer') {
+            transferEffect = { fromStaffId, toStaffId: effectTo };
+          }
         }
         await cq('commit');
       } catch (e) {
@@ -317,6 +372,35 @@ export async function decideRequest(p: {
     link: req.chat_jid ? `/inbox?chat=${encodeURIComponent(req.chat_jid)}` : '/inbox',
     chatJid: req.chat_jid || undefined,
   }).catch(() => {});
+
+  // ASSIGN-B-TRANSFER (Q-021): إشعارا الطرفين الآخرين عند اعتماد نقل —
+  // المسند إليه الجديد (الهدف) والمسند إليه السابق إن كان شخصاً ثالثاً
+  // غير الطالب وغير الهدف. كلها بعد التثبيت وفشلها لا يلغي قراراً محفوظاً.
+  if (decision === 'approved' && transferEffect && req.chat_jid) {
+    const link = `/inbox?chat=${encodeURIComponent(req.chat_jid)}`;
+    const targetName = req.target_name || 'زميلك';
+    if (transferEffect.toStaffId !== req.staff_id) {
+      await insertNotification({
+        staffId: transferEffect.toStaffId,
+        kind: 'permission_result',
+        title: '🔁 نُقلت إليك محادثة',
+        body: `اعتمد المشرف طلب نقل إسناد محادثة إليك من «${req.staff_name || 'زميل'}» — أصبحت المسند إليه ويمكنك متابعتها الآن`,
+        link,
+        chatJid: req.chat_jid,
+      }).catch(() => {});
+    }
+    const from = transferEffect.fromStaffId;
+    if (from && from !== transferEffect.toStaffId && from !== req.staff_id) {
+      await insertNotification({
+        staffId: from,
+        kind: 'permission_result',
+        title: '🔁 نُقلت محادثة عنك',
+        body: `نُقل إسناد محادثة كنت مسؤولاً عنها إلى «${targetName}» باعتماد طلب نقل الإسناد`,
+        link,
+        chatJid: req.chat_jid,
+      }).catch(() => {});
+    }
+  }
 
   return { status: 200, body: { success: true, decision } };
 }

@@ -1,6 +1,7 @@
 # ASSIGN-B — مقترح SQL إضافي فقط: عمود هدف طلب نقل الإسناد (Q-021)
 
-الحالة: **مقترح فقط — لم يُنفَّذ**. كُتب في بوابة ASSIGN-B (2026-11-24) حين أوقف
+الحالة: **اعتمده المالك ونُفِّذ (2026-11-24)** — انظر «ملحق التنفيذ» في نهاية
+هذا الملف. كُتب في بوابة ASSIGN-B (2026-11-24) حين أوقف
 انضباط المخطط بناء نوع «transfer» (طلب نقل/تبديل الإسناد، تدقيق الإسناد §10.4-ج).
 
 ## لماذا توقّف البناء (الأدلة الحية، فحص قراءة فقط 2026-11-24)
@@ -64,3 +65,25 @@ alter table hub.line_send_requests
 المشاركة (participate) كاملة عبر المحرك الموحد ونموذج الرؤية، والمنع
 الذاتي لكل الأنواع، وانتهاء الطلبات قرائياً — راجع
 coordination/HANDOFFS/2026-11-24-ASSIGN-B.md.
+
+## ملحق التنفيذ (2026-11-24 — Q-021 معتمد ومطبّق ومبني)
+
+- **اعتماد المالك**: 2026-11-24، حرفياً: «اعتمد العمود — طبّق وأكمل بناء النقل».
+- **التطبيق الحي** (موصّل Supabase الآمن فقط، المشروع aypnxljvudjtasofiuhp):
+  نُفّذت عبارة المقترح حرفياً (`add column if not exists target_staff_id uuid
+  null references hub.staff(id)`). ما قبل: 13 عموداً بلا العمود، 15 صف طلبات،
+  hub.messages = 2,201. ما بعد: العمود موجود (uuid، nullable، الترتيب 14)،
+  القيد `line_send_requests_target_staff_id_fkey` → hub.staff(id)، الصفوف 15
+  وكل قيم العمود NULL كما صُمم، وعدّ الرسائل لم يتغير.
+  السجل الكامل + التراجع بسطر واحد (`drop column if exists target_staff_id`):
+  goals/execution-plan-v2-wp0-wp13/hidden_files/db-backup-2026-11-24-q021/
+  (PRE_Q021_SNAPSHOT.md + APPLIED_RECORD.md).
+- **البناء** (حزمة ASSIGN-B-TRANSFER، فرع agent/feature/ASSIGN-B-TRANSFER):
+  نُفّذت بنود «ما يُبنى فور الاعتماد» الستة كما هي — المحرك (أثر ذرّي داخل
+  المعاملة نفسها + إعادة فتح المحلولة + صف conversation.transfer)، الحارس
+  الأجوف على الهدف، المنع الذاتي للهدف (`decidedBy ≠ target_staff_id`)،
+  تحقق الإنشاء (هدف نشط + عضو خط/صندوق عبر line_access/inbox_access)، خيار
+  خامس في نافذة الصندوق بمنتقي هدف من availableStaff القائم (بلا endpoint
+  جديد)، وبطاقات القرار تعرض «من ← إلى» (target_name/assignee_name من
+  GET ?pending=1). الاختبارات: tests/assign ‏191/191 (131 أساس A+B + 60 نقل).
+  التفاصيل: coordination/HANDOFFS/2026-11-24-ASSIGN-B-TRANSFER.md.
