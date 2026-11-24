@@ -94,7 +94,11 @@ export async function GET(req: NextRequest) {
                   json_agg(json_build_object('id', t.id, 'name', t.name_ar, 'color', t.color)
                     order by t.sort_order nulls last, t.name_ar)
                   filter (where t.id is not null), '[]'
-                ) as tags
+                ) as tags,
+                exists(
+                  select 1 from hub.trash_registry tr
+                   where tr.entity_type = 'conversation' and tr.entity_id = c.id and tr.state = 'trashed'
+                ) as trashed
          from hub.conversations c
          join hub.lines l on l.id = c.line_id
          left join hub.staff s on s.id = c.assigned_staff_id

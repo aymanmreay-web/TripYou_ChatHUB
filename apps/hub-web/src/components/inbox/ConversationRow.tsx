@@ -19,9 +19,11 @@
  * - غير المقروء بلا دائرة عدد خضراء: نقطة بلون التمييز + وقت ومعاينة
  *   بخط عريض ملوّن؛ العدد نفسه يعيش في تبويب «غير المقروءة» فقط.
  */
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   BarChart3,
+  BellOff,
+  Check,
   CheckCheck,
   FileText,
   Image as ImageIcon,
@@ -30,6 +32,7 @@ import {
   Video,
 } from 'lucide-react';
 import { ConversationItem } from '../../types';
+import { AR } from '../../lib/i18n/ar';
 import { SlaTimer } from './SlaTimer';
 import { Avatar, Button } from '../ui';
 
@@ -63,9 +66,66 @@ interface ConversationRowProps {
   multiLine: boolean;
   /** لون شارة الخط على ركن الصورة (من نوع الخط) — يُحسب في الأب من uiMaps */
   lineBadgeColor?: string;
+  /** WP9: وضع التحديد الجماعي — النقر يبدّل التحديد لا يفتح المحادثة، وتظهر دائرة التحديد */
+  selectMode?: boolean;
+  /** WP9: هل هذا الصف محدد داخل وضع التحديد؟ */
+  isChecked?: boolean;
+  /** WP9: تبديل تحديد الصف (وضع التحديد) */
+  onToggleSelect?: (id: string) => void;
+  /** WP9: ضغطة مطوّلة على الصف — تدخل وضع التحديد وتحدد هذا الصف */
+  onLongPress?: (id: string) => void;
 }
 
-export function ConversationRow({ conv, isSelected, onSelect, lineBadgeColor }: ConversationRowProps) {
+export function ConversationRow({
+  conv,
+  isSelected,
+  onSelect,
+  lineBadgeColor,
+  selectMode = false,
+  isChecked = false,
+  onToggleSelect,
+  onLongPress,
+}: ConversationRowProps) {
+  // WP9: الضغطة المطوّلة (550ms بلا حركة معتبرة) تدخل وضع التحديد؛
+  // النقرة التي تلي إطلاقها تُبتلع حتى لا تفتح المحادثة خطأً.
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
+
+  const cancelPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+    pressStart.current = null;
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (!onLongPress || selectMode) return;
+    pressStart.current = { x: e.clientX, y: e.clientY };
+    pressTimer.current = setTimeout(() => {
+      suppressClick.current = true;
+      onLongPress(conv.id);
+      pressTimer.current = null;
+    }, 550);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!pressStart.current) return;
+    const dx = Math.abs(e.clientX - pressStart.current.x);
+    const dy = Math.abs(e.clientY - pressStart.current.y);
+    if (dx > 8 || dy > 8) cancelPress();
+  };
+
+  const handleClick = () => {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    if (selectMode) {
+      onToggleSelect?.(conv.id);
+      return;
+    }
+    onSelect(conv.id);
+  };
   const kind = conv.last_message_kind;
   const KindIcon = kind ? KIND_ICON[kind] : undefined;
 
@@ -91,14 +151,32 @@ export function ConversationRow({ conv, isSelected, onSelect, lineBadgeColor }: 
   return (
     <Button
       variant="ghost"
-      onClick={() => onSelect(conv.id)}
+      onClick={handleClick}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={cancelPress}
+      onPointerLeave={cancelPress}
+      onContextMenu={selectMode ? (e) => e.preventDefault() : undefined}
       aria-current={isSelected || undefined}
+      aria-pressed={selectMode ? isChecked : undefined}
       className={`h-[var(--row-h)] min-h-0 [@media(hover:none)]:min-h-0 w-full justify-start gap-2.5 overflow-hidden rounded-none px-3 py-0 text-right font-normal ${
         isSelected
           ? 'bg-[var(--card-elevated)] shadow-[0_10px_28px_-16px_color-mix(in_srgb,var(--text-main)_45%,transparent)] ring-1 ring-[var(--border-glow)]'
           : ''
-      }`}
+      } ${selectMode && isChecked ? 'bg-[var(--accent)]/10' : ''}`}
     >
+      {selectMode && (
+        <span
+          aria-hidden="true"
+          className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 ${
+            isChecked
+              ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+              : 'border-[var(--text-muted)] bg-transparent'
+          }`}
+        >
+          {isChecked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
+        </span>
+      )}
       <span className="relative shrink-0" title={conv.line_title}>
         {/* FIX-INBOX-2 (بند 13، قرار المالك 2026-11-24): محادثة فردية غير
             مقروءة = حلقة غوغل المتحركة حول الصورة (عميل يتحدث/ينتظر الآن)؛
@@ -152,6 +230,14 @@ export function ConversationRow({ conv, isSelected, onSelect, lineBadgeColor }: 
           )}
         </span>
       </span>
+
+      {conv.is_muted && (
+        <BellOff
+          className="h-3.5 w-3.5 shrink-0 text-n-400"
+          role="img"
+          aria-label={AR.select.mutedBadge}
+        />
+      )}
 
       {unread && (
         <span

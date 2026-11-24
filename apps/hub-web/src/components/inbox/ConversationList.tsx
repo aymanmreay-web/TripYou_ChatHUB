@@ -12,7 +12,7 @@
  * لا يُرسم أبداً بلا مثبتات)، وحالات الفراغ/التحميل/الخطأ بنصوص AR.
  */
 import React from 'react';
-import { Search, Loader2, ShieldAlert, ChevronDown, CloudOff, Crosshair, Pin } from 'lucide-react';
+import { Search, Loader2, ShieldAlert, ChevronDown, CloudOff, Crosshair, ListChecks, Pin } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import type { ConversationFilterTab, ConversationCounts } from '../../lib/inbox/conversationList';
 import { AR } from '../../lib/i18n/ar';
@@ -43,6 +43,18 @@ interface ConversationListProps {
   multiLine: boolean;
   /** لون شارة الخط على ركن صورة الصف (من نوع الخط عبر uiMaps) */
   getLineBadgeColor?: (conv: ConversationItem) => string | undefined;
+  /** WP9: وضع التحديد الجماعي نشط — شريط التحديد يحل محل كتلة البحث/التبويبات */
+  selectMode?: boolean;
+  /** WP9: معرّفات الصفوف المحددة جماعياً */
+  selectedIds?: ReadonlySet<string>;
+  /** WP9: تبديل تحديد صف (وضع التحديد) */
+  onToggleSelect?: (id: string) => void;
+  /** WP9: ضغطة مطوّلة على صف — دخول وضع التحديد مع تحديد الصف */
+  onLongPressRow?: (id: string) => void;
+  /** WP9: دخول وضع التحديد من زر «تحديد» بجانب البحث */
+  onEnterSelectMode?: () => void;
+  /** WP9: شريط إجراءات التحديد الجماعي (يُبنى في الأب: BulkActionBar) */
+  selectionBar?: React.ReactNode;
 }
 
 export function ConversationList({
@@ -65,6 +77,12 @@ export function ConversationList({
   getLineDisplayTitle,
   multiLine,
   getLineBadgeColor,
+  selectMode = false,
+  selectedIds,
+  onToggleSelect,
+  onLongPressRow,
+  onEnterSelectMode,
+  selectionBar,
 }: ConversationListProps) {
   // WP4: المثبتة أولاً (قسم مستقل بعنوان «المثبتة · n من 10») ثم الباقي،
   // والتقطيع التدريجي يعمل على القائمة المرتبة كلها كما كان.
@@ -86,6 +104,10 @@ export function ConversationList({
       getLineDisplayTitle={getLineDisplayTitle}
       multiLine={multiLine}
       lineBadgeColor={getLineBadgeColor ? getLineBadgeColor(conv) : undefined}
+      selectMode={selectMode}
+      isChecked={selectedIds ? selectedIds.has(conv.id) : false}
+      onToggleSelect={onToggleSelect}
+      onLongPress={onLongPressRow}
     />
   );
 
@@ -95,17 +117,33 @@ export function ConversationList({
         mobileChatOpen ? 'hidden md:flex' : 'flex'
       }`}
     >
+      {/* WP9: في وضع التحديد يحل شريط الإجراءات الجماعية محل البحث والتبويبات */}
+      {selectMode ? (
+        selectionBar
+      ) : (
+      <>
       {/* Search & Filters */}
       <div className="p-3 border-b border-[var(--border-subtle)] space-y-2.5">
-        <div className="relative">
-          <Search className="w-4 h-4 absolute right-3 top-3 text-[var(--text-muted)]" />
-          <input
-            type="text"
-            placeholder="بحث في المحادثات أو الأرقام..."
-            value={searchQuery}
-            onChange={(e) => onSearchQueryChange(e.target.value)}
-            className="w-full bg-[var(--card-elevated)] text-list text-[var(--text-main)] pr-9 pl-3 py-2 rounded-2xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none placeholder:text-[var(--text-muted)]"
-          />
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute right-3 top-3 text-[var(--text-muted)]" />
+            <input
+              type="text"
+              placeholder="بحث في المحادثات أو الأرقام..."
+              value={searchQuery}
+              onChange={(e) => onSearchQueryChange(e.target.value)}
+              className="w-full bg-[var(--card-elevated)] text-list text-[var(--text-main)] pr-9 pl-3 py-2 rounded-2xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+          <Button
+            variant="ghost"
+            onClick={onEnterSelectMode}
+            aria-label={AR.select.enter}
+            title={AR.select.enter}
+            className="h-9 w-9 shrink-0 p-0 text-[var(--text-muted)]"
+          >
+            <ListChecks className="h-5 w-5" />
+          </Button>
         </div>
 
         {/* Filter Tabs — WP4: رقائق FilterChip الموحّدة (WP3) بنفس العدّادات والدلالات */}
@@ -174,8 +212,18 @@ export function ConversationList({
           >
             المصعدة
           </FilterChip>
+          <FilterChip
+            selected={filterTab === 'archived'}
+            count={counts.archived}
+            onClick={() => onFilterTabChange('archived')}
+            className="snap-start"
+          >
+            {AR.select.archivedTab}
+          </FilterChip>
         </div>
       </div>
+      </>
+      )}
 
       {/* Conversations Scroll Area */}
       <div
@@ -213,7 +261,11 @@ export function ConversationList({
           </div>
         ) : conversations.length === 0 ? (
           <div className="p-8 text-center text-n-500 text-xs">
-            {searchQuery ? AR.list.emptySearch : AR.list.empty}
+            {filterTab === 'archived'
+              ? AR.select.archivedEmpty
+              : searchQuery
+                ? AR.list.emptySearch
+                : AR.list.empty}
           </div>
         ) : (
           <>
@@ -221,7 +273,7 @@ export function ConversationList({
               <>
                 <div className="flex items-center gap-1.5 px-3 pt-2.5 pb-1 text-micro font-semibold text-[var(--text-muted)]">
                   <Pin className="h-3 w-3" aria-hidden="true" />
-                  <span>{`${AR.list.pinned} · ${visiblePinned.length} من 10`}</span>
+                  <span>{`${AR.list.pinned} · ${pinned.length} من 10`}</span>
                 </div>
                 {visiblePinned.map(renderRow)}
               </>
