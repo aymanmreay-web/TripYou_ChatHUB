@@ -20,15 +20,14 @@ export interface MessageListProps {
   handleMessagesScroll: () => void;
   messagesEndRef: React.MutableRefObject<HTMLDivElement | null>;
   activeConversation: ConversationItem | null;
-  lockedChatsPinMap: Record<string, string>;
-  unlockedSessionChats: Record<string, boolean>;
-  isSuperAdmin: boolean;
+  /** LOCK-DB: المحادثة النشطة مقفلة بقفل المشاهد الخادمي وبلا منحة فكّ سارية */
+  lockGate: boolean;
   contentAccess: string;
   reqSentType: string;
   submitPermissionRequest: (type: 'assignment' | 'read' | 'read_write' | 'line_reply' | 'group_join', lineName?: string) => any;
   setPinError: React.Dispatch<React.SetStateAction<string>>;
   setPinInput: React.Dispatch<React.SetStateAction<string>>;
-  setPinModalMode: React.Dispatch<React.SetStateAction<'set' | 'unlock'>>;
+  setPinModalMode: React.Dispatch<React.SetStateAction<'setup' | 'unlock'>>;
   setPinModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setRequestAccessSent: React.Dispatch<React.SetStateAction<boolean>>;
   setRequestAccessSending: React.Dispatch<React.SetStateAction<boolean>>;
@@ -49,7 +48,7 @@ export interface MessageListProps {
 
 export function MessageList({
   messagesContainerRef, handleMessagesScroll, messagesEndRef,
-  activeConversation, lockedChatsPinMap, unlockedSessionChats, isSuperAdmin,
+  activeConversation, lockGate,
   contentAccess, reqSentType, submitPermissionRequest,
   setPinError, setPinInput, setPinModalMode, setPinModalOpen,
   setRequestAccessSent, setRequestAccessSending, setRequestAccessError,
@@ -69,16 +68,17 @@ export function MessageList({
       {/* ══════════════════════════════════════════════════════════════
           🔐 بوابة الأمان — مبنية على contentAccess (قرار المالك)
           ══════════════════════════════════════════════════════════════ */}
-      {activeConversation && lockedChatsPinMap[activeConversation.id] && !unlockedSessionChats[activeConversation.id] && !isSuperAdmin ? (
-        /* 🔒 PIN Lock — محادثة مقفلة بكلمة سر */
+      {activeConversation && lockGate ? (
+        /* 🔒 LOCK-DB — محادثة مقفلة بقفل المشاهد الشخصي الخادمي: المحتوى
+           محجوب من الخادم نفسه (لا رسائل تصل المتصفح حتى الفكّ) */
         <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center p-6 space-y-4">
           <div className="w-16 h-16 rounded-3xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
             <Lock className="w-8 h-8" />
           </div>
           <div className="max-w-md space-y-1">
-            <h3 className="text-base font-bold text-[var(--text-main)]">هذه المحادثة مشفرة ومقفلة برمز أمان سري</h3>
+            <h3 className="text-base font-bold text-[var(--text-main)]">هذه المحادثة مقفلة بقفلك الشخصي</h3>
             <p className="text-xs text-[var(--text-muted)]">
-              تم قفل محتوى هذه المحادثة لحماية خصوصية البيانات. طلب فتح القفل يذهب حصراً للموظف الذي قام بقفلها، أو يمكنك إدخال الرمز السري إذا كنت تملكه.
+              محتوى هذه المحادثة محجوب على الخادم نفسه ولا يصلك حتى تفكّ القفل برمزك أو ببصمتك. الفكّ يفتح المحادثة 30 دقيقة ثم تُقفل تلقائياً.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -93,22 +93,7 @@ export function MessageList({
               className="h-auto px-4 py-2 text-xs font-semibold shadow-lg shadow-purple-900/40"
             >
               <Unlock className="w-4 h-4" />
-              <span>إدخال الرمز السري لفك القفل</span>
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setRequestAccessSent(false);
-                setRequestAccessSending(false);
-                setRequestAccessError(null);
-                setRequestAccessReason('');
-                setRequestAccessType('read');
-                setRequestAccessModalOpen(true);
-              }}
-              className="h-auto px-4 py-2 text-xs"
-            >
-              <ShieldAlert className="w-4 h-4 text-amber-400" />
-              <span>طلب فك القفل من صاحب القفل</span>
+              <span>فكّ القفل</span>
             </Button>
           </div>
         </div>
@@ -159,7 +144,7 @@ export function MessageList({
             )}
           </div>
         </div>
-      ) : activeConversation && contentAccess === 'shell' && !unlockedSessionChats[activeConversation.id] ? (
+      ) : activeConversation && contentAccess === 'shell' ? (
         /* 🛡️ بوابة الزميل — محادثة مسندة لشخص آخر */
         <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center p-6 space-y-4">
           <div className="w-16 h-16 rounded-3xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">

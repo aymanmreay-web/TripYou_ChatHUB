@@ -223,9 +223,7 @@ export function PreviewScene({
         handleMessagesScroll={noop}
         messagesEndRef={messagesEndRef}
         activeConversation={activeConversation}
-        lockedChatsPinMap={{}}
-        unlockedSessionChats={{}}
-        isSuperAdmin={true}
+        lockGate={false}
         contentAccess="full"
         reqSentType=""
         submitPermissionRequest={noop}

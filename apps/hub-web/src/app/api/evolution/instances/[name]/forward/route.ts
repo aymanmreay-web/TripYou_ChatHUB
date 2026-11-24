@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requirePermission } from '../../../../../../lib/serverAuth';
 import { denyLine } from '../../../../../../lib/access';
+import { MSG_LOCKED_FORWARD, withheldByJidSafe } from '../../../../../../lib/inbox/locks';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -25,6 +26,12 @@ export async function POST(req: Request, { params }: { params: { name: string } 
 
     if (!to || !key?.id || !key?.remoteJid) {
       return NextResponse.json({ error: 'to and key(remoteJid,id) required' }, { status: 400 });
+    }
+
+    // LOCK-DB (Q-029): التحويل إخراج محتوى — محادثة مصدر قفلها المستدعي
+    // ولم يفكّها تُرفض قبل أي تحويل.
+    if (await withheldByJidSafe(auth.staffId, String(key.remoteJid), instanceName)) {
+      return NextResponse.json({ error: MSG_LOCKED_FORWARD }, { status: 423 });
     }
 
     const payload: Record<string, any> = {

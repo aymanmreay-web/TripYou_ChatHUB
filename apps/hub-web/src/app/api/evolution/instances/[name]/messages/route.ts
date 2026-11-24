@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requirePermission } from '../../../../../../lib/serverAuth';
 import { denyLine, denyConversation } from '../../../../../../lib/access';
+import { MSG_LOCKED_SEND, withheldByJidSafe } from '../../../../../../lib/inbox/locks';
 const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://evo.69.62.122.89.sslip.io';
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || 'bc6075e9f95967407faae5d0fa9ac875a8d88a94782172db';
 
@@ -21,6 +22,13 @@ export async function GET(req: Request, { params }: { params: { name: string } }
   // ASSIGN-FIX: قراءة محتوى محادثة بعينها تخضع لنموذج الرؤية الواحد —
   // محادثة زميل بلا منح لا تُقرأ رسائلها من هنا أيضاً (الإرسال لم يُلمس).
   { const d = await denyConversation(auth, chatId, params.name, 'read'); if (d) return d; }
+
+  // LOCK-DB (Q-029): محادثة قفلها المستدعي نفسه ولم يفكّها بعد — يُحجب
+  // محتواها خادمياً بعقد المحظور ولا يُقرَّب Evolution أصلاً. عقد الرد
+  // آمن لكل مستهلك قائم (قائمة رسائل فارغة) وصريح للواجهات.
+  if (await withheldByJidSafe(auth.staffId, chatId, params.name)) {
+    return NextResponse.json({ locked: true, messages: { records: [] } });
+  }
 
   try {
     const { name } = params;
@@ -62,6 +70,12 @@ export async function POST(req: Request, { params }: { params: { name: string } 
     // الإرسال): محادثة زميل بلا منح، ووضعا القراءة فقط والتعلم، تُرفض
     // هنا قبل أي إرسال. غير المسندة تمرّ — باب الاقتناص أدناه.
     { const d = await denyConversation(auth, to, name, 'send'); if (d) return d; }
+
+    // LOCK-DB (Q-029): الإرسال إلى محادثة قفلها المرسل نفسه ولم يفكّها —
+    // رفض في طبقة الـAPI قبل أي إرسال (منطق الإرسال نفسه لم يُمسّ).
+    if (await withheldByJidSafe(auth.staffId, to, name)) {
+      return NextResponse.json({ error: MSG_LOCKED_SEND }, { status: 423 });
+    }
 
     // ASSIGN-C2 (§12.4): المستجيب الأول — اقتناص ذرّي (CAS) لمحادثة
     // فردية غير مسندة تغطيها قاعدة/سياسة، قبل الإرسال؛ ردود الرقابة
