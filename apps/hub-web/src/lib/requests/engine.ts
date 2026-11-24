@@ -286,8 +286,10 @@ export async function decideRequest(p: {
 
   const tLabel = TYPE_LABEL[req.type] || req.type;
 
-  // أثر نقل معتمد (يُملأ داخل المعاملة ويُستخدم لإشعارات الأطراف بعد التثبيت)
-  let transferEffect: { fromStaffId: string | null; toStaffId: string } | null = null;
+  // أثر نقل معتمد (يُملأ داخل المعاملة ويُستخدم لإشعارات الأطراف بعد التثبيت).
+  // صندوق حامل لا متغير مباشر: الإسناد يحدث داخل إغلاق المعاملة، وقراءة
+  // خاصية كائن بعدها لا تخضع لتضييق «null» التحليلي في TypeScript.
+  const transferEffectBox: { value: { fromStaffId: string | null; toStaffId: string } | null } = { value: null };
 
   // ─── المعاملة الذرّية: القرار + الإسناد/إعادة الفتح + سجل التاريخ ───
   try {
@@ -338,7 +340,7 @@ export async function decideRequest(p: {
             requestId,
           });
           if (r.type === 'transfer') {
-            transferEffect = { fromStaffId, toStaffId: effectTo };
+            transferEffectBox.value = { fromStaffId, toStaffId: effectTo };
           }
         }
         await cq('commit');
@@ -376,6 +378,7 @@ export async function decideRequest(p: {
   // ASSIGN-B-TRANSFER (Q-021): إشعارا الطرفين الآخرين عند اعتماد نقل —
   // المسند إليه الجديد (الهدف) والمسند إليه السابق إن كان شخصاً ثالثاً
   // غير الطالب وغير الهدف. كلها بعد التثبيت وفشلها لا يلغي قراراً محفوظاً.
+  const transferEffect = transferEffectBox.value;
   if (decision === 'approved' && transferEffect && req.chat_jid) {
     const link = `/inbox?chat=${encodeURIComponent(req.chat_jid)}`;
     const targetName = req.target_name || 'زميلك';
