@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
 
 import { requireStaff, can, denyUnless } from '../../../lib/serverAuth';
-import { TYPE_LABEL, notifyApprovers, decideRequest } from '../../../lib/requests/engine';
+import { TYPE_LABEL, notifyApprovers, decideRequest, isRequestExpired } from '../../../lib/requests/engine';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -10,6 +10,7 @@ export const revalidate = 0;
  * نظام الطلبات الموحد (بقرارات المالك):
  * types: line_reply (رد من خط آخر على فردية) | group_join (انضمام خط لمجموعة)
  *        | assignment (طلب إسناد — اقتناص) | read | read_write (قراءة/مشاركة بمحادثة زميل)
+ *        | participate (مشاركة نشطة بالمحادثة — ASSIGN-B؛ transfer مقترح Q-021 فقط)
  * التوجيه: مشرف الصندوق (hub.inboxes.supervisor_id) — وبعد 10 دقائق بلا رد → المدير (escalated)
  * المنح: لهذه المحادثة فقط (status='approved' مع chat_jid) — لا منح دائم
  * القرار: محرك واحد (lib/requests/engine) تستخدمه كل الأسطح — ASSIGN-FIX.
@@ -44,7 +45,13 @@ export async function GET(req: NextRequest) {
          limit 100`
       );
       return NextResponse.json({
-        requests: rows.map((r: any) => ({ ...r, type_label: TYPE_LABEL[r.type] || r.type })),
+        // ASSIGN-B: الانتهاء محسوب قراءةً من created_at (24 ساعة) — يُعلَّم
+        // كل صف بـ expired لتعرضه الواجهة «منتهي» بلا أزرار قرار، بلا كتابة.
+        requests: rows.map((r: any) => ({
+          ...r,
+          type_label: TYPE_LABEL[r.type] || r.type,
+          expired: isRequestExpired(r.created_at),
+        })),
       });
     }
 
@@ -58,7 +65,7 @@ export async function GET(req: NextRequest) {
       `select r.chat_jid, r.line_id, l.instance_name, r.type
        from hub.line_send_requests r
        join hub.lines l on l.id = r.line_id
-       where r.staff_id = $1 and r.status = 'approved' and r.type in ('line_reply', 'read', 'read_write', 'assignment')`,
+       where r.staff_id = $1 and r.status = 'approved' and r.type in ('line_reply', 'read', 'read_write', 'assignment', 'participate')`,
       [staffId]
     );
     return NextResponse.json({
