@@ -21,6 +21,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
+# R-1: Chromium لتوليد PDF التقارير خادمياً (قالب HTML + خط عربي مضمّن)
+RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates
+ENV CHROMIUM_PATH="/usr/bin/chromium-browser"
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
