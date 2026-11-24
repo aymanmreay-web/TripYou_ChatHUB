@@ -504,7 +504,7 @@ export function NativeChatInbox() {
   const [requestAccessSent, setRequestAccessSent] = useState<boolean>(false);
   const [requestAccessSending, setRequestAccessSending] = useState<boolean>(false);
   const [requestAccessError, setRequestAccessError] = useState<string | null>(null);
-  const [requestAccessType, setRequestAccessType] = useState<'read' | 'reply' | 'reassign'>('read');
+  const [requestAccessType, setRequestAccessType] = useState<'read' | 'reply' | 'reassign' | 'participate'>('read');
   const [requestAccessReason, setRequestAccessReason] = useState<string>('');
 
   // ─── تحويل الرسائل (Forward Message) ───
@@ -1857,12 +1857,13 @@ export function NativeChatInbox() {
   // ASSIGN-FIX: كان هذا يرسل إلى /api/access-requests المتقاعد الذي كان ينشئ
   // إشعارات فقط بلا صف طلب — طلبات لا يستطيع أحد قرارها. الآن طلب حقيقي:
   // read→read، reply→read_write، reassign→assignment.
+  // ASSIGN-B: participate→participate (مشاركة نشطة بلا إسناد).
   const submitAccessRequest = async () => {
     if (!activeConversation || !user?.id) return;
     setRequestAccessSending(true);
     setRequestAccessError(null);
     try {
-      const typeMap: Record<string, string> = { read: 'read', reply: 'read_write', reassign: 'assignment' };
+      const typeMap: Record<string, string> = { read: 'read', reply: 'read_write', reassign: 'assignment', participate: 'participate' };
       const lineName = activeConversation.available_lines?.[0] || activeConversation.line_id;
       const res = await fetch('/api/permission-requests', {
         method: 'POST',
@@ -4617,6 +4618,23 @@ export function NativeChatInbox() {
                       <div>
                         <span className="font-bold block">3. طلب إسناد كامل ودائم</span>
                         <span className="text-[10px] text-n-400">نقل مسؤولية العميل والمتابعة بالكامل إليك</span>
+                      </div>
+                    </label>
+
+                    <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                      requestAccessType === 'participate' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="accessType"
+                        value="participate"
+                        checked={requestAccessType === 'participate'}
+                        onChange={() => setRequestAccessType('participate')}
+                        className="text-purple-600 focus:ring-0"
+                      />
+                      <div>
+                        <span className="font-bold block">4. طلب مشاركة بالمحادثة</span>
+                        <span className="text-[10px] text-n-400">تنضم كمشارك نشط: ترى المحتوى وترد مع زميلك دون أن تصبح المسند إليه، وتبقى مشاركتك حتى بعد إسناد المحادثة لغيرك</span>
                       </div>
                     </label>
                   </div>

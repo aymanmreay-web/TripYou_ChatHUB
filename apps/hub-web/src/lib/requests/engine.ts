@@ -16,10 +16,32 @@ export const TYPE_LABEL: Record<string, string> = {
   assignment: 'طلب إسناد محادثة',
   read: 'طلب قراءة محادثة زميل',
   read_write: 'طلب قراءة وكتابة (مشاركة)',
+  // ASSIGN-B: مشاركة نشطة بالمحادثة — منح معتمد يعلو المنح العادية في سلّم
+  // الرؤية (§12.1: مشارك نشط فوق منح الطلبات) ويبقى بعد أي إسناد يدوي لاحق.
+  participate: 'طلب مشاركة بالمحادثة',
+  // ملاحظة: نوع «transfer» (نقل الإسناد) غير مبني بعد — تخزين هدفه يحتاج
+  // عمود target_staff_id المقترح فقط في Q-021؛ لا يُخترع له تخزين بديل.
 };
 
 /** أنواع يمنح اعتمادها وصولاً لمحتوى محادثة — تخضع لحارس المنح الأجوف */
-const CONTENT_GRANT_TYPES = ['assignment', 'read', 'read_write'];
+const CONTENT_GRANT_TYPES = ['assignment', 'read', 'read_write', 'participate'];
+
+/**
+ * ASSIGN-B — انتهاء الطلبات المعلقة (الافتراضي المعتمد: 24 ساعة، تدقيق §10.3).
+ * قيد CHECK الحي على hub.line_send_requests.status لا يقبل قيمة 'expired'
+ * (pending/approved/rejected فقط)، فالانتهاء يُحسب قراءةً من created_at —
+ * بلا أي كتابة مخترعة: الطلب المنتهي يبقى pending في التخزين، لكنه يُعرض
+ * «منتهي» ولا يعود قابلاً للقرار (يفرضه decideRequest أدناه).
+ * المرآة العميلة للثابت نفسه: lib/notifications/pendingRequests.ts.
+ */
+export const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function isRequestExpired(createdAt: string | Date | null | undefined, now: Date = new Date()): boolean {
+  if (!createdAt) return false;
+  const t = createdAt instanceof Date ? createdAt.getTime() : Date.parse(createdAt);
+  if (Number.isNaN(t)) return false;
+  return now.getTime() - t > REQUEST_TTL_MS;
+}
 
 /**
  * إشعار المعتمدين بطلب جديد: مشرف الصندوق المسجل أولاً (hub.inboxes.supervisor_id)،
@@ -145,11 +167,13 @@ export async function decideRequest(p: {
   requestId: string;
   decision: 'approved' | 'rejected';
   decidedBy: string | null;
+  /** ساعة قابلة للحقن للاختبارات — الافتراضي وقت الخادم الحقيقي */
+  now?: Date;
 }): Promise<DecideResult> {
   const { requestId, decision, decidedBy } = p;
 
-  const found = await q<{ staff_id: string; type: string; chat_jid: string | null; line_id: string | null; status: string; staff_name: string | null }>(
-    `select r.staff_id, r.type, r.chat_jid, r.line_id, r.status, s.full_name as staff_name
+  const found = await q<{ staff_id: string; type: string; chat_jid: string | null; line_id: string | null; status: string; staff_name: string | null; created_at: string | null }>(
+    `select r.staff_id, r.type, r.chat_jid, r.line_id, r.status, r.created_at, s.full_name as staff_name
      from hub.line_send_requests r
      left join hub.staff s on s.id = r.staff_id
      where r.id = $1
@@ -159,6 +183,29 @@ export async function decideRequest(p: {
   const req = found[0];
   if (!req || req.status !== 'pending') {
     return { status: 404, body: { error: 'الطلب غير موجود أو مقرر سابقاً' } };
+  }
+
+  // ASSIGN-B — المنع الذاتي (تدقيق §10.3): لا أحد يقرر طلباً أنشأه بنفسه،
+  // لأي نوع من الأنواع وعلى أي سطح قرار (الكل يمر بهذا المحرك). القرار
+  // لمعتمِد آخر — والطلب يبقى معلقاً.
+  if (decidedBy && decidedBy === req.staff_id) {
+    return {
+      status: 403,
+      body: {
+        error: 'لا يمكنك اتخاذ القرار على طلب أنشأته بنفسك — القرار لمعتمِد آخر، وبقي الطلب معلقاً بانتظاره.',
+      },
+    };
+  }
+
+  // ASSIGN-B — الانتهاء (24 ساعة، محسوب قراءةً من created_at): طلب انتهت
+  // مهلته لا يُعتمد ولا يُرفض؛ يُشجع الطالب على إنشاء طلب جديد.
+  if (isRequestExpired(req.created_at, p.now)) {
+    return {
+      status: 410,
+      body: {
+        error: 'انتهت صلاحية هذا الطلب — مرّت أكثر من 24 ساعة دون قرار، فلم يعد قابلاً للاعتماد أو الرفض. يمكن للموظف إنشاء طلب جديد.',
+      },
+    };
   }
 
   // انضمام المجموعات له مساره التنفيذي الخاص (join-decide يضم فعلياً) —
