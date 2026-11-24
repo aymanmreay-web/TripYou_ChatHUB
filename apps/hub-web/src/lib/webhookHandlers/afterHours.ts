@@ -30,7 +30,7 @@ export async function getAfterHoursSettings(): Promise<AfterHoursSettings> {
     return (
       rows[0]?.value || {
         enabled: false,
-        timezone: 'Asia/Riyadh',
+        timezone: 'Asia/Damascus',
         weekly: {},
         template_ar: '',
         send_to_n8n: false,
@@ -41,7 +41,7 @@ export async function getAfterHoursSettings(): Promise<AfterHoursSettings> {
   } catch {
     return {
       enabled: false,
-      timezone: 'Asia/Riyadh',
+      timezone: 'Asia/Damascus',
       weekly: {},
       template_ar: '',
       send_to_n8n: false,
@@ -60,7 +60,7 @@ function toMinutes(hhmm: string): number {
 export function isWithinWorkingHours(settings: AfterHoursSettings, at: Date = new Date()): boolean {
   try {
     const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: settings.timezone || 'Asia/Riyadh',
+      timeZone: settings.timezone || 'Asia/Damascus',
       weekday: 'short',
       hour: '2-digit',
       minute: '2-digit',

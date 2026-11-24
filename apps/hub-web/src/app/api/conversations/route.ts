@@ -102,11 +102,19 @@ export async function GET(req: NextRequest) {
       );
       // ASSIGN-FIX: مستوى الوصول لكل محادثة من نموذج الرؤية الواحد على
       // الخادم — الواجهة تستهلكه ولا تعيد حساب الرؤية محلياً.
+      // ASSIGN-C1: تُمرَّر أيضاً درجة الوصول (via) وقابلية الإرسال وخيار
+      // إبقاء الطلبات — لتعرض الواجهة شارة وضع التعلم/القراءة فقط بصدق.
       const accessMap = await computeAccessForJids(auth, jids, instances);
-      const withAccess = (items as any[]).map((it) => ({
-        ...it,
-        access_level: accessMap.get(it.chat_jid)?.level || 'none',
-      }));
+      const withAccess = (items as any[]).map((it) => {
+        const acc = accessMap.get(it.chat_jid);
+        return {
+          ...it,
+          access_level: acc?.level || 'none',
+          access_via: acc?.via || 'none',
+          access_can_send: acc?.canSend ?? false,
+          access_keep_options: acc?.keepRequestOptions ?? true,
+        };
+      });
       return NextResponse.json({ items: withAccess });
     }
 

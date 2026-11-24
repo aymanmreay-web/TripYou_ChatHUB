@@ -1540,6 +1540,11 @@ export function NativeChatInbox() {
     const serverAccess = (activeConversation as any).server_access as string | undefined;
     if (serverAccess === 'full') return 'full';
 
+    // ASSIGN-C1: وضع التعلم والقراءة فقط — قرار خادمي صريح (سياسات
+    // الصندوق): المحتوى يُقرأ وشارة الوضع تظهر، والإرسال ممنوع خادمياً.
+    if (serverAccess === 'learning') return 'learning';
+    if (serverAccess === 'readonly') return 'readonly';
+
     // مشرف في صندوق محدد: وصول كامل لكل محادثات صندوقه
     if (isManagerInCurrentInbox) return 'full';
 
@@ -1836,7 +1841,8 @@ export function NativeChatInbox() {
     activeChatJidRef.current = conv?.chat_jid || '';
     currentMsgChatRef.current = ''; // محادثة جديدة → اعرض اللودر بدل الوميض الصامت
     setMessages([]);
-    if (conv && contentAccess === 'full') {
+    // ASSIGN-C1: وضعا التعلم والقراءة فقط يجلبان الرسائل للقراءة كالوصول الكامل
+    if (conv && (contentAccess === 'full' || contentAccess === 'learning' || contentAccess === 'readonly')) {
       const targetJid = conv.chat_jid;
       const targetLine = conv.line_id || selectedInstanceName;
       if (targetJid && targetLine) {
@@ -1850,7 +1856,7 @@ export function NativeChatInbox() {
   const activeLinesKey = (activeConversation?.available_lines || []).join('|');
   useEffect(() => {
     const conv = activeConvRef.current;
-    if (!conv || contentAccess !== 'full' || !currentMsgChatRef.current) return;
+    if (!conv || (contentAccess !== 'full' && contentAccess !== 'learning' && contentAccess !== 'readonly') || !currentMsgChatRef.current) return;
     const targetLine = conv.line_id || selectedInstanceName;
     if (conv.chat_jid && targetLine) {
       fetchMessagesForChat(conv.chat_jid, targetLine, conv.available_lines);
@@ -2067,6 +2073,8 @@ export function NativeChatInbox() {
         assigned_staff_name?: string;
         assigned_staff_id?: string;
         access_level?: string;
+        access_via?: string;
+        access_keep_options?: boolean;
         resolved_title?: string | null;
         avatar_url?: string | null;
         tags?: { id: string; name: string; color: string }[];
@@ -2084,6 +2092,9 @@ export function NativeChatInbox() {
           const newAssigneeId = db.assigned_staff_id || (c as any).assigned_staff_id;
           // مستوى الوصول المحسوب على الخادم (ASSIGN-FIX) — مصدر الحقيقة للرؤية
           const newServerAccess = db.access_level || (c as any).server_access;
+          // ASSIGN-C1: درجة الوصول وخيار إبقاء الطلبات من الخادم أيضاً
+          const newServerVia = db.access_via ?? (c as any).server_via;
+          const newServerKeepOptions = db.access_keep_options ?? (c as any).server_keep_options ?? true;
           // الصورة الحقيقية للجهة (شخص أو مجموعة) من hub.contacts — الخلية المحفوظة أولاً
           const newAvatar = db.avatar_url || c.avatar_url || undefined;
           const newTitle = db.resolved_title || c.title;
@@ -2094,6 +2105,8 @@ export function NativeChatInbox() {
             newAssignee === c.assigned_staff_name &&
             newAssigneeId === (c as any).assigned_staff_id &&
             newServerAccess === (c as any).server_access &&
+            newServerVia === (c as any).server_via &&
+            newServerKeepOptions === ((c as any).server_keep_options ?? true) &&
             newAvatar === c.avatar_url &&
             newTitle === c.title
           ) {
@@ -2108,6 +2121,8 @@ export function NativeChatInbox() {
             assigned_staff_name: newAssignee,
             assigned_staff_id: newAssigneeId,
             server_access: newServerAccess,
+            server_via: newServerVia,
+            server_keep_options: newServerKeepOptions,
             avatar_url: newAvatar,
           } as ConversationItem;
         });

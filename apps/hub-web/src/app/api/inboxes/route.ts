@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
 
 import { requireStaff, can, denyUnless } from '../../../lib/serverAuth';
+import { logPolicyEvent } from '../../../lib/inboxPolicy';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -69,15 +70,18 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * PATCH /api/inboxes — الدعم الخادمي الأدنى لتعيين مشرف الصندوق (ASSIGN-FIX،
- * إصلاح 6): توجيه الطلبات ومستوى الرؤية يقرآن hub.inboxes.supervisor_id،
- * وهذا هو مسار الكتابة الوحيد له. لا شاشة إدارة جديدة في هذه المرحلة.
+ * PATCH /api/inboxes — تعيين مشرف الصندوق (ASSIGN-FIX إصلاح 6، وبوابة
+ * ASSIGN-C1): توجيه الطلبات ومستوى الرؤية يقرآن hub.inboxes.supervisor_id،
+ * وهذا هو مسار الكتابة الوحيد له. التعيين نفسه قرار مدير أعلى (§12.6):
+ * يُفرض بمفتاح inbox.manage_supervisors (super_only) — فلا أحد يعيّن
+ * نفسه مشرفاً ليكسب كتابة السياسات. كل تغيير يُسجَّل supervisor_change
+ * في سجل أحداث السياسات (§12.8-4).
  * Body: { id, supervisor_id: uuid | null } — null يلغي التعيين.
  */
 export async function PATCH(req: NextRequest) {
   const auth = await requireStaff(req);
   if (auth instanceof NextResponse) return auth;
-  { const d = denyUnless(auth, 'inboxes.manage'); if (d) return d; }
+  { const d = denyUnless(auth, 'inbox.manage_supervisors'); if (d) return d; }
   try {
     const body = await req.json();
     const { id, supervisor_id } = body || {};
@@ -97,12 +101,27 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ error: 'المشرف المحدد ليس موظفاً نشطاً' }, { status: 400 });
       }
     }
+    const before = await q<{ supervisor_id: string | null }>(
+      `select supervisor_id from hub.inboxes where id = $1::uuid limit 1`,
+      [id]
+    );
+    if (before.length === 0) {
+      return NextResponse.json({ error: 'الصندوق غير موجود' }, { status: 404 });
+    }
     const rows = await q<{ id: string; supervisor_id: string | null }>(
       `update hub.inboxes set supervisor_id = $2 where id = $1::uuid returning id, supervisor_id`,
       [id, supervisor_id ?? null]
     );
     if (rows.length === 0) {
       return NextResponse.json({ error: 'الصندوق غير موجود' }, { status: 404 });
+    }
+    if ((before[0].supervisor_id ?? null) !== (rows[0].supervisor_id ?? null)) {
+      await logPolicyEvent({
+        inboxId: id,
+        actor: auth.staffId,
+        action: 'supervisor_change',
+        details: { before: before[0].supervisor_id ?? null, after: rows[0].supervisor_id ?? null },
+      });
     }
     return NextResponse.json({ success: true, inbox: rows[0] });
   } catch (err: any) {
