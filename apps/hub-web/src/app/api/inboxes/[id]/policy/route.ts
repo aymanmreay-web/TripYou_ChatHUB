@@ -101,10 +101,10 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     }
 
     // قسم auto_open في §12 يُخزَّن بقواعد hub.inbox_auto_open_rules لا بصف
-    // السياسة — كتابته هنا تُرفض بصدق حتى تبني C2 محرك القواعد وواجهته.
+    // السياسة — كتابته هنا تُرفض بصدق؛ مساره هو /auto-open-rules (C2).
     if (section === 'auto_open') {
       return NextResponse.json(
-        { error: 'قواعد الفتح التلقائي تُدار من محرك القواعد (دفعة C2) — لا تُكتب في صف السياسة' },
+        { error: 'قواعد الفتح التلقائي تُدار من مسار قواعد الفتح — لا تُكتب في صف السياسة' },
         { status: 400 }
       );
     }

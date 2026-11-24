@@ -58,6 +58,26 @@ export async function POST(req: Request, { params }: { params: { name: string } 
       return NextResponse.json({ error: 'to and text are required' }, { status: 400 });
     }
 
+    // ASSIGN-FIX/C1: فحص المحادثة عند طبقة الـAPI الحالية (لا داخل منطق
+    // الإرسال): محادثة زميل بلا منح، ووضعا القراءة فقط والتعلم، تُرفض
+    // هنا قبل أي إرسال. غير المسندة تمرّ — باب الاقتناص أدناه.
+    { const d = await denyConversation(auth, to, name, 'send'); if (d) return d; }
+
+    // ASSIGN-C2 (§12.4): المستجيب الأول — اقتناص ذرّي (CAS) لمحادثة
+    // فردية غير مسندة تغطيها قاعدة/سياسة، قبل الإرسال؛ ردود الرقابة
+    // (مشرف/مدير) لا تقتنص. خسارة السباق تعيد الفحص فتُرفض بالقواعد
+    // العادية، وفشل الإرسال بعد فوز الاقتناص يحرّره.
+    let claimOutcome: string | null = null;
+    try {
+      const { tryFirstResponderClaim } = await import('../../../../../../lib/autoOpen');
+      const claim = await tryFirstResponderClaim(auth, to, name);
+      claimOutcome = claim.outcome;
+      if (claim.outcome === 'lost') {
+        const d = await denyConversation(auth, to, name, 'send');
+        if (d) return d;
+      }
+    } catch { /* فشل فحص الاقتناص لا يعطّل الإرسال العادي */ }
+
     // م8: الرد المقتبس — الحقل في أعلى جسم الإرسال (SendTextDto في Evolution v2)
     const payload: Record<string, any> = { number: to, text };
     if (quoted_message_id) {
@@ -71,6 +91,13 @@ export async function POST(req: Request, { params }: { params: { name: string } 
     });
     if (!res.ok) {
       const text2 = await res.text();
+      // اقتناص فائز + إرسال فاشل = تحرير فوري، تعود المحادثة للتجمع
+      if (claimOutcome === 'claimed') {
+        try {
+          const { releaseClaim } = await import('../../../../../../lib/autoOpen');
+          await releaseClaim(auth, to, name);
+        } catch { /* التحرير لا يعطّل إرجاع خطأ الإرسال */ }
+      }
       return NextResponse.json({ error: `Evolution API error: ${res.status}`, detail: text2 }, { status: res.status });
     }
     const data = await res.json();

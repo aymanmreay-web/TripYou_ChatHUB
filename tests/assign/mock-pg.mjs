@@ -129,7 +129,7 @@ async function dispatch(sql, p = []) {
     db.policy_events.push({ id: 'ev-' + (++db.seq), inbox_id: p[0], rule_id: p[1], chat_jid: p[2], actor: p[3], action: p[4], details: typeof p[5] === 'string' ? JSON.parse(p[5]) : p[5], created_at: new Date().toISOString() });
     return [];
   }
-  if (s.startsWith('insert into hub.conversation_participants')) {
+  if (s.startsWith('insert into hub.conversation_participants') && s.includes('select c.id')) {
     // محرك القرار: اعتماد participate — مرآة دلالة SQL (منع صف نشط مكرر بالمصدر)
     const convs = db.conversations.filter((c) => c.chat_jid === p[3] && (p[4] == null || c.line_id === p[4]));
     for (const c of convs) {
@@ -148,6 +148,138 @@ async function dispatch(sql, p = []) {
     const row = (db.app_settings || []).find((x) => x.key === p[0]);
     if (row) row.value = val; else db.app_settings.push({ key: p[0], value: val });
     return [];
+  }
+
+  /* ─── ASSIGN-C2: قواعد الفتح + المستجيب الأول + الكنّاس ─── */
+  const convRow = (c) => ({ id: c.id, chat_jid: c.chat_jid, line_id: c.line_id, is_group: !!c.is_group, assigned_staff_id: c.assigned_staff_id, status: c.status, contact_id: c.contact_id ?? null });
+  if (s.includes('select distinct inbox_id from hub.inbox_auto_open_rules')) {
+    return [...new Set((db.auto_open_rules || []).filter((r) => r.enabled).map((r) => r.inbox_id))].map((inbox_id) => ({ inbox_id }));
+  }
+  if (s.includes('from hub.inbox_auto_open_rules where id = $1')) {
+    return (db.auto_open_rules || []).filter((r) => r.id === p[0] && r.inbox_id === p[1]);
+  }
+  if (s.includes('from hub.inbox_auto_open_rules')) {
+    let rows = (db.auto_open_rules || []).filter((r) => r.inbox_id === p[0]);
+    if (s.includes('and enabled = true')) rows = rows.filter((r) => r.enabled);
+    return rows;
+  }
+  if (s.startsWith('insert into public.notifications') && s.includes('unnest')) {
+    for (const sid of p[0]) db.notifications.push({ id: 'n' + (++db.seq), staff_id: sid, kind: p[1], title: p[2], body: p[3], chat_jid: p[5] });
+    return [{ n: p[0].length }];
+  }
+  if (s.startsWith('insert into hub.inbox_auto_open_rules')) {
+    const row = { id: 'rule-' + (++db.seq), inbox_id: p[0], name: p[1], enabled: p[2], mode: p[3], audience: JSON.parse(p[4]), filters: JSON.parse(p[5]), schedule: JSON.parse(p[6]), grant_ttl_hours: p[7], first_responder: p[8], first_responder_opts: JSON.parse(p[9]), priority: p[10], created_by: p[11], created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    db.auto_open_rules.push(row);
+    return [row];
+  }
+  if (s.startsWith('update hub.inbox_auto_open_rules')) {
+    const row = (db.auto_open_rules || []).find((r) => r.id === p[0] && r.inbox_id === p[1]);
+    if (!row) return [];
+    Object.assign(row, { name: p[2], enabled: p[3], mode: p[4], audience: JSON.parse(p[5]), filters: JSON.parse(p[6]), schedule: JSON.parse(p[7]), grant_ttl_hours: p[8], first_responder: p[9], first_responder_opts: JSON.parse(p[10]), priority: p[11], updated_at: new Date().toISOString() });
+    return [row];
+  }
+  if (s.startsWith('delete from hub.inbox_auto_open_rules')) {
+    db.auto_open_rules = (db.auto_open_rules || []).filter((r) => !(r.id === p[0] && r.inbox_id === p[1]));
+    return [];
+  }
+  if (s.includes('count(*)::int as n from hub.conversation_participants')) {
+    return [{ n: (db.participants || []).filter((x) => x.rule_id === p[0]).length }];
+  }
+  if (s.includes('from hub.conversation_tags')) {
+    return (db.conversation_tags || []).filter((t) => t.conversation_id === p[0]).map((t) => ({ tag_id: t.tag_id }));
+  }
+  if (s.includes('from hub.contact_tags')) {
+    return (db.contact_tags || []).filter((t) => t.contact_id === p[0]).map((t) => ({ tag_id: t.tag_id }));
+  }
+  if (s.includes('from hub.inbox_access ia join hub.staff s')) {
+    return db.inbox_access.filter((a) => a.inbox_id === p[0])
+      .map((a) => { const st = staffById(a.staff_id); return st && st.status === 'active' ? { staff_id: a.staff_id, role_key: st.role } : null; })
+      .filter(Boolean);
+  }
+  if (s.startsWith('select staff_id from hub.line_access')) {
+    const needSend = s.includes('can_send = true');
+    return db.line_access.filter((la) => la.line_id === p[0] && (needSend ? la.can_send : la.can_read)).map((la) => ({ staff_id: la.staff_id }));
+  }
+  if (s.includes('from hub.conversation_participants') && s.includes('removed_at is null') && s.startsWith('select id, source, rule_id, can_send')) {
+    const now = Date.now();
+    return (db.participants || []).filter((x) => x.conversation_id === p[0] && x.staff_id === p[1] && !x.removed_at && (!x.expires_at || new Date(x.expires_at).getTime() > now))
+      .map((x) => ({ id: x.id, source: x.source, rule_id: x.rule_id, can_send: x.can_send }));
+  }
+  if (s.startsWith('insert into hub.conversation_participants') && s.includes('values')) {
+    const row = { id: 'part-' + (++db.seq), conversation_id: p[0], staff_id: p[1], source: 'auto_rule', rule_id: p[2], can_send: p[3], expires_at: p[4], removed_at: null, removed_by: null, granted_via_request_id: null, added_by: null, created_at: new Date().toISOString() };
+    db.participants.push(row);
+    return [row];
+  }
+  if (s.startsWith('update hub.conversation_participants set rule_id')) {
+    const row = (db.participants || []).find((x) => x.id === p[0]);
+    if (row) { row.rule_id = p[2]; row.can_send = p[3]; row.expires_at = p[4]; }
+    return [];
+  }
+  if (s.startsWith('update hub.conversation_participants set removed_at = now()')) {
+    const row = (db.participants || []).find((x) => x.id === p[0]);
+    if (row && !row.removed_at) { row.removed_at = new Date().toISOString(); row.removed_by = p[1] ?? null; }
+    return [];
+  }
+  if (s.includes('from hub.conversation_participants p') && s.includes('p.rule_id = $1')) {
+    return (db.participants || []).filter((x) => x.rule_id === p[0] && x.source === 'auto_rule' && !x.removed_at)
+      .map((x) => ({ id: x.id, chat_jid: db.conversations.find((c) => c.id === x.conversation_id)?.chat_jid, staff_id: x.staff_id }));
+  }
+  if (s.includes('from hub.conversation_participants p') && s.includes("p.source = 'auto_rule'")) {
+    // إغلاق المنتهيات (closeExpiredGrants): منتهية المدة أو محادثتها محلولة
+    const now = Date.now();
+    return (db.participants || []).filter((x) => x.source === 'auto_rule' && !x.removed_at &&
+      ((x.expires_at && new Date(x.expires_at).getTime() <= now) || db.conversations.find((c) => c.id === x.conversation_id)?.status === 'resolved'))
+      .map((x) => ({ id: x.id, chat_jid: db.conversations.find((c) => c.id === x.conversation_id)?.chat_jid, inbox_id: (db.auto_open_rules || []).find((r) => r.id === x.rule_id)?.inbox_id ?? null, rule_id: x.rule_id, staff_id: x.staff_id }));
+  }
+  if (s.startsWith('select id, chat_jid, line_id, is_group') && s.includes('where id = $1')) {
+    const c = db.conversations.find((x) => x.id === p[0]);
+    return c ? [convRow(c)] : [];
+  }
+  if (s.includes('join hub.lines l on l.id = c.line_id') && s.includes('c.chat_jid = $1')) {
+    const ln = lineByInstance(p[1]);
+    const c = db.conversations.find((x) => x.chat_jid === p[0] && ln && x.line_id === ln.id);
+    return c ? [convRow(c)] : [];
+  }
+  if (s.startsWith('select id, chat_jid, line_id, is_group') && s.includes('where chat_jid = $1')) {
+    const c = db.conversations.find((x) => x.chat_jid === p[0]);
+    return c ? [convRow(c)] : [];
+  }
+  if (s.includes('join hub.inbox_lines il on il.line_id = c.line_id') && s.includes('il.inbox_id = $1')) {
+    let rows = db.conversations.filter((c) => db.inbox_lines.some((il) => il.inbox_id === p[0] && il.line_id === c.line_id));
+    if (s.includes("c.status in ('open','in_progress')")) rows = rows.filter((c) => ['open', 'in_progress'].includes(c.status));
+    return rows.map(convRow);
+  }
+  if (s.includes('set assigned_staff_id = $2 where id = $1 and assigned_staff_id is null')) {
+    // CAS الاقتناص فقط — تحديثات محرك القرار شكلها مختلف (where chat_jid) فلا تتأثر
+    const c = db.conversations.find((x) => x.id === p[0]);
+    if (!c || c.assigned_staff_id) return [];
+    c.assigned_staff_id = p[1];
+    return [{ id: c.id }];
+  }
+  if (s.includes('set assigned_staff_id = null where id = $1 and assigned_staff_id = $2')) {
+    const c = db.conversations.find((x) => x.id === p[0]);
+    if (!c || c.assigned_staff_id !== p[1]) return [];
+    c.assigned_staff_id = null;
+    return [{ id: c.id }];
+  }
+  if (s.startsWith('insert into hub.conversation_assignment_history')) {
+    // القيم: ($1 محادثة، $2 jid، null من، $3 إلى، $3 فاعل، 'first_responder'، null)
+    db.assignment_history.push({ id: 'hist-' + (++db.seq), conversation_id: p[0], chat_jid: p[1], from_staff_id: null, to_staff_id: p[2], actor_id: p[2], reason: 'first_responder', request_id: null, created_at: new Date().toISOString() });
+    return [];
+  }
+  if (s.includes('from hub.inbox_policy_events e')) {
+    // أحداث الاقتناص لفحص الصمت: الأحدث أولاً لكل محادثة ما زالت مسندة وغير محلولة
+    return (db.policy_events || []).filter((e) => e.action === 'first_responder_claim')
+      .map((e) => { const c = db.conversations.find((x) => x.chat_jid === e.chat_jid); return c && c.assigned_staff_id && c.status !== 'resolved' ? { chat_jid: e.chat_jid, details: e.details, created_at: e.created_at, conv_id: c.id, assigned_staff_id: c.assigned_staff_id, status: c.status } : null; })
+      .filter(Boolean)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  }
+  if (s.includes('from hub.messages') && s.includes('sent_by')) {
+    return [{ n: (db.messages || []).filter((m) => m.chat_jid === p[0] && m.sent_by === p[1] && new Date(m.created_at).getTime() > new Date(p[2]).getTime()).length }];
+  }
+  if (s.startsWith('select first_responder from hub.inbox_policies')) {
+    const row = (db.inbox_policies || []).find((x) => x.inbox_id === p[0]);
+    return row ? [{ first_responder: row.first_responder ?? null }] : [];
   }
 
   /* ─── نطاق الخطوط (access.ts) ─── */
