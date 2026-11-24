@@ -26,6 +26,7 @@ import { isQuietHoursNow } from '../../../lib/inbox/time';
 import { MessageList } from '../../../components/inbox/MessageList';
 import { Composer } from '../../../components/inbox/Composer';
 import { ConversationInfoPanel } from '../../../components/inbox/ConversationInfoPanel';
+import { UpcomingTasksCard } from '../../../components/tasks/UpcomingTasksCard';
 import type { ComposerInputHandle } from '../../../components/inbox/ComposerInput';
 import type { MessageBubbleActions } from '../../../components/inbox/MessageBubble';
 import {
@@ -411,7 +412,7 @@ export function PreviewScene({
       >
         <AppShell>
           {/* جذر صندوق الوارد بنفس فئات NativeChatInbox */}
-          <div className="flex flex-col inbox-root-h rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
+          <div className="flex flex-col h-full min-h-0 rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
             {/* مساحة العمل الرئيسية — نفس بنية NativeChatInbox بعد WP2:
                 عمود قائمة يعلوه الصف المدمج، ثم عمود المحادثة */}
             <div className="flex flex-1 min-h-0 overflow-hidden relative">
@@ -473,6 +474,15 @@ export function PreviewScene({
                   pinnedCount={1}
                   getLineDisplayTitle={fixtureLineDisplayTitle}
                   currentUserName={FIXTURE_USER.full_name}
+                  tasksSection={
+                    // FIX-INBOX-2: مرآة توصيل الإنتاج — البطاقة بمعرّف
+                    // القاعدة db_id فقط، وتظهر في وضع «مهام المحادثة»
+                    activeConversation.db_id ? (
+                      <div>
+                        <UpcomingTasksCard conversationId={activeConversation.db_id} canCreate />
+                      </div>
+                    ) : null
+                  }
                 />
               )}
             </div>

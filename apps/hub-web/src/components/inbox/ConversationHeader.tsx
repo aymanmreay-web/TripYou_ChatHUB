@@ -5,14 +5,13 @@
  * نقل شكلي فقط: نفس العناصر والسلوك، والحالة والمنطق بقيا في الأب ويُمرَّران
  * كخصائص بنفس الأسماء الأصلية حتى لا يتغير أي سلوك.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight, CheckCircle2, CheckSquare, ChevronDown, Contact, Copy, Search,
   SlidersHorizontal, Star, Tags, UserPlus, Users,
 } from 'lucide-react';
 import type { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
-import { statusBadge, statusBadgeStyle, statusLabel } from '../../lib/inbox/uiMaps';
 import { toast } from '../common/Toaster';
 import { SlaTimer } from './SlaTimer';
 import { Button, IconButton } from '../ui';
@@ -47,6 +46,19 @@ export function ConversationHeader({
   msgSelectionMode, setMsgSelectionMode, setSelectedMsgIds, infoPanelOpen,
   setInfoPanelOpen, setShowMobileChat, setTagMenuOpen, onOpenContactCard, typingLabel, onOpenSearch,
 }: ConversationHeaderProps) {
+  // FIX-INBOX-2: مصدر الصورة موحّد مع صفوف القائمة (ConversationRow) —
+  // الرابط المباشر أولاً ثم وكيل الصور /api/avatars/<jid> عند غيابه أو
+  // فشله، وبعدهما الأحرف/أيقونة المجموعة (نفس تراجع مكوّن Avatar).
+  const proxySrc = `/api/avatars/${encodeURIComponent(activeConversation.chat_jid)}?instance=${encodeURIComponent(activeConversation.line_id || 'Master')}`;
+  const [imgStage, setImgStage] = useState(0);
+  useEffect(() => { setImgStage(0); }, [activeConversation.chat_jid, activeConversation.avatar_url]);
+  const headerImgSrc =
+    imgStage === 0
+      ? activeConversation.avatar_url || proxySrc
+      : imgStage === 1 && activeConversation.avatar_url
+        ? proxySrc
+        : undefined;
+
   return (
     <>
     {/* Chat Header with Assignment Cycle & SLA Timers */}
@@ -74,8 +86,13 @@ export function ConversationHeader({
                 : 'bg-[var(--card-surface)] text-[var(--text-main)] border-[var(--border-subtle)]'
             }`}
           >
-            {activeConversation.avatar_url ? (
-              <img src={activeConversation.avatar_url} alt={activeConversation.title} className="w-full h-full object-cover" />
+            {headerImgSrc ? (
+              <img
+                src={headerImgSrc}
+                onError={() => setImgStage((s) => s + 1)}
+                alt={activeConversation.title}
+                className="w-full h-full object-cover"
+              />
             ) : activeConversation.is_group ? (
               <Users className="w-5 h-5" />
             ) : (
@@ -189,13 +206,8 @@ export function ConversationHeader({
               </span>
             )}
 
-            {/* وسم الحالة الناعم بجانب العنوان (نمط v1) — FIX-TAGS: لون الحالات المخصّصة من تعريفها */}
-            <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${statusBadge(activeConversation.status)}`}
-              style={statusBadgeStyle(activeConversation.status)}
-            >
-              {statusLabel(activeConversation.status)}
-            </span>
+            {/* FIX-INBOX-2 (قرار المالك 2026-11-24): لا شارة حالة في
+                الترويسة — الحالة تُقرأ في لوحة المعلومات وتبويبات القائمة */}
 
             {/* عداد SLA النبّاض المختصر في سطر العنوان */}
             <SlaTimer

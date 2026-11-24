@@ -110,6 +110,10 @@ export type ConversationStatus = SystemConversationStatus | (string & {});
 
 export interface ConversationItem {
   id: string;
+  /** FIX-INBOX-2: معرّف صف hub.conversations الحقيقي (UUID) كما يصله دمج
+   *  القاعدة — بدونه كانت بطاقة المهام تستقبل المعرّف الاصطناعي فتُرفض.
+   *  غائب حتى يصل الدمج (قائمة Evolution وحدها لا تعرفه). */
+  db_id?: string;
   chat_jid: string;
   title: string;
   phone_or_jid: string;

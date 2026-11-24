@@ -9,6 +9,11 @@
  * والإسناد، وسومها، مهامها، وسائطها) و«جهة الاتصال» لما يخص الشخص
  * عبر كل الخطوط — وللمجموعات يحلّ محلّه تبويب «الأعضاء».
  *
+ * FIX-INBOX-2: التركيب صار عموداً محجوزاً داخل التخطيط على الشاشات
+ * الكبيرة (lg:static بعرض w-info نفسه؛ درج منزلق تحت lg فقط كما كان)،
+ * وأعلى العمود مفتاح وضعين: «تفاصيل المحادثة» (هذا المحتوى كما هو)
+ * أو «مهام المحادثة» — مهام المحادثة المفتوحة في العمود نفسه.
+ *
  * معلومات الجهة قابلة للضغط: تفتح بطاقة جهة الاتصال العائمة المشتركة
  * (ContactCard) بقراءة سريعة وتعديل مباشر. وللمحادثات المشفّرة @lid
  * تُعرَض الجهة باسمها ورقمها المحلولَين من /api/contacts/check (G26)
@@ -70,7 +75,8 @@ interface ConversationInfoPanelProps {
   currentUserName: string;
   /** أدوات التحكم الكاملة (إسناد، حالة، حل، وسوم، مفضلة، قفل) — تبويب المحادثة */
   actions?: React.ReactNode;
-  /** قسم «المهام القادمة» (وحدة المهام — تبويب المحادثة) */
+  /** قسم مهام المحادثة المفتوحة (وحدة المهام) — يُعرَض في وضع «مهام
+   *  المحادثة» من عمود اللوحة نفسه (FIX-INBOX-2)، لا داخل تبويب التفاصيل */
   tasksSection?: React.ReactNode;
   /** WP7: الجهة المحفوظة المحلولة (من فحص /api/contacts/check) لتبويب الجهة */
   contactInfo?: PanelContactInfo | null;
@@ -105,13 +111,16 @@ function SectionCard({
 }) {
   return (
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
-      <header className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
+      {/* div لا header: قاعدة ثيم غوغل العامة (header::before بشريط متحرك)
+          مخصصة لترويسات الصفحات، وكانت تُحرّك عناوين بطاقات اللوحة فوق
+          سقف الحركة §3-ج — FIX-INBOX-2 يعيد العدد إلى 3 */}
+      <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
         <h3 className="flex items-center gap-1.5 text-list font-bold text-[var(--text-main)]">
           <span className="text-[var(--text-muted)]">{icon}</span>
           {title}
         </h3>
         {extra}
-      </header>
+      </div>
       <div className="px-3.5 pb-3 pt-1">{children}</div>
     </section>
   );
@@ -173,6 +182,8 @@ export function ConversationInfoPanel({
   open, onClose, conv, dbTags, isFavoriteChat, isContactSaved, pinnedCount, getLineDisplayTitle, currentUserName,
   actions, tasksSection, contactInfo, resolvedPhone, onQuickSaveContact, mediaItems, onMediaItemClick, onContactChanged,
 }: ConversationInfoPanelProps) {
+  // FIX-INBOX-2: وضع العمود — «تفاصيل المحادثة» أو «مهام المحادثة» المفتوحة
+  const [mode, setMode] = useState<'details' | 'tasks'>('details');
   const [tab, setTab] = useState<'conversation' | 'party'>('conversation');
   const [side, setSide] = useState<'end' | 'start'>('end');
   const [mediaExpanded, setMediaExpanded] = useState(false);
@@ -194,6 +205,7 @@ export function ConversationInfoPanel({
 
   // تصفير حالة اللوحة عند تبديل المحادثة
   useEffect(() => {
+    setMode('details');
     setTab('conversation');
     setMediaExpanded(false);
     setMembers(null);
@@ -308,7 +320,7 @@ export function ConversationInfoPanel({
       <aside
         aria-label={T.panelTitle}
         aria-hidden={!open}
-        className={`absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col transition-transform duration-300 ease-out ${sideCls}`}
+        className={`absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-auto lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
       >
         {!conv ? (
           <div className="flex-1 flex items-center justify-center text-meta text-[var(--text-muted)] p-6 text-center">
@@ -316,16 +328,17 @@ export function ConversationInfoPanel({
           </div>
         ) : (
           <>
-            {/* التبويبان + الإغلاق */}
+            {/* FIX-INBOX-2: مفتاح وضع العمود + الإغلاق — «تفاصيل المحادثة»
+                أو «مهام المحادثة» المفتوحة، في نفس العمود وبنفس العرض */}
             <div className="flex items-center gap-2 px-3 pt-3 pb-2 shrink-0">
               <Segmented
                 block
                 ariaLabel={T.panelTitle}
-                value={tab}
-                onChange={(v) => setTab(v)}
+                value={mode}
+                onChange={(v) => setMode(v)}
                 options={[
-                  { value: 'conversation', label: T.tabConversation },
-                  { value: 'party', label: conv.is_group ? T.tabMembers : T.tabContact },
+                  { value: 'details', label: T.panelTitle },
+                  { value: 'tasks', label: T.modeTasks },
                 ]}
               />
               <IconButton
@@ -336,8 +349,30 @@ export function ConversationInfoPanel({
               />
             </div>
 
+            {/* تبويبا التفاصيل (يظهران في وضع التفاصيل فقط) */}
+            {mode === 'details' && (
+              <div className="flex items-center gap-2 px-3 pb-2 shrink-0">
+                <Segmented
+                  block
+                  ariaLabel={T.panelTitle}
+                  value={tab}
+                  onChange={(v) => setTab(v)}
+                  options={[
+                    { value: 'conversation', label: T.tabConversation },
+                    { value: 'party', label: conv.is_group ? T.tabMembers : T.tabContact },
+                  ]}
+                />
+              </div>
+            )}
+
             <div className="flex-1 overflow-y-auto px-3 pb-3 flex flex-col gap-3">
-              {tab === 'conversation' ? (
+              {mode === 'tasks' ? (
+                tasksSection ?? (
+                  <p className="text-meta leading-relaxed text-[var(--text-muted)] text-center px-2 py-4">
+                    {T.tasksPreparing}
+                  </p>
+                )
+              ) : tab === 'conversation' ? (
                 <>
                   <SlaCard conv={conv} />
 
@@ -387,8 +422,6 @@ export function ConversationInfoPanel({
                       )}
                     </div>
                   </SectionCard>
-
-                  {tasksSection}
 
                   {media.length > 0 && (
                     <SectionCard
@@ -444,13 +477,13 @@ export function ConversationInfoPanel({
               ) : conv.is_group ? (
                 /* ─── تبويب الأعضاء (للمجموعات — يحلّ محلّ تبويب الجهة) ─── */
                 <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
-                  <header className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
+                  <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
                     <h3 className="flex items-center gap-1.5 text-list font-bold text-[var(--text-main)]">
                       <span className="text-[var(--text-muted)]"><Users className="w-4 h-4" /></span>
                       {T.tabMembers}
                       {members ? ` (${members.length})` : conv.participant_count ? ` (${conv.participant_count})` : ''}
                     </h3>
-                  </header>
+                  </div>
                   <div className="pb-2">
                     {membersState === 'loading' && (
                       <p className="px-3.5 py-4 text-meta text-[var(--text-muted)] text-center">{T.membersLoading}</p>

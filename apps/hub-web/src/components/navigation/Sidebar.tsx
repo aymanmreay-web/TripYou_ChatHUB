@@ -400,9 +400,14 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   // النصوص ظاهرة عند فتح الشريط بأي من الحالات الثلاث
   const showLabels = railOpen;
 
+  // FIX-INBOX-2: حلقة ألوان غوغل المتحركة (تصميم WP2) تحيط بصورة الشعار
+  // نفسها — كانت محفوظة لفرع الأحرف الاحتياطي فقط، فلا تظهر أبداً متى
+  // وُجد شعار شركة فعلي (وهي الحالة الحية دائماً).
   const logoMark = companyBranding.logo_url ? (
-    <div className="w-10 h-10 rounded-2xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] flex items-center justify-center p-1 shrink-0 overflow-hidden shadow-md">
-      <img src={companyBranding.logo_url} alt="Logo" className="w-full h-full object-contain" />
+    <div className="w-10 h-10 rounded-2xl avatar-ring p-[2px] shrink-0 shadow-md">
+      <div className="w-full h-full rounded-[14px] bg-[var(--card-elevated)] flex items-center justify-center p-1 overflow-hidden">
+        <img src={companyBranding.logo_url} alt="Logo" className="w-full h-full object-contain" />
+      </div>
     </div>
   ) : (
     <div className="w-10 h-10 rounded-2xl avatar-ring p-[2px] shrink-0 shadow-md">

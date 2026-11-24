@@ -12,7 +12,7 @@ const OUT = path.join(HERE, 'out');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-for (const entry of ['test.ts', 'test-p89.ts', 'test-wp6.ts']) {
+for (const entry of ['test.ts', 'test-p89.ts', 'test-wp6.ts', 'test-fixinbox2.ts']) {
   const outName = entry.replace(/\.ts$/, '.mjs');
   await build({
     entryPoints: [path.join(HERE, entry)],

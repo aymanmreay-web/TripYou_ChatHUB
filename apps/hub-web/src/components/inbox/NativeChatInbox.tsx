@@ -68,6 +68,7 @@ import { useOverlay } from '../overlay/OverlayProvider';
 import { notify } from '../overlay/notify';
 import { AR } from '../../lib/i18n/ar';
 import { findMatchesInMessages, type MessageMatch } from '../../lib/inbox/searchNormalize';
+import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from '../../lib/inbox/mergeBatch';
 import { fetchTags } from '../../lib/hubDb';
 import { toast } from '../common/Toaster';
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
@@ -2055,82 +2056,79 @@ export function NativeChatInbox() {
 
   // --- م3/م8: دمج وسوم وحالات القاعدة في قائمة المحادثات — بلا فليكر ---
   // يُعيد نفس الكائن إن لم يتغير شيء (React يتخطى إعادة الرسم) ولا يلمس unread_count إطلاقاً
+  // FIX-INBOX-2: الجلب مُجزّأ (≤100 معرّف/طلب) عبر lib/inbox/mergeBatch —
+  // الطلب الواحد الشامل كان يتجاوز حدّ ترويسات Node عند القوائم الكبيرة
+  // فيفشل كلياً وبصمت. الفشل الآن يُعلَن للمستخدم (مرة واحدة لكل سلسلة
+  // فشل) وتُدمج نتائج الدفعات الناجحة رغم فشل غيرها.
+  const mergeFailureNotifiedRef = useRef(false);
   const mergeDbTagsAndStatus = useCallback(async (list: ConversationItem[]) => {
     if (list.length === 0) return;
-    try {
-      const jids = Array.from(new Set(list.map((c) => c.chat_jid)));
-      const insts = Array.from(new Set(list.map((c) => c.line_id).filter(Boolean))) as string[];
-      if (insts.length === 0) return;
-      const res = await fetch(
-        `/api/conversations?jids=${encodeURIComponent(jids.join(','))}&instances=${encodeURIComponent(insts.join(','))}`,
-        { cache: 'no-store' }
-      );
-      if (!res.ok) return;
-      const data = await res.json();
-      const items: {
-        chat_jid: string;
-        status?: string;
-        assigned_staff_name?: string;
-        assigned_staff_id?: string;
-        access_level?: string;
-        access_via?: string;
-        access_keep_options?: boolean;
-        resolved_title?: string | null;
-        avatar_url?: string | null;
-        tags?: { id: string; name: string; color: string }[];
-      }[] = data.items || [];
-      const byJid = new Map(items.map((x) => [x.chat_jid, x]));
-      setConversations((prev) => {
-        let changed = false;
-        const next = prev.map((c) => {
-          const db = byJid.get(c.chat_jid);
-          if (!db) return c;
-          const dbTagNames = (db.tags || []).map((t) => t.name);
-          const mergedTags = Array.from(new Set([...(c.tags || []), ...dbTagNames]));
-          const newStatus = (db.status as ConversationStatus) || c.status;
-          const newAssignee = db.assigned_staff_name || c.assigned_staff_name;
-          const newAssigneeId = db.assigned_staff_id || (c as any).assigned_staff_id;
-          // مستوى الوصول المحسوب على الخادم (ASSIGN-FIX) — مصدر الحقيقة للرؤية
-          const newServerAccess = db.access_level || (c as any).server_access;
-          // ASSIGN-C1: درجة الوصول وخيار إبقاء الطلبات من الخادم أيضاً
-          const newServerVia = db.access_via ?? (c as any).server_via;
-          const newServerKeepOptions = db.access_keep_options ?? (c as any).server_keep_options ?? true;
-          // الصورة الحقيقية للجهة (شخص أو مجموعة) من hub.contacts — الخلية المحفوظة أولاً
-          const newAvatar = db.avatar_url || c.avatar_url || undefined;
-          const newTitle = db.resolved_title || c.title;
-          // تجاهل الصف إن لم يتغير فعلاً — منع إعادة الرسم المزعجة للقائمة
-          if (
-            mergedTags.length === (c.tags || []).length &&
-            newStatus === c.status &&
-            newAssignee === c.assigned_staff_name &&
-            newAssigneeId === (c as any).assigned_staff_id &&
-            newServerAccess === (c as any).server_access &&
-            newServerVia === (c as any).server_via &&
-            newServerKeepOptions === ((c as any).server_keep_options ?? true) &&
-            newAvatar === c.avatar_url &&
-            newTitle === c.title
-          ) {
-            return c;
-          }
-          changed = true;
-          return {
-            ...c,
-            title: newTitle,
-            tags: mergedTags,
-            status: newStatus,
-            assigned_staff_name: newAssignee,
-            assigned_staff_id: newAssigneeId,
-            server_access: newServerAccess,
-            server_via: newServerVia,
-            server_keep_options: newServerKeepOptions,
-            avatar_url: newAvatar,
-          } as ConversationItem;
-        });
-        return changed ? next : prev;
-      });
-    } catch (err) {
-      console.warn('[mergeDbTags] non-critical:', err);
+    const jids = Array.from(new Set(list.map((c) => c.chat_jid)));
+    const insts = Array.from(new Set(list.map((c) => c.line_id).filter(Boolean))) as string[];
+    if (insts.length === 0) return;
+    const { items, failedChunks } = await fetchConversationsBatch(jids, insts);
+    if (failedChunks > 0) {
+      if (!mergeFailureNotifiedRef.current) {
+        mergeFailureNotifiedRef.current = true;
+        notify({ title: AR.chat.mergeSyncFailed, kind: 'error', durationMs: 8000 });
+      }
+    } else {
+      mergeFailureNotifiedRef.current = false;
     }
+    if (items.length === 0) return;
+    const byJid = new Map<string, DbConversationBatchItem>(items.map((x) => [x.chat_jid, x]));
+    setConversations((prev) => {
+      let changed = false;
+      const next = prev.map((c) => {
+        const db = byJid.get(c.chat_jid);
+        if (!db) return c;
+        const dbTagNames = (db.tags || []).map((t) => t.name);
+        const mergedTags = Array.from(new Set([...(c.tags || []), ...dbTagNames]));
+        const newStatus = (db.status as ConversationStatus) || c.status;
+        const newAssignee = db.assigned_staff_name || c.assigned_staff_name;
+        const newAssigneeId = db.assigned_staff_id || (c as any).assigned_staff_id;
+        // مستوى الوصول المحسوب على الخادم (ASSIGN-FIX) — مصدر الحقيقة للرؤية
+        const newServerAccess = db.access_level || (c as any).server_access;
+        // ASSIGN-C1: درجة الوصول وخيار إبقاء الطلبات من الخادم أيضاً
+        const newServerVia = db.access_via ?? (c as any).server_via;
+        const newServerKeepOptions = db.access_keep_options ?? (c as any).server_keep_options ?? true;
+        // الصورة الحقيقية للجهة (شخص أو مجموعة) من hub.contacts — الخلية المحفوظة أولاً
+        const newAvatar = db.avatar_url || c.avatar_url || undefined;
+        const newTitle = db.resolved_title || c.title;
+        // FIX-INBOX-2: معرّف صف القاعدة الحقيقي لخطّ هذا العنصر — لبطاقة المهام
+        const newDbId = pickDbId(items, c.chat_jid, c.line_id) || c.db_id;
+        // تجاهل الصف إن لم يتغير فعلاً — منع إعادة الرسم المزعجة للقائمة
+        if (
+          mergedTags.length === (c.tags || []).length &&
+          newStatus === c.status &&
+          newAssignee === c.assigned_staff_name &&
+          newAssigneeId === (c as any).assigned_staff_id &&
+          newServerAccess === (c as any).server_access &&
+          newServerVia === (c as any).server_via &&
+          newServerKeepOptions === ((c as any).server_keep_options ?? true) &&
+          newAvatar === c.avatar_url &&
+          newTitle === c.title &&
+          newDbId === c.db_id
+        ) {
+          return c;
+        }
+        changed = true;
+        return {
+          ...c,
+          title: newTitle,
+          tags: mergedTags,
+          status: newStatus,
+          assigned_staff_name: newAssignee,
+          assigned_staff_id: newAssigneeId,
+          server_access: newServerAccess,
+          server_via: newServerVia,
+          server_keep_options: newServerKeepOptions,
+          avatar_url: newAvatar,
+          db_id: newDbId,
+        } as ConversationItem;
+      });
+      return changed ? next : prev;
+    });
   }, []);
 
   // الصور الحقيقية الناقصة تُجلب من واتساب تدريجياً وتُخزَّن في hub.contacts (قرار المالك)
@@ -3570,7 +3568,7 @@ export function NativeChatInbox() {
   const favoriteMsgIds = useMemo(() => new Set(favoritesList.map((f) => f.id)), [favoritesList]);
 
   return (
-    <div className="flex flex-col inbox-root-h rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
+    <div className="flex flex-col h-full min-h-0 rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
       
       {/* حارس المخاطر انتقل لشريط الحالة العلوي بجانب «النظام متصل ونشط» — نافذة تأكيد الإرسال تبقى هنا */}
 
@@ -4096,6 +4094,74 @@ export function NativeChatInbox() {
             </div>
           )}
         </div>
+        {/* لوحة تفاصيل المحادثة — FIX-INBOX-2: عمود محجوز داخل التخطيط
+            على الشاشات الكبيرة (درج منزلق على الصغيرة فقط) */}
+        <ConversationInfoPanel
+          open={infoPanelOpen}
+          onClose={() => setInfoPanelOpen(false)}
+          conv={activeConversation}
+          dbTags={dbTags}
+          isFavoriteChat={(() => {
+            if (!activeConversation) return false;
+            return favoritesList.some(
+              (f) =>
+                (f.category === 'direct_chat' || f.category === 'group') &&
+                f.meta?.chat_jid === activeConversation.chat_jid
+            );
+          })()}
+          isContactSaved={isContactSaved}
+          contactInfo={contactInfo}
+          resolvedPhone={resolvedPhone}
+          onQuickSaveContact={async () => {
+            await handleQuickSaveContact();
+            setIsContactSaved(true);
+          }}
+          mediaItems={panelMediaItems}
+          onMediaItemClick={(item) => {
+            if (item.url) setLightboxMedia({ type: item.kind === 'video' ? 'video' : 'image', src: item.url });
+          }}
+          onContactChanged={(change: ContactCardChange) => {
+            setIsContactSaved(change.saved);
+            setContactInfo(
+              change.contact
+                ? {
+                    id: change.contact.id,
+                    display_name: change.contact.display_name,
+                    primary_phone_e164: change.contact.primary_phone_e164,
+                    avatar_url: change.contact.avatar_url,
+                    company: change.contact.company,
+                    city: change.contact.city,
+                    district: change.contact.district,
+                    email: change.contact.email,
+                    notes: change.contact.notes,
+                    is_favorite: change.contact.is_favorite,
+                  }
+                : null
+            );
+            if (change.resolvedPhone) setResolvedPhone(change.resolvedPhone);
+          }}
+          pinnedCount={(activeConversation && pinnedMessagesMap[activeConversation.id]?.length) || 0}
+          getLineDisplayTitle={getLineDisplayTitle}
+          currentUserName={user?.full_name || ''}
+          actions={convActions}
+          tasksSection={
+            // FIX-INBOX-2: بطاقة مهام المحادثة المفتوحة — تعيش في وضع «مهام
+            // المحادثة» من العمود نفسه. بوابتها tasks.view والإنشاء السريع
+            // داخلها ببوابة tasks.create (والخادم يفرض الصلاحيتين).
+            // تُربط بمعرّف صف القاعدة الحقيقي (db_id من دمج القاعدة) — قبله
+            // كانت تستقبل المعرّف الاصطناعي فترفضها مصادقة المهام دائماً.
+            // بلا db_id بعد (الدمج لم يصل) لا تُرسم البطاقة ويعرض الوضع
+            // سطر التجهيز بدل ربط خاطئ.
+            activeConversation?.db_id && can('tasks.view') ? (
+              <div>
+                <UpcomingTasksCard
+                  conversationId={activeConversation.db_id}
+                  canCreate={can('tasks.create')}
+                />
+              </div>
+            ) : null
+          }
+        />
       </div>
 
       {/* WP5 (G15): بطاقة جهة الاتصال العائمة — المكوّن المشترك الواحد
@@ -4113,69 +4179,6 @@ export function NativeChatInbox() {
           onChanged={handleContactCardChanged}
         />
       )}
-
-      {/* لوحة تفاصيل المحادثة — تنزلق من اليسار بنقرة واحدة */}
-      <ConversationInfoPanel
-        open={infoPanelOpen}
-        onClose={() => setInfoPanelOpen(false)}
-        conv={activeConversation}
-        dbTags={dbTags}
-        isFavoriteChat={(() => {
-          if (!activeConversation) return false;
-          return favoritesList.some(
-            (f) =>
-              (f.category === 'direct_chat' || f.category === 'group') &&
-              f.meta?.chat_jid === activeConversation.chat_jid
-          );
-        })()}
-        isContactSaved={isContactSaved}
-        contactInfo={contactInfo}
-        resolvedPhone={resolvedPhone}
-        onQuickSaveContact={async () => {
-          await handleQuickSaveContact();
-          setIsContactSaved(true);
-        }}
-        mediaItems={panelMediaItems}
-        onMediaItemClick={(item) => {
-          if (item.url) setLightboxMedia({ type: item.kind === 'video' ? 'video' : 'image', src: item.url });
-        }}
-        onContactChanged={(change: ContactCardChange) => {
-          setIsContactSaved(change.saved);
-          setContactInfo(
-            change.contact
-              ? {
-                  id: change.contact.id,
-                  display_name: change.contact.display_name,
-                  primary_phone_e164: change.contact.primary_phone_e164,
-                  avatar_url: change.contact.avatar_url,
-                  company: change.contact.company,
-                  city: change.contact.city,
-                  district: change.contact.district,
-                  email: change.contact.email,
-                  notes: change.contact.notes,
-                  is_favorite: change.contact.is_favorite,
-                }
-              : null
-          );
-          if (change.resolvedPhone) setResolvedPhone(change.resolvedPhone);
-        }}
-        pinnedCount={(activeConversation && pinnedMessagesMap[activeConversation.id]?.length) || 0}
-        getLineDisplayTitle={getLineDisplayTitle}
-        currentUserName={user?.full_name || ''}
-        actions={convActions}
-        tasksSection={
-          // المرحلة 9: بطاقة مهام هذه المحادثة في اللوحة — بوابتها tasks.view
-          // والإنشاء السريع داخلها ببوابة tasks.create (والخادم يفرض الصلاحيتين)
-          activeConversation && can('tasks.view') ? (
-            <div>
-              <UpcomingTasksCard
-                conversationId={activeConversation.id}
-                canCreate={can('tasks.create')}
-              />
-            </div>
-          ) : null
-        }
-      />
 
       {/* --- حارس المخاطر: نافذة تأكيد الإرسال في ساعات الهدوء (Modal الموحدة) --- */}
       {quietConfirmOpen && (

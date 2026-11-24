@@ -37,6 +37,8 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
   {
     // 1) مجموعة نشطة بعدة مرسلين — المحادثة النشطة في مشهد shell-inbox
     id: 'conv-group-trip',
+    // FIX-INBOX-2: معرّف صف القاعدة كما يصله الدمج في الإنتاج (لبطاقة المهام)
+    db_id: '11111111-1111-4111-8111-111111111111',
     chat_jid: '120363040000000001@g.us',
     title: 'رحلة أنطاليا — مجموعة العملاء',
     phone_or_jid: '120363040000000001@g.us',
@@ -59,6 +61,7 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
   {
     // 2) فردية — المحادثة النشطة في مشهد conversation-only
     id: 'conv-direct-sara',
+    db_id: '22222222-2222-4222-8222-222222222222',
     chat_jid: '966551234567@s.whatsapp.net',
     title: 'سارة العمري',
     phone_or_jid: '+966 55 123 4567',
@@ -295,3 +298,4 @@ export const FIXTURE_LINE_TITLES: Record<string, string> = {
 export function fixtureLineDisplayTitle(id: string): string {
   return FIXTURE_LINE_TITLES[id] || id;
 }
+

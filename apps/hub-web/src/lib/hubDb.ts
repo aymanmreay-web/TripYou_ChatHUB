@@ -127,6 +127,12 @@ export async function fetchCompany(): Promise<CompanyRow | null> {
   };
 }
 
+/**
+ * @deprecated FIX-INBOX-2: عميل المتصفح (anon) لا يملك تحديث
+ * hub.company_settings في RLS — هذا المسار يصيب صفر صفوف دائماً.
+ * الحفظ الرسمي عبر POST /api/settings/company (الخادم + settings.manage).
+ * تبقى الدالة للقراءة التاريخية فقط؛ لا تستخدمها في مسارات جديدة.
+ */
 export async function saveCompany(c: CompanyRow): Promise<void> {
   const rows = check(
     await supabase
