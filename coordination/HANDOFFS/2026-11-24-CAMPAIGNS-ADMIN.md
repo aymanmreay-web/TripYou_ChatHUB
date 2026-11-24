@@ -59,3 +59,11 @@
 - لا SQL حي ولا تغيير مخطط: تاريخ/سبب/مصدر الانسحاب غير موجودين في `hub.contacts` — إن أراد المالك تتبّعهم فذلك مقترح أعمدة إضافية (opt_out_at/opt_out_source) يُقرَّر منفصلاً.
 - تعديل السقف من هذه الصفحة يمر بمسار الخطوط القائم الذي يشترط `lines.manage` خادمياً (حامل campaigns.manage وحده يرى الصفحة لكن حفظ سقفه يُرفض من الخادم برسالة واضحة تصل عبر notify) — توحيد الصلاحيتين قرار مالك إن أراده.
 - لا دمج ولا نشر في هذه الحزمة — بانتظار بوابة المالك.
+
+## 6) ملحق الدمج والنشر (2026-11-24)
+
+- **التوفيق على main المتحرك:** أثناء الخط هبط TAGPICKER ‏(#50، 3aeb4f4) ثم ASSIGN-FIX ‏(#51، 5558300) وWP4 ‏(#53، b45c82b) ووثائقهما (#52/#54، حتى 3bbf0e1). التعارضات كانت اتحادية فقط: coordination/STATUS.md وcoordination/QUESTIONS.md (Q-016 لـWP4 وQ-020 لهذه الحزمة معاً) وtests/campaigns/test.ts (52 أساس + 6 TAGPICKER + 8 إدارة الحملات = 66). لا تعارضات في كود التطبيق إطلاقاً.
+- **بوابة الشجرة المدموجة (VPS):** build ناجح — /module/campaigns_admin في مخرجات البناء (7.12 kB)، tsc نظيف، **786 فحصاً، 0 فشل**: assign ‏85/85، الحملات 66/66، الصلاحيات 168/168، البريد 63+63، التواقيع 69/69، الحضور 29، csat ‏24، fix-ops ‏48، fixtags ‏20، space-settings ‏21، nav ‏15، overlay ‏22، responsive ‏19، المهام 20، trash ‏18، dialogs ‏13، inbox-appearance ‏13، fix-conversation ‏10، وحراس lint-guards خضراء؛ tests/visual مستثنى بيئياً كما هو موثق منذ WP0. والتحقق اللاحق بالفرق أثبت أن شجرة التطبيق/الاختبارات/العقود في فرع الدمج مطابقة بايتاً للشجرة المُبوَّبة (الفروق الوحيدة وثائق coordination).
+- **الدمج:** PR #56 (mergeable_state: clean)، **merge commit e2421e1e842231e2fe36060da4a2d0b63ee21182**. PR #55 عُلّق عليه وأُغلق كمُستبدَل (اتّسخ بـSTATUS فقط بعد #54).
+- **النشر:** من كلون خادم طازج عند e2421e1 (‎.env.local من ملفات الخادم نفسه) — صورة **tripyou-chathub-web:e2421e1**، BUILD_ID ‏**v3q6H9vLCRVUoVPPILwuS**، وسم التراجع **rollback-pre-e2421e1** (= صورة 5558300)، نسخة compose احتياطية **docker-compose.hub.yml.bak-20261124-002121**، سطر image: وحده تغيّر، بقية الحاويات لم تُمسّ.
+- **الدخان:** / و/inbox و/settings و/module/campaigns و/module/campaigns_admin كلها **200**؛ GET /api/campaigns/suppressions ‏**401** (لا 404/500)؛ BUILD_ID المخدوم في HTML يساوي BUILD_ID الصورة؛ سجلات الحاوية نظيفة (campaignRunner يعمل بتكتكة 10 ثوانٍ).
