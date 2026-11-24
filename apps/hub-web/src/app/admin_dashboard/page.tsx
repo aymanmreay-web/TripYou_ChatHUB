@@ -10,6 +10,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { AppShell } from '../../components/layout/AppShell';
 import { PhoneSwitch } from '../../components/mobile/PhoneSwitch';
+import { MobileDashboard } from '../../components/mobile/MobileDashboard';
 import { MobileScreen } from '../../components/mobile/MobileScreen';
 import { CsatTodayCard } from '../../components/admin/CsatTodayCard';
 
@@ -433,11 +434,7 @@ export default function AdminDashboardPage() {
     <PhoneSwitch
       mobile={
         <AppShell>
-          <MobileScreen title="لوحة الإدارة">
-            <div className="min-w-0 [&>*]:min-w-0">
-              <AdminDashboardContent />
-            </div>
-          </MobileScreen>
+          <MobileDashboard />
         </AppShell>
       }
       desktop={

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ShieldCheck, ShieldX, ArrowRight, RefreshCw, Search, Ban, Undo2, UserPlus, Gauge, ClipboardCheck, Flame } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileCampaignsAdmin } from '../../../components/mobile/MobileCampaignsAdmin';
 import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { useApp } from '../../../context/AppContext';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
@@ -546,11 +547,7 @@ export default function CampaignsAdminPage() {
     <PhoneSwitch
       mobile={
         <AppShell>
-          <MobileScreen title="إدارة الحملات">
-            <div className="min-w-0 [&>*]:min-w-0">
-              <CampaignsAdminContent />
-            </div>
-          </MobileScreen>
+          <MobileCampaignsAdmin />
         </AppShell>
       }
       desktop={

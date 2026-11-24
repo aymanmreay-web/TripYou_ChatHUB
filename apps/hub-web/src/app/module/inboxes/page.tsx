@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileInboxesAdmin } from '../../../components/mobile/MobileInboxesAdmin';
 import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { supabase } from '../../../lib/supabase';
 import { ModernColorPicker } from '../../../components/common/ModernColorPicker';
@@ -392,11 +393,7 @@ export default function InboxesPage() {
     <PhoneSwitch
       mobile={
         <AppShell>
-          <MobileScreen title="الصناديق">
-            <div className="min-w-0 [&>*]:min-w-0">
-              <InboxesPageContent />
-            </div>
-          </MobileScreen>
+          <MobileInboxesAdmin />
         </AppShell>
       }
       desktop={

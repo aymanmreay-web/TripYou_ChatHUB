@@ -332,16 +332,20 @@ check('مشهد المرحلة ٢: مُعترض fetch لمسارات النوا�
 
 /* ---------- PWA-3: نوافذ الأعمال والإدارة ---------- */
 
-check('المرحلة ٣: إعدادات الجوال — فهرس أقسام ثم دفع، نفس الأقسام واللوحات', () => {
+check('المرحلة ٣: إعدادات الجوال — أقسام التصميم المعتمد على نفس مسارات الخادم (لا مصدر موازٍ)', () => {
+  // حزمة أمانة التصميم: لم تعد الأقسام لوحات سطح مكتب ملفوفة — شاشات
+  // جوال مبنية على التصميم حرفياً فوق نفس واجهات الخادم والعملاء.
   const s = read('apps/hub-web/src/components/mobile/MobileSettings.tsx');
-  assert.ok(s.includes('visibleSettingsSections'), 'رؤية الأقسام من نفس دالة سطح المكتب');
-  assert.ok(s.includes('AppearancePanel'), 'المظهر: اللوحة نفسها');
-  assert.ok(s.includes('SignaturePolicyPanel'), 'التوقيعات: اللوحة نفسها');
-  assert.ok(s.includes('InboxPoliciesPanel'), 'الصناديق: اللوحة نفسها');
-  assert.ok(s.includes('CsatTemplates'), 'الرضا: القوالب نفسها');
-  assert.ok(s.includes('AuditTable'), 'التدقيق: الجدول نفسه');
   assert.ok(s.includes('/api/settings/company'), 'الهوية عبر نفس مسار الخادم');
+  assert.ok(s.includes('saveAppearance'), 'المظهر عبر مسار حفظ سطح المكتب نفسه');
+  assert.ok(s.includes('/api/lines/diagnostics'), 'الخطوط: تشخيص الخادم نفسه');
+  assert.ok(s.includes('/api/roles-matrix'), 'التواقيع: مصفوفة الأدوار نفسها');
+  assert.ok(s.includes('/api/signatures'), 'التواقيع: طبقة التحرير الفردي نفسها');
+  assert.ok(s.includes('/api/inboxes'), 'الصناديق: سياسات الخادم نفسها');
+  assert.ok(s.includes('attendanceApi'), 'الورديات عبر عميل الحضور نفسه');
   assert.ok(s.includes('trashApi'), 'سلة المحذوفات عبر نفس العميل');
+  assert.ok(s.includes('auditApi'), 'التدقيق عبر عميل التدقيق نفسه');
+  assert.ok(s.includes('CsatTemplates'), 'الرضا: القوالب نفسها');
 });
 
 check('المرحلة ٣: صفحات الإدارة تلفّ محتوى سطح المكتب نفسه — بلا مصدر موازٍ', () => {
@@ -365,11 +369,69 @@ check('المرحلة ٣: صفحات الإدارة تلفّ محتوى سطح �
     assert.ok(s.includes('Mobile'), `${file}: لا مكوّن جوال`);
   }
   const meetings = read('apps/hub-web/src/components/mobile/MobileMeetings.tsx');
-  assert.ok(meetings.includes('VoiceOfficePanel'), 'الاجتماعات: لوحة المكتب الصوتي نفسها');
+  assert.ok(meetings.includes('useVoiceOffice'), 'الاجتماعات: منطق المكتب الصوتي نفسه');
+  assert.ok(meetings.includes('/api/meetings'), 'الاجتماعات: أسطح VO-2 نفسها بعد مصالحتها');
   const reports = read('apps/hub-web/src/components/mobile/MobileReports.tsx');
-  assert.ok(reports.includes('ReportsExplorer'), 'التقارير: المستكشف نفسه');
+  assert.ok(reports.includes('/api/reports/catalog'), 'التقارير: كتالوج محرك التقارير نفسه');
   const scenes = read('apps/hub-web/src/app/dev/preview/scenes.ts');
   assert.ok(scenes.includes('mobile-stage3'));
+});
+
+/* ---------- PWA — أمر المالك: نصوص الجوال غير قابلة للتحديد ---------- */
+
+check('نصوص الجوال غير قابلة للتحديد — قاعدة CSS على سطح الجوال فقط، والحقول مستثناة', () => {
+  const css = read('apps/hub-web/src/app/globals.css');
+  const idx = css.indexOf('user-select: none');
+  assert.ok(idx > -1, 'لا قاعدة user-select: none');
+  const block = css.slice(Math.max(0, idx - 400), idx + 600);
+  assert.ok(block.includes('@media (max-width: 1023.5px)'), 'القاعدة ليست مقيدة بعرض الجوال (1023.5px)');
+  assert.ok(block.includes('-webkit-touch-callout: none'), 'لا -webkit-touch-callout: none');
+  assert.ok(block.includes('user-select: text'), 'الحقول بلا استثناء قابل للتحديد');
+  assert.ok(block.includes('textarea'), 'المؤلّف (textarea) غير مستثنى');
+  assert.ok(block.includes('input'), 'حقول الإدخال غير مستثناة');
+});
+
+check('نسخ الرسالة على الجوال عبر ورقة الضغط المطوّل فقط — لا تحديد خام', () => {
+  const bubble = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+  assert.ok(bubble.includes('onLongPressMessage'), 'الفقاعة لا تقبل onLongPressMessage');
+  assert.ok(bubble.includes('reactionPickerRequest'), 'لا إشارة خارجية لمنتقي التفاعل');
+  const conv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
+  assert.ok(conv.includes('onLongPressMessage: (m) => setMsgSheetMsg(m)'), 'المحادثة لا تربط الضغط المطوّل بالورقة');
+  assert.ok(conv.includes('إجراءات الرسالة'), 'لا ورقة إجراءات للرسالة');
+  assert.ok(conv.includes("navigator.clipboard.writeText(msgSheetMsg.body"), 'النسخ ليس عبر الحافظة من الورقة');
+  assert.ok(conv.includes('تم نسخ النص إلى الحافظة بنجاح'), 'تنبيه النسخ ليس نص التطبيق نفسه');
+  assert.ok(conv.includes('setReactionRequest({ id: msgSheetMsg.id'), 'التفاعل لا يفتح المنتقي من الورقة');
+});
+
+/* ---------- حزمة أمانة التصميم (أمر المالك 2026-11-24) ---------- */
+
+check('أمانة التصميم: شريط التبويب صلب معتم — لا زجاج ولا تمويه', () => {
+  const bar = read('apps/hub-web/src/components/mobile/MobileTabBar.tsx');
+  assert.ok(!bar.includes('backdrop-blur'), 'الشريط ما زال يستخدم backdrop-blur');
+  assert.ok(bar.includes('bg-[var(--card-bg)]'), 'الشريط ليس بخلفية البطاقة الصلبة');
+});
+
+check('أمانة التصميم: معاينات القائمة بلا علامات تنسيق واتساب خام', () => {
+  const list = read('apps/hub-web/src/components/mobile/MobileConversationList.tsx');
+  assert.ok(list.includes('stripWhatsAppFormatting'), 'القائمة لا تجرّد تنسيق واتساب من المعاينة');
+  const stripper = read('apps/hub-web/src/lib/inbox/whatsappPlainText.ts');
+  assert.ok(stripper.includes('findClosing'), 'المجرّد لا يطابق منطق الموزّع المحافظ');
+});
+
+check('أمانة التصميم: مؤشر غير المقروءة بمعيار FOUNDATIONS — لا نقطة حضور', () => {
+  const list = read('apps/hub-web/src/components/mobile/MobileConversationList.tsx');
+  assert.ok(list.includes('avatar-ring'), 'حلقة Google لغرف 1:1 غير المقروءة مفقودة');
+  assert.ok(!list.includes('presence'), 'نقطة حضور عادت إلى صفوف القائمة');
+});
+
+check('أمانة التصميم: فقاعات المحادثة بسقف التصميم 78% على الجوال', () => {
+  const conv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
+  assert.ok(conv.includes('[--bubble-max:min(560px,78%)]'), 'سقف الفقاعة ليس 78% كما في التصميم');
+});
+
+check('مشغّل الصوت: مدة غير منتهية لا تسرّب Infinity:NaN أبداً', () => {
+  const player = read('apps/hub-web/src/components/inbox/AudioMessagePlayer.tsx');
+  assert.ok(player.includes('Number.isFinite'), 'حارس المدة المنتهية مفقود');
 });
 
 console.log(`\nPWA: ${passed} checks passed`);

@@ -797,6 +797,7 @@ html {
   @keyframes overlay-panel-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 }
 .overlay-backdrop { background: rgb(0 0 0 / 0.8); backdrop-filter: blur(4px); animation: overlay-fade-in var(--d-fast) var(--ease); }
+.overlay-lightbox-bg { background: rgb(0 0 0 / 0.94); animation: overlay-fade-in var(--d-fast) var(--ease); }
 .overlay-dialog-in { animation: overlay-dialog-in var(--d-normal) var(--ease); }
 .overlay-panel-in { animation: overlay-panel-in var(--d-normal) var(--ease); }
 
@@ -1319,5 +1320,26 @@ html.theme-glow textarea:focus-visible { outline: 2px solid var(--g2); outline-o
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+}
+
+/* PWA — أمر المالك (2026-11-24): نصوص الجوال غير قابلة للتحديد،
+   كما تتعامل التطبيقات العالمية الفخمة مع بياناتها. النطاق سطح
+   الجوال فقط: ≤1023.5px (نفس PHONE_QUERY) — سطح المكتب بلا تغيير.
+   النسخ يتم حصراً عبر قائمة الضغط المطوّل («نسخ النص»)؛ الحقول
+   (مؤلّف/بحث/نماذج) تبقى قابلة للتحديد والتحرير. */
+@media (max-width: 1023.5px) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
   }
 }

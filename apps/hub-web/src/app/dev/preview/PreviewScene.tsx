@@ -52,6 +52,9 @@ export type { PreviewSceneName } from './scenes';
 import { MobilePreviewScene } from './MobilePreviewScene';
 import { MobileStage2Scene } from './MobileStage2Scene';
 import { MobileStage3Scene } from './MobileStage3Scene';
+import { Toaster } from '../../../components/common/Toaster';
+import { MeetingsPreviewScene } from './MeetingsPreviewScene';
+import { OverlayProvider } from '../../../components/overlay/OverlayProvider';
 /* WP3: مشهد ui-kit يعرض مجموعة components/ui الموحّدة بلا بوابة
    مصادقة (صفحة design-kit الحقيقية خلف AppShell) */
 import {
@@ -402,6 +405,7 @@ export function PreviewScene({
       <AppContext.Provider value={contextValue}>
         <div data-preview-scene={scene} data-preview-ready="true">
           <MobilePreviewScene />
+          <Toaster />
         </div>
       </AppContext.Provider>
     );
@@ -428,6 +432,18 @@ export function PreviewScene({
           <MobileStage3Scene />
         </div>
       </AppContext.Provider>
+    );
+  }
+
+  /* VO-2 — مشهد قسم الاجتماعات: مكوّنات الإنتاج (القسم + الغرفة)
+     فوق بيانات الحزام، داخل OverlayProvider لأن القسم يستخدم ask(). */
+  if (scene === 'meetings') {
+    return (
+      <OverlayProvider>
+        <div data-preview-scene={scene} data-preview-ready="true">
+          <MeetingsPreviewScene />
+        </div>
+      </OverlayProvider>
     );
   }
 

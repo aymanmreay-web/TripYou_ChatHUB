@@ -8,13 +8,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight, CheckCircle2, CheckSquare, ChevronDown, Contact, Copy, Search,
-  SlidersHorizontal, Star, Tags, UserPlus, Users,
+  SlidersHorizontal, Star, Tags, UserPlus, Users, Video, Volume2,
 } from 'lucide-react';
 import type { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
 import { toast } from '../common/Toaster';
 import { SlaTimer } from './SlaTimer';
 import { Button, IconButton } from '../ui';
+import { Menu } from '../overlay/Menu';
 import { AR } from '../../lib/i18n/ar';
 
 export interface ConversationHeaderProps {
@@ -38,6 +39,13 @@ export interface ConversationHeaderProps {
   typingLabel?: string | null;
   /** WP6: فتح بحث داخل المحادثة */
   onOpenSearch?: () => void;
+  /**
+   * VO-2: بدء اجتماع عميل من هذه المحادثة (فيديو/صوتي) — اختياري؛
+   * غيابه (لا صلاحية meetings.create أو محادثة مجموعة) يخفي الزر.
+   * التنفيذ في الأب: إنشاء الاجتماع ثم إرسال بطاقة الرابط عبر API
+   * الإرسال نفسه الذي يستخدمه المؤلّف.
+   */
+  onClientMeeting?: (mode: 'video' | 'audio') => void;
 }
 
 export function ConversationHeader({
@@ -45,10 +53,34 @@ export function ConversationHeader({
   handleQuickSaveContact, handleToggleFavorite, selectedInstanceName,
   msgSelectionMode, setMsgSelectionMode, setSelectedMsgIds, infoPanelOpen,
   setInfoPanelOpen, setShowMobileChat, setTagMenuOpen, onOpenContactCard, typingLabel, onOpenSearch,
+  onClientMeeting,
 }: ConversationHeaderProps) {
+  // VO-2: قائمة نوع اجتماع العميل — Menu الموحدة وموضعها من مستطيل
+  // الزر (نفس نمط قائمة خيارات الجهة في WP10).
+  const [meetingMenuOpen, setMeetingMenuOpen] = useState(false);
+  const [meetingMenuPos, setMeetingMenuPos] = useState<{ right: number; bottom: number } | null>(null);
+  const toggleMeetingMenu = (e: React.MouseEvent<HTMLElement>) => {
+    if (!meetingMenuOpen) {
+      const r = e.currentTarget.getBoundingClientRect();
+      setMeetingMenuPos({ right: r.right, bottom: r.bottom });
+    }
+    setMeetingMenuOpen((v) => !v);
+  };
   // FIX-INBOX-2: مصدر الصورة موحّد مع صفوف القائمة (ConversationRow) —
   // الرابط المباشر أولاً ثم وكيل الصور /api/avatars/<jid> عند غيابه أو
   // فشله، وبعدهما الأحرف/أيقونة المجموعة (نفس تراجع مكوّن Avatar).
+  // WP10: قائمة خيارات الجهة عبر Menu الموحدة — الموضع يُلتقط من مستطيل
+  // الزر الفاتح (قائمة ثابتة الموضع بمحاذاة حافته)، والإغلاق بـEscape
+  // وبالنقر خارجها من الأساسيات بدل الخلفية اليدوية الحاجبة.
+  const [contactMenuPos, setContactMenuPos] = useState<{ right: number; bottom: number } | null>(null);
+  const toggleContactMenu = (e: React.MouseEvent<HTMLElement>) => {
+    if (!contactMenuOpen) {
+      const r = e.currentTarget.getBoundingClientRect();
+      setContactMenuPos({ right: r.right, bottom: r.bottom });
+    }
+    setContactMenuOpen((v) => !v);
+  };
+
   const proxySrc = `/api/avatars/${encodeURIComponent(activeConversation.chat_jid)}?instance=${encodeURIComponent(activeConversation.line_id || 'Master')}`;
   const [imgStage, setImgStage] = useState(0);
   useEffect(() => { setImgStage(0); }, [activeConversation.chat_jid, activeConversation.avatar_url]);
@@ -108,24 +140,34 @@ export function ConversationHeader({
             <div className="relative flex items-center gap-0.5">
               <Button
                 variant="ghost"
-                onClick={() => (onOpenContactCard ? onOpenContactCard() : setContactMenuOpen((v) => !v))}
+                onClick={(e) => (onOpenContactCard ? onOpenContactCard() : toggleContactMenu(e))}
                 className="h-auto min-h-0 w-auto p-0 justify-start gap-1 font-bold text-sm text-[var(--text-main)] hover:text-purple-300 hover:bg-transparent [@media(hover:none)]:min-h-0"
                 title={AR.chat.cardFullOpen}
               >
                 {activeConversation.title}
               </Button>
               <IconButton
-                onClick={() => setContactMenuOpen((v) => !v)}
+                onClick={(e) => toggleContactMenu(e)}
                 className="h-6 w-6 min-h-0 p-0 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] [@media(hover:none)]:min-h-0"
                 title="خيارات هذه الجهة"
                 aria-label="خيارات هذه الجهة"
                 icon={<ChevronDown className="w-3.5 h-3.5" />}
               />
 
-              {contactMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setContactMenuOpen(false)} />
-                  <div className="absolute right-0 mt-2 w-56 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 p-1.5" dir="rtl">
+              <Menu
+                open={contactMenuOpen}
+                onClose={() => setContactMenuOpen(false)}
+                ariaLabel="خيارات هذه الجهة"
+                className="w-56"
+                style={
+                  contactMenuPos
+                    ? {
+                        left: Math.max(8, Math.min(contactMenuPos.right - 224, window.innerWidth - 232)),
+                        top: Math.min(contactMenuPos.bottom + 8, window.innerHeight - 300),
+                      }
+                    : undefined
+                }
+              >
                     {onOpenContactCard && (
                       <Button
                         variant="ghost"
@@ -194,9 +236,7 @@ export function ConversationHeader({
                       <Tags className="w-3.5 h-3.5" />
                       وسوم المحادثة
                     </Button>
-                  </div>
-                </>
-              )}
+              </Menu>
             </div>
             {/* وسم أعضاء المجموعة بنمط ناعم */}
             {activeConversation.is_group && activeConversation.participant_count && (
@@ -232,6 +272,59 @@ export function ConversationHeader({
 
       {/* زر التحكم بالمحادثة المصمم بأناقة التطبيقات الاحترافية */}
       <div className="flex items-center gap-2">
+        {onClientMeeting && (
+          <>
+            <Button
+              variant="ghost"
+              onClick={toggleMeetingMenu}
+              aria-expanded={meetingMenuOpen}
+              className="h-11 md:h-ctl px-2.5 rounded-xl border text-[11px] font-semibold gap-1.5 bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              title={AR.meetings.toolbarChoose}
+            >
+              <Video className="w-3.5 h-3.5" />
+              <span>{AR.meetings.toolbarMeeting}</span>
+            </Button>
+            <Menu
+              open={meetingMenuOpen}
+              onClose={() => setMeetingMenuOpen(false)}
+              ariaLabel={AR.meetings.toolbarChoose}
+              className="w-72"
+              style={
+                meetingMenuPos
+                  ? {
+                      left: Math.max(8, Math.min(meetingMenuPos.right - 288, window.innerWidth - 296)),
+                      top: Math.min(meetingMenuPos.bottom + 8, window.innerHeight - 260),
+                    }
+                  : undefined
+              }
+            >
+              <p className="px-3 pb-1 pt-2 text-[11px] font-bold text-[var(--text-muted)]">{AR.meetings.toolbarChoose}</p>
+              <Button
+                variant="ghost"
+                onClick={() => { setMeetingMenuOpen(false); onClientMeeting('video'); }}
+                className="w-full h-auto justify-start gap-2.5 px-3 py-2 text-right hover:bg-[var(--card-elevated)]"
+              >
+                <Video className="w-4 h-4 shrink-0 text-[var(--accent)]" />
+                <span>
+                  <span className="block text-xs font-bold text-[var(--text-main)]">{AR.meetings.videoMeeting}</span>
+                  <span className="block text-[11px] font-normal text-[var(--text-muted)]">{AR.meetings.toolbarVideoDesc}</span>
+                </span>
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => { setMeetingMenuOpen(false); onClientMeeting('audio'); }}
+                className="w-full h-auto justify-start gap-2.5 px-3 py-2 text-right hover:bg-[var(--card-elevated)]"
+              >
+                <Volume2 className="w-4 h-4 shrink-0 text-[var(--accent)]" />
+                <span>
+                  <span className="block text-xs font-bold text-[var(--text-main)]">{AR.meetings.audioMeeting}</span>
+                  <span className="block text-[11px] font-normal text-[var(--text-muted)]">{AR.meetings.toolbarAudioDesc}</span>
+                </span>
+              </Button>
+              <p className="px-3 pb-2 pt-1 text-[10px] leading-relaxed text-[var(--text-muted)]">{AR.meetings.toolbarSameRoom}</p>
+            </Menu>
+          </>
+        )}
         {onOpenSearch && (
           <IconButton
             onClick={onOpenSearch}

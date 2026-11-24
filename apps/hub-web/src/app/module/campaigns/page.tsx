@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileCampaigns } from '../../../components/mobile/MobileCampaigns';
 import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { notify } from '../../../components/overlay/notify';
@@ -832,11 +833,7 @@ export default function CampaignsPage() {
     <PhoneSwitch
       mobile={
         <AppShell>
-          <MobileScreen title="الحملات">
-            <div className="min-w-0 [&>*]:min-w-0">
-              <CampaignsPageContent />
-            </div>
-          </MobileScreen>
+          <MobileCampaigns />
         </AppShell>
       }
       desktop={

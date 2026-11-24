@@ -10,15 +10,17 @@
  * كاملاً حسب الصلاحية (نفس بوابة الشريط الجانبي) + الإعدادات +
  * تثبيت التطبيق + تسجيل الخروج.
  *
- * الارتفاع 56px + منطقة الأمان، الأيقونة 24px والعنوان 11px، وهدف
- * اللمس ≥48px عرضاً لكل تبويب. الشريط يختفي داخل شاشة المحادثة
+ * الارتفاع 52px + منطقة الأمان (تصميم W-01 حرفياً)، الأيقونة 23px
+ * والعنوان 10.5px/600، وخلفية صلبة معتمة بالكامل (قاعدة المالك
+ * 2026-11-24: لا قوائم/أشرطة شفافة على الجوال). هدف اللمس ≥48px
+ * عرضاً لكل تبويب. الشريط يختفي داخل شاشة المحادثة
  * (يحلّ المؤلّف محله) ويعود عند الرجوع — عبر سياق هيكل الجوال.
  */
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  MessageSquare, CheckSquare, Users, Bell, LayoutGrid, Star, Send,
+  MessageCircle, ListChecks, Users, Bell, LayoutGrid, Star, Send,
   MessageSquareQuote, Video, BarChart2, UserCircle, LayoutDashboard,
   PhoneCall, Inbox, Tags, Users2, UserCheck, Shield, PenTool, Contact,
   Share2, FileSpreadsheet, History, Building2, Activity, Megaphone,
@@ -41,8 +43,8 @@ import { useMobileShell } from './MobileShellContext';
 import { MobileSheet } from './MobileSheet';
 
 const TAB_ICONS: Record<MobileTabKey, LucideIcon> = {
-  chats: MessageSquare,
-  tasks: CheckSquare,
+  chats: MessageCircle,
+  tasks: ListChecks,
   contacts: Users,
   notifications: Bell,
   more: LayoutGrid,
@@ -58,10 +60,10 @@ const TAB_LABELS: Record<MobileTabKey, string> = {
 
 /** أيقونات الوحدات — نفس خريطة الشريط الجانبي */
 const MODULE_ICONS: Record<string, LucideIcon> = {
-  inbox: MessageSquare,
+  inbox: MessageCircle,
   contacts: Users,
   favorites: Star,
-  tasks: CheckSquare,
+  tasks: ListChecks,
   meetings: Video,
   my_reports: BarChart2,
   campaigns: Send,
@@ -160,11 +162,11 @@ export function MobileTabBar() {
       {!shell.inConversation && !shell.bulkBarActive && (
         <nav
           aria-label="التنقل الرئيسي"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--card-bg)]/95 backdrop-blur-xl lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--card-bg)] lg:hidden"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           dir="rtl"
         >
-          <div className="flex h-14 items-stretch">
+          <div className="flex h-[52px] items-stretch">
             {MOBILE_TABS.map((tab) => {
               const Icon = TAB_ICONS[tab.key];
               const isActive = activeTab === tab.key;
@@ -172,7 +174,7 @@ export function MobileTabBar() {
                 <>
                   <span className="relative">
                     <Icon
-                      className={`h-6 w-6 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
+                      className={`h-[23px] w-[23px] ${isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
                       aria-hidden="true"
                     />
                     {tab.key === 'chats' && chatsBadge && (
@@ -182,14 +184,14 @@ export function MobileTabBar() {
                     )}
                     {tab.key === 'notifications' && notifUnread > 0 && (
                       <span
-                        className="absolute -top-0.5 start-[-2px] h-2.5 w-2.5 rounded-full bg-[var(--accent)]"
+                        className="absolute -top-[3px] start-[calc(50%+1px)] h-2 w-2 rounded-full bg-[var(--accent)]"
                         role="img"
                         aria-label="توجد إشعارات غير مقروءة"
                       />
                     )}
                   </span>
                   <span
-                    className={`text-[11px] font-medium leading-none ${
+                    className={`text-[10.5px] font-semibold leading-none ${
                       isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
                     }`}
                   >

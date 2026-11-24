@@ -98,8 +98,11 @@ check('poll card min-width shrinks below 361px viewports', () => {
   assert.ok(!bubble.includes('min-w-[260px]'));
 });
 
-check('audio player min-width shrinks on narrow viewports', () => {
-  assert.ok(audio.includes('min-w-[min(230px,68vw)]'));
+check('audio player width shrinks on narrow viewports and never overflows its bubble', () => {
+  // عرض محدّد يتقلّص مع الشاشة + سقف بعرض الفقاعة: min-width القديم كان
+  // يفيض خارج فقاعات الجوال الضيقة (إصلاح حزمة أمانة التصميم PWA).
+  assert.ok(audio.includes('w-[min(230px,68vw)]'));
+  assert.ok(audio.includes('max-w-full'));
   assert.ok(!audio.includes('min-w-[230px]'));
 });
 
@@ -168,8 +171,11 @@ check('sidebar drawer is capped at 86vw', () => {
 });
 
 check('WP2: inbox top row is one 44px row above the list column', () => {
-  assert.ok(inbox.includes('data-inbox-top-row'));
-  assert.ok(inbox.includes('h-[44px] shrink-0 flex items-center gap-1.5'), 'top row is exactly 44px (px, not rem — rem scales with the root font)');
+  // WP10: الصف العلوي استُخرج إلى InboxTopRow.tsx — أُعيد توجيه فحصَي
+  // الارتفاع/العلامة إلى موطنه الجديد بنفس الصياغة والقصد.
+  const topRow = read(`${SRC}/components/inbox/InboxTopRow.tsx`);
+  assert.ok(topRow.includes('data-inbox-top-row'));
+  assert.ok(topRow.includes('h-[44px] shrink-0 flex items-center gap-1.5'), 'top row is exactly 44px (px, not rem — rem scales with the root font)');
   assert.ok(!inbox.includes('>الصندوق:<'), 'the old «الصندوق:» label row is gone');
 });
 

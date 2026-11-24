@@ -144,14 +144,18 @@ eq(chatStart?.super_only, false, 'chat.start قابلة للمنح من المص
 
 const inboxSrc = fs.readFileSync(
   path.join(root, 'apps/hub-web/src/components/inbox/NativeChatInbox.tsx'), 'utf8');
-ok(inboxSrc.includes("can('chat.start')"), 'زر «جديدة» مربوط بإذن chat.start');
+// WP10: زر «جديدة» انتقل مع الصف العلوي إلى InboxTopRow.tsx — أُعيد
+// توجيه الفحصين إلى موطنه الجديد بنفس الصياغة والقصد.
+const topRowSrc = fs.readFileSync(
+  path.join(root, 'apps/hub-web/src/components/inbox/InboxTopRow.tsx'), 'utf8');
+ok(topRowSrc.includes("can('chat.start')"), 'زر «جديدة» مربوط بإذن chat.start');
 // WP9 reconciliation: نص سبب التعطيل انتقل إلى سجل AR (موطنه منذ WP3)
 // وزر «جديدة» يعرضه عبر AR.newChat.noPermission لمن لا يملك الصلاحية —
 // العقد بقي بمعناه: السبب موجود بنصّه ومربوط بالزر.
 const arSrc = fs.readFileSync(
   path.join(root, 'apps/hub-web/src/lib/i18n/ar.ts'), 'utf8');
 ok(arSrc.includes('لا تملك صلاحية بدء محادثة جديدة (chat.start)') &&
-  inboxSrc.includes('AR.newChat.noPermission'),
+  topRowSrc.includes('AR.newChat.noPermission'),
   'سبب التعطيل بالصلاحية ظاهر لمن لا يملكها');
 
 const questions = fs.readFileSync(path.join(root, 'coordination/QUESTIONS.md'), 'utf8');

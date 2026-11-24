@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileLabels } from '../../../components/mobile/MobileLabels';
 import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import {
   fetchTags, createTag, updateTag, deleteTag, setTagActive,
@@ -1180,11 +1181,7 @@ export default function LabelsAndTagsPage() {
     <PhoneSwitch
       mobile={
         <AppShell>
-          <MobileScreen title="الوسوم والحالات">
-            <div className="min-w-0 [&>*]:min-w-0">
-              <LabelsPageContent />
-            </div>
-          </MobileScreen>
+          <MobileLabels />
         </AppShell>
       }
       desktop={

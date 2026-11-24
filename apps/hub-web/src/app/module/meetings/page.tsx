@@ -2,25 +2,27 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, ShieldX, Video } from 'lucide-react';
+import { ArrowRight, ShieldX } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
 import { MobileMeetings } from '../../../components/mobile/MobileMeetings';
 import { useApp } from '../../../context/AppContext';
 import { VoiceOfficePanel } from '../../../components/voice/VoiceOfficePanel';
+import { MeetingsSection } from '../../../components/meetings/MeetingsSection';
 import { AR } from '../../../lib/i18n/ar';
 import { Button } from '../../../components/ui/Button';
 
 /**
  * قسم الاجتماعات — مسار مخصص بدل ComingSoonView.
- * VO-1 (هذه المرحلة): المكتب الصوتي «نداء اللاسلكي» فقط — بطاقة الصوت
- * أدناه كاملة الوظيفة. اجتماعات الفيديو (تقويم/لحظي/مجدول واجتماع
- * العميل من المحادثة) هي VO-2 وتظهر هنا كإعلان مرحلة لا كوظيفة وهمية.
- * البوابة: meetings.view (واجهة) + كل مسار صوت يفرضها خادمياً.
+ * VO-1: المكتب الصوتي «نداء اللاسلكي» (البطاقة أدناه كاملة الوظيفة).
+ * VO-2: قسم الاجتماعات الكامل فوقه — تقويم/لحظي/جدولة/قوائم/غرفة
+ * (MeetingsSection)، وحالته كلها من hub.meetings خادمياً.
+ * البوابة: meetings.view (واجهة) + كل مسار يفرضها خادمياً.
  */
 function MeetingsPageContent() {
   const { user } = useApp();
   const hasPermission = !!user?.permissions?.includes('meetings.view');
+  const canCreate = !!user?.permissions?.includes('meetings.create');
 
   return (
     <AppShell>
@@ -49,22 +51,12 @@ function MeetingsPageContent() {
         <div className="mx-auto flex max-w-6xl flex-col gap-5">
           <header>
             <h1 className="text-xl font-bold text-[var(--text-main)]">الاجتماعات</h1>
-            <p className="mt-1 text-sm text-n-400">
-              في هذه المرحلة: نداء اللاسلكي الصوتي عند الطلب بين الفريق — واجتماعات الفيديو تأتي في المرحلة التالية.
-            </p>
+            <p className="mt-1 text-sm text-n-400">{AR.meetings.sectionSubtitle}</p>
           </header>
 
-          <VoiceOfficePanel />
+          <MeetingsSection canCreate={canCreate} />
 
-          <section className="flex items-start gap-3 rounded-2xl border border-dashed border-n-700 bg-[var(--card-surface)] p-5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-n-800 text-n-400">
-              <Video className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-[var(--text-main)]">اجتماعات الفيديو — قريباً (VO-2)</h2>
-              <p className="mt-1 text-xs leading-relaxed text-n-400">{AR.voice.meetingsLater}</p>
-            </div>
-          </section>
+          <VoiceOfficePanel />
         </div>
       )}
     </AppShell>

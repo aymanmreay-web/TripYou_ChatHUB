@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileStaff } from '../../../components/mobile/MobileStaff';
 import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { fetchStaffAll, fetchRoles, fetchLines, fetchInboxes, saveStaffMember, setStaffStatus, StaffRow, RoleRow, LineOption, InboxRow } from '../../../lib/hubDb';
@@ -1169,11 +1170,7 @@ export default function StaffManagementPage() {
     <PhoneSwitch
       mobile={
         <AppShell>
-          <MobileScreen title="الموظفون">
-            <div className="min-w-0 [&>*]:min-w-0">
-              <StaffManagementPageContent />
-            </div>
-          </MobileScreen>
+          <MobileStaff />
         </AppShell>
       }
       desktop={

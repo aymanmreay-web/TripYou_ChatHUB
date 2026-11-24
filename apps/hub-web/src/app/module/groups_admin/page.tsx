@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileGroupsAdmin } from '../../../components/mobile/MobileGroupsAdmin';
 import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { toast } from '../../../components/common/Toaster';
 import { useApp } from '../../../context/AppContext';
@@ -320,11 +321,7 @@ export default function GroupsAdminPage() {
     <PhoneSwitch
       mobile={
         <AppShell>
-          <MobileScreen title="المجموعات">
-            <div className="min-w-0 [&>*]:min-w-0">
-              <GroupsPageContent />
-            </div>
-          </MobileScreen>
+          <MobileGroupsAdmin />
         </AppShell>
       }
       desktop={
