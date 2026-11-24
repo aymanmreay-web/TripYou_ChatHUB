@@ -10,7 +10,7 @@ import { insertNotification, getLineStaff } from '../../../../lib/webhookHandler
 import { tryAutoAssign } from '../../../../lib/webhookHandlers/autoAssign';
 import { handleAfterHours } from '../../../../lib/webhookHandlers/afterHours';
 import { tryCaptureCsatResponse } from '../../../../lib/csat/server';
-import { broadcastInboxNudge } from '../../../../lib/inboxNudge';
+import { broadcastInboxNudge, broadcastCustomerTyping } from '../../../../lib/inboxNudge';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -98,6 +98,21 @@ export async function POST(req: Request) {
           }
         } catch { /* غير حرج */ }
       }
+    } else if (eventName === 'presence.update' && instance && event?.data) {
+      // WP6: «العميل يكتب الآن» — نبث الحالة فقط (بصمة المحادثة + علم كتابة)
+      // لواجهات الصندوق المفتوحة؛ لا يُخزَّن شيء. شكل Evolution: data.id هو
+      // chatJid وdata.presences خريطة مشارك → {lastKnownPresence}.
+      try {
+        const d: any = event.data;
+        const chatJid: string = d?.id || d?.remoteJid || '';
+        if (chatJid && !isIgnorableJid(chatJid)) {
+          const presences = d?.presences && typeof d.presences === 'object' ? Object.values(d.presences) : [];
+          const composing = presences.some((p: any) =>
+            ['composing', 'recording'].includes(p?.lastKnownPresence || p?.presence || '')
+          );
+          void broadcastCustomerTyping(chatJid, composing);
+        }
+      } catch { /* غير حرج */ }
     } else if (eventName === 'messages.update' && instance && Array.isArray(event?.data)) {
       // تحديث حالات التسليم (delivered/read) — تحسين بسيط لدقة المؤشرات
       for (const d of event.data) {

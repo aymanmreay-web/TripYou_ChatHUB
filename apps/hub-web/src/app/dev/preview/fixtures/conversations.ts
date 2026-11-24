@@ -21,6 +21,18 @@ export type FixtureConversation = ConversationItem & { is_pinned?: boolean };
 const STAFF_ME = 'preview-staff-1';
 const STAFF_OTHER = 'preview-staff-2';
 
+/** WP5: صور أفاتار للمحادثتين النشطتين حتى تظهر صورة المحادثة في الترويسة داخل الحزام كما في الإنتاج (حيث تأتي من Evolution) */
+const FIXTURE_AVATAR_SARA =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="mediumpurple"/><circle cx="48" cy="38" r="17" fill="lavender"/><path d="M16 96c4-20 16-28 32-28s28 8 32 28" fill="lavender"/></svg>'
+  );
+const FIXTURE_AVATAR_GROUP =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="teal"/><circle cx="34" cy="40" r="13" fill="mintcream"/><circle cx="63" cy="40" r="13" fill="paleturquoise"/><path d="M8 96c3-16 12-23 26-23s23 7 26 23M37 96c3-16 12-23 26-23s23 7 26 23" fill="mintcream"/></svg>'
+  );
+
 export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
   {
     // 1) مجموعة نشطة بعدة مرسلين — المحادثة النشطة في مشهد shell-inbox
@@ -28,6 +40,7 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     chat_jid: '120363040000000001@g.us',
     title: 'رحلة أنطاليا — مجموعة العملاء',
     phone_or_jid: '120363040000000001@g.us',
+    avatar_url: FIXTURE_AVATAR_GROUP,
     avatar_letter: 'ر',
     is_group: true,
     participant_count: 12,
@@ -49,6 +62,7 @@ export const FIXTURE_CONVERSATIONS: FixtureConversation[] = [
     chat_jid: '966551234567@s.whatsapp.net',
     title: 'سارة العمري',
     phone_or_jid: '+966 55 123 4567',
+    avatar_url: FIXTURE_AVATAR_SARA,
     avatar_letter: 'س',
     is_group: false,
     line_id: 'line-01',

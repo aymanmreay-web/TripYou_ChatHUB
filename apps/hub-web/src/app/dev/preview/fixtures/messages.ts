@@ -6,10 +6,12 @@
  * صورة، PDF، صوت، رد مقتبس، تفاعل، فشل إرسال، محذوفة، رسالة نظام، توقيع.
  *
  * ملاحظات صدق عن سلوك اليوم (هي جوهر الخط المرجعي):
- * - التفاعل: يقرأه المحوّل الحالي كنص مستقل (reactionMessage.text) —
- *   الفجوة G19 — فيظهر هنا كما يظهر فعلياً: رسالة نصية تحمل الرمز.
- * - المحذوفة: لا تمثيل مخصص في الكود الحالي (الفجوة G20)؛ تصل مخزّنة
- *   كنص «تم حذف هذه الرسالة» فتُعرض كفقاعة عادية.
+ * - التفاعل (ما قبل WP6): كان يُقرأ كنص مستقل (الفجوة G19). بعد WP6
+ *   يُطوى على هدفه — الشكل أدناه يعكس ما بعد WP6: رقاقات reactions على
+ *   الرسالة المستهدفة، ولا فقاعة مستقلة للرمز.
+ * - المحذوفة (ما قبل WP6): لم يكن لها تمثيل مخصص (الفجوة G20). بعد WP6
+ *   شاهدة is_deleted بلا محتوى.
+ * - المحوّلة: وسم is_forwarded من contextInfo (WP6).
  * - رسالة النظام: تحمل العلم الإضافي is_system الذي تتعرف عليه دالة
  *   التجميع، ولا رسم مخصص لها في الفقاعة اليوم.
  * - التوقيع بالشكل المعتمد من composeSignature:
@@ -107,18 +109,24 @@ export const FIXTURE_GROUP_MESSAGES: ChatMessage[] = [
     body: 'نعم ينطبق عليكم، وسأضيف خصم المجموعات قبل إرسال الفاتورة',
     reply_to: { id: 'fx-msg-6', sender_name: 'أحمد الشريف', body: 'وجدت هذا العرض على موقعكم https://tripyou.example/offers/antalya هل ينطبق علينا؟ شكراً' },
     signature: STAFF_SIGNATURE,
+    // WP6: تفاعلات مطوية على هذه الرسالة (رقاقات تحت الفقاعة)
+    reactions: [
+      { emoji: '❤️', count: 2, mine: false, names: ['Sara', 'أحمد الشريف'] },
+      { emoji: '👍', count: 1, mine: true, names: ['أنت'] },
+    ],
   }),
   msg({
-    // تفاعل — يُقرأ اليوم كنص مستقل (G19)
-    conversation_id: 'conv-group-trip', chat_jid: GROUP_JID, direction: 'in',
-    sender_name: 'Sara', key_participant: '966551110002@s.whatsapp.net',
-    body: '❤️',
-  }),
-  msg({
-    // محذوفة — لا تمثيل مخصص اليوم (G20)
+    // WP6: محذوفة للجميع — شاهدة بلا محتوى
     conversation_id: 'conv-group-trip', chat_jid: GROUP_JID, direction: 'in',
     sender_name: 'أحمد الشريف', key_participant: '966551110001@s.whatsapp.net',
-    body: 'تم حذف هذه الرسالة',
+    body: '', is_deleted: true,
+  }),
+  msg({
+    // WP6: رسالة محوّلة — وسم «محوّلة»
+    conversation_id: 'conv-group-trip', chat_jid: GROUP_JID, direction: 'in',
+    sender_name: 'Sara', key_participant: '966551110002@s.whatsapp.net',
+    body: 'عرض الفندق الثاني وصلني من صديقة — أرسلته لكم كما هو للمراجعة',
+    is_forwarded: true,
   }),
   msg({
     // رسالة نظام — علم is_system بلا رسم مخصص اليوم
@@ -181,11 +189,22 @@ export const FIXTURE_DIRECT_MESSAGES: ChatMessage[] = [
     body: 'أعددت لكم برنامجاً ضمن الميزانية، يشمل الطيران والفندق والجولات اليومية',
     reply_to: { id: 'fx-msg-19', sender_name: 'سارة العمري', body: 'نحن 5 أشخاص، ونفضّل السلطان أحمد لقربه من المعالم. الميزانية التقريبية 18 ألف ريال' },
     signature: 'م. أيمن مريعي · ● · واتساب الرقم الرئيسي',
+    // WP6: تفاعل العميلة مطوي على هذه الرسالة + تفاعلنا
+    reactions: [
+      { emoji: '❤️', count: 1, mine: false, names: ['سارة العمري'] },
+      { emoji: '👍', count: 1, mine: true, names: ['أنت'] },
+    ],
   }),
   msg({
     conversation_id: 'conv-direct-sara', chat_jid: DIRECT_JID, direction: 'in',
     sender_name: 'سارة العمري', line_id: 'line-01',
     media_type: 'audio', media_url: FIXTURE_AUDIO, body: '',
+  }),
+  msg({
+    // WP6: رسالة حذفتها العميلة للجميع — شاهدة
+    conversation_id: 'conv-direct-sara', chat_jid: DIRECT_JID, direction: 'in',
+    sender_name: 'سارة العمري', line_id: 'line-01',
+    body: '', is_deleted: true,
   }),
   msg({
     conversation_id: 'conv-direct-sara', chat_jid: DIRECT_JID, direction: 'out',
@@ -196,5 +215,12 @@ export const FIXTURE_DIRECT_MESSAGES: ChatMessage[] = [
     conversation_id: 'conv-direct-sara', chat_jid: DIRECT_JID, direction: 'in',
     sender_name: 'سارة العمري', line_id: 'line-01',
     body: 'شكراً لكم، وصلني العرض وسأراجعه الليلة',
+  }),
+  msg({
+    // WP6: رسالة محوّلة أرسلتها العميلة — وسم «محوّلة»
+    conversation_id: 'conv-direct-sara', chat_jid: DIRECT_JID, direction: 'in',
+    sender_name: 'سارة العمري', line_id: 'line-01',
+    body: 'حوّلت لكم عرضاً وصلني من وكالة أخرى للمقارنة: فندق 5 نجوم بإفطار — 4200 ريال للشخص',
+    is_forwarded: true,
   }),
 ];
