@@ -22,7 +22,7 @@ services:
     environment:
       # المفاتيح من .env بجوار هذا الملف على الخادم فقط — تُولّد جديدة
       # عند التهيئة ولا تُعاد مفاتيح تجربة VO-0 أبداً
-      - LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+      - "LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
     ports:
       # 7880 (الإشارات) لا يُنشر على المضيف: يصله Traefik عبر الشبكة
       - "7881:7881/tcp" # RTC/TCP احتياطي
@@ -57,7 +57,7 @@ services:
       - --static-auth-secret=${TURN_SECRET}
       - --realm=${TURN_REALM}
       - --no-tls
-      - --no-dtls
+      # --no-dtls محذوف: بناء coturn 4.19.2-r0 بلا DTLS أصلاً (الخيار غير معروف ويسقط العملية — اكتُشف عند تنفيذ الخادم 2026-11-24)
       - --log-file=stdout
     ports:
       - "3478:3478/udp"
