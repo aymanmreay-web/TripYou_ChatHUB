@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Shield, Loader2, Building2, Users, Lock, CheckCircle2, XCircle, Search, ShieldX } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { toast } from '../../../components/common/Toaster';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { useApp } from '../../../context/AppContext';
@@ -306,8 +308,21 @@ function RolesPageContent() {
 
 export default function RolesPage() {
   return (
-    <AppShell>
-      <RolesPageContent />
-    </AppShell>
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileScreen title="الأدوار والصلاحيات">
+            <div className="min-w-0 [&>*]:min-w-0">
+              <RolesPageContent />
+            </div>
+          </MobileScreen>
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <RolesPageContent />
+        </AppShell>
+      }
+    />
   );
 }

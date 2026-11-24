@@ -330,4 +330,46 @@ check('مشهد المرحلة ٢: مُعترض fetch لمسارات النوا�
   assert.ok(scenes.includes('mobile-stage2'));
 });
 
+/* ---------- PWA-3: نوافذ الأعمال والإدارة ---------- */
+
+check('المرحلة ٣: إعدادات الجوال — فهرس أقسام ثم دفع، نفس الأقسام واللوحات', () => {
+  const s = read('apps/hub-web/src/components/mobile/MobileSettings.tsx');
+  assert.ok(s.includes('visibleSettingsSections'), 'رؤية الأقسام من نفس دالة سطح المكتب');
+  assert.ok(s.includes('AppearancePanel'), 'المظهر: اللوحة نفسها');
+  assert.ok(s.includes('SignaturePolicyPanel'), 'التوقيعات: اللوحة نفسها');
+  assert.ok(s.includes('InboxPoliciesPanel'), 'الصناديق: اللوحة نفسها');
+  assert.ok(s.includes('CsatTemplates'), 'الرضا: القوالب نفسها');
+  assert.ok(s.includes('AuditTable'), 'التدقيق: الجدول نفسه');
+  assert.ok(s.includes('/api/settings/company'), 'الهوية عبر نفس مسار الخادم');
+  assert.ok(s.includes('trashApi'), 'سلة المحذوفات عبر نفس العميل');
+});
+
+check('المرحلة ٣: صفحات الإدارة تلفّ محتوى سطح المكتب نفسه — بلا مصدر موازٍ', () => {
+  const wrapped = [
+    'apps/hub-web/src/app/module/campaigns/page.tsx',
+    'apps/hub-web/src/app/module/campaigns_admin/page.tsx',
+    'apps/hub-web/src/app/module/inboxes/page.tsx',
+    'apps/hub-web/src/app/module/labels/page.tsx',
+    'apps/hub-web/src/app/module/groups_admin/page.tsx',
+    'apps/hub-web/src/app/module/staff/page.tsx',
+    'apps/hub-web/src/app/module/roles/page.tsx',
+    'apps/hub-web/src/app/admin_dashboard/page.tsx',
+    'apps/hub-web/src/app/settings/page.tsx',
+    'apps/hub-web/src/app/module/meetings/page.tsx',
+    'apps/hub-web/src/app/module/reports/page.tsx',
+    'apps/hub-web/src/app/module/my_reports/page.tsx',
+  ];
+  for (const file of wrapped) {
+    const s = read(file);
+    assert.ok(s.includes('PhoneSwitch'), `${file}: لا PhoneSwitch`);
+    assert.ok(s.includes('Mobile'), `${file}: لا مكوّن جوال`);
+  }
+  const meetings = read('apps/hub-web/src/components/mobile/MobileMeetings.tsx');
+  assert.ok(meetings.includes('VoiceOfficePanel'), 'الاجتماعات: لوحة المكتب الصوتي نفسها');
+  const reports = read('apps/hub-web/src/components/mobile/MobileReports.tsx');
+  assert.ok(reports.includes('ReportsExplorer'), 'التقارير: المستكشف نفسه');
+  const scenes = read('apps/hub-web/src/app/dev/preview/scenes.ts');
+  assert.ok(scenes.includes('mobile-stage3'));
+});
+
 console.log(`\nPWA: ${passed} checks passed`);

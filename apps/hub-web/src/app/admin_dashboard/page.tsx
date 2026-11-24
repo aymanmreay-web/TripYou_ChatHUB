@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { AppShell } from '../../components/layout/AppShell';
+import { PhoneSwitch } from '../../components/mobile/PhoneSwitch';
+import { MobileScreen } from '../../components/mobile/MobileScreen';
 import { CsatTodayCard } from '../../components/admin/CsatTodayCard';
 
 /**
@@ -428,8 +430,21 @@ function AdminDashboardContent() {
 
 export default function AdminDashboardPage() {
   return (
-    <AppShell>
-      <AdminDashboardContent />
-    </AppShell>
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileScreen title="لوحة الإدارة">
+            <div className="min-w-0 [&>*]:min-w-0">
+              <AdminDashboardContent />
+            </div>
+          </MobileScreen>
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <AdminDashboardContent />
+        </AppShell>
+      }
+    />
   );
 }

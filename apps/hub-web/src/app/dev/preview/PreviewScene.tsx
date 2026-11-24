@@ -51,6 +51,7 @@ import type { PreviewSceneName } from './scenes';
 export type { PreviewSceneName } from './scenes';
 import { MobilePreviewScene } from './MobilePreviewScene';
 import { MobileStage2Scene } from './MobileStage2Scene';
+import { MobileStage3Scene } from './MobileStage3Scene';
 /* WP3: مشهد ui-kit يعرض مجموعة components/ui الموحّدة بلا بوابة
    مصادقة (صفحة design-kit الحقيقية خلف AppShell) */
 import {
@@ -413,6 +414,18 @@ export function PreviewScene({
       <AppContext.Provider value={contextValue}>
         <div data-preview-scene={scene} data-preview-ready="true">
           <MobileStage2Scene />
+        </div>
+      </AppContext.Provider>
+    );
+  }
+
+  /* PWA-3 — مشهد نوافذ الأعمال والإدارة على الجوال فوق مُعترض
+     fetch ثابت المسارات. */
+  if (scene === 'mobile-stage3') {
+    return (
+      <AppContext.Provider value={contextValue}>
+        <div data-preview-scene={scene} data-preview-ready="true">
+          <MobileStage3Scene />
         </div>
       </AppContext.Provider>
     );

@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ShieldCheck, ShieldX, ArrowRight, RefreshCw, Search, Ban, Undo2, UserPlus, Gauge, ClipboardCheck, Flame } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { useApp } from '../../../context/AppContext';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { notify } from '../../../components/overlay/notify';
@@ -541,8 +543,21 @@ function CampaignsAdminContent() {
 
 export default function CampaignsAdminPage() {
   return (
-    <AppShell>
-      <CampaignsAdminContent />
-    </AppShell>
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileScreen title="إدارة الحملات">
+            <div className="min-w-0 [&>*]:min-w-0">
+              <CampaignsAdminContent />
+            </div>
+          </MobileScreen>
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <CampaignsAdminContent />
+        </AppShell>
+      }
+    />
   );
 }

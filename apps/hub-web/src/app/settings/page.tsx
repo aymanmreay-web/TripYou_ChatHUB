@@ -23,6 +23,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Building2, Image as ImageIcon, Save, Upload } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
+import { PhoneSwitch } from '../../components/mobile/PhoneSwitch';
+import { MobileSettings } from '../../components/mobile/MobileSettings';
 import { useApp } from '../../context/AppContext';
 import { fetchCompany, uploadLogo, type CompanyRow } from '../../lib/hubDb';
 import { SettingsNav, type SettingsSectionKey } from '../../components/settings/SettingsNav';
@@ -57,7 +59,7 @@ const EMPTY_COMPANY: CompanyRow = {
   support_phone: '',
 };
 
-export default function SettingsCentrePage() {
+function SettingsCentrePageContent() {
   const { user } = useApp();
   const isSuper = user?.role === 'super_admin';
   const [section, setSection] = useState<SettingsSectionKey>('general');
@@ -385,5 +387,18 @@ export default function SettingsCentrePage() {
         onPurged={() => loadTrash()}
       />
     </AppShell>
+  );
+}
+
+export default function SettingsCentrePage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileSettings />
+        </AppShell>
+      }
+      desktop={<SettingsCentrePageContent />}
+    />
   );
 }

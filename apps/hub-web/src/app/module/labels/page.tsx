@@ -27,6 +27,8 @@ import {
   FolderPlus
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import {
   fetchTags, createTag, updateTag, deleteTag, setTagActive,
   fetchStatuses, saveStatus, deleteStatus, reorderStatuses,
@@ -81,7 +83,7 @@ interface WaLabelItem {
 const inputCls =
   'w-full bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:border-purple-500 focus:outline-none';
 
-export default function LabelsAndTagsPage() {
+function LabelsPageContent() {
   const [activeTab, setActiveTab] = useState<'tags' | 'statuses' | 'evolution_labels'>('tags');
   const [tags, setTags] = useState<TagItem[]>([]);
   const [statuses, setStatuses] = useState<StatusDef[]>([]);
@@ -345,7 +347,7 @@ export default function LabelsAndTagsPage() {
   const tagGroups = filterTagGroups(groupTagsByCategory(visibleTags, categories), searchQuery);
 
   return (
-    <AppShell>
+    <>
       <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
 
         {/* Header - نقي ومباشر بدون حشو */}
@@ -1169,6 +1171,27 @@ export default function LabelsAndTagsPage() {
         )}
 
       </div>
-    </AppShell>
+    </>
+  );
+}
+
+export default function LabelsAndTagsPage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileScreen title="الوسوم والحالات">
+            <div className="min-w-0 [&>*]:min-w-0">
+              <LabelsPageContent />
+            </div>
+          </MobileScreen>
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <LabelsPageContent />
+        </AppShell>
+      }
+    />
   );
 }

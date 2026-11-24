@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, ShieldX, Video } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileMeetings } from '../../../components/mobile/MobileMeetings';
 import { useApp } from '../../../context/AppContext';
 import { VoiceOfficePanel } from '../../../components/voice/VoiceOfficePanel';
 import { AR } from '../../../lib/i18n/ar';
@@ -16,7 +18,7 @@ import { Button } from '../../../components/ui/Button';
  * العميل من المحادثة) هي VO-2 وتظهر هنا كإعلان مرحلة لا كوظيفة وهمية.
  * البوابة: meetings.view (واجهة) + كل مسار صوت يفرضها خادمياً.
  */
-export default function MeetingsPage() {
+function MeetingsPageContent() {
   const { user } = useApp();
   const hasPermission = !!user?.permissions?.includes('meetings.view');
 
@@ -66,5 +68,18 @@ export default function MeetingsPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function MeetingsPage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileMeetings />
+        </AppShell>
+      }
+      desktop={<MeetingsPageContent />}
+    />
   );
 }
