@@ -78,7 +78,8 @@ import { MessageBubbleActions } from './MessageBubble';
 import { ConversationList } from './ConversationList';
 import { useConversationList } from './useConversationList';
 import type { ConversationFilterTab } from '../../lib/inbox/conversationList';
-import { ConversationInfoPanel } from './ConversationInfoPanel';
+import { ConversationInfoPanel, type PanelContactInfo, type PanelMediaItem } from './ConversationInfoPanel';
+import type { ContactCardChange } from './ContactCard';
 import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useMessages } from './useMessages';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
@@ -246,6 +247,9 @@ export function NativeChatInbox() {
   readChatJidsRef.current = readChatJids;
   // ─── حالة فحص جهة الاتصال الحالية في الداتابيز ───
   const [isContactSaved, setIsContactSaved] = useState<boolean>(false);
+  // WP7: الجهة المحفوظة المحلولة من فحص /api/contacts/check + الرقم المحلول للمعرّفات المشفّرة @lid
+  const [contactInfo, setContactInfo] = useState<PanelContactInfo | null>(null);
+  const [resolvedPhone, setResolvedPhone] = useState<string | null>(null);
   // لوحة تفاصيل المحادثة المنزلقة من اليسار (نقرة واحدة)
   const [infoPanelOpen, setInfoPanelOpen] = useState<boolean>(false);
   // ─── إعدادات التواقيع المحملة من الداتابيز ───
@@ -1418,16 +1422,43 @@ export function NativeChatInbox() {
   useEffect(() => {
     if (!activeConversation?.chat_jid) {
       setIsContactSaved(false);
+      setContactInfo(null);
+      setResolvedPhone(null);
       return;
     }
     const jid = activeConversation.chat_jid;
     let alive = true;
     fetch(`/api/contacts/check?jid=${encodeURIComponent(jid)}&phone=${encodeURIComponent(activeConversation.phone_or_jid || '')}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : { saved: false }))
-      .then((json) => { if (alive) setIsContactSaved(!!json.saved); })
+      .then((json) => {
+        if (!alive) return;
+        setIsContactSaved(!!json.saved);
+        // WP7: الجهة المحلولة كاملة + الرقم المحلول للمعرّف المشفّر (G26)
+        setContactInfo(json.contact || null);
+        setResolvedPhone(json.resolved_phone || null);
+      })
       .catch(() => {});
     return () => { alive = false; };
   }, [activeConversation?.phone_or_jid, activeConversation?.chat_jid]);
+
+  // WP7: وسائط قسم «الوسائط والملفات» في اللوحة — من الرسائل المحمّلة فعلياً فقط
+  const panelMediaItems = useMemo<PanelMediaItem[]>(
+    () =>
+      (messages || [])
+        .filter(
+          (m: any) =>
+            m.media_url &&
+            (m.media_type === 'image' || m.media_type === 'video' || m.media_type === 'document' || m.media_type === 'audio')
+        )
+        .slice(-120)
+        .map((m: any) => ({
+          id: String(m.id),
+          kind: m.media_type as PanelMediaItem['kind'],
+          url: m.media_url as string,
+          thumbUrl: m.thumbnail_url || null,
+        })),
+    [messages]
+  );
 
   // خط الإرسال الفعلي المعتمد للموظف
   // ─── C3: خط الوارد الأخير — الرد الافتراضي يتبع آخر رقم كتبك منه العميل ───
@@ -4084,6 +4115,36 @@ export function NativeChatInbox() {
           );
         })()}
         isContactSaved={isContactSaved}
+        contactInfo={contactInfo}
+        resolvedPhone={resolvedPhone}
+        onQuickSaveContact={async () => {
+          await handleQuickSaveContact();
+          setIsContactSaved(true);
+        }}
+        mediaItems={panelMediaItems}
+        onMediaItemClick={(item) => {
+          if (item.url) setLightboxMedia({ type: item.kind === 'video' ? 'video' : 'image', src: item.url });
+        }}
+        onContactChanged={(change: ContactCardChange) => {
+          setIsContactSaved(change.saved);
+          setContactInfo(
+            change.contact
+              ? {
+                  id: change.contact.id,
+                  display_name: change.contact.display_name,
+                  primary_phone_e164: change.contact.primary_phone_e164,
+                  avatar_url: change.contact.avatar_url,
+                  company: change.contact.company,
+                  city: change.contact.city,
+                  district: change.contact.district,
+                  email: change.contact.email,
+                  notes: change.contact.notes,
+                  is_favorite: change.contact.is_favorite,
+                }
+              : null
+          );
+          if (change.resolvedPhone) setResolvedPhone(change.resolvedPhone);
+        }}
         pinnedCount={(activeConversation && pinnedMessagesMap[activeConversation.id]?.length) || 0}
         getLineDisplayTitle={getLineDisplayTitle}
         currentUserName={user?.full_name || ''}
@@ -4092,7 +4153,7 @@ export function NativeChatInbox() {
           // المرحلة 9: بطاقة مهام هذه المحادثة في اللوحة — بوابتها tasks.view
           // والإنشاء السريع داخلها ببوابة tasks.create (والخادم يفرض الصلاحيتين)
           activeConversation && can('tasks.view') ? (
-            <div className="px-3.5 pb-3.5">
+            <div>
               <UpcomingTasksCard
                 conversationId={activeConversation.id}
                 canCreate={can('tasks.create')}
