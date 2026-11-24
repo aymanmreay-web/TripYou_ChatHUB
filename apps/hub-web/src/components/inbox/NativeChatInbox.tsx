@@ -75,6 +75,7 @@ import { ConversationInfoPanel } from './ConversationInfoPanel';
 import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useMessages } from './useMessages';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
+import { lineKindBadgeColor } from '../../lib/inbox/uiMaps';
 import { ConversationHeader } from './ConversationHeader';
 import { ResolutionQueue } from './ResolutionQueue';
 import { MessageList } from './MessageList';
@@ -151,6 +152,8 @@ export function NativeChatInbox() {
   const conversationsRef = useRef<ConversationItem[]>([]);
   conversationsRef.current = conversations;
   const [loadingChats, setLoadingChats] = useState<boolean>(false);
+  // WP4: حالة فشل تحميل المحادثات — تُعرض في القائمة مع زر إعادة المحاولة
+  const [chatsLoadError, setChatsLoadError] = useState<boolean>(false);
 
   // ─── مراجع مستقرة تمنع إعادة إنشاء دوال الجلب عند كل تحديث حالة (منع إعادة الجلب العشوائي) ───
   const instancesRef = useRef<EvolutionInstanceSummary[]>([]);
@@ -298,6 +301,8 @@ export function NativeChatInbox() {
 
   // جلب منح الموظف الحالي (يُحدَّث بعد كل طلب/قرار) + خريطة اسم الخط → uuid للطلبات
   const [lineIdMap, setLineIdMap] = useState<Record<string, string>>({});
+  // WP4: خريطة اسم الخط → نوعه (kind) لشارة لون الخط على صفوف القائمة
+  const [lineKindMap, setLineKindMap] = useState<Record<string, string>>({});
   // م8: المنح لكل محادثة فقط — مفتاح chat_jid|line من الطلبات المعتمدة
   const [convGrants, setConvGrants] = useState<Set<string>>(new Set());
   const refreshGrants = useCallback(() => {
@@ -313,13 +318,24 @@ export function NativeChatInbox() {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         const map: Record<string, string> = {};
-        ((j?.lines || []) as any[]).forEach((l) => { if (l.instance_name && l.id) map[l.instance_name] = l.id; });
+        const kinds: Record<string, string> = {};
+        ((j?.lines || []) as any[]).forEach((l) => {
+          if (l.instance_name && l.id) map[l.instance_name] = l.id;
+          if (l.instance_name && l.kind) kinds[l.instance_name] = l.kind;
+        });
         setLineIdMap(map);
+        setLineKindMap(kinds);
       })
       .catch(() => {});
   }, [user?.id]);
 
   useEffect(() => { refreshGrants(); }, [refreshGrants]);
+
+  // WP4: لون شارة الخط لصف محادثة — من نوع خطها عبر uiMaps
+  const getLineBadgeColor = useCallback(
+    (conv: ConversationItem) => lineKindBadgeColor(lineKindMap[conv.line_id]),
+    [lineKindMap]
+  );
   const [tagFilter, setTagFilter] = useState<string>(''); // فلتر وسم بالشريط العلوي
 
   // تحميل سجل الوسوم مرة واحدة (من hub.hub_tags عبر دوال hubDb)
@@ -749,9 +765,26 @@ export function NativeChatInbox() {
                   title = c.pushName || c.name || (cleanPhone ? `+${cleanPhone}` : 'محادثة عميل');
                 }
 
+                // WP4: نوع آخر رسالة واتجاهها لمعاينة القائمة (أيقونة النوع + علامة الصادرة)
+                let lastKind: ConversationItem['last_message_kind'];
+                let lastFromMe: boolean | undefined;
                 let lastText = '';
                 if (c.lastMessage?.message) {
                   const msgObj = c.lastMessage.message;
+                  lastKind = msgObj.audioMessage
+                    ? 'audio'
+                    : msgObj.imageMessage
+                      ? 'image'
+                      : msgObj.documentMessage
+                        ? 'document'
+                        : msgObj.videoMessage
+                          ? 'video'
+                          : msgObj.stickerMessage
+                            ? 'sticker'
+                            : (msgObj.pollCreationMessage || msgObj.pollCreationMessageV2 || msgObj.pollCreationMessageV3 || msgObj.pollUpdateMessage)
+                              ? 'poll'
+                              : 'text';
+                  lastFromMe = typeof c.lastMessage?.key?.fromMe === 'boolean' ? c.lastMessage.key.fromMe : undefined;
                   lastText =
                     msgObj.conversation ||
                     msgObj.extendedTextMessage?.text ||
@@ -801,6 +834,8 @@ export function NativeChatInbox() {
                   line_title: instanceName === 'Master' ? 'الرقم الرئيسي (Master)' : instanceName === 'Sells_2' ? 'المبيعات 2 (Sells_2)' : instanceName,
                   last_message_text: lastText || 'بدء المحادثة',
                   last_message_at: timeStr || 'سابقاً',
+                  last_message_kind: lastKind,
+                  last_message_from_me: lastFromMe,
                   assigned_staff_name: undefined,
                   tags: isGroup ? ['مجموعة'] : cleanPhone.startsWith('966') ? ['السعودية'] : [],
                   status: 'open',
@@ -877,6 +912,7 @@ export function NativeChatInbox() {
       });
       // م3: دمج وسوم وحالات القاعدة في القائمة بعد جلبها
       mergeDbTagsAndStatus(allMerged);
+      setChatsLoadError(false); // WP4: نجاح التحميل يمسح حالة الخطأ
       setActiveConvId((curr) => {
         // لا نفتح أول محادثة تلقائياً — نحتفظ فقط بالمحادثة إذا كان المستخدم قد اختارها يدوياً
         if (curr && allMerged.some((c) => c.id === curr || curr === `unified__${c.chat_jid}`)) return curr;
@@ -884,6 +920,7 @@ export function NativeChatInbox() {
       });
     } catch (err) {
       console.error('Failed to load chats:', err);
+      if (!silent) setChatsLoadError(true);
     } finally {
       if (!silent) setLoadingChats(false);
     }
@@ -1010,7 +1047,7 @@ export function NativeChatInbox() {
   // useConversationList + lib/inbox/conversationList (المرحلة 6، القسم 14)
   const {
     inboxScopedConversations,
-    allUniqueCount,
+    allLinesCount,
     filteredConversations,
     counts: conversationCounts,
     lineCounts,
@@ -3177,7 +3214,7 @@ export function NativeChatInbox() {
               }`}
             >
               <span className="flex-1">جميع الخطوط</span>
-              <span className="text-[10px] opacity-70 font-mono">({allUniqueCount})</span>
+              <span className="text-[10px] opacity-70 font-mono">({allLinesCount})</span>
               {lineFilter === 'all' && <Check className="w-3.5 h-3.5" />}
             </Button>
             {availableInstances.map((inst) => {
@@ -3285,6 +3322,9 @@ export function NativeChatInbox() {
           onSelect={handleSelectConversation}
           getLineDisplayTitle={getLineDisplayTitle}
           multiLine={lineFilter === 'all'}
+          loadError={chatsLoadError}
+          onRetry={() => fetchChats()}
+          getLineBadgeColor={getLineBadgeColor}
         />
         </div>
 
@@ -3486,7 +3526,7 @@ export function NativeChatInbox() {
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-n-500">
               <User className="w-12 h-12 mb-3 text-purple-900/40" />
-              <p className="text-sm font-medium text-n-400">اختر محادثة حقيقية من القائمة للمراسلة الفورية</p>
+              <p className="text-sm font-medium text-n-400">اختر محادثة من القائمة للمراسلة</p>
             </div>
           )}
         </div>

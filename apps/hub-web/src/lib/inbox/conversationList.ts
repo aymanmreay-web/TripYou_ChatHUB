@@ -15,6 +15,9 @@
  * جعل المحادثات القديمة المنظّفة من «مفتوحة» تعود إلى العدّادات.
  * تبويبا الجرد (الكل / العملاء / المجموعات) و«المسندة لي» و«المصعدة»
  * بلا تغيير.
+ * WP4 (G12): حُذف مسار العدّ الثاني (countUniqueChats من القائمة المحصورة
+ * الخام) نهائياً — مصدر العدّ الوحيد الآن هو buildSourceList: رقم «جميع
+ * الخطوط» طول قائمة المصدر المدمجة نفسها، وعدّادات التبويبات منها أيضاً.
  */
 import { ConversationItem } from '../../types';
 
@@ -107,11 +110,6 @@ export function scopeConversations(
   }
 
   return list;
-}
-
-/** إجمالي عدد المحادثات الفريدة بـ chat_jid — نقل حرفي من allUniqueCount. */
-export function countUniqueChats(scoped: ConversationItem[]): number {
-  return new Set(scoped.map((c) => c.chat_jid)).size;
 }
 
 /**

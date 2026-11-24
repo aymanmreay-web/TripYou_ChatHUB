@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { initials, shortName } from '../../lib/nameUtils';
 
 /* WP3: ألوان Google من متغيرات الثيم (--g1..--g4) لا قيماً ثابتة */
@@ -20,13 +20,21 @@ export interface AvatarProps {
   /** WP3: الشكل الموحّد squircle بانحناء 34% (الافتراضي)، أو دائرة كاملة */
   shape?: 'squircle' | 'circle';
   className?: string;
+  /** WP4: رابط صورة حقيقية تُرسم بدل الأحرف عند توفرها (مع تراجع مرحلي عند فشل التحميل) */
+  src?: string;
+  /** WP4: رابط احتياطي يُجرَّب بعد فشل src وقبل التراجع إلى الأحرف */
+  fallbackSrc?: string;
 }
 
 /** أفاتار بالحرفين الأولين. الحلقة تُستخدم للمحادثات غير المقروءة أو الملف الشخصي. */
-export function Avatar({ name, seed, size = 44, ring = false, presenceColor, shape = 'squircle', className = '' }: AvatarProps) {
+export function Avatar({ name, seed, size = 44, ring = false, presenceColor, shape = 'squircle', className = '', src, fallbackSrc }: AvatarProps) {
   const c = tone(seed ?? name);
   const radius = shape === 'circle' ? 'rounded-full' : 'rounded-[34%]';
   const ringRadius = shape === 'circle' ? 'rounded-full' : 'rounded-[38%]';
+  // WP4: مراحل مصدر الصورة — 0=src، 1=fallbackSrc، 2=الأحرف (التراجع النهائي)
+  const [imgStage, setImgStage] = useState(0);
+  useEffect(() => setImgStage(0), [src]);
+  const imgSrc = imgStage === 0 ? src : imgStage === 1 ? fallbackSrc : undefined;
   return (
     <span
       dir="rtl"
@@ -34,16 +42,25 @@ export function Avatar({ name, seed, size = 44, ring = false, presenceColor, sha
       style={{ width: size, height: size }}
       aria-label={name}
     >
-      <span
-        className={`grid h-full w-full place-items-center ${radius} font-semibold text-[var(--text-main)]`}
-        style={{
-          background: `color-mix(in srgb, ${c} 22%, var(--card-bg))`,
-          fontSize: size * 0.36,
-          fontFamily: 'var(--font-head)',
-        }}
-      >
-        {initials(name)}
-      </span>
+      {imgSrc ? (
+        <img
+          src={imgSrc}
+          onError={() => setImgStage((s) => s + 1)}
+          className={`h-full w-full object-cover ${radius}`}
+          alt=""
+        />
+      ) : (
+        <span
+          className={`grid h-full w-full place-items-center ${radius} font-semibold text-[var(--text-main)]`}
+          style={{
+            background: `color-mix(in srgb, ${c} 22%, var(--card-bg))`,
+            fontSize: size * 0.36,
+            fontFamily: 'var(--font-head)',
+          }}
+        >
+          {initials(name)}
+        </span>
+      )}
       {presenceColor && (
         <i
           className="absolute bottom-0 end-0 rounded-full border-2 border-[var(--card-bg)]"

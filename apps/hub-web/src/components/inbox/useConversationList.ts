@@ -4,6 +4,13 @@
  * خطاف قائمة المحادثات — المرحلة 6 (القسم 14: استخراج useConversationList).
  * يغلّف دوال lib/inbox/conversationList النقية بنفس ترتيب الاشتقاق الذي كان
  * داخل NativeChatInbox: نطاق ← مصدر مدمج ← تصفية ← عدّادات.
+ *
+ * WP4 (G12): مصدر العدّ الوحيد هو buildSourceList — حُذف مسار العدّ الثاني
+ * (countUniqueChats من القائمة المحصورة الخام) الذي كان يعرض في قائمة
+ * «جميع الخطوط» رقماً مختلفاً عن عدّاد «الكل». رقم «جميع الخطوط» الآن هو
+ * طول قائمة المصدر المدمجة لكل الخطوط نفسها، وعدّادات التبويبات من قائمة
+ * المصدر المعروضة بمسندات التصفية نفسها — فيطابق كل عدّاد ما يظهر عند
+ * فتح تبويبه/خطه (مثبت باختبارات tests/inbox).
  */
 import { useMemo } from 'react';
 import { ConversationItem } from '../../types';
@@ -11,7 +18,6 @@ import {
   scopeConversations,
   buildSourceList,
   filterConversationList,
-  countUniqueChats,
   computeConversationCounts,
   countConversationsByLine,
   type ConversationFilterTab,
@@ -65,16 +71,20 @@ export function useConversationList(params: UseConversationListParams) {
     [conversations, currentInbox, inboxesList, user, isManager, isStaffWithoutInboxes, selectedInboxId, tagFilter]
   );
 
-  // إجمالي عدد المحادثات الفريدة في "جميع الخطوط" بعد الدمج الشكلي
-  const allUniqueCount = useMemo(
-    () => countUniqueChats(inboxScopedConversations),
-    [inboxScopedConversations]
-  );
-
   // قائمة المصدر: دمج شكلي للمجموعات فقط عندما يكون lineFilter === 'all'
   const sourceList = useMemo(
     () => buildSourceList(inboxScopedConversations, lineFilter, getLineDisplayTitle),
     [inboxScopedConversations, lineFilter, getLineDisplayTitle]
+  );
+
+  // WP4: إجمالي «جميع الخطوط» من قائمة المصدر المدمجة نفسها (لا عدّ موازٍ) —
+  // عند اختيار كل الخطوط هو طول sourceList نفسه، وإلا يُبنى بنفس الدالة.
+  const allLinesCount = useMemo(
+    () =>
+      lineFilter === 'all'
+        ? sourceList.length
+        : buildSourceList(inboxScopedConversations, 'all', getLineDisplayTitle).length,
+    [inboxScopedConversations, lineFilter, sourceList, getLineDisplayTitle]
   );
 
   // تصفية المحادثات بالبحث والتبويب
@@ -103,7 +113,7 @@ export function useConversationList(params: UseConversationListParams) {
 
   return {
     inboxScopedConversations,
-    allUniqueCount,
+    allLinesCount,
     sourceList,
     filteredConversations,
     counts,
