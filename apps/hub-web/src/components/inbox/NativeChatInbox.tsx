@@ -79,7 +79,6 @@ import { ConversationList } from './ConversationList';
 import { useConversationList } from './useConversationList';
 import type { ConversationFilterTab } from '../../lib/inbox/conversationList';
 import { ConversationInfoPanel, type PanelContactInfo, type PanelMediaItem } from './ConversationInfoPanel';
-import type { ContactCardChange } from './ContactCard';
 import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useMessages } from './useMessages';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
