@@ -63,6 +63,15 @@ import {
   type CategorizedTag,
   type TagCategoryDef,
 } from '../../apps/hub-web/src/lib/tags/grouping';
+import {
+  pendingApprovals,
+  validateDailyCap,
+  buildCapPatch,
+  applyCapPatchToRow,
+  filterSuppressions,
+  type AdminCampaignRow,
+  type SuppressionRow,
+} from '../../apps/hub-web/src/lib/campaigns/admin';
 import type { PacingConfig } from '../../apps/hub-web/src/lib/campaigns/types';
 
 let passed = 0;
@@ -608,4 +617,105 @@ check('صفحة الحملات تستخدم منتقي الوسوم الموحّ
   assert.ok(picker.includes("'all'"), 'المنتقي الموحّد يدعم نطاق «الكل»');
 });
 
-console.log(`\n✔ الحملات C-1: ${passed} فحصاً ناجحاً`);
+// ── إدارة الحملات (campaigns_admin): دوال نقية ──────────
+const campRow = (id: string, approval: unknown, created_at: string): AdminCampaignRow => ({
+  id,
+  title: `حملة ${id}`,
+  status: 'draft',
+  throttle: { approval },
+  recipients_count: 900,
+  created_by: 'staff-1',
+  created_at,
+});
+check('طابور الموافقات: المعلّقة فقط، الأقدم أولاً، والأسباب محفوظة', () => {
+  const rows = [
+    campRow('b', { status: 'pending', reasons: ['تجاوز العتبة'] }, '2026-11-24T10:00:00Z'),
+    campRow('a', { status: 'pending', reasons: ['جمهور بارد'] }, '2026-11-24T08:00:00Z'),
+    campRow('c', { status: 'approved' }, '2026-11-24T07:00:00Z'),
+    campRow('d', null, '2026-11-24T06:00:00Z'),
+    campRow('e', { status: 'rejected', note: 'x' }, '2026-11-24T05:00:00Z'),
+  ];
+  const pend = pendingApprovals(rows);
+  assert.deepEqual(pend.map((r) => r.id), ['a', 'b']);
+  assert.deepEqual(pend[0].approval.reasons, ['جمهور بارد']);
+  assert.equal(pendingApprovals([]).length, 0);
+});
+check('التحقق من السقف اليومي يطابق حدود مسار الخطوط (0..100000 صحيح)', () => {
+  assert.deepEqual(validateDailyCap('400'), { ok: true, value: 400 });
+  assert.deepEqual(validateDailyCap(0), { ok: true, value: 0 });
+  assert.deepEqual(validateDailyCap('100000'), { ok: true, value: 100000 });
+  assert.equal(validateDailyCap('100001').ok, false);
+  assert.equal(validateDailyCap('-5').ok, false);
+  assert.equal(validateDailyCap('').ok, false);
+  assert.equal(validateDailyCap('abc').ok, false);
+  assert.deepEqual(validateDailyCap('250.6'), { ok: true, value: 251 });
+});
+check('رحلة السقف عبر مسار الخطوط القائم (وهمي): الحمولة تُبنى وتُطبَّق على الصف الصحيح فقط', () => {
+  // محاكاة لعقد PATCH /api/lines: الحمولة {instance_name, daily_cap}
+  const payload = buildCapPatch('sales-2', 450);
+  assert.deepEqual(payload, { instance_name: 'sales-2', daily_cap: 450 });
+  const fakeLines = [
+    { instance_name: 'sales-1', daily_cap: 200, title_ar: 'المبيعات 1' },
+    { instance_name: 'sales-2', daily_cap: 200, title_ar: 'المبيعات 2' },
+  ];
+  const after = fakeLines.map((r) => applyCapPatchToRow(r, payload));
+  assert.equal(after[1].daily_cap, 450);
+  assert.equal(after[0].daily_cap, 200);
+  assert.equal(after[1].title_ar, 'المبيعات 2');
+});
+const suppRow = (id: string, name: string, phone: string): SuppressionRow => ({
+  id,
+  full_name: name,
+  display_name: null,
+  primary_phone_e164: phone,
+  opt_out: true,
+  created_at: '2026-11-20T00:00:00Z',
+});
+check('تصفية الاستثناءات بالاسم وبالرقم (تجاهل + والمسافات)', () => {
+  const rows = [suppRow('1', 'أحمد الشامي', '+963 944 111 222'), suppRow('2', 'Sara Khoury', '+963955333444')];
+  assert.equal(filterSuppressions(rows, '').length, 2);
+  assert.deepEqual(filterSuppressions(rows, 'أحمد').map((r) => r.id), ['1']);
+  assert.deepEqual(filterSuppressions(rows, '944111').map((r) => r.id), ['1']);
+  assert.deepEqual(filterSuppressions(rows, 'sara').map((r) => r.id), ['2']);
+  assert.equal(filterSuppressions(rows, 'غير موجود').length, 0);
+});
+
+// ── إدارة الحملات: عقود مصدرية ──────────────────────────
+check('صفحة إدارة الحملات حقيقية: لا صفحة «قيد التطوير» وتحمل الأقسام الأربعة من مصادرها الحقيقية', () => {
+  const page = readSrc('app/module/campaigns_admin/page.tsx');
+  assert.ok(!page.includes('ComingSoonView'), 'لا مكوّن قيد التطوير');
+  assert.ok(!page.includes('قيد التطوير والتجهيز'), 'لا شارة قيد التطوير');
+  assert.ok(page.includes("user.permissions.includes('campaigns.manage')"), 'بوابة campaigns.manage في الواجهة');
+  assert.ok(page.includes("from '../../../components/settings/CampaignProtectionSettings'"), 'سياسات الحماية من مصدرها الواحد');
+  assert.ok(page.includes("fetch('/api/lines/diagnostics')"), 'صحة الخطوط من بيانات التشخيص');
+  assert.ok(page.includes("method: 'PATCH'") && page.includes("fetch('/api/lines'"), 'تعديل السقف عبر مسار الخطوط القائم');
+  assert.ok(page.includes("fetch('/api/campaigns/suppressions')"), 'الاستثناءات من مسارها');
+  assert.ok(page.includes("decide(c, 'approve')") && page.includes("decide(c, 'reject')"), 'قرارات الموافقة عبر مسار الحملات');
+  assert.ok(page.includes("JSON.stringify({ id: c.id, action })"), 'القرار يُرسل لمسار PATCH القائم');
+  assert.ok(!/window\.(confirm|alert|prompt)/.test(page), 'لا حوارات متصفح أصلية');
+});
+check('مكوّن الحماية مصدر واحد: مركز الإعدادات وصفحة الإدارة يستوردانه نفسه', () => {
+  const settings = readSrc('app/settings/page.tsx');
+  assert.ok(settings.includes('<CampaignProtectionSettings />'), 'ما زال في قسم الخطوط بالإعدادات');
+  const page = readSrc('app/module/campaigns_admin/page.tsx');
+  assert.ok(page.includes('<CampaignProtectionSettings />'), 'ومستورَد في صفحة الإدارة بلا نسخ');
+});
+check('مسار الاستثناءات يفرض campaigns.manage ويقرأ/يكتب opt_out الحقيقي ويدقّق الرفع والضبط', () => {
+  const route = readSrc('app/api/campaigns/suppressions/route.ts');
+  assert.ok(route.includes("requirePermission(req, 'campaigns.manage')"));
+  assert.ok(route.includes('opt_out is true'), 'القائمة من العلم الحقيقي');
+  assert.ok(route.includes('set opt_out = $2'), 'الكتابة على العلم نفسه');
+  assert.ok(route.includes('campaign.suppression.add'));
+  assert.ok(route.includes('campaign.suppression.release'));
+  assert.ok(route.includes('writeAudit'));
+});
+check('الكتالوج يعكس الواقع: campaigns_admin صار live في RAW_MODULES ومرآة العقود', () => {
+  const mock = readSrc('lib/mock-data.ts');
+  const line = mock.split('\n').find((l) => l.includes("key: 'campaigns_admin'")) || '';
+  assert.ok(line.includes("status: 'live'"), 'RAW_MODULES live');
+  const contracts = fs.readFileSync(path.join(SRC, '..', '..', '..', 'packages', 'contracts', 'modules.json'), 'utf8');
+  const entry = contracts.split('\n').find((l) => l.includes('"campaigns_admin"')) || '';
+  assert.ok(entry.includes('"status":"live"'), 'contracts mirror live');
+});
+
+console.log(`\n✔ الحملات C-1 + TAGPICKER + إدارة الحملات: ${passed} فحصاً ناجحاً`);
