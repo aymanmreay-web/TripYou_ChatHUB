@@ -43,6 +43,16 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     }
     const [policy, defaults] = await Promise.all([getInboxPolicy(inboxId), getPolicyDefaults()]);
     const visibility = normalizeVisibility(policy?.visibility);
+    // أعضاء الصندوق (لشاشات الإدارة: جماهير القواعد وقوائم المتعلمين —
+    // مشرف الصندوق يبني جماهيره من أعضائه فقط، §12.7)
+    const { q } = await import('../../../../../lib/pg');
+    const members = await q(
+      `select s.id, s.full_name, r.key as role_key
+       from hub.inbox_access ia join hub.staff s on s.id = ia.staff_id
+       left join hub.roles r on r.id = s.role_id
+       where ia.inbox_id = $1 and s.status = 'active' order by s.full_name`,
+      [inboxId]
+    );
     return NextResponse.json({
       success: true,
       inbox_id: inboxId,
@@ -67,9 +77,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         ...Object.fromEntries(
           SECTIONS.map((s) => [s, policyWriteDenial(auth, s, supervisorId) === null])
         ),
-        // قواعد الفتح تُكتب من محرك C2 لا من هذا المسار (لا عمود لها في صف السياسة)
-        auto_open: false,
+        // قواعد الفتح تُكتب من مسار قواعدها لا من هذا المسار (لا عمود لها في صف السياسة)
+        auto_open: policyWriteDenial(auth, 'auto_open', supervisorId) === null,
       },
+      members,
     });
   } catch (err: any) {
     console.error('[inbox policy GET]', err?.message);
@@ -91,8 +102,13 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         { status: 400 }
       );
     }
-    const invalid = validatePolicySection(section, value);
-    if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
+    // value = null تعني «إعادة تعيين إلى الافتراضي العام» (§12.7): يُخزَّن
+    // غياب القيمة فيرث القسمُ الافتراضيَّ العام.
+    const isReset = value === null;
+    if (!isReset) {
+      const invalid = validatePolicySection(section, value);
+      if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
+    }
 
     const supervisorId = await getInboxSupervisorId(inboxId);
     const denial = policyWriteDenial(auth, section, supervisorId);

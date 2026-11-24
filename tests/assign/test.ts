@@ -33,6 +33,9 @@ import * as rulesRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/auto-op
 import * as ruleRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/auto-open-rules/[ruleId]/route';
 import * as previewRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/auto-open-rules/preview/route';
 import { evaluateConversation, tryFirstResponderClaim, releaseSilentClaims, closeExpiredGrants, scheduleActive, filtersMatch } from '../../apps/hub-web/src/lib/autoOpen';
+import { tryAutoAssign, runAutoAssignSweep } from '../../apps/hub-web/src/lib/webhookHandlers/autoAssign';
+import * as globalRoute from '../../apps/hub-web/src/app/api/inboxes/auto-assign-global/route';
+import * as eventsRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/policy-events/route';
 import * as msgRoute from '../../apps/hub-web/src/app/api/evolution/instances/[name]/messages/route';
 import { computeConversationAccess, computeAccessForJids, accessLevelFromFacts } from '../../apps/hub-web/src/lib/conversationAccess';
 import { denyConversation } from '../../apps/hub-web/src/lib/access';
@@ -179,6 +182,12 @@ const IB3 = '93333333-3333-4333-8333-333333333333'; // مشرفه SUP_NOKEY
   messages: [] as any[],
   conversation_tags: [] as any[],
   contact_tags: [] as any[],
+  // ASSIGN-C3: الإعدادات العامة + جداول ATT-1 (ورديات/حضور/نشاط)
+  public_settings: [] as any[],
+  shift_templates: [] as any[],
+  staff_shift_assignments: [] as any[],
+  staff_presence: [] as any[],
+  staff_activity_log: [] as any[],
 };
 const DB = () => (globalThis as any).__DB;
 process.env.LINE_ACCESS_MODE = 'enforce';
@@ -940,5 +949,181 @@ const reqRow = (id: string) => DB().requests.find((r: any) => r.id === id);
   eq(del.status, 409, 'C2/قواعد: حذف قاعدة ذات تاريخ منح = 409 (تعطيل بدلاً)');
 }
 
-console.log(`\nASSIGN (A+B+TRANSFER+C1+C2): ${passed} passed, ${failed} failed`);
+/* ═══════════ ASSIGN-C3: الإسناد التلقائي + الشاشات ═══════════ */
+{
+  const db = DB();
+  const J3 = (n: number) => `9900000000000000${n}@s.whatsapp.net`;
+  const mkConv = (id: string, jid: string, isGroup = false) => {
+    db.conversations.push({ id, chat_jid: jid, line_id: L1, assigned_staff_id: null, status: 'open', resolved_at: null, title: id, is_group: isGroup, contact_id: null });
+    return db.conversations[db.conversations.length - 1];
+  };
+  const setPolicy = (obj: any) => {
+    db.inbox_policies = obj ? [{ inbox_id: IB1, auto_assign: obj, auto_assign_state: null, visibility: null, first_responder: null, updated_by: null, updated_at: new Date().toISOString() }] : [];
+  };
+  const setGlobal = (obj: any) => {
+    db.public_settings = db.public_settings.filter((x: any) => x.key === 'auto_assignment_state');
+    if (obj) db.public_settings.push({ key: 'auto_assignment', value: obj });
+  };
+  const assign = (convId: string, jid: string, isGroup = false) =>
+    tryAutoAssign({ conversationId: convId, lineId: L1, instanceName: 'Sells_2', chatJid: jid, contactName: 'عميل', isGroup });
+  const nowIso = () => new Date().toISOString();
+  const presenceFor = (ids: string[]) => {
+    db.staff_presence = ids.map((id) => ({ staff_id: id, status: 'online', last_heartbeat_at: nowIso() }));
+    db.staff_activity_log = ids.map((id) => ({ staff_id: id, type: 'heartbeat', detail: { last_activity_at: nowIso() }, created_at: nowIso() }));
+  };
+
+  // ── أ) افتراضياً مطفأ: لا عام ولا سياسة ⇒ سلوك اليوم ──
+  setPolicy(null); setGlobal(null);
+  const c1 = mkConv('conv-c3-1', J3(1));
+  const r1 = await assign('conv-c3-1', J3(1));
+  eq(r1.assigned, false, 'C3/افتراضي: بلا إعدادات لا إسناد');
+  eq(r1.reason, 'disabled', 'C3/افتراضي: السبب disabled');
+  eq(c1.assigned_staff_id, null, 'C3/افتراضي: المحادثة بقيت غير مسندة');
+
+  // ── ب) الإرث العام: دوران عدّاد الخط كما كان ──
+  setGlobal({ enabled: true, skip_groups: true, fallback: 'unassigned' });
+  const r2 = await assign('conv-c3-1', J3(1));
+  eq(r2.assigned, true, 'C3/إرث: التفعيل العام يُسند');
+  eq(r2.staffId, DENIS, 'C3/إرث: أول التجمع بالدوران');
+  eq(c1.status, 'in_progress', 'C3/إرث: الحالة صارت قيد المعالجة');
+  ok(db.assignment_history.some((h: any) => h.conversation_id === 'conv-c3-1' && h.reason === 'auto' && h.to_staff_id === DENIS), 'C3/إرث: صف تاريخ auto');
+  ok(db.policy_events.some((e: any) => e.action === 'auto_assign' && e.chat_jid === J3(1)), 'C3/إرث: حدث auto_assign');
+  const cg = mkConv('conv-c3-g', '995555555555555555@g.us', true);
+  const rg = await assign('conv-c3-g', '995555555555555555@g.us', true);
+  eq(rg.assigned, false, 'C3/إرث: المجموعات متخطاة افتراضياً');
+  eq(rg.reason, 'groups_off', 'C3/إرث: سبب التخطي groups_off');
+  eq(cg.assigned_staff_id, null, 'C3/إرث: المجموعة بقيت غير مسندة');
+
+  // ── ج) مفتاح الإيقاف العام يجمّد حتى الصندوق المفعّل ──
+  setGlobal({ enabled: true, kill_switch: true });
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: false });
+  const c3 = mkConv('conv-c3-3', J3(3));
+  const r3 = await assign('conv-c3-3', J3(3));
+  eq(r3.assigned, false, 'C3/إيقاف: kill_switch يجمّد الكل');
+  eq(c3.assigned_staff_id, null, 'C3/إيقاف: لا إسناد رغم سياسة مفعّلة');
+
+  // ── د) سياسة الصندوق: دوران بحالة محفوظة في صف السياسة ──
+  setGlobal(null);
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: false, max_open_per_staff: 0 });
+  const c4 = mkConv('conv-c3-4', J3(4));
+  const r4 = await assign('conv-c3-4', J3(4));
+  eq(r4.staffId, DENIS, 'C3/سياسة: الدوران يبدأ بأول التجمع');
+  const c5 = mkConv('conv-c3-5', J3(5));
+  const r5 = await assign('conv-c3-5', J3(5));
+  eq(r5.staffId, COLLEAGUE, 'C3/سياسة: الدوران ينتقل للتالي');
+  eq(db.inbox_policies[0].auto_assign_state?.last_staff_id, COLLEAGUE, 'C3/سياسة: حالة الدوران في auto_assign_state');
+
+  // ── هـ) الحارس الأجوف: عضو بلا إرسال لا يدخل التجمع أبداً ──
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: false, include_staff_ids: [VIEWER] });
+  const c6 = mkConv('conv-c3-6', J3(6));
+  const before6 = db.notifications.length;
+  const r6 = await assign('conv-c3-6', J3(6));
+  eq(r6.assigned, false, 'C3/أجوف: VIEWER (قراءة فقط) خارج التجمع');
+  eq(r6.reason, 'no_eligible', 'C3/أجوف: تجمع فارغ');
+  ok(db.notifications.slice(before6).some((n: any) => n.staff_id === SUPERVISOR && n.kind === 'auto_assign_fallback'), 'C3/احتياط: المشرف أُشعر — لا صمت أبداً');
+  eq(c6.assigned_staff_id, null, 'C3/أجوف: بقيت غير مسندة');
+
+  // ── و) السقف الافتراضي 10: المشبعون يُستبعدون ──
+  setPolicy({ enabled: true, strategy: 'least_loaded', bind_shifts: false });
+  const fillers: any[] = [];
+  for (let i = 0; i < 10; i++) {
+    fillers.push({ id: `fill-d-${i}`, chat_jid: `9970000000000000${i}@s.whatsapp.net`, line_id: L1, assigned_staff_id: DENIS, status: 'in_progress', resolved_at: null, title: 'f', is_group: false, contact_id: null });
+    fillers.push({ id: `fill-c-${i}`, chat_jid: `9980000000000000${i}@s.whatsapp.net`, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'in_progress', resolved_at: null, title: 'f', is_group: false, contact_id: null });
+  }
+  db.conversations.push(...fillers);
+  const c7 = mkConv('conv-c3-7', J3(7));
+  const r7 = await assign('conv-c3-7', J3(7));
+  eq(r7.staffId, TRAINEE, 'C3/سقف: DENIS وCOLLEAGUE عند 10 ⇒ المتدرب وحده تحت السقف');
+  for (const f of fillers) f.status = 'resolved';
+
+  // ── ز) التوجيه بالوسوم يضيّق التجمع قبل الأهلية ──
+  setPolicy({ enabled: true, strategy: 'tag_routed', bind_shifts: false, max_open_per_staff: 0, tag_routes: [{ tag_id: 'tag-vip', staff_ids: [TRAINEE] }] });
+  const c8 = mkConv('conv-c3-8', J3(8));
+  db.conversation_tags.push({ conversation_id: 'conv-c3-8', tag_id: 'tag-vip' });
+  const r8 = await assign('conv-c3-8', J3(8));
+  eq(r8.staffId, TRAINEE, 'C3/وسوم: وسم VIP يوجّه للمتدرب');
+  eq(c8.assigned_staff_id, TRAINEE, 'C3/وسوم: الإسناد تم فعلاً');
+
+  // ── ح) نافذة نشاط مغلقة اليوم ⇒ لا إسناد ──
+  const wdShort = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Damascus', weekday: 'short' }).format(new Date());
+  const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(wdShort);
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: false, max_open_per_staff: 0, windows: { weekdays: [(wd + 2) % 7] } });
+  const c9 = mkConv('conv-c3-9', J3(9));
+  const r9 = await assign('conv-c3-9', J3(9));
+  eq(r9.assigned, false, 'C3/نافذة: يوم آخر في الجدول ⇒ مغلقة');
+  eq(r9.reason, 'outside_window', 'C3/نافذة: السبب outside_window');
+
+  // ── ط) ربط الوردية: الحاضر في ورديته وحده مؤهل ──
+  db.shift_templates = [{ id: 'tpl-day', name: 'نهارية', mode: 'fixed', start_time: '00:00', end_time: '23:59', target_net_minutes: 480, window_start: null, window_end: null, peak_start: null, peak_end: null, breaks: [], late_grace_minutes: 10, is_system: false }];
+  presenceFor([DENIS, COLLEAGUE, TRAINEE]);
+  db.staff_shift_assignments = [{ id: 'asg-t', staff_id: TRAINEE, template_id: 'tpl-day', days: [0, 1, 2, 3, 4, 5, 6], override: null, active_from: '2020-01-01', active_to: null }];
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: true, max_open_per_staff: 0 });
+  const c10 = mkConv('conv-c3-10', J3(10));
+  const r10 = await assign('conv-c3-10', J3(10));
+  eq(r10.staffId, TRAINEE, 'C3/وردية: الوحيد في وردية جارية هو المؤهل');
+
+  // ── ي) احتياط التوسيع خارج الوردية — مع تسجيل التجاهل ──
+  db.staff_shift_assignments = [];
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: true, max_open_per_staff: 0, fallback: { widen_off_shift: true } });
+  const c11 = mkConv('conv-c3-11', J3(11));
+  const r11 = await assign('conv-c3-11', J3(11));
+  eq(r11.assigned, true, 'C3/توسيع: لا أحد في وردية ⇒ الاحتياط يُسند');
+  ok(db.policy_events.some((e: any) => e.action === 'auto_assign' && e.chat_jid === J3(11) && e.details?.ignore_shift === true), 'C3/توسيع: تجاهل الوردية مسجّل في الحدث');
+
+  // ── ك) تجاهل صريح للوردية في السياسة ──
+  presenceFor([]);
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: true, ignore_shift: true, max_open_per_staff: 0 });
+  const c12 = mkConv('conv-c3-12', J3(12));
+  const r12 = await assign('conv-c3-12', J3(12));
+  eq(r12.assigned, true, 'C3/تجاهل: ignore_shift يُسند بلا حضور');
+  ok(db.policy_events.some((e: any) => e.action === 'auto_assign' && e.chat_jid === J3(12) && e.details?.ignore_shift === true), 'C3/تجاهل: الحدث يحمل ignore_shift');
+
+  // ── ل) احتياط الإسناد للمشرف ──
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: true, max_open_per_staff: 0, fallback: { assign_supervisor: true } });
+  const c13 = mkConv('conv-c3-13', J3(13));
+  const r13 = await assign('conv-c3-13', J3(13));
+  eq(r13.staffId, SUPERVISOR, 'C3/احتياط: assign_supervisor يُسند للمشرف المسجل');
+
+  // ── م) إعادة الإسناد: آلي خامل خرج من الحضور ⇒ يُحرَّر ويُعاد ──
+  presenceFor([COLLEAGUE]);
+  db.staff_shift_assignments = [{ id: 'asg-c', staff_id: COLLEAGUE, template_id: 'tpl-day', days: [0, 1, 2, 3, 4, 5, 6], override: null, active_from: '2020-01-01', active_to: null }];
+  const c14 = mkConv('conv-c3-14', J3(14));
+  c14.assigned_staff_id = DENIS; c14.status = 'in_progress';
+  db.assignment_history.push({ id: 'hist-stale', conversation_id: 'conv-c3-14', chat_jid: J3(14), from_staff_id: null, to_staff_id: DENIS, actor_id: null, reason: 'auto', request_id: null, created_at: new Date(Date.now() - 30 * 60_000).toISOString() });
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: true, max_open_per_staff: 0, reassign: { enabled: true, minutes: 15 } });
+  await runAutoAssignSweep();
+  eq(c14.assigned_staff_id, COLLEAGUE, 'C3/إعادة: الخامل حُرّر وأُعيد للمتاح في ورديته');
+  ok(db.assignment_history.some((h: any) => h.conversation_id === 'conv-c3-14' && h.reason === 'auto_reassign' && h.to_staff_id === COLLEAGUE), 'C3/إعادة: صف auto_reassign للجديد');
+  ok(db.assignment_history.some((h: any) => h.conversation_id === 'conv-c3-14' && h.reason === 'auto_reassign' && h.to_staff_id === null), 'C3/إعادة: صف تحرير auto_reassign');
+
+  // ── ن) الرصيد: scope backlog يُسند القديم، وnew لا يلمسه ──
+  const c15 = mkConv('conv-c3-15', J3(15));
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: false, max_open_per_staff: 0, scope: 'backlog' });
+  await runAutoAssignSweep();
+  ok(c15.assigned_staff_id !== null, 'C3/رصيد: scope=backlog أسند غير المسندة');
+  const c16 = mkConv('conv-c3-16', J3(16));
+  setPolicy({ enabled: true, strategy: 'rotation', bind_shifts: false, max_open_per_staff: 0, scope: 'new' });
+  await runAutoAssignSweep();
+  eq(c16.assigned_staff_id, null, 'C3/رصيد: scope=new لا يلمس الرصيد');
+
+  // ── س) مسار الافتراضي العام: المدير الأعلى وحده يكتب ──
+  const put403 = await call(globalRoute, 'PUT', 't_col', 'http://localhost/api/inboxes/auto-assign-global', { kill_switch: true });
+  eq(put403.status, 403, 'C3/عام: غير المدير الأعلى لا يكتب الافتراضي العام');
+  const put200 = await call(globalRoute, 'PUT', 't_owner', 'http://localhost/api/inboxes/auto-assign-global', { kill_switch: true });
+  eq(put200.status, 200, 'C3/عام: المدير الأعلى يكتب');
+  eq(db.public_settings.find((x: any) => x.key === 'auto_assignment')?.value?.kill_switch, true, 'C3/عام: kill_switch في public.app_settings');
+  const getG = await call(globalRoute, 'GET', 't_col', 'http://localhost/api/inboxes/auto-assign-global');
+  eq(getG.status, 200, 'C3/عام: القراءة لأي موظف');
+  eq(getG.json.can_write, false, 'C3/عام: can_write=false لغير الأعلى');
+  await call(globalRoute, 'PUT', 't_owner', 'http://localhost/api/inboxes/auto-assign-global', { kill_switch: false });
+
+  // ── ع) سجل الأحداث: بنطاق قراءة السياسة ──
+  const evOk = await call(eventsRoute, 'GET', 't_sup', `http://localhost/api/inboxes/${IB1}/policy-events`, undefined, { id: IB1 });
+  eq(evOk.status, 200, 'C3/أحداث: مشرف الصندوق يقرأ السجل');
+  ok((evOk.json.events || []).length > 0, 'C3/أحداث: السجل يحمل أحداثاً حقيقية من الاختبارات');
+  const evNo = await call(eventsRoute, 'GET', 't_out', `http://localhost/api/inboxes/${IB1}/policy-events`, undefined, { id: IB1 });
+  eq(evNo.status, 403, 'C3/أحداث: خارج الصندوق ممنوع');
+}
+
+console.log(`\nASSIGN (A+B+TRANSFER+C1+C2+C3): ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

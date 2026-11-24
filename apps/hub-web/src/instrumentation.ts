@@ -17,4 +17,11 @@ export async function register(): Promise<void> {
   } catch (err) {
     console.warn('[instrumentation] auto-open sweeper failed to start:', (err as Error).message);
   }
+  try {
+    // ASSIGN-C3: كنّاس الإسناد التلقائي (رصيد غير المسند + إعادة إسناد الآلي الخامل)
+    const { startAutoAssignSweeper } = await import('./lib/webhookHandlers/autoAssign');
+    startAutoAssignSweeper();
+  } catch (err) {
+    console.warn('[instrumentation] auto-assign sweeper failed to start:', (err as Error).message);
+  }
 }

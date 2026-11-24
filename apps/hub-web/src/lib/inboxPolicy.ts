@@ -181,7 +181,7 @@ export async function canReadPolicy(caller: Caller, inboxId: string): Promise<bo
 export async function writePolicySection(p: {
   inboxId: string;
   section: PolicySection;
-  value: Record<string, any>;
+  value: Record<string, any> | null;
   actorId: string;
 }): Promise<InboxPolicy> {
   const before = await getInboxPolicy(p.inboxId);
@@ -191,7 +191,9 @@ export async function writePolicySection(p: {
      values ($1::uuid, $2::jsonb, $3::uuid, now())
      on conflict (inbox_id) do update
        set ${column} = excluded.${column}, updated_by = excluded.updated_by, updated_at = now()`,
-    [p.inboxId, JSON.stringify(p.value), p.actorId]
+    // إعادة التعيين (value=null) تُخزَّن {} — الأعمدة NOT NULL، و{} هي
+    // «يرث الافتراضي العام» في المُحلّل والتطبيع معاً
+    [p.inboxId, p.value === null ? '{}' : JSON.stringify(p.value), p.actorId]
   );
   await logPolicyEvent({
     inboxId: p.inboxId,

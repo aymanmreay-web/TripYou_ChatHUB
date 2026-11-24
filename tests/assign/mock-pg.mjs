@@ -109,6 +109,151 @@ async function dispatch(sql, p = []) {
     const ib = db.inboxes.find((x) => x.id === p[0]);
     return ib ? [{ supervisor_id: ib.supervisor_id }] : [];
   }
+  /* ─── ASSIGN-C3: الإسناد التلقائي + الحضور/الورديات + الإعدادات العامة ─── */
+  if (s.includes('from public.app_settings')) {
+    // المفتاح حرفي في SQL المحرك ('auto_assignment' / 'auto_assignment_state')
+    const key = /key = '(\w+)'/.exec(s)?.[1] ?? p[0];
+    const row = (db.public_settings || []).find((x) => x.key === key);
+    return row ? [{ value: row.value }] : [];
+  }
+  if (s.startsWith('insert into public.app_settings')) {
+    const key = /values \('(\w+)'/.exec(s)?.[1];
+    const val = typeof p[0] === 'string' ? JSON.parse(p[0]) : p[0];
+    const row = (db.public_settings || []).find((x) => x.key === key);
+    if (row) row.value = val; else (db.public_settings = db.public_settings || []).push({ key, value: val });
+    return [];
+  }
+  if (s.includes('from hub.inbox_policies where auto_assign is not null')) {
+    return (db.inbox_policies || []).filter((x) => x.auto_assign && Object.keys(x.auto_assign).length > 0).map((x) => ({ inbox_id: x.inbox_id }));
+  }
+  if (s.includes('from hub.inbox_lines il join hub.inboxes i')) {
+    return db.inbox_lines.filter((il) => il.line_id === p[0])
+      .map((il) => ({ inbox_id: il.inbox_id, supervisor_id: db.inboxes.find((x) => x.id === il.inbox_id)?.supervisor_id ?? null }));
+  }
+  if (s.includes("coalesce(r.key, '') in ('support_agent', 'sales_lead')") || (s.includes('from hub.staff s') && s.includes('join hub.line_access la'))) {
+    const agentsOnly = s.includes("coalesce(r.key, '') in");
+    return db.line_access.filter((la) => la.line_id === p[0] && la.can_read)
+      .map((la) => staffById(la.staff_id)).filter((st) => st && st.status === 'active' && (!agentsOnly || ['support_agent', 'sales_lead'].includes(st.role)))
+      .map((st) => ({ id: st.id, full_name: st.full_name }));
+  }
+  if (s.startsWith('update hub.inbox_policies')) {
+    const row = (db.inbox_policies || []).find((x) => x.inbox_id === p[0]);
+    if (row) row.auto_assign_state = typeof p[1] === 'string' ? JSON.parse(p[1]) : p[1];
+    return [];
+  }
+  if (s.includes('from hub.inbox_access ia') && s.includes('join hub.line_access la')) {
+    // حوض السياسة: أعضاء الصندوق ∩ وصول الخط (قراءة+إرسال)
+    return db.inbox_access.filter((a) => a.inbox_id === p[0])
+      .filter((a) => db.line_access.some((la) => la.staff_id === a.staff_id && la.line_id === p[1] && la.can_read && la.can_send))
+      .map((a) => staffById(a.staff_id)).filter((st) => st && st.status === 'active')
+      .map((st) => ({ id: st.id, full_name: st.full_name, role_key: st.role }));
+  }
+  if (s.includes('from hub.inbox_access ia') && s.includes('left join hub.roles r')) {
+    return db.inbox_access.filter((a) => a.inbox_id === p[0])
+      .map((a) => staffById(a.staff_id)).filter((st) => st && st.status === 'active')
+      .map((st) => ({ id: st.id, full_name: st.full_name, role_key: st.role }));
+  }
+  if (s.includes("set assigned_staff_id = $2, status = 'in_progress'")) {
+    const c = db.conversations.find((x) => x.id === p[0]);
+    if (!c || c.assigned_staff_id) return [];
+    c.assigned_staff_id = p[1];
+    c.status = 'in_progress';
+    return [{ id: c.id }];
+  }
+  if (s.startsWith('insert into hub.conversation_assignment_history') && s.includes('values ($1, $2, $3, $4, null, $5, null)')) {
+    db.assignment_history.push({ id: 'hist-' + (++db.seq), conversation_id: p[0], chat_jid: p[1], from_staff_id: p[2], to_staff_id: p[3], actor_id: null, reason: p[4], request_id: null, created_at: new Date().toISOString() });
+    return [];
+  }
+  if (s.startsWith('insert into hub.conversation_assignment_history') && s.includes("'auto_reassign'")) {
+    db.assignment_history.push({ id: 'hist-' + (++db.seq), conversation_id: p[0], chat_jid: p[1], from_staff_id: p[2], to_staff_id: null, actor_id: null, reason: 'auto_reassign', request_id: null, created_at: new Date().toISOString() });
+    return [];
+  }
+  if (s.includes('from hub.conversation_assignment_history h')) {
+    // مسح إعادة الإسناد: آخر إسناد آلي لكل محادثة ما زالت عند متلقيه ومفتوحة
+    return (db.assignment_history || []).filter((h) => h.reason === 'auto' && h.to_staff_id)
+      .map((h) => { const c = db.conversations.find((x) => x.id === h.conversation_id); return c && c.assigned_staff_id === h.to_staff_id && ['open', 'in_progress'].includes(c.status) ? { conversation_id: h.conversation_id, chat_jid: h.chat_jid, to_staff_id: h.to_staff_id, created_at: h.created_at, line_id: c.line_id, assigned_staff_id: c.assigned_staff_id, instance_name: lineById(c.line_id)?.instance_name } : null; })
+      .filter(Boolean)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  }
+  if (s.includes('from hub.conversation_assignment_history') && s.includes("reason = 'auto'") && s.includes('count(*)')) {
+    const out = new Map();
+    for (const h of (db.assignment_history || [])) {
+      if (h.reason === 'auto' && h.to_staff_id && p[0].includes(h.to_staff_id)) out.set(h.to_staff_id, (out.get(h.to_staff_id) || 0) + 1);
+    }
+    return [...out.entries()].map(([staff_id, n]) => ({ staff_id, n }));
+  }
+  if (s.includes('from hub.inbox_policy_events') && s.includes("action = 'auto_assign'") && s.includes('count(*)')) {
+    const hourAgo = Date.now() - 3600_000;
+    return [{ n: (db.policy_events || []).filter((e) => e.inbox_id === p[0] && e.action === 'auto_assign' && new Date(e.created_at).getTime() >= hourAgo).length }];
+  }
+  if (s.includes('select 1 from hub.messages')) {
+    return (db.messages || []).filter((m) => m.conversation_id === p[0] && m.sent_by === p[1] && new Date(m.created_at).getTime() > new Date(p[2]).getTime()).length ? [{ '?column?': 1 }] : [];
+  }
+  if (s.startsWith('select * from hub.shift_templates')) return (db.shift_templates || []).map((t) => ({ ...t }));
+  if (s.includes('from hub.staff_shift_assignments')) {
+    return (db.staff_shift_assignments || []).filter((a) => p[0].includes(a.staff_id));
+  }
+  if (s.includes('from hub.staff_presence')) {
+    return (db.staff_presence || []).filter((x) => p[0].includes(x.staff_id));
+  }
+  if (s.includes('from hub.staff_activity_log')) {
+    const latest = new Map();
+    for (const row of (db.staff_activity_log || []).filter((x) => p[0].includes(x.staff_id) && x.type === 'heartbeat')) {
+      const cur = latest.get(row.staff_id);
+      if (!cur || new Date(row.created_at) > new Date(cur.created_at)) latest.set(row.staff_id, row);
+    }
+    return [...latest.values()].map((x) => ({ staff_id: x.staff_id, detail: x.detail, created_at: x.created_at }));
+  }
+  if (s.includes("r.key = 'super_admin'")) {
+    return db.staff.filter((st) => st.role === 'super_admin' && st.status === 'active').map((st) => ({ id: st.id }));
+  }
+  if (s.includes('count(*)::int as n from hub.conversations')) {
+    const out = new Map();
+    for (const c of db.conversations) {
+      if (c.assigned_staff_id && p[0].includes(c.assigned_staff_id) && ['open', 'in_progress'].includes(c.status)) {
+        out.set(c.assigned_staff_id, (out.get(c.assigned_staff_id) || 0) + 1);
+      }
+    }
+    return [...out.entries()].map(([staff_id, n]) => ({ staff_id, n }));
+  }
+  if (s.includes("reason in ('auto','auto_reassign')")) {
+    const since = new Date(p[1]).getTime();
+    const out = new Map();
+    for (const h of (db.assignment_history || [])) {
+      if (['auto', 'auto_reassign'].includes(h.reason) && h.to_staff_id && new Date(h.created_at).getTime() >= since) {
+        out.set(h.to_staff_id, (out.get(h.to_staff_id) || 0) + 1);
+      }
+    }
+    return [...out.entries()].map(([to_staff_id, n]) => ({ to_staff_id, n }));
+  }
+  if (s.includes('max(created_at) as last_at')) {
+    const out = new Map();
+    for (const h of (db.assignment_history || [])) {
+      if (h.to_staff_id && p[0].includes(h.to_staff_id)) {
+        const cur = out.get(h.to_staff_id);
+        if (!cur || new Date(h.created_at) > new Date(cur)) out.set(h.to_staff_id, h.created_at);
+      }
+    }
+    return [...out.entries()].map(([staff_id, last_at]) => ({ staff_id, last_at }));
+  }
+  if (s.includes("action in ('auto_assign','auto_reassign')")) {
+    const since = new Date(p[1]).getTime();
+    return [{ n: (db.policy_events || []).filter((e) => e.inbox_id === p[0] && ['auto_assign', 'auto_reassign'].includes(e.action) && new Date(e.created_at).getTime() >= since).length }];
+  }
+  if (s.includes('from hub.inbox_policy_events where inbox_id = $1')) {
+    return (db.policy_events || []).filter((e) => e.inbox_id === p[0])
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, p[1] || 100)
+      .map((e) => ({ id: e.id, inbox_id: e.inbox_id, rule_id: e.rule_id, chat_jid: e.chat_jid, actor: e.actor, action: e.action, details: e.details, created_at: e.created_at }));
+  }
+  if (s.includes('line_id, contact_id from hub.conversations')) {
+    const c = db.conversations.find((x) => x.id === p[0]);
+    return c ? [{ id: c.id, chat_jid: c.chat_jid, line_id: c.line_id, contact_id: c.contact_id ?? null }] : [];
+  }
+  if (s.includes('and line_id = any($1::text[])')) {
+    return db.conversations.filter((c) => p[0].includes(c.line_id) && !c.assigned_staff_id && ['open', 'in_progress'].includes(c.status))
+      .slice(0, 50).map((c) => ({ id: c.id, chat_jid: c.chat_jid, line_id: c.line_id, is_group: !!c.is_group }));
+  }
+
   if (s.includes('from hub.inbox_policies')) {
     const row = (db.inbox_policies || []).find((x) => x.inbox_id === p[0]);
     return row ? [{ inbox_id: row.inbox_id, auto_assign: row.auto_assign ?? null, auto_assign_state: row.auto_assign_state ?? null, visibility: row.visibility ?? null, first_responder: row.first_responder ?? null, updated_by: row.updated_by ?? null, updated_at: row.updated_at ?? null }] : [];
