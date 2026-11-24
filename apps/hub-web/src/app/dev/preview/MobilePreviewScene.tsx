@@ -64,6 +64,9 @@ export function MobilePreviewScene() {
   const [groupMessages, setGroupMessages] = useState<ChatMessage[]>(FIXTURE_GROUP_MESSAGES);
   const [directMessages, setDirectMessages] = useState<ChatMessage[]>(FIXTURE_DIRECT_MESSAGES);
   const [tagIds, setTagIds] = useState<string[]>(['fx-t1']);
+  /* LOCK-DB: أول محادثة ثابتة مقفلة بقفل المشاهد وبلا منحة — لاختبار
+     البوابة وورقة الفكّ؛ الفكّ في المشهد يقلب الحالة محلياً فقط */
+  const [fxUnlocked, setFxUnlocked] = useState(false);
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === activeId) || null,
@@ -76,7 +79,17 @@ export function MobilePreviewScene() {
   };
 
   const data = useMemo(() => {
-    const scoped = scopeConversations(conversations, {
+    const LOCKED_FX_JID = '966541112233@s.whatsapp.net';
+    const displayConversations = conversations.map((c) =>
+      c.chat_jid === LOCKED_FX_JID
+        ? {
+            ...c,
+            is_locked: true,
+            last_message_text: fxUnlocked ? c.last_message_text : 'محادثة مقفلة',
+          }
+        : c
+    );
+    const scoped = scopeConversations(displayConversations, {
       currentInbox: null,
       inboxesList: [],
       selectedInboxId: '',
@@ -110,7 +123,7 @@ export function MobilePreviewScene() {
       currentInbox: null,
       lineFilter: 'all',
       setLineFilter: () => {},
-      conversations,
+      conversations: displayConversations,
       setConversations,
       loadingChats: false,
       chatsLoadError: false,
@@ -214,13 +227,29 @@ export function MobilePreviewScene() {
       submitLineReplyRequest: async () => {},
       setSendingLineInstance: () => {},
       getDraft: () => '',
+      locksByJid: {
+        '966541112233@s.whatsapp.net': {
+          unlocked: fxUnlocked,
+          expires_at: fxUnlocked ? new Date(Date.now() + 30 * 60_000).toISOString() : null,
+        },
+      },
+      lockIdentity: { pin_set: true, credentials: [] },
+      isLockedJid: (jid: string) => jid === '966541112233@s.whatsapp.net',
+      isWithheldJid: (jid: string) => jid === '966541112233@s.whatsapp.net' && !fxUnlocked,
+      lockConversation: async () => {},
+      relockConversation: async () => { setFxUnlocked(false); },
+      unlockConversationWithPin: async () => { setFxUnlocked(true); },
+      unlockConversationWithFingerprint: async () => { setFxUnlocked(true); },
+      setLockPin: async () => {},
+      removeLock: async () => { setFxUnlocked(true); },
+      refreshLocks: async () => {},
       scheduleDraftSave: () => {},
       persistDraft: () => {},
       markAsReadLocallyAndInDb: () => {},
     };
     return stub as unknown as MobileInboxData;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversations, activeId, activeConversation, messages, searchQuery, filterTab, tagIds]);
+  }, [conversations, activeId, activeConversation, messages, searchQuery, filterTab, tagIds, fxUnlocked]);
 
   return (
     <OverlayProvider>
@@ -235,6 +264,7 @@ export function MobilePreviewScene() {
                 data={data}
                 onOpen={(item) => data.selectConversation(item)}
                 onNewChat={() => {}}
+                onOpenResolutionQueue={() => {}}
                 selectMode={false}
                 selectedIds={new Set()}
                 onToggleSelect={() => {}}

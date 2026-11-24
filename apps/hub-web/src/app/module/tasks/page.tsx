@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Undo2, X } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileTasks } from '../../../components/mobile/MobileTasks';
 import { useApp } from '../../../context/AppContext';
 import { Segmented } from '../../../components/ui/Segmented';
 import { toast } from '../../../components/common/Toaster';
@@ -25,7 +27,7 @@ import { EntityTagEditor } from '../../../components/tags/EntityTagEditor';
 
 type ViewMode = 'list' | 'week';
 
-export default function TasksPage() {
+function TasksPageContent() {
   const { user } = useApp();
   const tz = useMemo(
     () => (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC'),
@@ -384,5 +386,18 @@ export default function TasksPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function TasksPage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileTasks />
+        </AppShell>
+      }
+      desktop={<TasksPageContent />}
+    />
   );
 }

@@ -5,6 +5,8 @@ import {
   MessageSquareQuote, Plus, Search, Pencil, Trash2, X, Zap, Loader2,
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileCanned } from '../../../components/mobile/MobileCanned';
 import { toast } from '../../../components/common/Toaster';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 
@@ -334,8 +336,17 @@ function CannedPageContent() {
 
 export default function CannedPage() {
   return (
-    <AppShell>
-      <CannedPageContent />
-    </AppShell>
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileCanned />
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <CannedPageContent />
+        </AppShell>
+      }
+    />
   );
 }

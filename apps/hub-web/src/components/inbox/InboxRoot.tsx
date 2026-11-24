@@ -7,23 +7,13 @@
  * يحدث عدم تطابق ترطيب — وقبل الحسم تُعرض خلفية الثيم كما يفعل
  * AppShell أثناء المصادقة.
  */
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { NativeChatInbox } from './NativeChatInbox';
 import { MobileInbox } from '../mobile/MobileInbox';
-
-const PHONE_QUERY = '(max-width: 1023.5px)';
+import { usePhoneWidth } from '../../lib/pwa/usePhoneWidth';
 
 export function InboxRoot() {
-  const [isPhone, setIsPhone] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const mq = window.matchMedia(PHONE_QUERY);
-    const sync = () => setIsPhone(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-
+  const isPhone = usePhoneWidth();
   if (isPhone === null) {
     return <div className="min-h-[50dvh] bg-[var(--bg-main)]" aria-hidden="true" />;
   }

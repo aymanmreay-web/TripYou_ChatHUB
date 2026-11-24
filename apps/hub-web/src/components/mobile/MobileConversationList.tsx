@@ -22,7 +22,7 @@ import {
   Search, Plus, ChevronLeft, ChevronRight, Pin, PinOff, Archive, ArchiveRestore,
   BellOff, Bell, MailOpen, Mail, CheckSquare, Trash2, Check, Loader2, CloudOff,
   ShieldAlert, Crosshair, Mic, Image as ImageIcon, FileText, Video, Sticker,
-  BarChart3, CheckCheck,
+  BarChart3, CheckCheck, ClipboardList, Lock,
 } from 'lucide-react';
 import type { ConversationItem } from '../../types';
 import { AR } from '../../lib/i18n/ar';
@@ -42,6 +42,7 @@ interface MobileConversationListProps {
   data: MobileInboxData;
   onOpen: (item: ConversationItem) => void;
   onNewChat: () => void;
+  onOpenResolutionQueue: () => void;
   selectMode: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
@@ -78,7 +79,7 @@ const TABS: { key: ConversationFilterTab; label: string; countKey?: keyof Mobile
 const PAGE_SIZE = 50;
 
 export function MobileConversationList({
-  data, onOpen, onNewChat, selectMode, selectedIds, onToggleSelect, onEnterSelectMode, onRowAction,
+  data, onOpen, onNewChat, onOpenResolutionQueue, selectMode, selectedIds, onToggleSelect, onEnterSelectMode, onRowAction,
 }: MobileConversationListProps) {
   const {
     user, conversations, loadingChats, chatsLoadError, fetchChats, isStaffWithoutInboxes,
@@ -150,6 +151,15 @@ export function MobileConversationList({
           </span>
         ) : (
           <>
+            <button
+              type="button"
+              onClick={onOpenResolutionQueue}
+              aria-label="طلبات اعتماد الحلّ"
+              title="طلبات اعتماد الحلّ"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted)]"
+            >
+              <ClipboardList className="h-5 w-5" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={onNewChat}
@@ -616,6 +626,9 @@ function MobileConversationRow({
               <CheckCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-label="آخر رسالة صادرة منا" />
             )}
             {KindIcon && <KindIcon className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />}
+            {conv.is_locked && (
+              <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--bad)]" aria-label="محادثة مقفلة بقفلك" />
+            )}
             <span className={`min-w-0 flex-1 truncate text-[13.5px] leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
               {preview}
             </span>

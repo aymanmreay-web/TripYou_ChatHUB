@@ -30,6 +30,7 @@ import type { ChatMessage, ConversationItem, ConversationStatus } from '../../ty
 import { fetchTags } from '../../lib/hubDb';
 import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from '../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../lib/inbox/personalLists';
+import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { isQuietHoursNow } from '../../lib/inbox/time';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
 import { setDynamicStatuses, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
@@ -125,6 +126,19 @@ export function useMobileInboxData() {
   const mutesRef = useRef<Map<string, string>>(new Map());
   const unreadFlagsRef = useRef<Set<string>>(new Set());
   const mergeFailureNotifiedRef = useRef(false);
+
+  /* ─── LOCK-DB (Q-029): قفل المحادثات الخادمي — الحالة من الخادم حصراً
+     عبر lockApi نفسه الذي يستخدمه سطح المكتب. لا localStorage ولا رموز
+     في المتصفح: الخريطة بمفتاح chat_jid من GET /api/conversations/locks
+     في دورة القوائم الشخصية، وunlocked = منحة فكّ سارية (30 دقيقة). */
+  const locksRef = useRef<Record<string, { unlocked: boolean; expires_at: string | null }>>({});
+  const [locksByJid, setLocksByJid] = useState<
+    Record<string, { unlocked: boolean; expires_at: string | null }>
+  >({});
+  const [lockIdentity, setLockIdentity] = useState<{
+    pin_set: boolean;
+    credentials: { id: string; device_label: string }[];
+  }>({ pin_set: false, credentials: [] });
 
   const { messages, setMessages, loadingMessages, fetchMessagesForChat } = useMessages();
 
@@ -384,12 +398,28 @@ export function useMobileInboxData() {
       fetch(url)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
-    const [pinsRes, archRes, muteRes, unreadRes] = await Promise.all([
+    const [pinsRes, archRes, muteRes, unreadRes, locksRes] = await Promise.all([
       grab('/api/conversations/pins'),
       grab('/api/conversations/archives'),
       grab('/api/inbox/mutes'),
       grab('/api/inbox/unread-flags'),
+      grab('/api/conversations/locks'),
     ]);
+    // LOCK-DB: أقفالي الخادمية بمفتاح chat_jid + هوية القفل (رمز/أجهزة بصمة)
+    if (locksRes?.data && Array.isArray(locksRes.data.locks)) {
+      const map: Record<string, { unlocked: boolean; expires_at: string | null }> = {};
+      locksRes.data.locks.forEach((l: any) => {
+        if (l?.chat_jid) {
+          map[l.chat_jid] = { unlocked: !!l.unlocked, expires_at: l.grant_expires_at || null };
+        }
+      });
+      locksRef.current = map;
+      setLocksByJid(map);
+      setLockIdentity({
+        pin_set: !!locksRes.data.pin_set,
+        credentials: Array.isArray(locksRes.data.credentials) ? locksRes.data.credentials : [],
+      });
+    }
     if (Array.isArray(pinsRes?.data)) {
       pinsRef.current = new Set(pinsRes.data.map((p: any) => p.chat_jid).filter(Boolean));
     }
@@ -446,6 +476,12 @@ export function useMobileInboxData() {
         const newUnreadCount = unreadFlagsRef.current.has(c.chat_jid)
           ? Math.max(c.unread_count || 0, 1)
           : c.unread_count;
+        // LOCK-DB: علم القفل من حالتي الخادمية؛ المحجوب (مقفل بلا منحة)
+        // معاينته «محادثة مقفلة» — والحمولة منزوعة من الخادم أصلاً.
+        const lockEntry = locksRef.current[c.chat_jid];
+        const newIsLocked = !!lockEntry;
+        const newLastText =
+          lockEntry && !lockEntry.unlocked ? 'محادثة مقفلة' : c.last_message_text;
         if (
           mergedTags.length === (c.tags || []).length &&
           newStatus === c.status &&
@@ -461,6 +497,8 @@ export function useMobileInboxData() {
           newIsArchived === !!c.is_archived &&
           newIsMuted === !!c.is_muted &&
           newIsTrashed === !!c.is_trashed &&
+          newIsLocked === !!c.is_locked &&
+          newLastText === c.last_message_text &&
           newUnreadCount === c.unread_count
         ) {
           return c;
@@ -483,6 +521,8 @@ export function useMobileInboxData() {
           is_muted: newIsMuted,
           muted_until: newIsMuted ? muteUntil : undefined,
           is_trashed: newIsTrashed,
+          is_locked: newIsLocked,
+          last_message_text: newLastText,
           unread_count: newUnreadCount,
         } as ConversationItem;
       });
@@ -617,7 +657,10 @@ export function useMobileInboxData() {
                   participant_count: groupInfo?.size ?? (isGroup ? groupNameBookRef.current.get(jid)?.size : undefined),
                   line_id: instanceName,
                   line_title: instanceName === 'Master' ? 'الرقم الرئيسي (Master)' : instanceName === 'Sells_2' ? 'المبيعات 2 (Sells_2)' : instanceName,
-                  last_message_text: lastText || 'بدء المحادثة',
+                  // LOCK-DB: الخادم نزع lastMessage وعلّم locked — المعاينة
+                  // «محادثة مقفلة» ولا نص يغادر الخادم.
+                  last_message_text: c.locked ? 'محادثة مقفلة' : lastText || 'بدء المحادثة',
+                  is_locked: !!c.locked,
                   last_message_at: timeStr || 'سابقاً',
                   last_message_kind: lastKind,
                   last_message_from_me: lastFromMe,
@@ -1745,6 +1788,64 @@ export function useMobileInboxData() {
     [messages, hiddenMsgIds]
   );
 
+  /* ── LOCK-DB (Q-029): إجراءات القفل — نفس lockApi سطح المكتب حرفياً.
+     القفل/الفكّ/إعادة القفل/الإزالة كلها خادمية؛ بعد كل إجراء تُعاد
+     دورة القوائم الشخصية فتنعكس الحالة من الخادم وحده. */
+  const lockInstanceOf = useCallback(
+    (conv: ConversationItem) => conv.line_id || selectedInstanceName,
+    [selectedInstanceName]
+  );
+  const isLockedJid = useCallback((jid: string) => !!locksByJid[jid], [locksByJid]);
+  const isWithheldJid = useCallback(
+    (jid: string) => !!locksByJid[jid] && !locksByJid[jid].unlocked,
+    [locksByJid]
+  );
+  const lockConversation = useCallback(
+    async (conv: ConversationItem) => {
+      await lockApi.lock(conv.chat_jid, lockInstanceOf(conv), conv.title);
+      await loadPersonalLists();
+    },
+    [lockInstanceOf, loadPersonalLists]
+  );
+  const relockConversation = useCallback(
+    async (conv: ConversationItem) => {
+      await lockApi.relock(conv.chat_jid, lockInstanceOf(conv));
+      await loadPersonalLists();
+    },
+    [lockInstanceOf, loadPersonalLists]
+  );
+  const unlockConversationWithPin = useCallback(
+    async (conv: ConversationItem, pin: string) => {
+      await lockApi.unlockWithPin(conv.chat_jid, lockInstanceOf(conv), pin);
+      await loadPersonalLists();
+      fetchMessagesForChat(conv.chat_jid, lockInstanceOf(conv), conv.available_lines);
+    },
+    [lockInstanceOf, loadPersonalLists, fetchMessagesForChat]
+  );
+  const unlockConversationWithFingerprint = useCallback(
+    async (conv: ConversationItem) => {
+      await lockApi.unlockWithFingerprint(conv.chat_jid, lockInstanceOf(conv));
+      await loadPersonalLists();
+      fetchMessagesForChat(conv.chat_jid, lockInstanceOf(conv), conv.available_lines);
+    },
+    [lockInstanceOf, loadPersonalLists, fetchMessagesForChat]
+  );
+  const setLockPin = useCallback(
+    async (pin: string) => {
+      await lockApi.setPin(pin);
+      await loadPersonalLists();
+    },
+    [loadPersonalLists]
+  );
+  const removeLock = useCallback(
+    async (conv: ConversationItem, proof: { pin?: string; stepup_token?: string }) => {
+      await lockApi.removeLock(conv.chat_jid, lockInstanceOf(conv), proof);
+      await loadPersonalLists();
+    },
+    [lockInstanceOf, loadPersonalLists]
+  );
+  const refreshLocks = loadPersonalLists;
+
   return {
     user, authStatus, can, isSuperAdmin, isManager, isManagerInCurrentInbox, isStaffWithoutInboxes,
     instances, loadingInstances, selectedInstanceName, getLineDisplayTitle, lineKindMap, lineIdMap,
@@ -1767,6 +1868,8 @@ export function useMobileInboxData() {
     submitAccessRequest, refreshGrants, grantSelfLine, submitLineReplyRequest, setSendingLineInstance,
     getDraft, scheduleDraftSave, persistDraft,
     markAsReadLocallyAndInDb,
+    locksByJid, lockIdentity, isLockedJid, isWithheldJid, lockConversation, relockConversation,
+    unlockConversationWithPin, unlockConversationWithFingerprint, setLockPin, removeLock, refreshLocks,
   };
 }
 
