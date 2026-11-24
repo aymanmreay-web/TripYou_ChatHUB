@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Building2, Palette, PenLine, Send, Sparkles, Star, Trash2, ScrollText } from 'lucide-react';
+import { Building2, Palette, PenLine, Send, Sparkles, Star, Trash2, ScrollText, Inbox } from 'lucide-react';
 import {
   visibleSettingsSections,
   type SettingsSectionKey,
@@ -13,6 +13,7 @@ const SECTION_ICONS: Record<SettingsSectionKey, any> = {
   general: Building2,
   appearance: Palette,
   lines: Send,
+  inboxes: Inbox,
   signatures: PenLine,
   gamification: Sparkles,
   csat: Star,
