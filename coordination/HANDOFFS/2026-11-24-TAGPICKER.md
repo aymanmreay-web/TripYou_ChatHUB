@@ -30,5 +30,8 @@
 - الحزم: الحملات **58/58** (52 قائمة + 6 جديدة: رحلة المنتقي + تجميع نطاق الكل + عقود مصدرية)، fixtags **20/20** (19 + فحص scope=all)، الصلاحيات 168/168، التواقيع 69/69، الحضور 29/29، البريد 43+63، fix-ops ‏48، csat ‏24، وكل البقية خضراء — المجموع 673 فحصاً (عدا الاستثناء البيئي الموثق: tests/visual تحتاج metrics.json من التقاط متصفح حقيقي، فشل ثابت منذ WP0 لا علاقة له بهذه الحزمة).
 - حراس WP3 (lint-guards) خضراء.
 
-## الدمج والنشر
-(يُستكمل بملحق بعد الدمج والنشر — نفس نمط تسليمات FIX-TAGS/C-1.)
+## الدمج والنشر — اكتمل 2026-11-24
+- **PR #50** (mergeable_state: clean من أول مرة — الأساس f0cb3ac لم يتحرك أثناء العمل) — **merge commit ‏3aeb4f4f2390b3d48ff9564afa0aaeb471e367cf**. الشجرة البعيدة للفرع (d907f7f) تحقّق منها بـ git diff فارغ مقابل الشجرة المحلية المبوّبة.
+- **بوابة الشجرة المدموجة على الخادم** (استنساخ نظيف عند 3aeb4f4، حاوية node:22 محدودة 1.5 CPU/3g، تشغيل منفصل detached): tsc نظيف، **673 فحصاً أخضر** (الحملات 58/58، fixtags ‏20/20، الصلاحيات 168/168، التواقيع 69/69، الحضور 29/29، البريد 43+63، fix-ops ‏48، csat ‏24، nav ‏15، overlay ‏22، responsive ‏19، space-settings ‏21، tasks ‏20، trash ‏18، dialogs ‏13، fix-conversation ‏10، inbox-appearance ‏13)، الحراس خضراء، `next build` ناجح و`/module/campaigns` مُهيّأة مسبقاً. الاستثناء الوحيد: tests/visual (metrics.json — الفشل البيئي الموثق منذ WP0).
+- **النشر**: صورة `tripyou-chathub-web:3aeb4f4`، **BUILD_ID ‏rr1xpuyeWIgDeM74p9OBo**، تراجع `rollback-pre-3aeb4f4` (يشير إلى صورة 4ee677e)، نسخة compose احتياطية `docker-compose.hub.yml.bak-20261124-000355`، تغيّرت سطر `image:` فقط (pull_policy: if_not_present كما هو). دليل البناء محفوظ في `/root/build-hub-3aeb4f4` وسجلّ بوابته `/root/gate-tagpicker.log`؛ استنساخ البوابة المؤقت حُذف.
+- **الدخان أخضر بالكامل**: ‏/ و/inbox و/settings و/module/campaigns ← 200؛ POST /api/campaigns/audience ← **401** (لا 404/500)؛ BUILD_ID المقدَّم من الموقع الحي = rr1xpuyeWIgDeM74p9OBo؛ سجل الحاوية نظيف ومحرك الحملات يعمل (tick كل 10s)؛ بقية الحاويات (evolution ×3، n8n، traefik، hermes ×2، tg-bridge، lacasadz ×2) لم تُمسّ وكلها عاملة.
