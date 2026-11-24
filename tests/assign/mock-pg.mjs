@@ -25,6 +25,9 @@ function accessFacts(staffId, chatJid, instance) {
       (r) => r.staff_id === staffId && r.chat_jid === chatJid && r.status === 'approved' &&
         ['read', 'read_write', 'line_reply', 'assignment'].includes(r.type)
     ),
+    is_participant: db.requests.some(
+      (r) => r.staff_id === staffId && r.chat_jid === chatJid && r.status === 'approved' && r.type === 'participate'
+    ),
     is_supervisor: db.inboxes.some(
       (ib) => ib.supervisor_id === staffId && db.inbox_lines.some((il) => il.inbox_id === ib.id && lineIds.has(il.line_id))
     ),
@@ -55,7 +58,7 @@ async function dispatch(sql, p = []) {
   /* ─── نموذج الرؤية: حقائق محادثة واحدة / دفعة ─── */
   if (s.includes('count(*)::int as rows_n')) {
     const f = accessFacts(p[1], p[0], p[2]);
-    return [{ rows_n: f.rows_n, is_assignee: f.is_assignee, assignee: f.assignee, has_grant: f.has_grant, is_supervisor: f.is_supervisor, line_read: f.line_read, inbox_member: f.inbox_member }];
+    return [{ rows_n: f.rows_n, is_assignee: f.is_assignee, assignee: f.assignee, has_grant: f.has_grant, is_participant: f.is_participant, is_supervisor: f.is_supervisor, line_read: f.line_read, inbox_member: f.inbox_member }];
   }
   if (s.includes('group by c.chat_jid') && s.includes('bool_or(c.assigned_staff_id = $3)')) {
     const out = [];
@@ -63,7 +66,7 @@ async function dispatch(sql, p = []) {
       const f = accessFacts(p[2], jid, undefined);
       const convs = db.conversations.filter((c) => c.chat_jid === jid && p[1].includes(lineById(c.line_id)?.instance_name));
       if (convs.length === 0) continue;
-      out.push({ chat_jid: jid, is_assignee: f.is_assignee, assignee: f.assignee, has_grant: f.has_grant, is_supervisor: f.is_supervisor, line_read: f.line_read, inbox_member: f.inbox_member });
+      out.push({ chat_jid: jid, is_assignee: f.is_assignee, assignee: f.assignee, has_grant: f.has_grant, is_participant: f.is_participant, is_supervisor: f.is_supervisor, line_read: f.line_read, inbox_member: f.inbox_member });
     }
     return out;
   }
@@ -80,10 +83,12 @@ async function dispatch(sql, p = []) {
   }
 
   /* ─── المحرك: جلب الطلب + حارس المنح الأجوف ─── */
-  if (s.includes('r.status, s.full_name as staff_name')) {
+  if (s.includes('from hub.line_send_requests r') && s.includes('staff_name') && s.includes('where r.id = $1')) {
     const r = db.requests.find((x) => x.id === p[0]);
     if (!r) return [];
-    return [{ staff_id: r.staff_id, type: r.type, chat_jid: r.chat_jid, line_id: r.line_id, status: r.status, staff_name: staffById(r.staff_id)?.full_name ?? null }];
+    // created_at: للطلبات المجهزة بلا تاريخ نعيد «الآن» (طلب طازج) كما في الحي
+    // حيث العمود NOT NULL — والطلبات القديمة تحمل تاريخها الصريح في التجهيزات.
+    return [{ staff_id: r.staff_id, type: r.type, chat_jid: r.chat_jid, line_id: r.line_id, status: r.status, created_at: r.created_at ?? new Date().toISOString(), staff_name: staffById(r.staff_id)?.full_name ?? null }];
   }
   if (s.startsWith('select can_read from hub.line_access')) {
     const row = db.line_access.find((r) => r.staff_id === p[0] && r.line_id === p[1]);
@@ -199,9 +204,9 @@ async function dispatch(sql, p = []) {
   if (s.startsWith('insert into hub.line_send_requests')) {
     const id = 'req-' + ++db.seq;
     if (s.includes("'line_reply'")) {
-      db.requests.push({ id, staff_id: p[0], type: 'line_reply', line_id: p[1], chat_jid: p[2], inbox_id: null, reason: p[3], status: 'pending', escalated: false });
+      db.requests.push({ id, staff_id: p[0], type: 'line_reply', line_id: p[1], chat_jid: p[2], inbox_id: null, reason: p[3], status: 'pending', escalated: false, created_at: new Date().toISOString() });
     } else {
-      db.requests.push({ id, staff_id: p[0], type: p[1], line_id: p[2], chat_jid: p[3], inbox_id: p[4], reason: p[5], status: 'pending', escalated: false });
+      db.requests.push({ id, staff_id: p[0], type: p[1], line_id: p[2], chat_jid: p[3], inbox_id: p[4], reason: p[5], status: 'pending', escalated: false, created_at: new Date().toISOString() });
     }
     return [{ id }];
   }

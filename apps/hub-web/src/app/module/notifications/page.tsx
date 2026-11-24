@@ -11,9 +11,11 @@ import { useOverlay } from '../../../components/overlay';
 import { notify } from '../../../components/overlay/notify';
 import {
   PendingRequest,
+  countPendingRequests,
   decidePermissionRequest,
   fetchPendingRequests,
   isNotificationActionable,
+  isRequestExpired,
   notificationRequestId,
   pendingIdSet,
 } from '../../../lib/notifications/pendingRequests';
@@ -257,7 +259,7 @@ function NotificationsPageContent() {
         {([
           ['all', `الكل (${items.length})`],
           ['unread', `غير المقروء (${unread})`],
-          ...(showActionableTab ? [['actionable', `طلبات بانتظار قرارك (${pendingRequests.length})`]] : []),
+          ...(showActionableTab ? [['actionable', `طلبات بانتظار قرارك (${countPendingRequests(pendingRequests)})`]] : []),
         ] as const).map(([key, label]) => (
           <button
             key={key}
@@ -280,6 +282,7 @@ function NotificationsPageContent() {
           {pendingRequests.map((r) => {
             const isDeciding = decidingRequestId === r.id;
             const isHighlighted = highlightId === r.id;
+            const isExpired = isRequestExpired(r);
             return (
               <div
                 key={r.id}
@@ -292,12 +295,16 @@ function NotificationsPageContent() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-[var(--text-main)]">{r.type_label || r.type}</span>
-                      {r.escalated && (
+                      {r.escalated && !isExpired && (
                         <span className="text-[10px] px-2 py-0.5 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-300">مصعّد</span>
                       )}
-                      <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
-                        بانتظار قرارك
-                      </span>
+                      {isExpired ? (
+                        <span className="text-[10px] px-2 py-0.5 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-300">منتهي</span>
+                      ) : (
+                        <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+                          بانتظار قرارك
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
                       {r.staff_name || 'موظف'} — {r.chat_name || r.chat_jid || 'محادثة'}
@@ -308,6 +315,11 @@ function NotificationsPageContent() {
                     <div className="text-[10px] text-[var(--text-muted)] mt-1.5">{timeAgo(r.created_at)}</div>
                   </div>
                 </div>
+                {isExpired ? (
+                  <div className="text-[11px] text-rose-300 mt-1 mr-7">
+                    انتهت صلاحية هذا الطلب (أكثر من 24 ساعة دون قرار) — لم يعد قابلاً للاعتماد أو الرفض، ويمكن للموظف إنشاء طلب جديد.
+                  </div>
+                ) : (
                 <div className="flex items-center gap-2 mt-1 mr-7">
                   <button
                     disabled={isDeciding}
@@ -327,6 +339,7 @@ function NotificationsPageContent() {
                   </button>
                   <span className="text-[10px] text-n-500 mr-1">— بانتظار قرارك</span>
                 </div>
+                )}
               </div>
             );
           })}

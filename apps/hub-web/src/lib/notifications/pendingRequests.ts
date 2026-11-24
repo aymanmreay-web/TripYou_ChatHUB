@@ -23,11 +23,31 @@ export interface PendingRequest {
   status: string;
   created_at: string;
   escalated: boolean;
+  /** ASSIGN-B: منتهٍ قراءةً (أكثر من 24 ساعة) — يعيّنه الخادم أو يُحسب هنا */
+  expired?: boolean;
   staff_name: string | null;
   line_title: string | null;
   instance_name: string | null;
   inbox_name: string | null;
   chat_name: string | null;
+}
+
+/**
+ * ASSIGN-B — مهلة الطلب المعلق: 24 ساعة (الافتراضي المعتمد، تدقيق §10.3).
+ * مرآة عميلة لثابت المحرك (lib/requests/engine.ts REQUEST_TTL_MS) — لا
+ * تستورد هذه الوحدة المحرك لأنه يسحب طبقة القاعدة إلى حزمة العميل.
+ * الانتهاء مفهوم قرائي فقط: قيد CHECK الحي لا يقبل حالة 'expired'.
+ */
+export const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function isRequestExpired(
+  r: Pick<PendingRequest, 'created_at' | 'expired'>,
+  now: number = Date.now()
+): boolean {
+  if (typeof r.expired === 'boolean') return r.expired;
+  const t = Date.parse(r.created_at);
+  if (Number.isNaN(t)) return false;
+  return now - t > REQUEST_TTL_MS;
 }
 
 /** الحد الأدنى البنيوي من الإشعار الذي تحتاجه دوال هذا الملف */
@@ -68,9 +88,11 @@ export function notificationRequestId(n: NotificationLike): string | null {
   return n.meta?.request_id || extractRequestId(n.link);
 }
 
-/** مجموعة معرّفات الطلبات المعلّقة فعلاً */
-export function pendingIdSet(requests: Pick<PendingRequest, 'id' | 'status'>[]): Set<string> {
-  return new Set(requests.filter((r) => r.status === 'pending').map((r) => r.id));
+/** مجموعة معرّفات الطلبات المعلّقة فعلاً وقابلة للقرار (المنتهية مستبعدة) */
+export function pendingIdSet(requests: Pick<PendingRequest, 'id' | 'status' | 'created_at' | 'expired'>[]): Set<string> {
+  return new Set(
+    requests.filter((r) => r.status === 'pending' && !isRequestExpired(r)).map((r) => r.id)
+  );
 }
 
 /**
@@ -84,9 +106,9 @@ export function isNotificationActionable(n: NotificationLike, pendingIds: Set<st
   return !!rid && pendingIds.has(rid);
 }
 
-/** عدّاد تبويب «طلبات بانتظار قرارك» — من الطلبات نفسها لا من الإشعارات */
-export function countPendingRequests(requests: Pick<PendingRequest, 'status'>[]): number {
-  return requests.filter((r) => r.status === 'pending').length;
+/** عدّاد تبويب «طلبات بانتظار قرارك» — من الطلبات نفسها لا من الإشعارات، والمنتهية لا تُعدّ */
+export function countPendingRequests(requests: Pick<PendingRequest, 'status' | 'created_at' | 'expired'>[]): number {
+  return requests.filter((r) => r.status === 'pending' && !isRequestExpired(r)).length;
 }
 
 /**

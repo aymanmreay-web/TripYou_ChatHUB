@@ -23,9 +23,10 @@ import * as legacy from '../../apps/hub-web/src/app/api/access-requests/route';
 import * as convRoute from '../../apps/hub-web/src/app/api/conversations/route';
 import * as inboxRoute from '../../apps/hub-web/src/app/api/inboxes/route';
 import * as msgRoute from '../../apps/hub-web/src/app/api/evolution/instances/[name]/messages/route';
-import { computeConversationAccess, computeAccessForJids } from '../../apps/hub-web/src/lib/conversationAccess';
+import { computeConversationAccess, computeAccessForJids, accessLevelFromFacts } from '../../apps/hub-web/src/lib/conversationAccess';
 import { denyConversation } from '../../apps/hub-web/src/lib/access';
-import { writeAssignmentHistory, assignmentHistoryAction } from '../../apps/hub-web/src/lib/requests/engine';
+import { writeAssignmentHistory, assignmentHistoryAction, TYPE_LABEL, REQUEST_TTL_MS, isRequestExpired as engineExpired } from '../../apps/hub-web/src/lib/requests/engine';
+import { pendingIdSet, countPendingRequests, isRequestExpired as clientExpired, REQUEST_TTL_MS as CLIENT_TTL_MS } from '../../apps/hub-web/src/lib/notifications/pendingRequests';
 
 /* ───────────────────────── التجهيزات ───────────────────────── */
 const OWNER = 'a0000000-0000-4000-8000-000000000001';
@@ -113,6 +114,8 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
     { id: 'req-reject-1', staff_id: COLLEAGUE, type: 'read', line_id: L1, chat_jid: JID_R, inbox_id: IB1, status: 'pending', escalated: false },
     { id: 'req-grant-1', staff_id: COLLEAGUE, type: 'read', line_id: L1, chat_jid: DENIS_JID, inbox_id: IB1, status: 'approved', escalated: false },
     { id: 'req-grant-2', staff_id: DENIS, type: 'assignment', line_id: L1, chat_jid: JID_B, inbox_id: IB1, status: 'approved', escalated: false },
+    // ASSIGN-B: طلب قديم صريح التاريخ (أكثر من 24 ساعة قبل أي تشغيل) لاختبار الانتهاء
+    { id: 'req-old-1', staff_id: COLLEAGUE, type: 'read', line_id: L1, chat_jid: JID_A, inbox_id: IB1, status: 'pending', escalated: false, created_at: '2026-11-20T00:00:00Z' },
   ],
   line_send_grants: [] as any[],
   audit_log: [] as any[],
@@ -350,5 +353,126 @@ const reqRow = (id: string) => DB().requests.find((r: any) => r.id === id);
   eq(calls, 1, 'تاريخ: كتابة عند الانتقال الفعلي');
 }
 
-console.log(`\nASSIGN-FIX: ${passed} passed, ${failed} failed`);
+/* ═══════════ 15) ASSIGN-B: دورة المشاركة الكاملة (participate) ═══════════ */
+{
+  eq(TYPE_LABEL.participate, 'طلب مشاركة بالمحادثة', 'مشاركة: تسمية عربية في المحرك');
+  eq(TYPE_LABEL.transfer, undefined, 'مشاركة: نوع النقل غير مبني (مقترح Q-021 فقط — لا تخزين مخترع)');
+
+  // قبل الطلب: القارئ عضو خط فقط = هيكل
+  eq((await computeConversationAccess(caller(VIEWER, AGENT_PERMS), JID_B)).level, 'shell', 'مشاركة: قبل الاعتماد هيكل فقط');
+
+  const before = DB().notifications.length;
+  const create = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'participate', line_id: L1, chat_jid: JID_B, inbox_id: IB1, reason: 'مساعدة الزميل' });
+  eq(create.status, 200, 'مشاركة: إنشاء الطلب 200');
+  const pReq = DB().requests.find((r: any) => r.type === 'participate' && r.staff_id === VIEWER);
+  ok(!!pReq, 'مشاركة: صف طلب حقيقي في الجدول');
+  const fresh = DB().notifications.slice(before).filter((n: any) => n.kind === 'permission_request');
+  eq(fresh.length, 1, 'مشاركة: إشعار واحد للمعتمِد');
+  eq(fresh[0]?.staff_id, SUPERVISOR, 'مشاركة: الإشعار للمشرف المسجل أولاً');
+  ok(String(fresh[0]?.title || '').includes('طلب مشاركة بالمحادثة'), 'مشاركة: عنوان الإشعار يسمي النوع');
+
+  // ما زال هيكلاً قبل الاعتماد
+  eq((await computeConversationAccess(caller(VIEWER, AGENT_PERMS), JID_B)).level, 'shell', 'مشاركة: الطلب المعلق لا يمنح شيئاً');
+
+  const decide = await call(permReq, 'POST', 't_sup', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: pReq.id, decision: 'approved' });
+  eq(decide.status, 200, 'مشاركة: الاعتماد عبر المحرك الموحد 200');
+  eq(reqRow(pReq.id).status, 'approved', 'مشاركة: الطلب اعتُمد');
+
+  const acc = await computeConversationAccess(caller(VIEWER, AGENT_PERMS), JID_B);
+  eq(acc.level, 'full', 'مشاركة: المشارك يرى المحتوى كاملاً');
+  eq(acc.via, 'participant', 'مشاركة: الدرجة «مشارك نشط» في سلم الرؤية');
+  eq(conv(JID_B).assigned_staff_id, COLLEAGUE, 'مشاركة: المسند إليه لم يتغير (ليست إسناداً)');
+  ok(DB().notifications.some((n: any) => n.staff_id === VIEWER && n.kind === 'permission_result'), 'مشاركة: إشعار نتيجة للطالب');
+
+  const g = await call(permReq, 'GET', 't_owner', `http://localhost/api/permission-requests?staff_id=${VIEWER}`);
+  ok((g.json.grants || []).some((x: any) => x.chat_jid === JID_B && x.type === 'participate'), 'مشاركة: تظهر في قائمة المنح الفعالة');
+
+  const batch = await computeAccessForJids(caller(VIEWER, AGENT_PERMS), [JID_B], ['Sells_2']);
+  eq(batch.get(JID_B)?.via, 'participant', 'مشاركة: مسار الدفعة (قائمة المحادثات) يعرف الدرجة نفسها');
+
+  // الثبات بعد إسناد يدوي لاحق (الافتراضي المعتمد 1): الإسناد لا يقتل المشاركة
+  const patch = await call(convRoute, 'PATCH', 't_owner', 'http://localhost/api/conversations',
+    { chat_jid: JID_B, instance: 'Sells_2', staff_id: DENIS });
+  eq(patch.status, 200, 'مشاركة: إسناد يدوي لاحق نجح');
+  eq(conv(JID_B).assigned_staff_id, DENIS, 'مشاركة: الإسناد انتقل فعلاً');
+  const acc2 = await computeConversationAccess(caller(VIEWER, AGENT_PERMS), JID_B);
+  eq(acc2.level, 'full', 'مشاركة: المشارك بقي كاملاً بعد الإسناد اليدوي');
+  eq(acc2.via, 'participant', 'مشاركة: الدرجة بقيت «مشارك» بعد الإسناد');
+
+  // سلّم الأسبقية نقياً: مشارك يعلو المنح العادي، والإسناد يعلو المشارك
+  const facts = { exists: true, assignedStaffId: COLLEAGUE, isAssignee: false, hasGrant: true, isParticipant: true, isSupervisor: false, lineRead: true, inboxMember: true };
+  eq(accessLevelFromFacts(caller(VIEWER, AGENT_PERMS), facts).via, 'participant', 'سلم: المشارك فوق المنح');
+  eq(accessLevelFromFacts(caller(VIEWER, AGENT_PERMS), { ...facts, isAssignee: true }).via, 'assignee', 'سلم: المسند إليه فوق المشارك');
+
+  // الحارس الأجوف يشمل المشاركة: خارجي بلا تصريح خط لا يُعتمد
+  await call(permReq, 'POST', 't_out', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'participate', line_id: L1, chat_jid: JID_B, inbox_id: IB1, reason: 'x' });
+  const hollow = DB().requests.find((r: any) => r.type === 'participate' && r.staff_id === OUTSIDER);
+  const hd = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: hollow.id, decision: 'approved' });
+  eq(hd.status, 422, 'مشاركة: الحارس الأجوف يمنع اعتمادها بلا تصريح خط');
+  eq(reqRow(hollow.id).status, 'pending', 'مشاركة: طلب الأجوف بقي معلقاً');
+}
+
+/* ═══════════ 16) ASSIGN-B: المنع الذاتي — لا قرار على طلب النفس (§10.3) ═══════════ */
+{
+  // المشرف (معتمِد) ينشئ طلباً ثم يحاول قراره بنفسه
+  await call(permReq, 'POST', 't_sup', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'read', line_id: L1, chat_jid: JID_U, inbox_id: IB1, reason: 'طلب المشرف' });
+  const own = DB().requests.find((r: any) => r.staff_id === SUPERVISOR && r.chat_jid === JID_U && r.status === 'pending');
+  ok(!!own, 'منع ذاتي: طلب المشرف أُنشئ');
+  const self = await call(permReq, 'POST', 't_sup', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: own.id, decision: 'approved' });
+  eq(self.status, 403, 'منع ذاتي: قرار المعتمِد على طلبه 403');
+  ok(String(self.json?.error || '').includes('بنفسك'), 'منع ذاتي: رسالة عربية واضحة');
+  eq(reqRow(own.id).status, 'pending', 'منع ذاتي: الطلب بقي معلقاً');
+  const byOther = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: own.id, decision: 'approved' });
+  eq(byOther.status, 200, 'منع ذاتي: معتمِد آخر يستطيع القرار');
+
+  // ويسري على الأنواع القديمة أيضاً: المالك لا يقرر طلبه
+  await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'assignment', line_id: L1, chat_jid: JID_U, inbox_id: IB1, reason: 'طلب المالك' });
+  const ownerReq = DB().requests.find((r: any) => r.staff_id === OWNER && r.type === 'assignment' && r.chat_jid === JID_U);
+  const selfA = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: ownerReq.id, decision: 'approved' });
+  eq(selfA.status, 403, 'منع ذاتي: يسري على نوع assignment القائم أيضاً');
+  eq(reqRow(ownerReq.id).status, 'pending', 'منع ذاتي: طلب المالك بقي معلقاً لغيره');
+}
+
+/* ═══════════ 17) ASSIGN-B: انتهاء الطلبات بعد 24 ساعة (قراءةً) ═══════════ */
+{
+  eq(REQUEST_TTL_MS, 24 * 60 * 60 * 1000, 'انتهاء: مهلة المحرك 24 ساعة');
+  eq(CLIENT_TTL_MS, REQUEST_TTL_MS, 'انتهاء: مرآة العميل تطابق المحرك');
+  eq(engineExpired('2026-11-24T00:00:00Z', new Date('2026-11-25T00:00:00Z')), false, 'انتهاء: عند 24 ساعة تماماً لم ينتهِ بعد');
+  eq(engineExpired('2026-11-24T00:00:00Z', new Date('2026-11-25T00:00:01Z')), true, 'انتهاء: بعد 24 ساعة منتهٍ');
+  eq(engineExpired(null), false, 'انتهاء: بلا تاريخ لا انتهاء');
+
+  const r = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-old-1', decision: 'approved' });
+  eq(r.status, 410, 'انتهاء: قرار طلب منتهٍ يُرفض 410');
+  ok(String(r.json?.error || '').includes('انتهت صلاحية'), 'انتهاء: رسالة عربية واضحة');
+  eq(reqRow('req-old-1').status, 'pending', 'انتهاء: لا كتابة حالة مخترعة — يبقى pending في التخزين');
+
+  const list = await call(permReq, 'GET', 't_owner', 'http://localhost/api/permission-requests?pending=1');
+  const old = (list.json.requests || []).find((x: any) => x.id === 'req-old-1');
+  eq(old?.expired, true, 'انتهاء: قائمة المعلقة تُعلّم القديم «منتهي»');
+  const freshRow = (list.json.requests || []).find((x: any) => x.id === 'req-hollow-1');
+  eq(freshRow?.expired, false, 'انتهاء: الطلب الطازج غير منتهٍ');
+
+  // دوال العميل: المنتهي خارج مجموعة القابل للقرار وخارج العدّاد
+  const rows = [
+    { id: 'a', status: 'pending', created_at: '2026-11-20T00:00:00Z' },
+    { id: 'b', status: 'pending', created_at: new Date().toISOString() },
+    { id: 'c', status: 'approved', created_at: new Date().toISOString() },
+  ] as any[];
+  eq([...pendingIdSet(rows)], ['b'], 'انتهاء: مجموعة القابل للقرار تستبعد المنتهي');
+  eq(countPendingRequests(rows), 1, 'انتهاء: العدّاد يستبعد المنتهي');
+  eq(clientExpired(rows[0]), true, 'انتهاء: دالة العميل تعرف المنتهي من تاريخه');
+  eq(clientExpired({ created_at: new Date().toISOString(), expired: true }), true, 'انتهاء: علم الخادم يُحترم');
+}
+
+console.log(`\nASSIGN (A+B): ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;
