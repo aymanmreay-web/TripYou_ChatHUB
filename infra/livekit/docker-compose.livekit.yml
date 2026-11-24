@@ -1,0 +1,71 @@
+# ============================================================
+# VO-1 — بنية LiveKit + coturn (ملفات تحضير فقط)
+# ------------------------------------------------------------
+# ⚠ لا يُشغَّل هذا الملف إلا بخطوة تنفيذ على الخادم بتصريح المنسّق
+#    (انظر خطوات التشغيل في coordination/HANDOFFS/2026-11-24-VO-1.md).
+# الأساس: إعدادات تجربة VO-0 المُثبتة ميدانياً (2026-11-23):
+#   LiveKit v1.13.11 بسقف 1.0 CPU / 1GB — coturn 4.19.2 بسقف
+#   0.5 CPU / 256MB — وسائط UDP 50000–50060 — TURN 3478.
+# الإشارات (wss) تمر عبر Traefik الحالي على الشبكة n8n_default
+# بنفس نمط بطاقات hub (مُحلّل الشهادات mytlschallenge)، والوسائط
+# مباشرة عبر المنافذ المنشورة — لا تعديل على أي خدمة قائمة.
+# ============================================================
+
+services:
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    container_name: livekit
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    environment:
+      # المفاتيح من .env بجوار هذا الملف على الخادم فقط — تُولّد جديدة
+      # عند التهيئة ولا تُعاد مفاتيح تجربة VO-0 أبداً
+      - LIVEKIT_KEYS=${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+    ports:
+      # 7880 (الإشارات) لا يُنشر على المضيف: يصله Traefik عبر الشبكة
+      - "7881:7881/tcp" # RTC/TCP احتياطي
+      - "50000-50060:50000-50060/udp" # وسائط RTC/UDP (نطاق VO-0 الضيّق)
+    networks:
+      - n8n_default
+    cpus: 1.0
+    mem_limit: 1g
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=n8n_default"
+      - "traefik.http.routers.livekit.rule=Host(`livekit.69.62.122.89.sslip.io`)"
+      - "traefik.http.routers.livekit.entrypoints=websecure"
+      - "traefik.http.routers.livekit.tls=true"
+      - "traefik.http.routers.livekit.tls.certresolver=mytlschallenge"
+      - "traefik.http.services.livekit.loadbalancer.server.port=7880"
+
+  coturn:
+    image: coturn/coturn:4.19.2-r0
+    container_name: coturn
+    restart: unless-stopped
+    # مسار TURN الاحتياطي لعبور شبكات مقيّدة — بنفس إعدادات VO-0.
+    # المصادقة بسرّ مشترك (static-auth-secret) من .env الخادم فقط.
+    command:
+      - --listening-ip=0.0.0.0
+      - --external-ip=${VPS_PUBLIC_IP}
+      - --listening-port=3478
+      - --min-port=50101
+      - --max-port=50160
+      - --lt-cred-mech
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET}
+      - --realm=${TURN_REALM}
+      - --no-tls
+      - --no-dtls
+      - --log-file=stdout
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "50101-50160:50101-50160/udp"
+    cpus: 0.5
+    mem_limit: 256m
+
+networks:
+  n8n_default:
+    external: true

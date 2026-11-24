@@ -12,6 +12,9 @@ import { InboxAppearanceLoader } from '../settings/InboxAppearanceLoader';
 
 import { PresenceTracker } from '../attendance/PresenceTracker';
 
+import { VoiceOfficeProvider } from '../voice/VoiceOfficeContext';
+import { IncomingPageOverlay } from '../voice/IncomingPageOverlay';
+
 
 /**
  * هيكل التطبيق — WP2: أُزيلت الترويسة العريضة نهائياً؛ الإشعارات وحالة
@@ -54,6 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <OverlayProvider>
+    <VoiceOfficeProvider>
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
       <InboxAppearanceLoader />
       <Sidebar
@@ -68,7 +72,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <MobileNav onOpenSidebar={() => setMobileOpen(true)} />
       <Toaster />
       <PresenceTracker />
+      {/* VO-1: تراكب النداء الصوتي الوارد فوق أي شاشة */}
+      <IncomingPageOverlay />
     </div>
+    </VoiceOfficeProvider>
     </OverlayProvider>
   );
 }
