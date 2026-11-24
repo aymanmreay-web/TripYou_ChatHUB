@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
 
-import { requireStaff, can } from '../../../lib/serverAuth';
+import { requireStaff, can, denyUnless } from '../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
     // 3. جلب جميع الصناديق النشطة وربط خطوطها (أسماء النسخ كما في الواجهة)
     const allRows = await q<any>(
-      `select i.id, i.name_ar, i.color, i.filter_type, i.sort_order,
+      `select i.id, i.name_ar, i.color, i.filter_type, i.sort_order, i.supervisor_id,
               coalesce(array_agg(distinct l.instance_name) filter (where l.instance_name is not null), '{}') as line_instances
        from hub.inboxes i
        left join hub.inbox_lines il on il.inbox_id = i.id
@@ -53,6 +53,7 @@ export async function GET(req: NextRequest) {
       color_hex: ib.color || '#8b5cf6',
       filter_type: ib.filter_type || 'all',
       line_ids: ib.line_instances || [],
+      supervisor_id: ib.supervisor_id || null,
     }));
 
     return NextResponse.json({
@@ -63,6 +64,49 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('[inboxes GET]', err?.message);
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+/**
+ * PATCH /api/inboxes — الدعم الخادمي الأدنى لتعيين مشرف الصندوق (ASSIGN-FIX،
+ * إصلاح 6): توجيه الطلبات ومستوى الرؤية يقرآن hub.inboxes.supervisor_id،
+ * وهذا هو مسار الكتابة الوحيد له. لا شاشة إدارة جديدة في هذه المرحلة.
+ * Body: { id, supervisor_id: uuid | null } — null يلغي التعيين.
+ */
+export async function PATCH(req: NextRequest) {
+  const auth = await requireStaff(req);
+  if (auth instanceof NextResponse) return auth;
+  { const d = denyUnless(auth, 'inboxes.manage'); if (d) return d; }
+  try {
+    const body = await req.json();
+    const { id, supervisor_id } = body || {};
+    if (!id) {
+      return NextResponse.json({ error: 'معرف الصندوق مطلوب' }, { status: 400 });
+    }
+    if (supervisor_id !== null && supervisor_id !== undefined) {
+      const ok = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(supervisor_id));
+      if (!ok) {
+        return NextResponse.json({ error: 'معرف المشرف غير صالح' }, { status: 400 });
+      }
+      const staff = await q<{ id: string }>(
+        `select id from hub.staff where id = $1::uuid and status = 'active' limit 1`,
+        [supervisor_id]
+      );
+      if (staff.length === 0) {
+        return NextResponse.json({ error: 'المشرف المحدد ليس موظفاً نشطاً' }, { status: 400 });
+      }
+    }
+    const rows = await q<{ id: string; supervisor_id: string | null }>(
+      `update hub.inboxes set supervisor_id = $2 where id = $1::uuid returning id, supervisor_id`,
+      [id, supervisor_id ?? null]
+    );
+    if (rows.length === 0) {
+      return NextResponse.json({ error: 'الصندوق غير موجود' }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, inbox: rows[0] });
+  } catch (err: any) {
+    console.error('[inboxes PATCH]', err?.message);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

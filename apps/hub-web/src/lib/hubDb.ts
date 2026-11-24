@@ -36,6 +36,8 @@ export interface InboxRow {
   filter_type: 'all' | 'dm' | 'groups';
   line_ids: string[];
   staff_count: number;
+  /** مشرف الصندوق المسجل (ASSIGN-FIX) — undefined = لا تلمسه عند الحفظ */
+  supervisor_id?: string | null;
 }
 
 export async function fetchInboxes(): Promise<InboxRow[]> {
@@ -56,16 +58,19 @@ export async function fetchInboxes(): Promise<InboxRow[]> {
     filter_type: (r.filter_type || 'all') as InboxRow['filter_type'],
     line_ids: (links ?? []).filter((x) => x.inbox_id === r.id).map((x) => x.line_id),
     staff_count: (access ?? []).filter((x) => x.inbox_id === r.id).length,
+    supervisor_id: r.supervisor_id ?? null,
   }));
 }
 
 export async function saveInbox(inbox: InboxRow, isNew: boolean, nextSortOrder = 0): Promise<void> {
-  const payload = {
+  const payload: Record<string, any> = {
     name_ar: inbox.name_ar.trim(),
     description: inbox.description,
     color: inbox.color_hex,
     filter_type: inbox.filter_type,
   };
+  // الحفاظ على مشرف الصندوق عند أي حفظ (ASSIGN-FIX) — يُضمَّن فقط إن حُمل فعلاً
+  if (inbox.supervisor_id !== undefined) payload.supervisor_id = inbox.supervisor_id;
 
   let inboxId = inbox.id;
   if (isNew) {

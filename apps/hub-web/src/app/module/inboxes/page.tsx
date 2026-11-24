@@ -31,6 +31,8 @@ interface InboxItem {
   filter_type: 'all' | 'dm' | 'groups';
   color_hex: string;
   staff_count: number;
+  /** يُحمل ويُحفظ كما هو (ASSIGN-FIX) — تعيينه يتم عبر API الصناديق */
+  supervisor_id?: string | null;
 }
 
 
@@ -75,6 +77,7 @@ export default function InboxesPage() {
           filter_type: r.filter_type,
           color_hex: r.color_hex,
           staff_count: r.staff_count,
+          supervisor_id: r.supervisor_id ?? null,
         }))
       );
     } catch (e: any) {
@@ -103,6 +106,7 @@ export default function InboxesPage() {
             .map((n) => lines.find((l) => l.name === n)?.id)
             .filter(Boolean) as string[],
           staff_count: 0,
+          supervisor_id: editingInbox.supervisor_id,
         },
         isCreating,
         inboxes.length + 1

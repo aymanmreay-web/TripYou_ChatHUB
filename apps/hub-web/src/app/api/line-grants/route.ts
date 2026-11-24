@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
-import { insertNotification } from '../../../lib/webhookHandlers/notify';
 
 import { requireStaff, can, denyUnless } from '../../../lib/serverAuth';
+import { notifyApprovers, decideRequest } from '../../../lib/requests/engine';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -10,13 +10,15 @@ export const revalidate = 0;
  * C4 — إذن الرد من خط غير خط الوارد (نظام موافقة المدير):
  *
  * POST { action: 'request',  staff_id, line_id, chat_jid, reason? }
- *   → ينشئ طلباً معلقاً + يخطر المشرفين (kind: line_permission_request)
+ *   → ينشئ طلباً معلقاً (type='line_reply' صراحة) + يخطر المعتمدين بالتوجيه الموحد
  *
  * GET  ?staff_id=...              → { granted: [line_id...] }              (للمنتقي في الصندوق)
  * GET  ?pending=1                 → { requests: [...] } مع أسماء           (لوحة المدير)
  *
  * POST { action: 'decide', request_id, decision: 'approved'|'rejected', decided_by }
- *   → يحدّث الطلب؛ الموافقة تنشئ منحاً دائماً (staff,line) + يخطر الطالب بالنتيجة
+ *   → ASSIGN-FIX: وكيل للمحرك الموحد (lib/requests/engine) — لا محرك قرار
+ *     ثانٍ بعد اليوم؛ الاعتماد لم يعد ينشئ منح خط دائم في line_send_grants
+ *     (المنح الدائم قرار إداري من إدارة تصاريح الخطوط، لا من بطاقات الطلبات).
  */
 
 export async function GET(req: NextRequest) {
@@ -87,86 +89,41 @@ export async function POST(req: NextRequest) {
       }
 
       const ins = await q<{ id: string }>(
-        `insert into hub.line_send_requests (staff_id, line_id, chat_jid, reason)
-         values ($1, $2, $3, $4) returning id`,
+        `insert into hub.line_send_requests (staff_id, type, line_id, chat_jid, reason)
+         values ($1, 'line_reply', $2, $3, $4) returning id`,
         [staff_id, line_id, chat_jid, reason || null]
       );
 
-      // أسماء للإشعار
-      const meta = await q<{ staff_name: string; line_title: string }>(
-        `select s.full_name as staff_name, coalesce(l.title_ar, l.instance_name) as line_title
-         from hub.staff s, hub.lines l where s.id = $1 and l.id = $2`,
-        [staff_id, line_id]
-      );
-      const staffName = meta[0]?.staff_name || 'موظف';
-      const lineTitle = meta[0]?.line_title || 'خط';
-
-      // إخطار المشرف والمدير (الأدوار الحقيقية في القاعدة: sales_lead = مشرف، super_admin = مدير)
-      await q(
-        `insert into public.notifications (staff_id, kind, title, body, link, chat_jid)
-         select s.id, 'line_permission_request', $2, $3, '/admin_dashboard?approvals=1', $4
-         from hub.staff s
-         join hub.roles r on r.id = s.role_id
-         where r.key in ('super_admin', 'sales_lead') and s.status = 'active'`,
-        [
-          `🔐 طلب إذن رد من خط آخر`,
-          `${staffName} يطلب الرد من «${lineTitle}» على محادثة خارج خطها الوارد — راجع الطلبات في لوحة الإدارة`,
-          chat_jid,
-        ]
-      ).catch((e: Error) => console.warn('[line-grants notify] non-critical:', e.message));
+      // إخطار المعتمدين بالتوجيه الموحد (مشرف الصندوق أولاً إن وُجد)
+      const inboxRows = await q<{ inbox_id: string }>(
+        `select inbox_id from hub.inbox_lines where line_id = $1 limit 1`,
+        [line_id]
+      ).catch(() => [] as any[]);
+      await notifyApprovers({
+        requestId: ins[0]?.id,
+        type: 'line_reply',
+        staffId: staff_id,
+        lineId: line_id,
+        chatJid: chat_jid || null,
+        inboxId: inboxRows[0]?.inbox_id || null,
+      });
 
       return NextResponse.json({ success: true, request_id: ins[0]?.id });
     }
 
-    // ─── قرار المدير ───
+    // ─── قرار المدير: وكيل للمحرك الموحد (ASSIGN-FIX) ───
     if (body.action === 'decide') {
       { const d = denyUnless(auth, 'inbox.approve_access'); if (d) return d; }
       const { request_id, decision } = body;
-      const decided_by = auth.staffId;
       if (!request_id || !['approved', 'rejected'].includes(decision)) {
         return NextResponse.json({ error: 'request_id and decision(approved|rejected) required' }, { status: 400 });
       }
-
-      const rows = await q<{ staff_id: string; line_id: string; chat_jid: string }>(
-        `update hub.line_send_requests
-         set status = $2, decided_by = $3, decided_at = now()
-         where id = $1 and status = 'pending'
-         returning staff_id, line_id, chat_jid`,
-        [request_id, decision, decided_by || null]
-      );
-      if (rows.length === 0) {
-        return NextResponse.json({ error: 'الطلب غير موجود أو مقرر سابقاً' }, { status: 404 });
-      }
-      const r = rows[0];
-
-      if (decision === 'approved') {
-        // منح دائم (staff, line) — يفعّل الخط للطالب
-        await q(
-          `insert into hub.line_send_grants (staff_id, line_id, granted_by)
-           values ($1, $2, $3)
-           on conflict (staff_id, line_id) do nothing`,
-          [r.staff_id, r.line_id, decided_by || null]
-        );
-      }
-
-      // إخطار الطالب بالنتيجة
-      const meta = await q<{ line_title: string }>(
-        `select coalesce(title_ar, instance_name) as line_title from hub.lines where id = $1`,
-        [r.line_id]
-      );
-      const lineTitle = meta[0]?.line_title || 'الخط';
-      await insertNotification({
-        staffId: r.staff_id,
-        kind: 'line_permission_result',
-        title: decision === 'approved' ? `✅ وُافق على الرد من «${lineTitle}»` : `⛔ رُفض الرد من «${lineTitle}»`,
-        body: decision === 'approved'
-          ? `المدير وافق — يمكنك الآن الرد من هذا الخط على المحادثات`
-          : `المدير رفض الطلب — الرد إلزامي من نفس الرقم الذي وردت منه المحادثة`,
-        link: `/inbox?chat=${encodeURIComponent(r.chat_jid)}`,
-        chatJid: r.chat_jid,
-      }).catch(() => {});
-
-      return NextResponse.json({ success: true, decision });
+      const result = await decideRequest({
+        requestId: request_id,
+        decision,
+        decidedBy: auth.staffId || null,
+      });
+      return NextResponse.json(result.body, { status: result.status });
     }
 
     return NextResponse.json({ error: 'action must be request|decide' }, { status: 400 });

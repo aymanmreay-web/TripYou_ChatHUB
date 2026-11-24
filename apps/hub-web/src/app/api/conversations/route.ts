@@ -4,6 +4,8 @@ import { requirePermission, denyUnless, can } from '../../../lib/serverAuth';
 import { insertNotification } from '../../../lib/webhookHandlers/notify';
 
 import { denyConversation, readableInstances } from '../../../lib/access';
+import { computeAccessForJids } from '../../../lib/conversationAccess';
+import { writeAssignmentHistory } from '../../../lib/requests/engine';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -98,7 +100,14 @@ export async function GET(req: NextRequest) {
          group by c.id, c.chat_jid, c.status, s.full_name, c.assigned_staff_id, k.display_name, k.full_name, g.subject, k.wa_jid, g.group_jid, k.avatar_url, g.picture_url`,
         [jids, instances]
       );
-      return NextResponse.json({ items });
+      // ASSIGN-FIX: مستوى الوصول لكل محادثة من نموذج الرؤية الواحد على
+      // الخادم — الواجهة تستهلكه ولا تعيد حساب الرؤية محلياً.
+      const accessMap = await computeAccessForJids(auth, jids, instances);
+      const withAccess = (items as any[]).map((it) => ({
+        ...it,
+        access_level: accessMap.get(it.chat_jid)?.level || 'none',
+      }));
+      return NextResponse.json({ items: withAccess });
     }
 
     const convRows = await q<any>(
@@ -268,13 +277,29 @@ export async function PATCH(req: NextRequest) {
     // ─── الإسناد / إلغاء الإسناد ───
     if ('staff_id' in body) {
       const staffId = body.staff_id || null;
+      const prevRow = await q<{ assigned_staff_id: string | null }>(
+        `select assigned_staff_id from hub.conversations where id = $1`,
+        [convId]
+      );
+      const prevStaffId = prevRow[0]?.assigned_staff_id ?? null;
+      // ASSIGN-FIX (إصلاح 3): إسناد محادثة محلولة يعيد فتحها (in_progress
+      // وتصفير resolved_at) — دون مساس بسجل CSAT/طلبات الحل.
       await q(
         `update hub.conversations
          set assigned_staff_id = $2,
-             status = case when $2::uuid is not null and status = 'open' then 'in_progress' else status end
+             status = case when $2::uuid is not null and status in ('open', 'resolved') then 'in_progress' else status end,
+             resolved_at = case when $2::uuid is not null and status = 'resolved' then null else resolved_at end
          where id = $1`,
         [convId, staffId]
       );
+      // سجل تاريخ الإسناد (إصلاح 7) — فشله يُسجَّل ولا يُسقط عملية ناجحة
+      await writeAssignmentHistory(q, {
+        actorId: auth.staffId || null,
+        chatJid: chat_jid,
+        fromStaffId: prevStaffId,
+        toStaffId: staffId,
+        via: 'inbox_patch',
+      }).catch((e: Error) => console.error('[assignment history] failed:', e.message));
 
       if (staffId) {
         // اسم المحادثة (جهة الاتصال) للإشعار — لا نذكر اسم الموظف المُسند إليه هنا (C11)

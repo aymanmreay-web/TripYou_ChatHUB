@@ -42,6 +42,8 @@ export interface NotificationLike {
  * نوع الإشعار الوحيد المدعوم بسجل طلب قابل للقرار في hub.line_send_requests.
  * إشعارات access_request القديمة (من /api/access-requests) تُنشأ كإشعارات فقط
  * بلا سجل طلب خلفها — لا يمكن اتخاذ قرار عليها، فلا تُعرض لها أزرار ميتة.
+ * (ASSIGN-FIX: المسار القديم تقاعد نهائياً — 410 ولا يكتب شيئاً؛ الطلبات
+ * الجديدة كلها صفوف حقيقية في نظام الطلبات الموحد.)
  */
 export const DECIDABLE_NOTIFICATION_KIND = 'permission_request';
 

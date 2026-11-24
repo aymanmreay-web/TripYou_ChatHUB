@@ -1133,8 +1133,19 @@ export function NativeChatInbox() {
     const assignedId = (activeConversation as any).assigned_staff_id;
     const assignedName = activeConversation.assigned_staff_name;
 
+    // ASSIGN-FIX: مستوى الخادم (lib/conversationAccess عبر /api/conversations)
+    // هو مصدر الحقيقة — يشمل المنح المعتمدة ومنها نوع assignment نفسه،
+    // ومشرف الصندوق المسجل، فلا يعود المسند إليه محجوباً أبداً.
+    const serverAccess = (activeConversation as any).server_access as string | undefined;
+    if (serverAccess === 'full') return 'full';
+
     // مشرف في صندوق محدد: وصول كامل لكل محادثات صندوقه
     if (isManagerInCurrentInbox) return 'full';
+
+    // الخادم حسم هذه المحادثة (هيكل/لا علاقة): لا تُوسَّع محلياً
+    if (serverAccess === 'shell' || serverAccess === 'none') {
+      return assignedId ? 'shell' : 'unassigned_locked';
+    }
 
     // الموظف: وصول كامل إن كانت المحادثة مسندة إليه شخصياً
     if (assignedId && user?.id && assignedId === user.id) return 'full';
@@ -1629,6 +1640,7 @@ export function NativeChatInbox() {
         status?: string;
         assigned_staff_name?: string;
         assigned_staff_id?: string;
+        access_level?: string;
         resolved_title?: string | null;
         avatar_url?: string | null;
         tags?: { id: string; name: string; color: string }[];
@@ -1644,6 +1656,8 @@ export function NativeChatInbox() {
           const newStatus = (db.status as ConversationStatus) || c.status;
           const newAssignee = db.assigned_staff_name || c.assigned_staff_name;
           const newAssigneeId = db.assigned_staff_id || (c as any).assigned_staff_id;
+          // مستوى الوصول المحسوب على الخادم (ASSIGN-FIX) — مصدر الحقيقة للرؤية
+          const newServerAccess = db.access_level || (c as any).server_access;
           // الصورة الحقيقية للجهة (شخص أو مجموعة) من hub.contacts — الخلية المحفوظة أولاً
           const newAvatar = db.avatar_url || c.avatar_url || undefined;
           const newTitle = db.resolved_title || c.title;
@@ -1653,6 +1667,7 @@ export function NativeChatInbox() {
             newStatus === c.status &&
             newAssignee === c.assigned_staff_name &&
             newAssigneeId === (c as any).assigned_staff_id &&
+            newServerAccess === (c as any).server_access &&
             newAvatar === c.avatar_url &&
             newTitle === c.title
           ) {
@@ -1666,6 +1681,7 @@ export function NativeChatInbox() {
             status: newStatus,
             assigned_staff_name: newAssignee,
             assigned_staff_id: newAssigneeId,
+            server_access: newServerAccess,
             avatar_url: newAvatar,
           } as ConversationItem;
         });
@@ -1800,21 +1816,27 @@ export function NativeChatInbox() {
     });
   };
 
-  // --- طلب ترخيص الوصول/الإسناد: إرسال حقيقي للمشرفين وصاحب المحادثة ---
+  // --- طلب ترخيص الوصول/الإسناد: عبر نظام الطلبات الموحد القابل للقرار ---
+  // ASSIGN-FIX: كان هذا يرسل إلى /api/access-requests المتقاعد الذي كان ينشئ
+  // إشعارات فقط بلا صف طلب — طلبات لا يستطيع أحد قرارها. الآن طلب حقيقي:
+  // read→read، reply→read_write، reassign→assignment.
   const submitAccessRequest = async () => {
     if (!activeConversation || !user?.id) return;
     setRequestAccessSending(true);
     setRequestAccessError(null);
     try {
-      const res = await fetch('/api/access-requests', {
+      const typeMap: Record<string, string> = { read: 'read', reply: 'read_write', reassign: 'assignment' };
+      const lineName = activeConversation.available_lines?.[0] || activeConversation.line_id;
+      const res = await fetch('/api/permission-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          staff_id: user.id,
+          action: 'request',
+          type: typeMap[requestAccessType] || 'read',
+          line_id: lineName ? (lineIdMap[lineName] || null) : null,
           chat_jid: activeConversation.chat_jid,
-          instance: activeConversation.line_id || selectedInstanceName,
-          request_type: requestAccessType,
-          reason: requestAccessReason,
+          inbox_id: currentInbox?.id || null,
+          reason: requestAccessReason || 'طلب من واجهة الصندوق',
         }),
       });
       const json = await res.json().catch(() => ({}));

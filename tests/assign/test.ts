@@ -1,0 +1,354 @@
+/**
+ * اختبارات ASSIGN-FIX (2026-11-24) — طبقة إصلاح عيوب نظام الإسناد/الطلبات
+ * (تدقيق الإسناد §9 + مصفوفة السيناريوهات §7، ما يخص المرحلة A):
+ *
+ *  1) محرك قرار واحد: الاعتماد عبر /api/permission-requests يُسند فعلاً،
+ *     والقرار عبر مسار اللوحة القديم /api/line-grants يُسند بالطريقة نفسها
+ *     ولا يكتب منح خط دائم.
+ *  2) ذرّية: فشل كتابة الإسناد ⇒ 500 والطلب يبقى معلقاً ولا أثر جزئي.
+ *  3) إعادة فتح المحلولة عند الإسناد + عدم مساس سجل طلبات الحل (CSAT).
+ *  4) نموذج الرؤية على الخادم: سيناريو Denis الحرفي — مسند إليه معتمد
+ *     يحسب FULL، ونوع assignment نفسه منح معترف به.
+ *  5) توجيه المشرف: مشرف الصندوق المسجل أولاً، والبث احتياط فقط.
+ *  6) تقاعد /api/access-requests: 410 ولا يكتب شيئاً.
+ *  7) سجل التاريخ في hub.audit_log لكل انتقال إسناد.
+ *  8) حارس المنح الأجوف: اعتماد بلا تصريح خط ⇒ 422 ويبقى الطلب معلقاً.
+ *
+ * التشغيل من جذر المستودع: node tests/assign/run.mjs
+ */
+import { NextRequest } from 'next/server';
+import * as permReq from '../../apps/hub-web/src/app/api/permission-requests/route';
+import * as lineGrants from '../../apps/hub-web/src/app/api/line-grants/route';
+import * as legacy from '../../apps/hub-web/src/app/api/access-requests/route';
+import * as convRoute from '../../apps/hub-web/src/app/api/conversations/route';
+import * as inboxRoute from '../../apps/hub-web/src/app/api/inboxes/route';
+import * as msgRoute from '../../apps/hub-web/src/app/api/evolution/instances/[name]/messages/route';
+import { computeConversationAccess, computeAccessForJids } from '../../apps/hub-web/src/lib/conversationAccess';
+import { denyConversation } from '../../apps/hub-web/src/lib/access';
+import { writeAssignmentHistory, assignmentHistoryAction } from '../../apps/hub-web/src/lib/requests/engine';
+
+/* ───────────────────────── التجهيزات ───────────────────────── */
+const OWNER = 'a0000000-0000-4000-8000-000000000001';
+const DENIS = '50aac034-e65c-4314-a98f-baad152020fe'; // معرف Denis الحقيقي
+const COLLEAGUE = 'c0000000-0000-4000-8000-000000000003';
+const SUPERVISOR = 'd0000000-0000-4000-8000-000000000004';
+const VIEWALL = 'e0000000-0000-4000-8000-000000000005';
+const OUTSIDER = 'f0000000-0000-4000-8000-000000000006';
+const VIEWER = 'b0000000-0000-4000-8000-000000000002';
+const L1 = '11111111-1111-4111-8111-111111111111'; // Sells_2 «المبيعات 2»
+const L2 = '22222222-2222-4222-8222-222222222222'; // Master
+const IB1 = '91111111-1111-4111-8111-111111111111'; // له مشرف مسجل
+const IB2 = '92222222-2222-4222-8222-222222222222'; // بلا مشرف
+const DENIS_JID = '120363427871075445@g.us'; // مجموعة ResvBAR الحقيقية
+const JID_A = '111111111111111111@g.us';
+const JID_B = '222222222222222222@g.us';
+const JID_R = '333333333333333333@g.us';
+const JID_U = '444444444444444444@g.us';
+
+const ALL_KEYS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox.approve_access', 'inbox.assign', 'inbox.change_status', 'inbox.view_all', 'inboxes.manage'];
+const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox.assign', 'inbox.change_status'];
+
+(globalThis as any).__DB = {
+  seq: 100,
+  failOn: null as string | null,
+  allKeys: ALL_KEYS,
+  rolePerms: {
+    super_admin: ALL_KEYS,
+    support_agent: AGENT_PERMS,
+    sales_lead: [...AGENT_PERMS, 'inbox.approve_access'],
+    quality: ['inbox.view', 'inbox.view_all'],
+  },
+  staff: [
+    { id: OWNER, full_name: 'المالك', role: 'super_admin', status: 'active', auth_user_id: 'au_owner' },
+    { id: DENIS, full_name: 'Denis', role: 'support_agent', status: 'active', auth_user_id: 'au_denis' },
+    { id: COLLEAGUE, full_name: 'زميل', role: 'support_agent', status: 'active', auth_user_id: 'au_col' },
+    { id: SUPERVISOR, full_name: 'مشرف', role: 'sales_lead', status: 'active', auth_user_id: 'au_sup' },
+    { id: VIEWALL, full_name: 'مراقب', role: 'quality', status: 'active', auth_user_id: 'au_vall' },
+    { id: OUTSIDER, full_name: 'خارجي', role: 'support_agent', status: 'active', auth_user_id: 'au_out' },
+    { id: VIEWER, full_name: 'قارئ', role: 'support_agent', status: 'active', auth_user_id: 'au_view' },
+  ],
+  tokens: {
+    t_owner: { id: 'au_owner' }, t_denis: { id: 'au_denis' }, t_col: { id: 'au_col' },
+    t_sup: { id: 'au_sup' }, t_vall: { id: 'au_vall' }, t_out: { id: 'au_out' }, t_view: { id: 'au_view' },
+  },
+  lines: [
+    { id: L1, instance_name: 'Sells_2', title_ar: 'المبيعات 2' },
+    { id: L2, instance_name: 'Master', title_ar: 'الرئيسي' },
+  ],
+  inboxes: [
+    { id: IB1, name_ar: 'صندوق العمليات', supervisor_id: SUPERVISOR },
+    { id: IB2, name_ar: 'صندوق عام', supervisor_id: null },
+  ],
+  inbox_lines: [
+    { inbox_id: IB1, line_id: L1 },
+    { inbox_id: IB2, line_id: L2 },
+  ],
+  inbox_access: [
+    { staff_id: DENIS, inbox_id: IB1 },
+    { staff_id: COLLEAGUE, inbox_id: IB1 },
+    { staff_id: VIEWER, inbox_id: IB1 },
+  ],
+  line_access: [
+    { staff_id: DENIS, line_id: L1, can_read: true, can_send: true },
+    { staff_id: COLLEAGUE, line_id: L1, can_read: true, can_send: true },
+    { staff_id: SUPERVISOR, line_id: L1, can_read: true, can_send: false },
+    { staff_id: VIEWER, line_id: L1, can_read: true, can_send: false },
+  ],
+  conversations: [
+    { id: 'conv-denis', chat_jid: DENIS_JID, line_id: L1, assigned_staff_id: DENIS, status: 'resolved', resolved_at: '2026-11-23T00:00:00Z', title: 'ResvBAR' },
+    { id: 'conv-a', chat_jid: JID_A, line_id: L1, assigned_staff_id: null, status: 'open', resolved_at: null, title: 'A' },
+    { id: 'conv-b', chat_jid: JID_B, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'in_progress', resolved_at: null, title: 'B' },
+    { id: 'conv-r', chat_jid: JID_R, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'resolved', resolved_at: '2026-11-22T00:00:00Z', title: 'R' },
+    { id: 'conv-u', chat_jid: JID_U, line_id: L1, assigned_staff_id: null, status: 'open', resolved_at: null, title: 'U' },
+  ],
+  resolution_requests: [{ id: 'rr1', chat_jid: JID_R, status: 'approved' }],
+  requests: [
+    { id: 'req-denis-1', staff_id: DENIS, type: 'assignment', line_id: L1, chat_jid: JID_R, inbox_id: IB1, status: 'pending', escalated: false },
+    { id: 'req-panel-1', staff_id: COLLEAGUE, type: 'assignment', line_id: L1, chat_jid: JID_A, inbox_id: IB1, status: 'pending', escalated: false },
+    { id: 'req-atomic-1', staff_id: DENIS, type: 'assignment', line_id: L1, chat_jid: JID_B, inbox_id: IB1, status: 'pending', escalated: false },
+    { id: 'req-hollow-1', staff_id: OUTSIDER, type: 'assignment', line_id: L1, chat_jid: JID_B, inbox_id: IB1, status: 'pending', escalated: false },
+    { id: 'req-hollow-2', staff_id: OUTSIDER, type: 'read', line_id: L1, chat_jid: JID_B, inbox_id: IB1, status: 'pending', escalated: false },
+    { id: 'req-reply-1', staff_id: OUTSIDER, type: 'line_reply', line_id: L1, chat_jid: JID_B, inbox_id: IB1, status: 'pending', escalated: false },
+    { id: 'req-group-1', staff_id: DENIS, type: 'group_join', line_id: L1, chat_jid: JID_B, inbox_id: IB1, status: 'pending', escalated: false },
+    { id: 'req-reject-1', staff_id: COLLEAGUE, type: 'read', line_id: L1, chat_jid: JID_R, inbox_id: IB1, status: 'pending', escalated: false },
+    { id: 'req-grant-1', staff_id: COLLEAGUE, type: 'read', line_id: L1, chat_jid: DENIS_JID, inbox_id: IB1, status: 'approved', escalated: false },
+    { id: 'req-grant-2', staff_id: DENIS, type: 'assignment', line_id: L1, chat_jid: JID_B, inbox_id: IB1, status: 'approved', escalated: false },
+  ],
+  line_send_grants: [] as any[],
+  audit_log: [] as any[],
+  notifications: [] as any[],
+};
+const DB = () => (globalThis as any).__DB;
+process.env.LINE_ACCESS_MODE = 'enforce';
+
+/* ───────────────────────── أدوات ───────────────────────── */
+let passed = 0;
+let failed = 0;
+function eq(actual: unknown, expected: unknown, label: string) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a === e) passed++;
+  else { failed++; console.error(`✗ ${label}\n  expected: ${e}\n  actual:   ${a}`); }
+}
+function ok(cond: boolean, label: string) { eq(cond, true, label); }
+
+const caller = (staffId: string, perms: string[], isSuper = false) =>
+  ({ staffId, fullName: 'x', roleKey: 'support_agent', isSuper, permissions: new Set(perms) }) as any;
+
+async function call(mod: any, method: string, token: string | null, url: string, body?: any, params?: any) {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  const init: any = { method, headers };
+  if (body !== undefined && method !== 'GET') init.body = JSON.stringify(body);
+  const req = new NextRequest(url, init);
+  const res = params ? await mod[method](req, { params }) : await mod[method](req);
+  let json: any = null;
+  try { json = await res.json(); } catch { /* بلا جسم */ }
+  return { status: res.status, json };
+}
+const conv = (jid: string) => DB().conversations.find((c: any) => c.chat_jid === jid);
+const reqRow = (id: string) => DB().requests.find((r: any) => r.id === id);
+
+/* ═══════════ 1) مصفوفة الرؤية على الخادم (قبل أي قرار) ═══════════ */
+{
+  const denis = caller(DENIS, AGENT_PERMS);
+  const col = caller(COLLEAGUE, AGENT_PERMS);
+  eq((await computeConversationAccess(denis, DENIS_JID)).level, 'full', 'رؤية: المسند إليه (Denis) كامل');
+  eq((await computeConversationAccess(denis, DENIS_JID)).via, 'assignee', 'رؤية: عبر الإسناد');
+  eq((await computeConversationAccess(col, DENIS_JID)).level, 'full', 'رؤية: منح قراءة معتمد كامل');
+  eq((await computeConversationAccess(col, DENIS_JID)).via, 'grant', 'رؤية: عبر المنح');
+  eq((await computeConversationAccess(denis, JID_B)).level, 'full', 'رؤية: منح assignment معتمد كامل ولو لم يكن المسند إليه');
+  eq((await computeConversationAccess(denis, JID_B)).via, 'grant', 'رؤية: نوع assignment منح معترف به');
+  eq((await computeConversationAccess(caller(SUPERVISOR, AGENT_PERMS), JID_B)).via, 'supervisor', 'رؤية: مشرف الصندوق المسجل كامل');
+  eq((await computeConversationAccess(caller(VIEWALL, ['inbox.view', 'inbox.view_all']), JID_B)).via, 'view_all', 'رؤية: view_all كامل');
+  eq((await computeConversationAccess(caller(OWNER, [], true), JID_B)).via, 'super', 'رؤية: المدير الأعلى كامل');
+  eq((await computeConversationAccess(caller(VIEWER, AGENT_PERMS), JID_B)).level, 'shell', 'رؤية: عضو الخط بلا منح = هيكل فقط');
+  eq((await computeConversationAccess(caller(OUTSIDER, AGENT_PERMS), JID_B)).level, 'none', 'رؤية: لا علاقة = لا شيء');
+  const batch = await computeAccessForJids(denis, [DENIS_JID, JID_B, JID_U], ['Sells_2']);
+  eq(batch.get(DENIS_JID)?.level, 'full', 'رؤية دفعة: Denis على محادثته كامل');
+  eq(batch.get(JID_B)?.level, 'full', 'رؤية دفعة: منح assignment كامل');
+  eq(batch.get(JID_U)?.level, 'shell', 'رؤية دفعة: عضوية فقط = هيكل');
+}
+
+/* ═══════════ 2) بوابة المحتوى denyConversation ═══════════ */
+{
+  const denied = await denyConversation(caller(VIEWER, AGENT_PERMS), JID_B, 'Sells_2', 'read');
+  eq(denied?.status, 403, 'بوابة: محادثة زميل بلا منح تُحجب 403');
+  eq(await denyConversation(caller(VIEWER, AGENT_PERMS), JID_U, 'Sells_2', 'read'), null, 'بوابة: غير المسندة تمر للاقتناص');
+  eq(await denyConversation(caller(COLLEAGUE, AGENT_PERMS), DENIS_JID, 'Sells_2', 'read'), null, 'بوابة: صاحب المنح يمر');
+  const noLine = await denyConversation(caller(OUTSIDER, AGENT_PERMS), JID_U, 'Sells_2', 'read');
+  eq(noLine?.status, 403, 'بوابة: بلا تصريح خط يُحجب عند بوابة الخط');
+}
+
+/* ═══════════ 3) سيناريو Denis: اعتماد الإسناد عبر المسار الموحد ═══════════ */
+{
+  const csatBefore = JSON.stringify(DB().resolution_requests);
+  const r = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-denis-1', decision: 'approved' });
+  eq(r.status, 200, 'Denis: قرار الاعتماد 200');
+  eq(reqRow('req-denis-1').status, 'approved', 'Denis: الطلب اعتُمد');
+  eq(conv(JID_R).assigned_staff_id, DENIS, 'Denis: الإسناد كُتب فعلاً');
+  eq(conv(JID_R).status, 'in_progress', 'إعادة فتح: المحلولة صارت قيد التنفيذ');
+  eq(conv(JID_R).resolved_at, null, 'إعادة فتح: resolved_at صُفّر');
+  eq(JSON.stringify(DB().resolution_requests), csatBefore, 'CSAT: سجل طلبات الحل لم يُلمس');
+  const hist = DB().audit_log.find((a: any) => a.target_id === JID_R);
+  eq(hist?.action, 'conversation.transfer', 'تاريخ: انتقال إسناد سُجّل');
+  eq(hist?.detail?.from_staff_id, COLLEAGUE, 'تاريخ: من الزميل');
+  eq(hist?.detail?.to_staff_id, DENIS, 'تاريخ: إلى Denis');
+  eq(hist?.detail?.via, 'permission_request', 'تاريخ: عبر طلب معتمد');
+  eq(hist?.detail?.request_id, 'req-denis-1', 'تاريخ: برقم الطلب');
+  ok(DB().notifications.some((n: any) => n.staff_id === DENIS && n.kind === 'permission_result'), 'Denis: إشعار نتيجة وصله');
+  eq((await computeConversationAccess(caller(DENIS, AGENT_PERMS), JID_R)).level, 'full', 'Denis: وصوله للمحتوى كامل بعد الاعتماد');
+  const g = await call(permReq, 'GET', 't_owner', `http://localhost/api/permission-requests?staff_id=${DENIS}`);
+  ok((g.json.grants || []).some((x: any) => x.chat_jid === JID_R && x.type === 'assignment'), 'منح: قائمة المنح تشمل نوع assignment');
+  const batch = await call(convRoute, 'GET', 't_denis',
+    `http://localhost/api/conversations?jids=${encodeURIComponent(DENIS_JID + ',' + JID_B)}&instances=Sells_2`);
+  const items = batch.json.items || [];
+  eq(items.find((i: any) => i.chat_jid === DENIS_JID)?.access_level, 'full', 'قائمة: access_level للمسند إليه full');
+  eq(items.find((i: any) => i.chat_jid === JID_B)?.access_level, 'full', 'قائمة: access_level لمنح assignment full');
+}
+
+/* ═══════════ 4) تكافؤ مسار اللوحة: line-grants وكيل للمحرك نفسه ═══════════ */
+{
+  const r = await call(lineGrants, 'POST', 't_owner', 'http://localhost/api/line-grants',
+    { action: 'decide', request_id: 'req-panel-1', decision: 'approved' });
+  eq(r.status, 200, 'لوحة: القرار عبر المسار القديم 200');
+  eq(conv(JID_A).assigned_staff_id, COLLEAGUE, 'لوحة: الإسناد حدث كما في المسار الموحد');
+  eq(conv(JID_A).status, 'in_progress', 'لوحة: الحالة تقدّمت');
+  eq(DB().line_send_grants.length, 0, 'لوحة: لا منح خط دائم يُكتب من القرارات');
+  ok(DB().audit_log.some((a: any) => a.target_id === JID_A && a.detail?.via === 'permission_request'), 'لوحة: سجل تاريخ كُتب');
+}
+
+/* ═══════════ 5) الذرّية: فشل كتابة الإسناد يبقي الطلب معلقاً ═══════════ */
+{
+  DB().failOn = 'update hub.conversations';
+  const r = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-atomic-1', decision: 'approved' });
+  DB().failOn = null;
+  eq(r.status, 500, 'ذرّية: الفشل يظهر 500 لا صمت');
+  ok(String(r.json?.error || '').includes('بقي الطلب معلقاً'), 'ذرّية: رسالة عربية واضحة');
+  eq(reqRow('req-atomic-1').status, 'pending', 'ذرّية: الطلب بقي معلقاً');
+  eq(conv(JID_B).assigned_staff_id, COLLEAGUE, 'ذرّية: المحادثة لم تتغير');
+  ok(!DB().audit_log.some((a: any) => a.detail?.request_id === 'req-atomic-1'), 'ذرّية: لا سجل تاريخ شبحي');
+}
+
+/* ═══════════ 6) حارس المنح الأجوف + استثناء line_reply ═══════════ */
+{
+  const r1 = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-hollow-1', decision: 'approved' });
+  eq(r1.status, 422, 'أجوف: إسناد لموظف بلا تصريح خط يُمنع 422');
+  ok(String(r1.json?.error || '').includes('تصريح قراءة'), 'أجوف: السبب مذكور بوضوح');
+  eq(reqRow('req-hollow-1').status, 'pending', 'أجوف: الطلب بقي معلقاً');
+  const r2 = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-hollow-2', decision: 'approved' });
+  eq(r2.status, 422, 'أجوف: منح قراءة بلا تصريح خط يُمنع أيضاً');
+  const r3 = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-reply-1', decision: 'approved' });
+  eq(r3.status, 200, 'أجوف: line_reply مستثنى (المنح نفسه إذن الرد)');
+  eq(reqRow('req-reply-1').status, 'approved', 'أجوف: line_reply اعتُمد');
+}
+
+/* ═══════════ 7) group_join لا يُقرَّر من المحرك الموحد ═══════════ */
+{
+  const r = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-group-1', decision: 'approved' });
+  eq(r.status, 400, 'مجموعات: القرار من هنا مرفوض توجيهياً');
+  ok(String(r.json?.error || '').includes('إدارة المجموعات'), 'مجموعات: الرسالة توجّه للمسار التنفيذي');
+  eq(reqRow('req-group-1').status, 'pending', 'مجموعات: الطلب بقي معلقاً لمساره');
+}
+
+/* ═══════════ 8) الرفض: قرار نظيف + إشعار ═══════════ */
+{
+  const r = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-reject-1', decision: 'rejected' });
+  eq(r.status, 200, 'رفض: 200');
+  eq(reqRow('req-reject-1').status, 'rejected', 'رفض: الحالة رُفضت');
+  eq(conv(JID_R).assigned_staff_id, DENIS, 'رفض: لا أثر على الإسناد');
+}
+
+/* ═══════════ 9) المسار القديم متقاعد: 410 بلا أي كتابة ═══════════ */
+{
+  const nBefore = DB().notifications.length;
+  const rBefore = DB().requests.length;
+  const r = await call(legacy, 'POST', 't_denis', 'http://localhost/api/access-requests',
+    { chat_jid: JID_B, request_type: 'read', reason: 'x' });
+  eq(r.status, 410, 'قديم: 410 Gone');
+  eq(DB().notifications.length, nBefore, 'قديم: لا إشعارات غير قابلة للقرار');
+  eq(DB().requests.length, rBefore, 'قديم: لا صفوف جديدة');
+}
+
+/* ═══════════ 10) توجيه المشرف: المسجل أولاً، والبث احتياط ═══════════ */
+{
+  const before = DB().notifications.length;
+  const r1 = await call(permReq, 'POST', 't_denis', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'read', line_id: L1, chat_jid: JID_U, inbox_id: IB1, reason: 'اختبار' });
+  eq(r1.status, 200, 'توجيه: إنشاء الطلب 200');
+  const fresh = DB().notifications.slice(before).filter((n: any) => n.kind === 'permission_request');
+  eq(fresh.length, 1, 'توجيه: إشعار واحد فقط مع مشرف مسجل');
+  eq(fresh[0]?.staff_id, SUPERVISOR, 'توجيه: ذهب للمشرف المسجل لا للمالك');
+
+  const before2 = DB().notifications.length;
+  await call(permReq, 'POST', 't_denis', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'read_write', line_id: L2, chat_jid: JID_U, inbox_id: IB2, reason: 'اختبار' });
+  const fresh2 = DB().notifications.slice(before2).filter((n: any) => n.kind === 'permission_request');
+  ok(fresh2.some((n: any) => n.staff_id === OWNER), 'توجيه: بلا مشرف يصل البث للمالك');
+  ok(fresh2.some((n: any) => n.staff_id === SUPERVISOR), 'توجيه: البث يشمل المشرفين بالأدوار');
+  ok(!fresh2.some((n: any) => n.staff_id === DENIS), 'توجيه: البث لا يشمل الموظفين العاديين');
+}
+
+/* ═══════════ 11) إسناد مباشر من الصندوق: إعادة فتح + تاريخ ═══════════ */
+{
+  const r = await call(convRoute, 'PATCH', 't_owner', 'http://localhost/api/conversations',
+    { chat_jid: DENIS_JID, instance: 'Sells_2', staff_id: COLLEAGUE });
+  eq(r.status, 200, 'صندوق: إسناد مباشر 200');
+  eq(conv(DENIS_JID).status, 'in_progress', 'صندوق: المحلولة أُعيد فتحها');
+  eq(conv(DENIS_JID).resolved_at, null, 'صندوق: resolved_at صُفّر');
+  const hist = DB().audit_log.filter((a: any) => a.target_id === DENIS_JID).pop();
+  eq(hist?.detail?.via, 'inbox_patch', 'صندوق: التاريخ عبر الإسناد المباشر');
+  eq(hist?.action, 'conversation.transfer', 'صندوق: فعل انتقال صحيح');
+  const r2 = await call(convRoute, 'PATCH', 't_owner', 'http://localhost/api/conversations',
+    { chat_jid: DENIS_JID, instance: 'Sells_2', staff_id: null });
+  eq(r2.status, 200, 'صندوق: إلغاء إسناد 200');
+  const hist2 = DB().audit_log.filter((a: any) => a.target_id === DENIS_JID).pop();
+  eq(hist2?.action, 'conversation.unassign', 'صندوق: فعل إلغاء الإسناد سُجّل');
+}
+
+/* ═══════════ 12) نقطة الرسائل تخضع للبوابة نفسها ═══════════ */
+{
+  (globalThis as any).fetch = async () => ({ ok: true, status: 200, json: async () => ({ messages: [] }), text: async () => '' });
+  const denied = await call(msgRoute, 'GET', 't_view', `http://localhost/api/evolution/instances/Sells_2/messages?chatId=${encodeURIComponent(JID_B)}`, undefined, { name: 'Sells_2' });
+  eq(denied.status, 403, 'رسائل: محادثة زميل بلا منح 403');
+  const allowed = await call(msgRoute, 'GET', 't_view', `http://localhost/api/evolution/instances/Sells_2/messages?chatId=${encodeURIComponent(JID_U)}`, undefined, { name: 'Sells_2' });
+  eq(allowed.status, 200, 'رسائل: غير المسندة تُقرأ عادياً');
+}
+
+/* ═══════════ 13) مشرف الصندوق قابل للتعيين عبر API الصناديق ═══════════ */
+{
+  const set = await call(inboxRoute, 'PATCH', 't_owner', 'http://localhost/api/inboxes', { id: IB2, supervisor_id: SUPERVISOR });
+  eq(set.status, 200, 'مشرف: التعيين 200');
+  eq(set.json?.inbox?.supervisor_id, SUPERVISOR, 'مشرف: القيمة حُفظت');
+  const bad = await call(inboxRoute, 'PATCH', 't_owner', 'http://localhost/api/inboxes', { id: IB2, supervisor_id: '00000000-0000-4000-8000-000000000099' });
+  eq(bad.status, 400, 'مشرف: موظف غير موجود يُرفض');
+  const forbidden = await call(inboxRoute, 'PATCH', 't_denis', 'http://localhost/api/inboxes', { id: IB2, supervisor_id: null });
+  eq(forbidden.status, 403, 'مشرف: بلا inboxes.manage يُمنع');
+  const list = await call(inboxRoute, 'GET', 't_owner', 'http://localhost/api/inboxes');
+  eq((list.json.inboxes || []).find((i: any) => i.id === IB2)?.supervisor_id, SUPERVISOR, 'مشرف: يظهر في قائمة الصناديق');
+  const clear = await call(inboxRoute, 'PATCH', 't_owner', 'http://localhost/api/inboxes', { id: IB2, supervisor_id: null });
+  eq(clear.json?.inbox?.supervisor_id, null, 'مشرف: الإلغاء بـ null يعمل');
+}
+
+/* ═══════════ 14) دوال التاريخ النقية ═══════════ */
+{
+  eq(assignmentHistoryAction(null, 'x'), 'conversation.assign', 'تاريخ: إسناد من فراغ');
+  eq(assignmentHistoryAction('x', null), 'conversation.unassign', 'تاريخ: إلغاء إسناد');
+  eq(assignmentHistoryAction('x', 'y'), 'conversation.transfer', 'تاريخ: انتقال');
+  let calls = 0;
+  const counting = async () => { calls++; return []; };
+  await writeAssignmentHistory(counting as any, { actorId: 'a', chatJid: 'j', fromStaffId: 'x', toStaffId: 'x', via: 'test' });
+  eq(calls, 0, 'تاريخ: لا كتابة عند عدم تغيّر المسند إليه');
+  await writeAssignmentHistory(counting as any, { actorId: 'a', chat_jid: undefined as any, chatJid: 'j', fromStaffId: null, toStaffId: 'x', via: 'test' } as any);
+  eq(calls, 1, 'تاريخ: كتابة عند الانتقال الفعلي');
+}
+
+console.log(`\nASSIGN-FIX: ${passed} passed, ${failed} failed`);
+if (failed > 0) process.exitCode = 1;

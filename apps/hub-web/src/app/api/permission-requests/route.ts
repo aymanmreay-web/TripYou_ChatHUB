@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
-import { insertNotification } from '../../../lib/webhookHandlers/notify';
 
 import { requireStaff, can, denyUnless } from '../../../lib/serverAuth';
+import { TYPE_LABEL, notifyApprovers, decideRequest } from '../../../lib/requests/engine';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -12,15 +12,8 @@ export const revalidate = 0;
  *        | assignment (طلب إسناد — اقتناص) | read | read_write (قراءة/مشاركة بمحادثة زميل)
  * التوجيه: مشرف الصندوق (hub.inboxes.supervisor_id) — وبعد 10 دقائق بلا رد → المدير (escalated)
  * المنح: لهذه المحادثة فقط (status='approved' مع chat_jid) — لا منح دائم
+ * القرار: محرك واحد (lib/requests/engine) تستخدمه كل الأسطح — ASSIGN-FIX.
  */
-
-const TYPE_LABEL: Record<string, string> = {
-  line_reply: 'رد من خط آخر (فردية)',
-  group_join: 'انضمام خط لمجموعة',
-  assignment: 'طلب إسناد محادثة',
-  read: 'طلب قراءة محادثة زميل',
-  read_write: 'طلب قراءة وكتابة (مشاركة)',
-};
 
 export async function GET(req: NextRequest) {
   const auth = await requireStaff(req);
@@ -58,12 +51,14 @@ export async function GET(req: NextRequest) {
     if (!staffId) {
       return NextResponse.json({ error: 'staff_id required' }, { status: 400 });
     }
-    // المنح المفعّلة لهذا الموظف — لكل محادثة فقط
+    // المنح المفعّلة لهذا الموظف — لكل محادثة فقط.
+    // ASSIGN-FIX (إصلاح 4): نوع assignment نفسه منح معترف به هنا أيضاً،
+    // كما في نموذج الرؤية على الخادم (lib/conversationAccess).
     const rows = await q<{ chat_jid: string; line_id: string; instance_name: string; type: string }>(
       `select r.chat_jid, r.line_id, l.instance_name, r.type
        from hub.line_send_requests r
        join hub.lines l on l.id = r.line_id
-       where r.staff_id = $1 and r.status = 'approved' and r.type in ('line_reply', 'read', 'read_write')`,
+       where r.staff_id = $1 and r.status = 'approved' and r.type in ('line_reply', 'read', 'read_write', 'assignment')`,
       [staffId]
     );
     return NextResponse.json({
@@ -72,79 +67,6 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error('[permission-requests GET]', err?.message);
     return NextResponse.json({ error: err.message }, { status: 500 });
-  }
-}
-
-/**
- * إشعار المعتمدين بطلب جديد: مشرف الصندوق المحدد أولاً (hub.inboxes.supervisor_id)، وإلا كل المديرين والمشرفين.
- * لا يرمي أخطاء أبداً — فشل الإشعار لا يُفشل الطلب، ويُسجَّل فقط (والنقر المتكرر يعيد المحاولة تلقائياً).
- */
-async function notifyApprovers(p: {
-  requestId: string | undefined;
-  type: string;
-  staffId: string;
-  lineId: string | null;
-  chatJid: string | null;
-  inboxId: string | null;
-}): Promise<void> {
-  try {
-    // أسماء للإشعار (غير حرجة — الاسم الاحتياطي يكفي)
-    const meta = await q<{ staff_name: string; line_title: string; chat_name: string }>(
-      `select s.full_name as staff_name,
-              coalesce(l.title_ar, l.instance_name, '') as line_title,
-              coalesce(c.display_name, cv.title, $3::text) as chat_name
-       from hub.staff s
-       left join hub.lines l on l.id = $2::uuid
-       left join hub.contacts c on c.wa_jid = $3::text
-       left join hub.conversations cv on cv.chat_jid = $3::text
-       where s.id = $1::uuid
-       limit 1`,
-      [p.staffId, p.lineId, p.chatJid]
-    ).catch((e: Error) => {
-      console.warn('[permission-requests meta] non-critical:', e.message);
-      return [] as any[];
-    });
-    const staffName = meta[0]?.staff_name || 'موظف';
-    const lineTitle = meta[0]?.line_title || '';
-    const chatName = meta[0]?.chat_name || p.chatJid || 'محادثة';
-    const tLabel = TYPE_LABEL[p.type] || p.type;
-
-    // مشرف الصندوق المحدد (إن وُجد العمود/القيمة) وإلا نكمل للتوجيه العام
-    let supId: string | null = null;
-    if (p.inboxId) {
-      const rows = await q<{ supervisor_id: string | null }>(
-        `select supervisor_id from hub.inboxes where id = $1::uuid`,
-        [p.inboxId]
-      ).catch((e: Error) => {
-        console.warn('[permission-requests supervisor] non-critical:', e.message);
-        return [] as any[];
-      });
-      supId = rows[0]?.supervisor_id || null;
-    }
-
-    const notifLink = `/module/notifications?request_id=${p.requestId}&chat=${encodeURIComponent(p.chatJid || '')}`;
-    const params: any[] = [
-      `🔔 ${tLabel} — بانتظار الموافقة`,
-      `${staffName}: ${chatName}${lineTitle ? ` • ${lineTitle}` : ''} — انقر للموافقة أو الرفض في الإشعارات`,
-      notifLink,
-      p.chatJid,
-    ];
-    let notifySql: string;
-    if (supId) {
-      notifySql = `insert into public.notifications (staff_id, kind, title, body, link, chat_jid)
-                   select s.id, 'permission_request', $1, $2, $3, $4
-                   from hub.staff s where s.id = $5::uuid and s.status = 'active'`;
-      params.push(supId);
-    } else {
-      // المديرون (admin/manager/super_admin) والمشرفون (sales_lead)
-      notifySql = `insert into public.notifications (staff_id, kind, title, body, link, chat_jid)
-                   select s.id, 'permission_request', $1, $2, $3, $4
-                   from hub.staff s join hub.roles r on r.id = s.role_id
-                   where r.key in ('super_admin', 'admin', 'manager', 'sales_lead') and s.status = 'active'`;
-    }
-    await q(notifySql, params);
-  } catch (e: any) {
-    console.warn('[permission-requests notify] non-critical:', e?.message);
   }
 }
 
@@ -235,46 +157,17 @@ export async function POST(req: NextRequest) {
     if (body.action === 'decide') {
       { const d = denyUnless(auth, 'inbox.approve_access'); if (d) return d; }
       const { request_id, decision } = body;
-      const decided_by = auth.staffId;
       if (!request_id || !['approved', 'rejected'].includes(decision)) {
         return NextResponse.json({ error: 'request_id and decision required' }, { status: 400 });
       }
-
-      const rows = await q<{ staff_id: string; type: string; chat_jid: string; line_id: string | null }>(
-        `update hub.line_send_requests
-         set status = $2, decided_by = $3, decided_at = now()
-         where id = $1 and status = 'pending'
-         returning staff_id, type, chat_jid, line_id`,
-        [request_id, decision, decided_by || null]
-      );
-      if (rows.length === 0) {
-        return NextResponse.json({ error: 'الطلب غير موجود أو مقرر سابقاً' }, { status: 404 });
-      }
-      const r = rows[0];
-      const tLabel = TYPE_LABEL[r.type] || r.type;
-
-      // الموافقة على طلب الإسناد → إسناد فوري للموظف الطالب
-      if (decision === 'approved' && r.type === 'assignment' && r.chat_jid) {
-        await q(
-          `update hub.conversations set assigned_staff_id = $2, status = case when status = 'open' then 'in_progress' else status end
-           where chat_jid = $1`,
-          [r.chat_jid, r.staff_id]
-        ).catch((e: Error) => console.warn('[assignment apply] non-critical:', e.message));
-      }
-
-      await insertNotification({
-        staffId: r.staff_id,
-        kind: 'permission_result',
-        title: decision === 'approved' ? `✅ وُافق: ${tLabel}` : `⛔ رُفض: ${tLabel}`,
-        body:
-          decision === 'approved'
-            ? 'الموافقة سارية لهذه المحادثة فقط — يمكنك المتابعة الآن'
-            : 'بانتظارك الرد وفق القواعد المعتمدة',
-        link: r.chat_jid ? `/inbox?chat=${encodeURIComponent(r.chat_jid)}` : '/inbox',
-        chatJid: r.chat_jid || undefined,
-      }).catch(() => {});
-
-      return NextResponse.json({ success: true, decision });
+      // المحرك الموحد (ASSIGN-FIX): ذرّي، يعيد فتح المحلولة عند الإسناد،
+      // يرفض قرار group_join توجيهياً، ويحرس المنح الأجوف.
+      const result = await decideRequest({
+        requestId: request_id,
+        decision,
+        decidedBy: auth.staffId || null,
+      });
+      return NextResponse.json(result.body, { status: result.status });
     }
 
     return NextResponse.json({ error: 'action must be request|decide' }, { status: 400 });
