@@ -73,6 +73,8 @@ import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from 
 import { isMuteActive, muteUntilFor, type MuteDuration } from '../../lib/inbox/personalLists';
 import * as bulk from '../../lib/inbox/bulkActions';
 import { lockApi } from '../../lib/profile/lockSecurityClient';
+import { apiFetch } from '../../lib/apiFetch';
+import { buildClientCardText, type MeetingMode } from '../../lib/meetings/model';
 import { BulkActionBar } from './BulkActionBar';
 import { NewChatDialog, type NewChatStartPayload } from './NewChatDialog';
 import { fetchTags } from '../../lib/hubDb';
@@ -271,6 +273,58 @@ export function NativeChatInbox() {
 
   // الواجهة تُخفي ما لا يملك الموظف صلاحيته؛ الخادم يرفضه على أي حال (lib/serverAuth.ts)
   const can = (perm: string) => isSuperAdmin || (user?.permissions || []).includes(perm);
+
+  // VO-2 (قرار المالك — الجولة 3): اجتماع عميل من شريط أدوات المحادثة.
+  // ينشئ الاجتماع خادمياً (مرتبطاً بهذه المحادثة وجهة اتصالها)، ثم يرسل
+  // بطاقة الرابط عبر API الإرسال نفسه الذي يستخدمه المؤلّف حرفياً
+  // (POST /api/evolution/instances/{line}/messages — تخزين hub.messages
+  // ومنطق الإرسال لا يُمسّان)، ثم يبلّغ نتيجة الإرسال الحقيقية ليُختم
+  // صفّ التسليم في hub.meeting_deliveries.
+  const handleClientMeeting = async (mode: MeetingMode) => {
+    const conv = activeConversation;
+    if (!conv?.db_id || conv.is_group) return;
+    let meetingId: string | null = null;
+    try {
+      const createRes = await apiFetch('/api/meetings/client', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversation_id: conv.db_id, mode }),
+      });
+      const createJson = await createRes.json().catch(() => ({}));
+      if (!createRes.ok || !createJson?.join_url) {
+        notify({ title: createJson?.error || AR.meetings.createFailed, kind: 'error' });
+        return;
+      }
+      meetingId = createJson.meeting?.id || null;
+      const text = buildClientCardText({ mode, joinUrl: createJson.join_url });
+      const line = conv.line_id || selectedInstanceName;
+      const sendRes = await fetch(`/api/evolution/instances/${line}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: conv.chat_jid, text }),
+      });
+      const ok = sendRes.ok;
+      let sendErr: string | undefined;
+      if (!ok) {
+        const e = await sendRes.json().catch(() => ({}));
+        sendErr = e?.error || `HTTP ${sendRes.status}`;
+      }
+      if (meetingId) {
+        await apiFetch('/api/meetings/client/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ meeting_id: meetingId, ok, error: sendErr }),
+        }).catch(() => {});
+      }
+      notify(
+        ok
+          ? { title: AR.meetings.linkSent, kind: 'success' }
+          : { title: AR.meetings.linkFailed, kind: 'error' }
+      );
+    } catch {
+      notify({ title: AR.meetings.linkFailed, kind: 'error' });
+    }
+  };
 
   // isManager = تُستخدَم للتحقق من صلاحيات الإدارة العامة (مثل رؤية قائمة كل الموظفين)
   const isManager = useMemo(() => {
@@ -847,6 +901,11 @@ export function NativeChatInbox() {
                       : null
                 }
                 onOpenSearch={() => setChatSearchOpen(true)}
+                onClientMeeting={
+                  !activeConversation.is_group && activeConversation.db_id && can('meetings.create')
+                    ? handleClientMeeting
+                    : undefined
+                }
               />
 
               {/* WP6: شريط البحث داخل المحادثة (عدّاد + أسهم + تظليل) */}
