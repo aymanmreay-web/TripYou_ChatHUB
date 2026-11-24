@@ -71,6 +71,11 @@ interface TagPickerProps {
 function ContactTagPicker({ contactId, allTags, categories, onTagsChanged }: TagPickerProps) {
   const [open, setOpen] = useState(false);
   const [activeTags, setActiveTags] = useState<string[]>([]);
+  // TAGS-V3: حالة مسودة — التبديل لا يُحفَظ إلا بزر «حفظ» (يُغلق تلقائياً
+  // مع إشعار نجاح)، و«إلغاء» يرمي المسودة. كل فتح يجلب المحفوظ من جديد
+  // ويبني مسودة نظيفة منه.
+  const [draftTags, setDraftTags] = useState<string[]>([]);
+  const [savingTags, setSavingTags] = useState(false);
   const [loading, setLoading] = useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
@@ -83,6 +88,7 @@ function ContactTagPicker({ contactId, allTags, categories, onTagsChanged }: Tag
       .then((d) => {
         const ids = (d.tags || []).map((t: any) => t.id);
         setActiveTags(ids);
+        setDraftTags(ids);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -98,21 +104,45 @@ function ContactTagPicker({ contactId, allTags, categories, onTagsChanged }: Tag
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
-  const toggle = async (tagId: string) => {
-    const has = activeTags.includes(tagId);
-    const next = has ? activeTags.filter((x) => x !== tagId) : [...activeTags, tagId];
-    setActiveTags(next);
+  const toggle = (tagId: string) => {
+    setDraftTags((prev) =>
+      prev.includes(tagId) ? prev.filter((x) => x !== tagId) : [...prev, tagId]
+    );
+  };
+
+  // حفظ المسودة: تطبيق الفروق فقط عبر نفس مسار الإضافة/الإزالة القائم
+  const saveDraft = async () => {
+    const toAdd = draftTags.filter((id) => !activeTags.includes(id));
+    const toRemove = activeTags.filter((id) => !draftTags.includes(id));
+    if (toAdd.length === 0 && toRemove.length === 0) {
+      setOpen(false);
+      return;
+    }
+    setSavingTags(true);
     try {
-      const res = await fetch(`/api/contacts/${contactId}/tags`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tag_id: tagId, action: has ? 'remove' : 'add' }),
-      });
-      if (res.ok) {
+      let lastTags: { id: string; name_ar: string; color: string }[] | null = null;
+      for (const [tagId, action] of [
+        ...toAdd.map((id) => [id, 'add'] as const),
+        ...toRemove.map((id) => [id, 'remove'] as const),
+      ]) {
+        const res = await fetch(`/api/contacts/${contactId}/tags`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tag_id: tagId, action }),
+        });
+        if (!res.ok) throw new Error('tag_save_failed');
         const d = await res.json();
-        if (onTagsChanged) onTagsChanged(d.tags || []);
+        lastTags = d.tags || [];
       }
-    } catch {}
+      setActiveTags(draftTags);
+      if (onTagsChanged && lastTags) onTagsChanged(lastTags);
+      setOpen(false);
+      notify({ kind: 'success', title: 'حُفظت الوسوم بنجاح' });
+    } catch {
+      notify({ kind: 'error', title: 'تعذّر حفظ الوسوم', body: 'حاول مرة أخرى.' });
+    } finally {
+      setSavingTags(false);
+    }
   };
 
   const activeCount = activeTags.length;
@@ -139,7 +169,7 @@ function ContactTagPicker({ contactId, allTags, categories, onTagsChanged }: Tag
           dir="rtl"
         >
           <div className="px-2 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
-            وسوم جهة الاتصال
+            وسوم جهة الاتصال — اختر من التصنيفات ثم اضغط «حفظ»
           </div>
           {loading ? (
             <div className="p-3 text-center text-xs text-n-400">
@@ -150,14 +180,33 @@ function ContactTagPicker({ contactId, allTags, categories, onTagsChanged }: Tag
               لا وسوم متاحة — أضفها من صفحة الوسوم
             </div>
           ) : (
-            /* FIX-TAGS: المنتقي المصنّف الموحّد بدل القائمة المسطّحة */
-            <TagPicker
-              tags={allTags}
-              categories={categories || [DEFAULT_CATEGORY]}
-              selectedIds={activeTags}
-              onToggle={(tag) => { void toggle(tag.id); }}
-              scope="contact"
-            />
+            <>
+              {/* TAGS-V3: المنتقي المصنّف الموحّد بحالة مسودة */}
+              <TagPicker
+                tags={allTags}
+                categories={categories || [DEFAULT_CATEGORY]}
+                selectedIds={draftTags}
+                onToggle={(tag) => toggle(tag.id)}
+                scope="contact"
+              />
+              <div className="flex items-center gap-2 pt-2 mt-1 border-t border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => void saveDraft()}
+                  disabled={savingTags}
+                  className="flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold transition-all"
+                >
+                  {savingTags ? 'جارٍ الحفظ…' : 'حفظ'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-muted)] text-xs font-bold transition-all"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </>
           )}
         </div>
       )}

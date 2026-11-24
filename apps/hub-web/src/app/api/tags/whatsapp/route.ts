@@ -62,6 +62,8 @@ interface LineSyncResult {
   labels: number;
   associations: number;
   error?: string;
+  /** TAGS-V3: تنبيه جزئي — التسميات حُفظت لكن خطوة الارتباطات تعثّرت */
+  warning?: string;
 }
 
 async function syncLine(instance: string): Promise<LineSyncResult> {
@@ -91,11 +93,20 @@ async function syncLine(instance: string): Promise<LineSyncResult> {
     if (rows[0]) tagIdByLabelId.set(label.id, rows[0].id);
   }
 
-  // 3) المحادثات وارتباطاتها — إعادة بناء كاملة لهذا الخط فقط
-  const chatsPayload = await evoFetch(`/chat/findChats/${encodeURIComponent(instance)}`, {
-    method: 'POST',
-    body: { where: {} },
-  });
+  // 3) المحادثات وارتباطاتها — إعادة بناء كاملة لهذا الخط فقط.
+  // TAGS-V3: تعثّر findChats (مهلة/حمولة ضخمة) كان يُسقِط الخط كله فتضيع
+  // التسميات المحفوظة بنجاح في الخطوة 2 ويُبلَّغ «0 مزامنة · كل الخطوط
+  // فاشلة». الآن: التسميات تبقى محفوظة، والتعثّر تنبيه جزئي فقط.
+  let chatsPayload: any;
+  try {
+    chatsPayload = await evoFetch(`/chat/findChats/${encodeURIComponent(instance)}`, {
+      method: 'POST',
+      body: { where: {} },
+    });
+  } catch (err: any) {
+    result.warning = `حُفظت التسميات لكن تعذّر جلب المحادثات لربطها: ${err?.message || 'خطأ Evolution'}`;
+    return result;
+  }
   const chats = Array.isArray(chatsPayload)
     ? chatsPayload
     : chatsPayload?.chats ?? chatsPayload?.response ?? chatsPayload?.data ?? [];
