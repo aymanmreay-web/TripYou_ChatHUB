@@ -37,7 +37,8 @@ export interface WhatsAppLine {
 }
 
 export type MessageDirection = 'in' | 'out';
-export type MessageStatus = 'queued' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+/** حالات الإيصال الست + الفشل (WP5 — G16): «played» لرسالة صوتية شُغّلت عند الطرف الآخر. */
+export type MessageStatus = 'queued' | 'sending' | 'sent' | 'delivered' | 'read' | 'played' | 'failed';
 export type MediaType = 'text' | 'image' | 'audio' | 'video' | 'document' | 'location' | 'sticker' | 'poll';
 
 export interface ChatMessage {
@@ -79,6 +80,22 @@ export interface ChatMessage {
     totalVotes: number;
     selectableCount?: number;
   };
+  // WP6: تفاعلات مطويّة على الرسالة الهدف (رقاقة واحدة لكل رمز)
+  reactions?: MessageReactionChip[];
+  /** WP6: الرسالة محوّلة (contextInfo.isForwarded من واتساب) */
+  is_forwarded?: boolean;
+  /** WP6: حُذفت للجميع (protocolMessage REVOKE) — تُعرض كشاهدة حذف لا كنص */
+  is_deleted?: boolean;
+}
+
+/** WP6: رقاقة تفاعل مجمّعة على فقاعة رسالة — تفاعل واحد لكل مشارك */
+export interface MessageReactionChip {
+  emoji: string;
+  count: number;
+  /** هل تفاعلنا نحن (من أحد خطوطنا) ضمن هذه الرقاقة؟ */
+  mine: boolean;
+  /** أسماء المتفاعلين بهذا الرمز (للتلميح) */
+  names: string[];
 }
 
 /** حالات النظام الست المعروفة */

@@ -40,7 +40,7 @@ import {
   Users2, UserCheck, Shield, PenTool, Contact, Share2,
   FileSpreadsheet, History, Building2, Activity, Megaphone,
   Search, Tags, Star, MessageSquareQuote, Palette,
-  Sun, Moon, LogOut, CheckCheck, ShieldAlert, ChevronLeft,
+  Sun, Moon, LogOut, CheckCheck, ChevronLeft,
   CheckCircle, XCircle, Loader2, Pin, PinOff
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -49,7 +49,7 @@ import { fetchCompany } from '../../lib/hubDb';
 import { moduleHref } from '../../lib/navigation/moduleHref';
 import { resolveRailSpace } from '../../lib/navigation/railSpace';
 import { supabase } from '../../lib/supabase';
-import { isQuietHoursNow } from '../../lib/inbox/time';
+
 import { toast } from '../common/Toaster';
 import { NotificationItem, kindIcon, timeAgo } from '../../lib/notificationsUi';
 import { Menu } from '../overlay/Menu';
@@ -399,7 +399,6 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const railOpen = railPinned || expanded || mobileOpen;
   // النصوص ظاهرة عند فتح الشريط بأي من الحالات الثلاث
   const showLabels = railOpen;
-  const quietNow = isQuietHoursNow();
 
   const logoMark = companyBranding.logo_url ? (
     <div className="w-10 h-10 rounded-2xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] flex items-center justify-center p-1 shrink-0 overflow-hidden shadow-md">
@@ -614,44 +613,13 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         </div>
 
         {/* ════════════════════════════════════════════════════════
-            أسفل الشريط: حالة النظام وحارس المخاطر، ثم الجرس، ثم
-            الوضع الليلي، ثم الحساب الموحّد — صفوف منفصلة متعاقبة
-            (لا تراكب بين الوضع الليلي والصورة — G5)
+            أسفل الشريط: الجرس، ثم الوضع الليلي، ثم الحساب الموحّد —
+            صفوف منفصلة متعاقبة (لا تراكب بين الوضع الليلي والصورة — G5).
+            رقاقات حالة النظام وحارس المخاطر (تسخين/ساعات هدوء) انتقلت
+            إلى سطر حالة شريط المؤلّف في WP5 (G24) — موطنها النهائي.
            ════════════════════════════════════════════════════════ */}
         <div className="mt-auto shrink-0 border-t border-[var(--border-subtle)] bg-[var(--card-bg)]/60 p-3 space-y-1">
-          {/* حالة النظام (انتقلت من الترويسة) — نقطة ثابتة بلا نبض */}
-          <div
-            className={`flex items-center gap-2.5 px-2 py-1 ${showLabels ? '' : 'justify-center'}`}
-            title="النظام متصل ونشط"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            {showLabels && <span className="text-[11px] font-bold text-[var(--text-main)]">النظام متصل ونشط</span>}
-          </div>
-
-          {/* حارس المخاطر — ساعات الهدوء (انتقل من الترويسة؛ موطنه
-              النهائي شريط المؤلّف في WP5-G24، ويبقى ظاهراً هنا حتى ذلك) */}
-          {quietNow && (
-            <div
-              className={`flex items-center gap-2.5 px-2 py-1 rounded-xl border ${showLabels ? '' : 'justify-center'}`}
-              style={{ background: 'color-mix(in srgb, var(--warn) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--warn) 40%, transparent)', color: 'var(--warn)' }}
-              title="حارس المخاطر: الإرسال الجديد في ساعات الهدوء (01:00–07:00 بتوقيت مكة) يحتاج تأكيداً لحماية الأرقام من الحظر"
-            >
-              <Moon className="w-3.5 h-3.5 shrink-0" />
-              {showLabels && <span className="text-[10px] font-bold">حارس المخاطر: ساعات الهدوء نشطة</span>}
-            </div>
-          )}
-
-          {/* حارس المخاطر — تسخين الأرقام (انتقل من الشريط العلوي
-              لصندوق الوارد؛ موطنه النهائي شريط المؤلّف في WP5-G24) */}
-          <div
-            className={`flex items-center gap-2.5 px-2 py-1 text-[var(--text-muted)] ${showLabels ? '' : 'justify-center'}`}
-            title="حارس المخاطر: تسخين آمن (50 رسالة/يوم)"
-          >
-            <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-purple-400" />
-            {showLabels && <span className="text-[10px]">حارس المخاطر: تسخين آمن (50 رسالة/يوم)</span>}
-          </div>
-
-          <div className="border-t border-[var(--border-subtle)] pt-2 space-y-1">
+          <div className="space-y-1">
             {/* الجرس — الإشعارات */}
             <button
               type="button"

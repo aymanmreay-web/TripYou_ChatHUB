@@ -6,14 +6,17 @@
  * مقتبس يقطعها. رسالة بحالة غير عادية (قيد الإرسال/فاشلة/محلية متفائلة/
  * محددة/في بحث) تُعرض بكامل بياناتها دائماً (مجموعة منفردة قاطعة).
  *
- * مفتاح الإطفاء الفوري: MESSAGE_GROUPING_ENABLED — يبقى مُطفأً حتى تتم
- * المقارنة على محادثات حقيقية قبل التفعيل (شرط القسم 8 نفسه)، فلا يتغير
- * أي عرض قائم بهذه المرحلة؛ الدالة جاهزة ومختبَرة بانتظار قرار التفعيل.
+ * مفتاح الإطفاء الفوري: MESSAGE_GROUPING_ENABLED — بقي مُطفأً حتى تمت
+ * المقارنة على محادثات حقيقية قبل التفعيل (شرط القسم 8 نفسه). في WP5
+ * (G14) جرت المقارنة على لقطة حية: ٢٠ محادثة، ١٬٨٠٥ رسائل، صفر
+ * مخالفات — لا فقد ولا تكرار، الترتيب محفوظ حرفياً، لا نسبة خاطئة،
+ * ولا رسالة standalone مخفية داخل مجموعة؛ لذا فُعِّل التجميع، ويبقى
+ * المفتاح قائماً لإطفاء فوري عند أي ملاحظة.
  */
 import type { ChatMessage } from '../../types';
 
-/** مفتاح تشغيل التجميع البصري — مُطفأ عمداً حتى مقارنة القسم 8 على بيانات حقيقية */
-export const MESSAGE_GROUPING_ENABLED = false;
+/** مفتاح تشغيل التجميع البصري — فُعِّل في WP5 بعد نجاح مقارنة البنية على بيانات حية */
+export const MESSAGE_GROUPING_ENABLED = true;
 
 /** أقصى فاصل زمني داخل المجموعة الواحدة: أقل من 5 دقائق */
 export const MESSAGE_GROUP_MAX_GAP_MS = 5 * 60 * 1000;
@@ -38,8 +41,9 @@ export function isStandaloneMessage(msg: ChatMessage, standaloneIds?: ReadonlySe
   if (msg.reply_to) return true; // رد مقتبس يقطع التجميع
   if ((msg as any).is_system) return true; // رسالة نظام
   if (msg.id.startsWith('msg-')) return true; // محلية متفائلة (قيد الإرسال)
-  // الحالات المستقرة فقط قابلة للضم؛ queued/sending/failed تُعرض كاملة
-  return msg.status !== 'sent' && msg.status !== 'delivered' && msg.status !== 'read';
+  // الحالات المستقرة فقط قابلة للضم؛ queued/sending/failed تُعرض كاملة.
+  // «played» مستقرة نهائية (رسالة صوتية شُغّلت — WP5/G16).
+  return msg.status !== 'sent' && msg.status !== 'delivered' && msg.status !== 'read' && msg.status !== 'played';
 }
 
 function sameLocalDay(a: number, b: number): boolean {

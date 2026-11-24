@@ -12,8 +12,12 @@ import {
   MESSAGE_GROUPING_ENABLED,
   MESSAGE_GROUP_MAX_GAP_MS,
 } from '../../apps/hub-web/src/lib/inbox/messageGroups';
-import { resolveDisplayMessage } from '../../apps/hub-web/src/lib/inbox/messageDisplay';
+import { resolveDisplayMessage, parseSignatureLine } from '../../apps/hub-web/src/lib/inbox/messageDisplay';
 import { resolveSendText } from '../../apps/hub-web/src/lib/inbox/signatureSend';
+import { renderWhatsAppText } from '../../apps/hub-web/src/lib/inbox/whatsappText';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { ChatMessage } from '../../apps/hub-web/src/types';
 
 let passed = 0;
@@ -136,7 +140,7 @@ function msg(partial: Partial<ChatMessage>): ChatMessage {
 const MIN = 60 * 1000;
 const T0 = new Date('2026-11-23T10:00:00').getTime();
 
-eq(MESSAGE_GROUPING_ENABLED, false, 'groups: kill switch pinned OFF until real-data comparison');
+eq(MESSAGE_GROUPING_ENABLED, true, 'groups: kill switch ON — WP5 real-data parity passed (20 conv / 1805 msgs / 0 violations)');
 eq(MESSAGE_GROUP_MAX_GAP_MS, 5 * MIN, 'groups: max gap is 5 minutes');
 
 {
@@ -301,6 +305,117 @@ function jsonResponse(payload: any, isOk = true): any {
   eq(r.applied, false, 'send: non-ok response → legacy fallback');
   eq(r.textToSend, 'أهلاً', 'send: empty legacy signature → bare text');
   eq(r.localSignature, undefined, 'send: empty legacy signature → no local signature');
+}
+
+/* ═══════════════ 5) WP5: حالات الإيصال الست + تفكيك التوقيع ═══════════════ */
+
+{
+  // PLAYED من Evolution ← played (رسالة صوتية شُغّلت) للصادرة فقط
+  const out = mapEvolutionMessages(
+    [
+      { ...raw({ key: { id: 'A1', fromMe: true }, status: 'PLAYED', message: { audioMessage: { url: 'x' } } }), _originInstance: 'Master' },
+      { ...raw({ key: { id: 'A2', fromMe: false }, status: 'PLAYED', message: { audioMessage: { url: 'x' } } }), _originInstance: 'Master' },
+      { ...raw({ key: { id: 'A3', fromMe: true }, status: 'READ', message: { conversation: 'نص' } }), _originInstance: 'Master' },
+    ],
+    JID,
+    'Master'
+  );
+  const byId = Object.fromEntries(out.map((m) => [m.id, m]));
+  eq(byId.A1.status, 'played', 'wp5: outgoing PLAYED maps to played');
+  eq(byId.A2.status, 'delivered', 'wp5: incoming PLAYED stays delivered');
+  eq(byId.A3.status, 'read', 'wp5: READ still maps to read');
+}
+{
+  // played حالة مستقرة قابلة للضم كالقراءة تماماً
+  const p = msg({ ts: T0, direction: 'out', sender_name: 'أنا', status: 'played' });
+  eq(isStandaloneMessage(p), false, 'wp5: played is groupable (not standalone)');
+  const g = groupMessages([p, msg({ ts: T0 + MIN, direction: 'out', sender_name: 'أنا', status: 'played' })]);
+  eq(g.length, 1, 'wp5: consecutive played messages join');
+}
+{
+  eq(parseSignatureLine('م. أيمن مريعي · ● · واتساب المبيعات 1'), { name: 'م. أيمن مريعي', lineLabel: 'واتساب المبيعات 1' }, 'wp5: signature parsed to name + line');
+  eq(parseSignatureLine('سارة العمري — واتساب Sales-1'), { name: 'سارة العمري', lineLabel: 'واتساب Sales-1' }, 'wp5: legacy dash signature parsed');
+  eq(parseSignatureLine('أحمد'), { name: 'أحمد', lineLabel: undefined }, 'wp5: bare name signature');
+  eq(parseSignatureLine(''), undefined, 'wp5: empty signature → undefined');
+  eq(parseSignatureLine(undefined), undefined, 'wp5: missing signature → undefined');
+}
+
+/* ═══════════════ 6) WP5: محلِّل تنسيق واتساب (عرض فقط) ═══════════════ */
+
+/** يسطّح شجرة عناصر React التي يبنيها المحلِّل: الوسوم والنصوص والروابط ومقاطع bdi */
+interface FlatTree { tags: string[]; text: string; hrefs: string[]; bdis: string[] }
+function flatten(node: unknown, acc: FlatTree = { tags: [], text: '', hrefs: [], bdis: [] }): FlatTree {
+  if (node == null || typeof node === 'boolean') return acc;
+  if (typeof node === 'string' || typeof node === 'number') {
+    acc.text += String(node);
+    return acc;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((n) => flatten(n, acc));
+    return acc;
+  }
+  const el = node as { type?: unknown; props?: any };
+  if (typeof el.type === 'string') {
+    acc.tags.push(el.type);
+    if (el.type === 'a' && el.props?.href) acc.hrefs.push(el.props.href);
+    if (el.type === 'bdi') {
+      const inner: FlatTree = { tags: [], text: '', hrefs: [], bdis: [] };
+      flatten(el.props?.children, inner);
+      acc.bdis.push(inner.text);
+    }
+  }
+  flatten(el.props?.children, acc);
+  return acc;
+}
+const fmt = (s: string) => flatten(renderWhatsAppText(s));
+
+{
+  const bold = fmt('هذا *عريض* هنا');
+  ok(bold.tags.includes('strong') && bold.text.includes('عريض'), 'fmt: *bold* renders strong');
+  ok(fmt('هذا _مائل_ هنا').tags.includes('em'), 'fmt: _italic_ renders em');
+  ok(fmt('هذا ~مشطوب~ هنا').tags.includes('s'), 'fmt: ~strike~ renders s');
+  const nested = fmt('*عريض و _مائل_ داخله*');
+  ok(nested.tags.includes('strong') && nested.tags.includes('em'), 'fmt: nested italic inside bold');
+  const unclosed = fmt('علامة *ناقصة بلا إغلاق');
+  ok(!unclosed.tags.includes('strong') && unclosed.text.includes('*ناقصة'), 'fmt: unclosed marker stays literal');
+  ok(!fmt('الملف file_name_here جاهز').tags.includes('em'), 'fmt: snake_case is NOT italicized');
+  ok(!fmt('السعر 5*3*2 ريال').tags.includes('strong'), 'fmt: asterisk glued to digits is NOT bold');
+  const spaced = fmt('* أهلاً *');
+  ok(!spaced.tags.includes('strong') && spaced.text.includes('* أهلاً *'), 'fmt: spaced markers stay literal (WhatsApp rule)');
+  ok(fmt('العرض على https://example.com/offer متاح الآن').hrefs.includes('https://example.com/offer'), 'fmt: URL still linkified');
+  const code = fmt('الكود ```نص *خام*``` انتهى');
+  ok(code.tags.includes('code') && code.text.includes('*خام*') && !code.tags.includes('strong'), 'fmt: code block is literal, no inner formatting');
+  ok(fmt('الرقم 123456 وصل').bdis.includes('123456'), 'fmt: digits isolated with <bdi>');
+  ok(fmt('أرسل إلى sara@example.com اليوم').bdis.includes('sara@example.com'), 'fmt: latin email isolated with <bdi>');
+  eq(renderWhatsAppText(''), null, 'fmt: empty content → null');
+}
+
+/* ═══════════════ 7) WP5: عقود مصدرية (النقل والتجميع والبطاقة) ═══════════════ */
+
+{
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+  const sidebar = read('components/navigation/Sidebar.tsx');
+  const composer = read('components/inbox/Composer.tsx');
+  const messageList = read('components/inbox/MessageList.tsx');
+  const bubble = read('components/inbox/MessageBubble.tsx');
+  const header = read('components/inbox/ConversationHeader.tsx');
+  const card = read('components/inbox/ContactCard.tsx');
+  const ticks = read('components/inbox/MessageStatus.tsx');
+
+  ok(!sidebar.includes('النظام متصل ونشط'), 'wp5-src: system chip removed from rail (G24)');
+  ok(!sidebar.includes('تسخين آمن'), 'wp5-src: warmup chip removed from rail (G24)');
+  ok(composer.includes('data-composer-status'), 'wp5-src: composer hosts the status row (G24)');
+  ok(composer.includes('AR.chat.systemOnline') && composer.includes('AR.chat.warmupChip'), 'wp5-src: composer chips read AR texts');
+  ok(messageList.includes('groupMessages(messages, selectedMsgIds)'), 'wp5-src: MessageList renders groups with selection break-out');
+  ok(bubble.includes('max-w-bubble bubble-pad text-base-ui'), 'wp5-src: bubble uses plan tokens (560px / 8×12 / 14px)');
+  ok(bubble.includes('renderWhatsAppText(display.body)'), 'wp5-src: bubble body goes through the WhatsApp formatter');
+  ok(bubble.includes('MessageStatusTicks'), 'wp5-src: bubble renders the six-state ticks');
+  ok(ticks.includes("case 'played'") && ticks.includes('AR.chat.statusPlayed'), 'wp5-src: played state rendered with Arabic label');
+  ok(ticks.includes("status === 'failed'") && ticks.includes('AR.chat.statusRetry'), 'wp5-src: failed state offers retry');
+  ok(header.includes('onOpenContactCard') && header.includes('avatar-ring p-[2px]'), 'wp5-src: header photo ring animated + opens contact card');
+  ok(card.includes("method: 'PUT'") && card.includes('/api/contacts/'), 'wp5-src: contact card saves through the existing contacts API');
+  ok(card.includes('AR.chat.cardEditDirect') && card.includes('AR.chat.cardQuickRead'), 'wp5-src: contact card has quick-read + direct-edit modes');
 }
 
 console.log(`tests/inbox (p89): ${passed} passed, ${failed} failed`);

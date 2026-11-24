@@ -10,6 +10,33 @@
 export const INBOX_NUDGE_CHANNEL = 'inbox-nudges';
 export const INBOX_NUDGE_EVENT = 'msg';
 
+/** WP6: قناة حضور الكتابة (عميل عبر presence.update، وزملاء عبر Presence) */
+export const INBOX_TYPING_CHANNEL = 'inbox-typing';
+export const INBOX_TYPING_EVENT = 'cust';
+
+/** WP6: بث حالة «العميل يكتب الآن» لمحادثة — خادم فقط، لا يرمي أخطاء */
+export async function broadcastCustomerTyping(chatJid: string, composing: boolean): Promise<void> {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://aypnxljvudjtasofiuhp.supabase.co';
+    const key =
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      'sb_publishable_ngMlkZ_wEUDOMwN91L54hw_70Er1jdo';
+    await fetch(`${url}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [
+          { topic: INBOX_TYPING_CHANNEL, event: INBOX_TYPING_EVENT, payload: { k: jidKey(chatJid), c: composing ? 1 : 0 }, private: false },
+        ],
+      }),
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch {
+    /* غير حرج */
+  }
+}
+
 /** بصمة FNV-1a 32-بت (غير تشفيرية) — متطابقة في الخادم والمتصفح. */
 export function jidKey(jid: string): string {
   let h = 0x811c9dc5;
