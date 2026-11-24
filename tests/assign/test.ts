@@ -13,6 +13,11 @@
  *  6) تقاعد /api/access-requests: 410 ولا يكتب شيئاً.
  *  7) سجل التاريخ في hub.audit_log لكل انتقال إسناد.
  *  8) حارس المنح الأجوف: اعتماد بلا تصريح خط ⇒ 422 ويبقى الطلب معلقاً.
+ *  9) ASSIGN-B: المشاركة + المنع الذاتي + انتهاء 24 ساعة قراءةً.
+ * 10) ASSIGN-B-TRANSFER (Q-021 بعد تطبيق العمود حياً): دورة نقل الإسناد —
+ *     تحقق الإنشاء (هدف نشط وعضو)، حارس الهدف الأجوف، أثر ذرّي + تدقيق
+ *     conversation.transfer + إشعارات الأطراف الثلاثة، منع ذاتي للهدف
+ *     والطالب، وانتهاء يشمل النقل.
  *
  * التشغيل من جذر المستودع: node tests/assign/run.mjs
  */
@@ -36,6 +41,7 @@ const SUPERVISOR = 'd0000000-0000-4000-8000-000000000004';
 const VIEWALL = 'e0000000-0000-4000-8000-000000000005';
 const OUTSIDER = 'f0000000-0000-4000-8000-000000000006';
 const VIEWER = 'b0000000-0000-4000-8000-000000000002';
+const NOREAD = '70000000-0000-4000-8000-000000000007'; // عضو صندوق بلا تصريح قراءة على الخط (هدف أجوف للنقل)
 const L1 = '11111111-1111-4111-8111-111111111111'; // Sells_2 «المبيعات 2»
 const L2 = '22222222-2222-4222-8222-222222222222'; // Master
 const IB1 = '91111111-1111-4111-8111-111111111111'; // له مشرف مسجل
@@ -45,6 +51,7 @@ const JID_A = '111111111111111111@g.us';
 const JID_B = '222222222222222222@g.us';
 const JID_R = '333333333333333333@g.us';
 const JID_U = '444444444444444444@g.us';
+const JID_T = '555555555555555555@g.us'; // محادثة النقل (محلولة، مسندة للزميل)
 
 const ALL_KEYS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox.approve_access', 'inbox.assign', 'inbox.change_status', 'inbox.view_all', 'inboxes.manage'];
 const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox.assign', 'inbox.change_status'];
@@ -67,10 +74,12 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
     { id: VIEWALL, full_name: 'مراقب', role: 'quality', status: 'active', auth_user_id: 'au_vall' },
     { id: OUTSIDER, full_name: 'خارجي', role: 'support_agent', status: 'active', auth_user_id: 'au_out' },
     { id: VIEWER, full_name: 'قارئ', role: 'support_agent', status: 'active', auth_user_id: 'au_view' },
+    { id: NOREAD, full_name: 'بلا قراءة', role: 'support_agent', status: 'active', auth_user_id: 'au_noread' },
   ],
   tokens: {
     t_owner: { id: 'au_owner' }, t_denis: { id: 'au_denis' }, t_col: { id: 'au_col' },
     t_sup: { id: 'au_sup' }, t_vall: { id: 'au_vall' }, t_out: { id: 'au_out' }, t_view: { id: 'au_view' },
+    t_noread: { id: 'au_noread' },
   },
   lines: [
     { id: L1, instance_name: 'Sells_2', title_ar: 'المبيعات 2' },
@@ -88,6 +97,7 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
     { staff_id: DENIS, inbox_id: IB1 },
     { staff_id: COLLEAGUE, inbox_id: IB1 },
     { staff_id: VIEWER, inbox_id: IB1 },
+    { staff_id: NOREAD, inbox_id: IB1 },
   ],
   line_access: [
     { staff_id: DENIS, line_id: L1, can_read: true, can_send: true },
@@ -101,6 +111,7 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
     { id: 'conv-b', chat_jid: JID_B, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'in_progress', resolved_at: null, title: 'B' },
     { id: 'conv-r', chat_jid: JID_R, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'resolved', resolved_at: '2026-11-22T00:00:00Z', title: 'R' },
     { id: 'conv-u', chat_jid: JID_U, line_id: L1, assigned_staff_id: null, status: 'open', resolved_at: null, title: 'U' },
+    { id: 'conv-t', chat_jid: JID_T, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'resolved', resolved_at: '2026-11-22T00:00:00Z', title: 'T' },
   ],
   resolution_requests: [{ id: 'rr1', chat_jid: JID_R, status: 'approved' }],
   requests: [
@@ -116,6 +127,8 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
     { id: 'req-grant-2', staff_id: DENIS, type: 'assignment', line_id: L1, chat_jid: JID_B, inbox_id: IB1, status: 'approved', escalated: false },
     // ASSIGN-B: طلب قديم صريح التاريخ (أكثر من 24 ساعة قبل أي تشغيل) لاختبار الانتهاء
     { id: 'req-old-1', staff_id: COLLEAGUE, type: 'read', line_id: L1, chat_jid: JID_A, inbox_id: IB1, status: 'pending', escalated: false, created_at: '2026-11-20T00:00:00Z' },
+    // ASSIGN-B-TRANSFER (Q-021): طلب نقل قديم منتهٍ — هدفه مخزّن في العمود الجديد
+    { id: 'req-transfer-old', staff_id: COLLEAGUE, type: 'transfer', line_id: L1, chat_jid: JID_A, inbox_id: IB1, status: 'pending', escalated: false, target_staff_id: DENIS, created_at: '2026-11-20T00:00:00Z' },
   ],
   line_send_grants: [] as any[],
   audit_log: [] as any[],
@@ -356,7 +369,8 @@ const reqRow = (id: string) => DB().requests.find((r: any) => r.id === id);
 /* ═══════════ 15) ASSIGN-B: دورة المشاركة الكاملة (participate) ═══════════ */
 {
   eq(TYPE_LABEL.participate, 'طلب مشاركة بالمحادثة', 'مشاركة: تسمية عربية في المحرك');
-  eq(TYPE_LABEL.transfer, undefined, 'مشاركة: نوع النقل غير مبني (مقترح Q-021 فقط — لا تخزين مخترع)');
+  // Q-021 نُفّذ (عمود target_staff_id طُبّق حياً باعتماد المالك) — النقل مبني الآن، وتُثبته الحزمة 18
+  eq(TYPE_LABEL.transfer, 'طلب نقل إسناد محادثة', 'نقل: تسمية عربية في المحرك بعد تنفيذ Q-021');
 
   // قبل الطلب: القارئ عضو خط فقط = هيكل
   eq((await computeConversationAccess(caller(VIEWER, AGENT_PERMS), JID_B)).level, 'shell', 'مشاركة: قبل الاعتماد هيكل فقط');
@@ -474,5 +488,136 @@ const reqRow = (id: string) => DB().requests.find((r: any) => r.id === id);
   eq(clientExpired({ created_at: new Date().toISOString(), expired: true }), true, 'انتهاء: علم الخادم يُحترم');
 }
 
-console.log(`\nASSIGN (A+B): ${passed} passed, ${failed} failed`);
+/* ═══════════ 18) ASSIGN-B-TRANSFER (Q-021): دورة نقل الإسناد كاملة ═══════════ */
+{
+  // ── أ) تحقق الإنشاء: هدف إلزامي، موظف حقيقي نشط، وعضو خط/صندوق ──
+  const noTarget = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_T, inbox_id: IB1, reason: 'x' });
+  eq(noTarget.status, 400, 'نقل/إنشاء: بلا هدف يُرفض 400');
+  const ghost = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_T, inbox_id: IB1, target_staff_id: '00000000-0000-4000-8000-000000000099', reason: 'x' });
+  eq(ghost.status, 400, 'نقل/إنشاء: هدف غير موجود يُرفض 400');
+  const reqCountBefore = DB().requests.length;
+  const outsider = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_T, inbox_id: IB1, target_staff_id: OUTSIDER, reason: 'x' });
+  eq(outsider.status, 400, 'نقل/إنشاء: هدف ليس عضواً في الخط/الصندوق يُرفض 400');
+  ok(String(outsider.json?.error || '').includes('ليس عضواً'), 'نقل/إنشاء: رسالة العضوية واضحة');
+  eq(DB().requests.length, reqCountBefore, 'نقل/إنشاء: الرفض لا يكتب أي صف');
+
+  // عضو صندوق بلا تصريح قراءة على الخط: الإنشاء يمر (عضوية) والاعتماد يُحرس
+  const hollowCreate = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_T, inbox_id: IB1, target_staff_id: NOREAD, reason: 'x' });
+  eq(hollowCreate.status, 200, 'نقل/حارس: إنشاء نقل لعضو صندوق بلا قراءة خط يمر');
+  const hollowReq = DB().requests.find((r: any) => r.type === 'transfer' && r.target_staff_id === NOREAD);
+  eq(hollowReq?.target_staff_id, NOREAD, 'نقل/حارس: الهدف مخزّن في العمود الجديد');
+  const hollowDecide = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: hollowReq.id, decision: 'approved' });
+  eq(hollowDecide.status, 422, 'نقل/حارس: اعتماد نقل لهدف بلا تصريح قراءة يُمنع 422');
+  ok(String(hollowDecide.json?.error || '').includes('الموظف المستهدف'), 'نقل/حارس: الرسالة تسمي الهدف لا الطالب');
+  eq(reqRow(hollowReq.id).status, 'pending', 'نقل/حارس: الطلب بقي معلقاً');
+  eq(conv(JID_T).assigned_staff_id, COLLEAGUE, 'نقل/حارس: الإسناد لم يتغير');
+
+  // ── ب) دورة كاملة: الطالب هو المسند إليه الحالي (JID_T محلولة عند الزميل) ──
+  const before = DB().notifications.length;
+  const create = await call(permReq, 'POST', 't_col', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_T, inbox_id: IB1, target_staff_id: DENIS, reason: 'تسليم للزميل' });
+  eq(create.status, 200, 'نقل: إنشاء الطلب 200');
+  const tReq = DB().requests.find((r: any) => r.type === 'transfer' && r.staff_id === COLLEAGUE && r.chat_jid === JID_T);
+  eq(tReq?.target_staff_id, DENIS, 'نقل: الهدف مخزّن في target_staff_id');
+  const fresh = DB().notifications.slice(before).filter((n: any) => n.kind === 'permission_request');
+  eq(fresh.length, 1, 'نقل: إشعار واحد للمعتمِد');
+  eq(fresh[0]?.staff_id, SUPERVISOR, 'نقل: الإشعار للمشرف المسجل أولاً');
+  ok(String(fresh[0]?.title || '').includes('طلب نقل إسناد محادثة'), 'نقل: عنوان الإشعار يسمي النوع');
+  ok(String(fresh[0]?.body || '').includes('نقل الإسناد إلى Denis'), 'نقل: نص الإشعار يسمي الهدف');
+
+  const list = await call(permReq, 'GET', 't_owner', 'http://localhost/api/permission-requests?pending=1');
+  const listed = (list.json.requests || []).find((x: any) => x.id === tReq.id);
+  eq(listed?.target_staff_id, DENIS, 'نقل: قائمة المعلقة تحمل معرف الهدف');
+  eq(listed?.target_name, 'Denis', 'نقل: قائمة المعلقة تحمل اسم الهدف (من ← إلى)');
+  eq(listed?.assignee_name, 'زميل', 'نقل: قائمة المعلقة تحمل اسم المسند إليه الحالي');
+
+  const csatBefore = JSON.stringify(DB().resolution_requests);
+  const decide = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: tReq.id, decision: 'approved' });
+  eq(decide.status, 200, 'نقل: الاعتماد عبر المحرك الموحد 200');
+  eq(reqRow(tReq.id).status, 'approved', 'نقل: الطلب اعتُمد');
+  eq(conv(JID_T).assigned_staff_id, DENIS, 'نقل: الإسناد انتقل إلى الهدف فعلاً');
+  eq(conv(JID_T).status, 'in_progress', 'نقل: المحلولة أُعيد فتحها عند النقل');
+  eq(conv(JID_T).resolved_at, null, 'نقل: resolved_at صُفّر');
+  eq(JSON.stringify(DB().resolution_requests), csatBefore, 'نقل: سجل CSAT لم يُلمس');
+  const hist = DB().audit_log.find((a: any) => a.detail?.request_id === tReq.id);
+  eq(hist?.action, 'conversation.transfer', 'نقل: صف تدقيق conversation.transfer');
+  eq(hist?.detail?.from_staff_id, COLLEAGUE, 'نقل: التدقيق «من» المسند السابق');
+  eq(hist?.detail?.to_staff_id, DENIS, 'نقل: التدقيق «إلى» الهدف');
+  ok(DB().notifications.some((n: any) => n.staff_id === COLLEAGUE && n.kind === 'permission_result'), 'نقل: إشعار نتيجة للطالب');
+  ok(DB().notifications.some((n: any) => n.staff_id === DENIS && String(n.title).includes('نُقلت إليك')), 'نقل: إشعار للمسند إليه الجديد');
+  eq(DB().notifications.filter((n: any) => n.staff_id === COLLEAGUE && String(n.title).includes('نُقلت محادثة عنك')).length, 0, 'نقل: الطالب هو السابق نفسه — لا إشعار «عنك» مكرر');
+  const accT = await computeConversationAccess(caller(DENIS, AGENT_PERMS), JID_T);
+  eq(accT.level, 'full', 'نقل: الهدف يرى المحتوى كاملاً بعد النقل');
+  eq(accT.via, 'assignee', 'نقل: وصول الهدف عبر الإسناد نفسه');
+  const gD = await call(permReq, 'GET', 't_owner', `http://localhost/api/permission-requests?staff_id=${DENIS}`);
+  ok(!(gD.json.grants || []).some((x: any) => x.type === 'transfer'), 'نقل: النقل أثر لا منح قائم (لا يظهر في المنح)');
+
+  // ── ج) الأطراف الثلاثة متمايزون: طالب ثالث ينقل من مسند إلى هدف ──
+  const create3 = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_B, inbox_id: IB1, target_staff_id: COLLEAGUE, reason: 'إعادة توزيع' });
+  eq(create3.status, 200, 'نقل/ثلاثي: الإنشاء 200');
+  const t3 = DB().requests.find((r: any) => r.type === 'transfer' && r.staff_id === VIEWER && r.chat_jid === JID_B);
+  const decide3 = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: t3.id, decision: 'approved' });
+  eq(decide3.status, 200, 'نقل/ثلاثي: الاعتماد 200');
+  eq(conv(JID_B).assigned_staff_id, COLLEAGUE, 'نقل/ثلاثي: الإسناد انتقل من Denis إلى الزميل');
+  ok(DB().notifications.some((n: any) => n.staff_id === VIEWER && n.kind === 'permission_result'), 'نقل/ثلاثي: إشعار نتيجة للطالب');
+  ok(DB().notifications.some((n: any) => n.staff_id === COLLEAGUE && String(n.title).includes('نُقلت إليك')), 'نقل/ثلاثي: إشعار للهدف');
+  ok(DB().notifications.some((n: any) => n.staff_id === DENIS && String(n.title).includes('نُقلت محادثة عنك')), 'نقل/ثلاثي: إشعار للمسند السابق الثالث');
+  const hist3 = DB().audit_log.find((a: any) => a.detail?.request_id === t3.id);
+  eq(hist3?.detail?.from_staff_id, DENIS, 'نقل/ثلاثي: التدقيق من المسند السابق');
+  eq(hist3?.detail?.to_staff_id, COLLEAGUE, 'نقل/ثلاثي: التدقيق إلى الهدف');
+
+  // ── د) الرفض: لا تغيير إطلاقاً ──
+  const createR = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_A, inbox_id: IB1, target_staff_id: DENIS, reason: 'x' });
+  eq(createR.status, 200, 'نقل/رفض: الإنشاء 200');
+  const tR = DB().requests.find((r: any) => r.type === 'transfer' && r.staff_id === VIEWER && r.chat_jid === JID_A);
+  const decideR = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: tR.id, decision: 'rejected' });
+  eq(decideR.status, 200, 'نقل/رفض: القرار 200');
+  eq(reqRow(tR.id).status, 'rejected', 'نقل/رفض: الحالة رُفضت');
+  eq(conv(JID_A).assigned_staff_id, COLLEAGUE, 'نقل/رفض: الإسناد لم يتغير');
+  ok(!DB().audit_log.some((a: any) => a.detail?.request_id === tR.id), 'نقل/رفض: لا صف تدقيق');
+
+  // ── هـ) المنع الذاتي للهدف: المستهدف لا يعتمد نقله الوارد بنفسه ──
+  const createS = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_U, inbox_id: IB1, target_staff_id: SUPERVISOR, reason: 'x' });
+  eq(createS.status, 200, 'نقل/هدف-ذاتي: الإنشاء 200');
+  const tS = DB().requests.find((r: any) => r.type === 'transfer' && r.target_staff_id === SUPERVISOR && r.chat_jid === JID_U);
+  const selfT = await call(permReq, 'POST', 't_sup', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: tS.id, decision: 'approved' });
+  eq(selfT.status, 403, 'نقل/هدف-ذاتي: قرار الهدف على نقله الوارد 403');
+  ok(String(selfT.json?.error || '').includes('واردٍ إليك'), 'نقل/هدف-ذاتي: رسالة عربية واضحة');
+  eq(reqRow(tS.id).status, 'pending', 'نقل/هدف-ذاتي: الطلب بقي معلقاً');
+  const byOwner = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: tS.id, decision: 'approved' });
+  eq(byOwner.status, 200, 'نقل/هدف-ذاتي: معتمِد آخر يستطيع القرار');
+  eq(conv(JID_U).assigned_staff_id, SUPERVISOR, 'نقل/هدف-ذاتي: الإسناد كُتب بعد اعتماد الغير');
+
+  // ── و) المنع الذاتي للطالب يسري على النقل أيضاً ──
+  await call(permReq, 'POST', 't_sup', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'transfer', line_id: L1, chat_jid: JID_U, inbox_id: IB1, target_staff_id: DENIS, reason: 'تسليم' });
+  const tOwn = DB().requests.find((r: any) => r.type === 'transfer' && r.staff_id === SUPERVISOR && r.status === 'pending');
+  ok(!!tOwn, 'نقل/طالب-ذاتي: طلب المشرف أُنشئ');
+  const selfR = await call(permReq, 'POST', 't_sup', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: tOwn.id, decision: 'approved' });
+  eq(selfR.status, 403, 'نقل/طالب-ذاتي: قرار الطالب المعتمِد على طلبه 403');
+  eq(reqRow(tOwn.id).status, 'pending', 'نقل/طالب-ذاتي: الطلب بقي معلقاً');
+
+  // ── ز) الانتهاء يشمل النقل: طلب نقل قديم لا يُقرَّر ──
+  const exp = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: 'req-transfer-old', decision: 'approved' });
+  eq(exp.status, 410, 'نقل/انتهاء: قرار طلب نقل منتهٍ يُرفض 410');
+  eq(reqRow('req-transfer-old').status, 'pending', 'نقل/انتهاء: يبقى pending في التخزين');
+  eq(conv(JID_A).assigned_staff_id, COLLEAGUE, 'نقل/انتهاء: لا أثر على الإسناد');
+}
+
+console.log(`\nASSIGN (A+B+TRANSFER): ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

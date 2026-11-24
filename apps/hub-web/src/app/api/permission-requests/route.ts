@@ -10,7 +10,8 @@ export const revalidate = 0;
  * نظام الطلبات الموحد (بقرارات المالك):
  * types: line_reply (رد من خط آخر على فردية) | group_join (انضمام خط لمجموعة)
  *        | assignment (طلب إسناد — اقتناص) | read | read_write (قراءة/مشاركة بمحادثة زميل)
- *        | participate (مشاركة نشطة بالمحادثة — ASSIGN-B؛ transfer مقترح Q-021 فقط)
+ *        | participate (مشاركة نشطة بالمحادثة — ASSIGN-B)
+ *        | transfer (نقل الإسناد إلى زميل مُسمّى في target_staff_id — Q-021، بُني بعد تطبيق العمود حياً)
  * التوجيه: مشرف الصندوق (hub.inboxes.supervisor_id) — وبعد 10 دقائق بلا رد → المدير (escalated)
  * المنح: لهذه المحادثة فقط (status='approved' مع chat_jid) — لا منح دائم
  * القرار: محرك واحد (lib/requests/engine) تستخدمه كل الأسطح — ASSIGN-FIX.
@@ -30,12 +31,18 @@ export async function GET(req: NextRequest) {
       { const d = denyUnless(auth, 'inbox.approve_access'); if (d) return d; }
       const rows = await q(
         `select r.id, r.type, r.chat_jid, r.reason, r.status, r.created_at, r.escalated,
+                r.target_staff_id, ts.full_name as target_name,
+                (select s2.full_name from hub.conversations cv2
+                   join hub.staff s2 on s2.id = cv2.assigned_staff_id
+                  where cv2.chat_jid = r.chat_jid and cv2.assigned_staff_id is not null
+                  limit 1) as assignee_name,
                 s.full_name as staff_name,
                 coalesce(l.title_ar, l.instance_name) as line_title, l.instance_name,
                 i.name_ar as inbox_name,
                 coalesce(c.display_name, cv.title, r.chat_jid) as chat_name
          from hub.line_send_requests r
          join hub.staff s on s.id = r.staff_id
+         left join hub.staff ts on ts.id = r.target_staff_id
          left join hub.lines l on l.id = r.line_id
          left join hub.inboxes i on i.id = r.inbox_id
          left join hub.conversations cv on cv.chat_jid = r.chat_jid
@@ -85,7 +92,7 @@ export async function POST(req: NextRequest) {
 
     if (body.action === 'request') {
       { const d = denyUnless(auth, 'inbox.request_access'); if (d) return d; }
-      const { type, line_id, chat_jid, inbox_id, reason } = body;
+      const { type, line_id, chat_jid, inbox_id, reason, target_staff_id } = body;
       const staff_id = auth.staffId; // لا يُرفع طلب باسم موظف آخر
       if (!type || !TYPE_LABEL[type] || !staff_id) {
         return NextResponse.json({ error: 'نوع الطلب ومعرف الموظف مطلوبان' }, { status: 400 });
@@ -117,6 +124,52 @@ export async function POST(req: NextRequest) {
         if (fallbackLine[0]?.id) resolvedLineId = fallbackLine[0].id;
       }
 
+      // نقل الإسناد (transfer — Q-021): الهدف إلزامي ويُتحقق منه قبل التخزين —
+      // موظف نشط حقيقي وعضو في خط هذه المحادثة أو صندوقها، وإلا كان الطلب
+      // وعداً بنقلٍ إلى شخص لا علاقة له بالمحادثة.
+      let transferTargetName: string | null = null;
+      if (type === 'transfer') {
+        if (!target_staff_id) {
+          return NextResponse.json({ error: 'طلب نقل الإسناد يتطلب اختيار الموظف المستهدف بالنقل' }, { status: 400 });
+        }
+        const tRow = await q<{ id: string; full_name: string }>(
+          `select id, full_name from hub.staff where id = $1::uuid and status = 'active'`,
+          [target_staff_id]
+        );
+        if (!tRow[0]) {
+          return NextResponse.json({ error: 'الموظف المستهدف بالنقل غير موجود أو غير نشط' }, { status: 400 });
+        }
+        transferTargetName = tRow[0].full_name;
+        let isMember = false;
+        if (resolvedLineId) {
+          const la = await q(
+            `select can_read from hub.line_access where staff_id = $1 and line_id = $2 limit 1`,
+            [target_staff_id, resolvedLineId]
+          );
+          if (la.length > 0) isMember = true;
+        }
+        if (!isMember) {
+          let ibId: string | null = inbox_id || null;
+          if (!ibId && resolvedLineId) {
+            const il = await q<{ inbox_id: string }>(
+              `select inbox_id from hub.inbox_lines where line_id = $1 limit 1`,
+              [resolvedLineId]
+            );
+            ibId = il[0]?.inbox_id || null;
+          }
+          if (ibId) {
+            const ia = await q<{ inbox_id: string }>(
+              `select inbox_id from hub.inbox_access where staff_id = $1`,
+              [target_staff_id]
+            );
+            if (ia.some((r) => r.inbox_id === ibId)) isMember = true;
+          }
+        }
+        if (!isMember) {
+          return NextResponse.json({ error: 'الموظف المستهدف بالنقل ليس عضواً في خط هذه المحادثة أو صندوقها — اختر زميلاً من فريق المحادثة' }, { status: 400 });
+        }
+      }
+
       // طلب معلق مطابق؟ لا تكرر
       const dup = await q<{ id: string }>(
         `select id from hub.line_send_requests
@@ -138,15 +191,16 @@ export async function POST(req: NextRequest) {
             lineId: resolvedLineId || null,
             chatJid: chat_jid || null,
             inboxId: inbox_id || null,
+            targetName: transferTargetName,
           });
         }
         return NextResponse.json({ success: true, already_pending: true, request_id: dup[0].id });
       }
 
       const ins = await q<{ id: string }>(
-        `insert into hub.line_send_requests (staff_id, type, line_id, chat_jid, inbox_id, reason)
-         values ($1, $2, $3, $4, $5, $6) returning id`,
-        [staff_id, type, resolvedLineId || null, chat_jid || null, inbox_id || null, reason || null]
+        `insert into hub.line_send_requests (staff_id, type, line_id, chat_jid, inbox_id, reason, target_staff_id)
+         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        [staff_id, type, resolvedLineId || null, chat_jid || null, inbox_id || null, reason || null, type === 'transfer' ? target_staff_id : null]
       );
 
       await notifyApprovers({
@@ -156,6 +210,7 @@ export async function POST(req: NextRequest) {
         lineId: resolvedLineId || null,
         chatJid: chat_jid || null,
         inboxId: inbox_id || null,
+        targetName: transferTargetName,
       });
 
       return NextResponse.json({ success: true, request_id: ins[0]?.id });
