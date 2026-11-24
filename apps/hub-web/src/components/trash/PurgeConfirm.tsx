@@ -6,10 +6,13 @@
  * Modal الصندوق، دون أي تغيير في منطق الخطوتين أو الرمز أو الكلمة
  * المكتوبة. لم تُبنَ على ask() لأن خطوتها الأولى تصدر رمزاً من الخادم
  * قبل التأكيد، وهو تدفق أغنى من تأكيد ask القياسي (انظر HANDOFF المرحلة 2).
+ * WP10 (ج-12): تحقّق — النافذة على Dialog الموحّد فعلاً، وترويستها
+ * اصطفت على معيار WindowHeader؛ لا بقايا Modal هنا.
  */
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import { Dialog } from '../overlay/Dialog';
+import { WindowHeader } from '../overlay/WindowHeader';
 import { trashApi } from '../../lib/trash/trashApi';
 import { PURGE_TYPED_WORD, type TrashItem } from '../../lib/trash/types';
 import { toast } from '../common/Toaster';
@@ -75,10 +78,11 @@ export function PurgeConfirm({ item, onClose, onPurged }: Props) {
       ariaLabel="تأكيد الحذف النهائي"
       panelClassName="max-w-md rounded-3xl p-5"
       title={
-        <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--text-main)]">
-          <AlertTriangle className="h-5 w-5 text-[var(--bad)]" aria-hidden />
-          حذف نهائي لا رجعة فيه
-        </h2>
+        <WindowHeader
+          icon={<AlertTriangle className="h-5 w-5" aria-hidden />}
+          tone="danger"
+          title="حذف نهائي لا رجعة فيه"
+        />
       }
     >
       <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">

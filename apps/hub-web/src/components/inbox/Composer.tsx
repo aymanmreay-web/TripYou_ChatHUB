@@ -7,12 +7,13 @@
  * ومنتقيات الردود الجاهزة والإيموجي وخط الإرسال وحقل الإدخال كما هي،
  * والحالة والمنطق في الأب يُمرَّران كخصائص بنفس الأسماء الأصلية.
  */
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Ban, Check, ChevronDown, GraduationCap, Loader2, Mic, Moon, Paperclip, PhoneCall,
   Reply, Send, ShieldAlert, Smile, Trash2, X, Zap,
 } from 'lucide-react';
 import { Button, IconButton } from '../ui';
+import { Menu } from '../overlay/Menu';
 import { AR } from '../../lib/i18n/ar';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { toast } from '../common/Toaster';
@@ -102,6 +103,27 @@ export function Composer({
   composerRef, handleComposerTextChange, handleComposerKeyDown, isSending,
   isBreakerTripped, hasText, handleStartVoiceRecording, isQuietHoursActive,
 }: ComposerProps) {
+  // WP10: منتقيات المؤلّف الثلاثة (ردود جاهزة/إيموجي/خط الإرسال) عبر Menu
+  // الموحدة — المواضع تُحسب من مستطيل الزر الفاتح (تفتح فوقه بمحاذاة
+  // حافته)، والإغلاق بـEscape وبالنقر خارجها من الأساسيات بدل الخلفيات
+  // اليدوية الحاجبة. الفتح باختصار "/" بلا حدث نقر: يُقاس زر الردود.
+  type PopPos = { right: number; bottom: number } | null;
+  const [cannedPos, setCannedPos] = useState<PopPos>(null);
+  const [emojiPos, setEmojiPos] = useState<PopPos>(null);
+  const [sendLinePos, setSendLinePos] = useState<PopPos>(null);
+  const cannedBtnRef = useRef<HTMLButtonElement | null>(null);
+  const posFromRect = (r: DOMRect): { right: number; bottom: number } => ({
+    right: Math.max(8, window.innerWidth - r.right),
+    bottom: window.innerHeight - r.top + 8,
+  });
+  const posFromEvent = (e: React.MouseEvent<HTMLElement>) => posFromRect(e.currentTarget.getBoundingClientRect());
+  useEffect(() => {
+    if (cannedOpen && !cannedPos && cannedBtnRef.current) {
+      setCannedPos(posFromRect(cannedBtnRef.current.getBoundingClientRect()));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cannedOpen]);
+
   return (
     <>
     {/* Chat Input Bar with Risk Guard Checks */}
@@ -394,20 +416,25 @@ export function Composer({
           {/* ⚡ م4: زر الردود الجاهزة مع المنتقي القابل للبحث */}
           <div className="relative shrink-0">
             <Button
+              ref={cannedBtnRef}
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setCannedOpen((v) => !v)}
+              onClick={(e) => { if (!cannedOpen) setCannedPos(posFromEvent(e)); setCannedOpen((v) => !v); }}
               className="h-11 w-11 md:h-10 md:w-10 p-0 text-amber-400 hover:text-amber-300 shrink-0"
               title="الردود الجاهزة — أو اكتب / في حقل الإرسال"
             >
               <Zap className="w-5 h-5" />
             </Button>
 
-            {cannedOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => { setCannedOpen(false); setCannedSearch(''); }} />
-                <div className="absolute bottom-12 right-0 z-50 w-80 bg-[var(--card-bg)] border border-purple-500/40 rounded-2xl shadow-2xl overflow-hidden" dir="rtl">
+            <Menu
+              open={cannedOpen}
+              onClose={() => { setCannedOpen(false); setCannedSearch(''); }}
+              ariaLabel="الردود الجاهزة"
+              flush
+              className="w-80 overflow-hidden"
+              style={cannedPos ? { right: cannedPos.right, bottom: cannedPos.bottom } : undefined}
+            >
                   <div className="p-2.5 border-b border-[var(--border-subtle)]">
                     <input
                       autoFocus
@@ -450,9 +477,7 @@ export function Composer({
                       );
                     })()}
                   </div>
-                </div>
-              </>
-            )}
+            </Menu>
           </div>
 
           {/* زر المرفقات */}
@@ -475,20 +500,21 @@ export function Composer({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setShowEmojiPicker((prev) => !prev)}
+              onClick={(e) => { if (!showEmojiPicker) setEmojiPos(posFromEvent(e)); setShowEmojiPicker((prev) => !prev); }}
               className="h-11 w-11 md:h-10 md:w-10 p-0 text-[var(--text-muted)] hover:text-amber-400 shrink-0"
               title="لوحة الرموز التعبيرية (الإيموجي)"
             >
               <Smile className="w-5 h-5" />
             </Button>
 
-            {showEmojiPicker && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowEmojiPicker(false)}
-                />
-                <div className="absolute bottom-12 right-0 z-50 bg-[var(--card-bg)] border border-purple-500/40 rounded-2xl p-3 shadow-2xl w-72 grid grid-cols-8 gap-1.5 text-xl">
+            <Menu
+              open={showEmojiPicker}
+              onClose={() => setShowEmojiPicker(false)}
+              ariaLabel="لوحة الرموز التعبيرية"
+              flush
+              className="w-72 p-3 grid grid-cols-8 gap-1.5 text-xl"
+              style={emojiPos ? { right: emojiPos.right, bottom: emojiPos.bottom } : undefined}
+            >
                   {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
                     <Button
                       variant="ghost"
@@ -501,16 +527,14 @@ export function Composer({
                       {em}
                     </Button>
                   ))}
-                </div>
-              </>
-            )}
+            </Menu>
           </div>
 
           {/* خط الإرسال — زر مدمج صغير يفتح قائمة الخطوط (لا يأكل مساحة الكتابة) */}
           <div className="relative shrink-0">
             <Button
               variant="ghost"
-              onClick={() => setSendLineMenuOpen((v) => !v)}
+              onClick={(e) => { if (!sendLineMenuOpen) setSendLinePos(posFromEvent(e)); setSendLineMenuOpen((v) => !v); }}
               className={`h-10 px-2.5 rounded-xl border text-[11px] font-semibold gap-1.5 max-w-[150px] ${
                 sendLineStatus.get(effectiveSendInstance)?.allowed === false
                   ? 'bg-rose-950/60 border-rose-500/50 text-rose-200 hover:text-rose-200'
@@ -523,10 +547,13 @@ export function Composer({
               <ChevronDown className="w-3 h-3 shrink-0" />
             </Button>
 
-            {sendLineMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setSendLineMenuOpen(false)} />
-                <div className="absolute bottom-12 right-0 z-50 w-64 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl p-1.5" dir="rtl">
+            <Menu
+              open={sendLineMenuOpen}
+              onClose={() => setSendLineMenuOpen(false)}
+              ariaLabel="خط الإرسال"
+              className="w-64"
+              style={sendLinePos ? { right: sendLinePos.right, bottom: sendLinePos.bottom } : undefined}
+            >
                   <div className="px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
                     خط الإرسال — اختر الرقم الذي ستُرسل منه
                   </div>
@@ -553,9 +580,7 @@ export function Composer({
                       </Button>
                     );
                   })}
-                </div>
-              </>
-            )}
+            </Menu>
           </div>
 
           <ComposerInput

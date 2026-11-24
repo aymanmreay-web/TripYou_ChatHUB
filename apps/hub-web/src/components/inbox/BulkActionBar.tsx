@@ -32,7 +32,8 @@ import type { MuteDuration } from '../../lib/inbox/personalLists';
 import { TagPicker } from '../tags/TagPicker';
 import type { CategorizedTag, TagCategoryDef } from '../../lib/tags/grouping';
 import { Button, IconButton, Segmented } from '../ui';
-import { Modal } from './Modal';
+import { Dialog } from '../overlay/Dialog';
+import { WindowHeader } from '../overlay/WindowHeader';
 
 export interface BulkStatusOption {
   key: string;
@@ -260,14 +261,15 @@ export function BulkActionBar(props: BulkActionBarProps) {
       )}
 
       {/* نافذة الوسوم الجماعية: منتقي الفئات نفسه + وضع إضافة/إزالة */}
-      <Modal
+      <Dialog
         open={tagOpen}
         onClose={() => setTagOpen(false)}
         contained
         ariaLabel={AR.select.tag}
         panelClassName="max-w-md rounded-3xl p-4"
+        title={<WindowHeader title={AR.select.tag} />}
       >
-        <h3 className="mb-2 text-base font-bold text-[var(--text-main)]">{AR.select.tag}</h3>
+       <div className="mt-2 flex flex-col">
         <Segmented
           options={[
             { value: 'add', label: AR.select.tagAdd },
@@ -306,17 +308,19 @@ export function BulkActionBar(props: BulkActionBarProps) {
             {AR.common.cancel}
           </Button>
         </div>
-      </Modal>
+       </div>
+      </Dialog>
 
       {/* نافذة المهمة من المحادثة */}
-      <Modal
+      <Dialog
         open={taskOpen}
         onClose={() => setTaskOpen(false)}
         contained
         ariaLabel={AR.select.task}
         panelClassName="max-w-md rounded-3xl p-4"
+        title={<WindowHeader title={AR.select.task} />}
       >
-        <h3 className="mb-2 text-base font-bold text-[var(--text-main)]">{AR.select.task}</h3>
+       <div className="mt-2 flex flex-col">
         <label className="mb-1 block text-meta text-[var(--text-muted)]">{AR.select.taskTitleLabel}</label>
         <input
           type="text"
@@ -344,7 +348,8 @@ export function BulkActionBar(props: BulkActionBarProps) {
             {AR.common.cancel}
           </Button>
         </div>
-      </Modal>
+       </div>
+      </Dialog>
     </div>
   );
 }

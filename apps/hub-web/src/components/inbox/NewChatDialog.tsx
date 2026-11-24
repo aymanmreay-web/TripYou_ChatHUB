@@ -10,11 +10,12 @@
  * الحالة كلها داخلية وتُصفَّر عند كل فتح — لا بقايا من محاولة سابقة.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Loader2, Search, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Loader2, MessageSquarePlus, Search, XCircle } from 'lucide-react';
 import { AR } from '../../lib/i18n/ar';
 import { phoneToJid } from '../../lib/inbox/newChat';
 import { Button, Segmented } from '../ui';
-import { Modal } from './Modal';
+import { Dialog } from '../overlay/Dialog';
+import { WindowHeader } from '../overlay/WindowHeader';
 
 export interface NewChatLineOption {
   name: string;
@@ -232,21 +233,24 @@ export function NewChatDialog({
   );
 
   return (
-    <Modal
+    <Dialog
       open={open}
       onClose={onClose}
       contained
       ariaLabel={AR.newChat.title}
       panelClassName="max-w-lg rounded-3xl p-5"
-    >
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-lg font-bold text-[var(--text-main)]">{AR.newChat.title}</h3>
-        <div className="flex items-center gap-1.5">
-          {stepChip(1, AR.newChat.stepContact)}
-          {stepChip(2, AR.newChat.stepLine)}
-          {stepChip(3, AR.newChat.stepMessage)}
+      title={
+        <div className="flex items-center justify-between gap-3">
+          <WindowHeader icon={<MessageSquarePlus className="h-5 w-5" />} title={AR.newChat.title} />
+          <div className="flex items-center gap-1.5">
+            {stepChip(1, AR.newChat.stepContact)}
+            {stepChip(2, AR.newChat.stepLine)}
+            {stepChip(3, AR.newChat.stepMessage)}
+          </div>
         </div>
-      </div>
+      }
+    >
+     <div className="mt-3 flex flex-col">
 
       {step === 1 && (
         <div className="space-y-3">
@@ -481,6 +485,7 @@ export function NewChatDialog({
           </Button>
         )}
       </div>
-    </Modal>
+     </div>
+    </Dialog>
   );
 }

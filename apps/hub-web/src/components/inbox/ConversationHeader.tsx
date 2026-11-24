@@ -15,6 +15,7 @@ import { initialsOrLetter } from '../../lib/nameUtils';
 import { toast } from '../common/Toaster';
 import { SlaTimer } from './SlaTimer';
 import { Button, IconButton } from '../ui';
+import { Menu } from '../overlay/Menu';
 import { AR } from '../../lib/i18n/ar';
 
 export interface ConversationHeaderProps {
@@ -49,6 +50,18 @@ export function ConversationHeader({
   // FIX-INBOX-2: مصدر الصورة موحّد مع صفوف القائمة (ConversationRow) —
   // الرابط المباشر أولاً ثم وكيل الصور /api/avatars/<jid> عند غيابه أو
   // فشله، وبعدهما الأحرف/أيقونة المجموعة (نفس تراجع مكوّن Avatar).
+  // WP10: قائمة خيارات الجهة عبر Menu الموحدة — الموضع يُلتقط من مستطيل
+  // الزر الفاتح (قائمة ثابتة الموضع بمحاذاة حافته)، والإغلاق بـEscape
+  // وبالنقر خارجها من الأساسيات بدل الخلفية اليدوية الحاجبة.
+  const [contactMenuPos, setContactMenuPos] = useState<{ right: number; bottom: number } | null>(null);
+  const toggleContactMenu = (e: React.MouseEvent<HTMLElement>) => {
+    if (!contactMenuOpen) {
+      const r = e.currentTarget.getBoundingClientRect();
+      setContactMenuPos({ right: r.right, bottom: r.bottom });
+    }
+    setContactMenuOpen((v) => !v);
+  };
+
   const proxySrc = `/api/avatars/${encodeURIComponent(activeConversation.chat_jid)}?instance=${encodeURIComponent(activeConversation.line_id || 'Master')}`;
   const [imgStage, setImgStage] = useState(0);
   useEffect(() => { setImgStage(0); }, [activeConversation.chat_jid, activeConversation.avatar_url]);
@@ -108,24 +121,34 @@ export function ConversationHeader({
             <div className="relative flex items-center gap-0.5">
               <Button
                 variant="ghost"
-                onClick={() => (onOpenContactCard ? onOpenContactCard() : setContactMenuOpen((v) => !v))}
+                onClick={(e) => (onOpenContactCard ? onOpenContactCard() : toggleContactMenu(e))}
                 className="h-auto min-h-0 w-auto p-0 justify-start gap-1 font-bold text-sm text-[var(--text-main)] hover:text-purple-300 hover:bg-transparent [@media(hover:none)]:min-h-0"
                 title={AR.chat.cardFullOpen}
               >
                 {activeConversation.title}
               </Button>
               <IconButton
-                onClick={() => setContactMenuOpen((v) => !v)}
+                onClick={(e) => toggleContactMenu(e)}
                 className="h-6 w-6 min-h-0 p-0 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] [@media(hover:none)]:min-h-0"
                 title="خيارات هذه الجهة"
                 aria-label="خيارات هذه الجهة"
                 icon={<ChevronDown className="w-3.5 h-3.5" />}
               />
 
-              {contactMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setContactMenuOpen(false)} />
-                  <div className="absolute right-0 mt-2 w-56 bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl z-50 p-1.5" dir="rtl">
+              <Menu
+                open={contactMenuOpen}
+                onClose={() => setContactMenuOpen(false)}
+                ariaLabel="خيارات هذه الجهة"
+                className="w-56"
+                style={
+                  contactMenuPos
+                    ? {
+                        left: Math.max(8, Math.min(contactMenuPos.right - 224, window.innerWidth - 232)),
+                        top: Math.min(contactMenuPos.bottom + 8, window.innerHeight - 300),
+                      }
+                    : undefined
+                }
+              >
                     {onOpenContactCard && (
                       <Button
                         variant="ghost"
@@ -194,9 +217,7 @@ export function ConversationHeader({
                       <Tags className="w-3.5 h-3.5" />
                       وسوم المحادثة
                     </Button>
-                  </div>
-                </>
-              )}
+              </Menu>
             </div>
             {/* وسم أعضاء المجموعة بنمط ناعم */}
             {activeConversation.is_group && activeConversation.participant_count && (

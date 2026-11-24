@@ -797,6 +797,7 @@ html {
   @keyframes overlay-panel-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 }
 .overlay-backdrop { background: rgb(0 0 0 / 0.8); backdrop-filter: blur(4px); animation: overlay-fade-in var(--d-fast) var(--ease); }
+.overlay-lightbox-bg { background: rgb(0 0 0 / 0.94); animation: overlay-fade-in var(--d-fast) var(--ease); }
 .overlay-dialog-in { animation: overlay-dialog-in var(--d-normal) var(--ease); }
 .overlay-panel-in { animation: overlay-panel-in var(--d-normal) var(--ease); }
 
