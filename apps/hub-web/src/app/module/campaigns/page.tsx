@@ -1,6 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileCampaigns } from '../../../components/mobile/MobileCampaigns';
+import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { notify } from '../../../components/overlay/notify';
 import { useApp } from '../../../context/AppContext';
@@ -827,8 +830,17 @@ function CampaignsPageContent() {
 
 export default function CampaignsPage() {
   return (
-    <AppShell>
-      <CampaignsPageContent />
-    </AppShell>
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileCampaigns />
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <CampaignsPageContent />
+        </AppShell>
+      }
+    />
   );
 }

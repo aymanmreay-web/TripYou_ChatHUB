@@ -19,6 +19,9 @@ import {
   Palette 
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileInboxesAdmin } from '../../../components/mobile/MobileInboxesAdmin';
+import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { supabase } from '../../../lib/supabase';
 import { ModernColorPicker } from '../../../components/common/ModernColorPicker';
 import { fetchInboxes, fetchLines, saveInbox, deleteInbox, LineOption } from '../../../lib/hubDb';
@@ -39,7 +42,7 @@ interface InboxItem {
 const FILTER_LABELS = { all: 'الكل (فردية ومجموعات)', dm: 'محادثات فردية فقط', groups: 'مجموعات فقط' };
 
 
-export default function InboxesPage() {
+function InboxesPageContent() {
   const [inboxes, setInboxes] = useState<InboxItem[]>([]);
   const [lines, setLines] = useState<LineOption[]>([]);
   const [editingInbox, setEditingInbox] = useState<InboxItem | null>(null);
@@ -135,7 +138,7 @@ export default function InboxesPage() {
   };
 
   return (
-    <AppShell>
+    <>
       <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
 
         {/* Header */}
@@ -381,6 +384,23 @@ export default function InboxesPage() {
         )}
 
       </div>
-    </AppShell>
+    </>
+  );
+}
+
+export default function InboxesPage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileInboxesAdmin />
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <InboxesPageContent />
+        </AppShell>
+      }
+    />
   );
 }

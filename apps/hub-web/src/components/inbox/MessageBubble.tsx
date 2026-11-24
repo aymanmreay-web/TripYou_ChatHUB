@@ -92,6 +92,10 @@ export interface MessageBubbleActions {
   onDeleteForMe?: (m: ChatMessage) => void;
   /** WP6: حذف للجميع عبر واتساب */
   onDeleteForEveryone?: (m: ChatMessage) => void;
+  /** PWA: الضغط المطوّل على الجوال يفتح ورقة إجراءات الرسالة
+      (نسخ/رد/تحويل/…) بدل منتقي التفاعل — عند غيابه يبقى سلوك
+      سطح المكتب (منتقي التفاعل) كما هو. */
+  onLongPressMessage?: (m: ChatMessage) => void;
 }
 
 /** موضع الفقاعة داخل مجموعتها البصرية (WP5 — G14)؛ single = سلوك اليوم الكامل */
@@ -112,6 +116,9 @@ interface MessageBubbleProps {
   isGroupFirst?: boolean;
   /** WP6: نطاقات تظليل بحث داخل المحادثة على نص الرسالة الأصلي */
   highlightRanges?: { start: number; end: number }[];
+  /** PWA: طلب خارجي لفتح منتقي التفاعل لهذه الرسالة (من ورقة
+      إجراءات الضغط المطوّل على الجوال) — يُفتح عند تغيّر الطلب. */
+  reactionPickerRequest?: { id: string; at: number } | null;
 }
 
 /** WP6: رموز التفاعل السريعة (محتوى واتساب نفسه — ليست أيقونات واجهة) */
@@ -138,12 +145,12 @@ function renderHighlightedBody(body: string, ranges: { start: number; end: numbe
 function MessageBubbleImpl({
   msg, convTitle, convLineId, convIsGroup, fallbackInstance, isFavorite, selectionMode, isSelected, actions,
   groupPosition = 'single',
-  isGroupFirst, highlightRanges,
+  isGroupFirst, highlightRanges, reactionPickerRequest,
 }: MessageBubbleProps) {
   const {
     setReplyingToMessage, setForwardModalMsg, setPinModalMsg, setSenderMenu,
     setLightboxMedia, handleToggleFavorite, toggleMsgSelection, handleVotePoll, handleRetryMessage,
-    onReact, onDeleteForMe, onDeleteForEveryone,
+    onReact, onDeleteForMe, onDeleteForEveryone, onLongPressMessage,
   } = actions;
   const isOut = msg.direction === 'out';
   // عرض فقط (القسم 8 + 17-د): فصل التوقيع من ذيل النص عند غياب الحقل — لا يمس المخزّن ولا msg الأصلي
@@ -163,9 +170,19 @@ function MessageBubbleImpl({
   const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
   const longPressRef = useRef<number | null>(null);
   const startLongPress = () => {
+    /* PWA: على الجوال يفتح الضغط المطوّل ورقة إجراءات الرسالة
+       (النسخ عبرها حصراً) بدل منتقي التفاعل. */
+    if (onLongPressMessage) {
+      onLongPressMessage(msg);
+      return;
+    }
     if (longPressRef.current) window.clearTimeout(longPressRef.current);
     longPressRef.current = window.setTimeout(() => setPickerOpen(true), 550);
   };
+  /* PWA: طلب خارجي من ورقة الإجراءات لفتح منتقي التفاعل. */
+  useEffect(() => {
+    if (reactionPickerRequest && reactionPickerRequest.id === msg.id) setPickerOpen(true);
+  }, [reactionPickerRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const cancelLongPress = () => {
     if (longPressRef.current) window.clearTimeout(longPressRef.current);
     longPressRef.current = null;

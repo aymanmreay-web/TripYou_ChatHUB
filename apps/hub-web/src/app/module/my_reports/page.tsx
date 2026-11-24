@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, ShieldX } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileMyReports } from '../../../components/mobile/MobileReports';
 import { useApp } from '../../../context/AppContext';
 import { ReportsExplorer } from '../../../components/reports/ReportsExplorer';
 import { AR } from '../../../lib/i18n/ar';
@@ -14,7 +16,7 @@ import { Button } from '../../../components/ui/Button';
  * بنطاق ذات مفروض خادمياً (scope=own) لا بواجهة فقط.
  * البوابة: reports.view_own (أو أعلى).
  */
-export default function MyReportsPage() {
+function MyReportsPageContent() {
   const { user } = useApp();
   const perms = user?.permissions ?? [];
   const hasPermission =
@@ -50,5 +52,18 @@ export default function MyReportsPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function MyReportsPage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileMyReports />
+        </AppShell>
+      }
+      desktop={<MyReportsPageContent />}
+    />
   );
 }

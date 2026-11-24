@@ -23,9 +23,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowRight, Info, Paperclip, Smile, Send, X, Zap, Moon, Ban, PhoneCall,
+  ChevronRight, Info, Paperclip, Smile, Send, X, Zap, Moon, Ban, PhoneCall,
   Lock, Unlock, Fingerprint,
-  Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Copy,
+  Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Copy, Reply, Star,
   FileText, Image as ImageIcon, Video as VideoIcon, Music, ChevronDown, Search,
 } from 'lucide-react';
 import type { ChatMessage, ConversationItem } from '../../types';
@@ -89,6 +89,11 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   /* W-04.15 / LOCK-DB: ورقة قفل المحادثة (إعداد رمز شخصي / فكّ قفل) —
      نفس حالات نافذة سطح المكتب وحقولها عبر lockApi المشترك */
   const [pinSheetMode, setPinSheetMode] = useState<'setup' | 'unlock' | null>(null);
+  /* PWA — أمر المالك (نصوص غير قابلة للتحديد): ورقة إجراءات الرسالة
+     بالضغط المطوّل — النسخ عبرها حصراً («نسخ النص»)، مع رد/تحويل/
+     تثبيت/مفضلة/تفاعل/حذف عبر نفس نقاط سطح المكتب. */
+  const [msgSheetMsg, setMsgSheetMsg] = useState<ChatMessage | null>(null);
+  const [reactionRequest, setReactionRequest] = useState<{ id: string; at: number } | null>(null);
   const [pinValue, setPinValue] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
   const [pinError, setPinError] = useState('');
@@ -395,6 +400,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       onReact: (m, emoji) => void data.handleReactToMessage(m, emoji),
       onDeleteForMe: (m) => void data.handleDeleteForMe(m),
       onDeleteForEveryone: (m) => void data.handleDeleteForEveryone(m),
+      onLongPressMessage: (m) => setMsgSheetMsg(m),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data.handleToggleFavorite, data.handleVotePoll, toggleMsgSelection]
@@ -576,7 +582,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
           aria-label={AR.mobile.chat.back}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-main)]"
         >
-          <ArrowRight className="h-6 w-6" aria-hidden="true" />
+          <ChevronRight className="h-6 w-6" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -725,7 +731,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             const el = e.currentTarget;
             stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
           }}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [&_.msg-actions]:!hidden"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [--bubble-max:min(560px,78%)] [&_.msg-actions]:!hidden"
           id="mobile-chat-messages"
         >
           {loadingMessages && messages.length === 0 ? (
@@ -772,6 +778,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                             selectionMode={msgSelectionMode}
                             isSelected={selectedMsgIds.has(msg.id)}
                             actions={bubbleActions}
+                            reactionPickerRequest={reactionRequest}
                             groupPosition={
                               group.messages.length === 1
                                 ? 'single'
@@ -863,26 +870,6 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
           className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--card-bg)]"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          {/* منتقي الخط داخل المؤلّف فقط */}
-          <div className="flex items-center gap-2 px-3 pt-2">
-            <button
-              type="button"
-              onClick={() => setLineSheetOpen(true)}
-              className="flex min-h-[32px] items-center gap-1 rounded-full bg-[var(--card-surface)] px-2.5 text-[12px] font-medium text-[var(--text-muted)]"
-              aria-label={AR.mobile.chat.sendLine}
-            >
-              <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
-              {getLineDisplayTitle(effectiveSendInstance || conv.line_id)}
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            {conv.is_group && (
-              <span className="flex items-center gap-1 text-[11.5px] text-[var(--text-muted)]">
-                <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                مجموعة
-              </span>
-            )}
-          </div>
-
           {replyingTo && (
             <div className="mx-3 mt-2 flex items-start gap-2 rounded-xl border-s-2 border-[var(--accent)] bg-[var(--card-surface)] px-3 py-2">
               <div className="min-w-0 flex-1">
@@ -902,7 +889,18 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             </div>
           )}
 
-          <div className="flex items-end gap-1.5 px-2 pb-2 pt-1.5">
+          <div className="flex items-end gap-1.5 px-2 pb-2 pt-2">
+            {/* منتقي خط الإرسال — حبة التصميم داخل صف المؤلّف نفسه
+                (42px، حدّ كامل، اسم الخط + شيفرون) */}
+            <button
+              type="button"
+              onClick={() => setLineSheetOpen(true)}
+              className="flex h-[42px] max-w-[108px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--card-surface)] px-2.5 text-[11.5px] font-bold text-[var(--text-main)]"
+              aria-label={AR.mobile.chat.sendLine}
+            >
+              <span className="truncate">{getLineDisplayTitle(effectiveSendInstance || conv.line_id)}</span>
+              <ChevronDown className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={() => setAttachOpen(true)}
@@ -1155,6 +1153,111 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
         </div>
       </MobileSheet>
 
+      {/* PWA — ورقة إجراءات الرسالة بالضغط المطوّل: النسخ عبرها حصراً */}
+      <MobileSheet
+        open={msgSheetMsg !== null}
+        onClose={() => setMsgSheetMsg(null)}
+        title="إجراءات الرسالة"
+        ariaLabel="إجراءات الرسالة"
+      >
+        {msgSheetMsg && (
+          <div className="px-2 pb-5 pt-1" dir="rtl">
+            {msgSheetMsg.body && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(msgSheetMsg.body || '');
+                  toast({ title: 'تم نسخ النص إلى الحافظة بنجاح', kind: 'success' });
+                  setMsgSheetMsg(null);
+                }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+              >
+                <Copy className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+                نسخ النص
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { setReplyingTo(msgSheetMsg); setMsgSheetMsg(null); }}
+              className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+            >
+              <Reply className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+              رد باقتباس
+            </button>
+            <button
+              type="button"
+              onClick={() => { setForwardMsg(msgSheetMsg); setMsgSheetMsg(null); }}
+              className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+            >
+              <Forward className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+              تحويل
+            </button>
+            <button
+              type="button"
+              onClick={() => { setPinMsg(msgSheetMsg); setMsgSheetMsg(null); }}
+              className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+            >
+              <Pin className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+              تثبيت الرسالة
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                data.handleToggleFavorite(
+                  {
+                    id: msgSheetMsg.id,
+                    title: msgSheetMsg.body || msgSheetMsg.file_name || 'رسالة وسائط',
+                    subtitle: `${msgSheetMsg.sender_name} • ${conv.title}`,
+                    meta: { chat_jid: msgSheetMsg.chat_jid, instance_name: conv.line_id || 'Master', mediaType: msgSheetMsg.media_type },
+                  },
+                  msgSheetMsg.media_type === 'image' || msgSheetMsg.media_type === 'video'
+                    ? 'media'
+                    : msgSheetMsg.media_type === 'document'
+                      ? 'file'
+                      : 'message',
+                );
+                setMsgSheetMsg(null);
+              }}
+              className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+            >
+              <Star className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+              {favoriteMsgIds.has(msgSheetMsg.id) ? AR.ui.favoriteRemove : AR.ui.favoriteAdd}
+            </button>
+            {msgSheetMsg.msg_key_id && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReactionRequest({ id: msgSheetMsg.id, at: Date.now() });
+                  setMsgSheetMsg(null);
+                }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+              >
+                <Smile className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+                {AR.chat.react}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { void data.handleDeleteForMe(msgSheetMsg); setMsgSheetMsg(null); }}
+              className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+            >
+              <Trash2 className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+              {AR.chat.deleteForMe}
+            </button>
+            {msgSheetMsg.key_from_me && (
+              <button
+                type="button"
+                onClick={() => { void data.handleDeleteForEveryone(msgSheetMsg); setMsgSheetMsg(null); }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--bad)]"
+              >
+                <Trash2 className="h-5 w-5 shrink-0" />
+                {AR.chat.deleteForEveryone}
+              </button>
+            )}
+          </div>
+        )}
+      </MobileSheet>
+
       {/* W-04.8: بحث داخل المحادثة — شاشة كاملة فوق المحادثة */}
       {searchOpen && (
         <div className="fixed inset-0 z-40 flex flex-col bg-[var(--bg-main)] lg:hidden" dir="rtl" role="dialog" aria-modal="true" aria-label="بحث داخل المحادثة">
@@ -1168,7 +1271,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
               aria-label="إغلاق البحث"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-main)]"
             >
-              <ArrowRight className="h-6 w-6" aria-hidden="true" />
+              <ChevronRight className="h-6 w-6" aria-hidden="true" />
             </button>
             <div className="flex min-h-[44px] flex-1 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-bg)] px-3">
               <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />

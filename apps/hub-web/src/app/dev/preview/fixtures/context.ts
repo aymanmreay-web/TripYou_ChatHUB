@@ -19,9 +19,11 @@ export const FIXTURE_USER: StaffMe = {
   email_masked: 'preview@tripyou.example',
   phone_masked: '+963 99 *** 0000',
   permissions: Array.from(
-    new Set(
-      RAW_MODULES.map((m) => m.required_permission).filter((p): p is string => !!p)
-    )
+    new Set([
+      ...RAW_MODULES.map((m) => m.required_permission).filter((p): p is string => !!p),
+      // صلاحيات أفعال لا تظهر كمطلب وحدة — يحتاجها مسار إنشاء اجتماع VO-2 في المعاينة
+      'meetings.create',
+    ])
   ),
   default_line_id: 'line-01',
   assigned_line_ids: ['line-01', 'line-02', 'line-03', 'line-04'],

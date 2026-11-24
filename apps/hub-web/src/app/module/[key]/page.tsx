@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React from 'react';
 import { notFound } from 'next/navigation';
@@ -8,6 +8,24 @@ import { useApp } from '../../../context/AppContext';
 import { AppShell } from '../../../components/layout/AppShell';
 import { ComingSoonView } from '../../../components/common/ComingSoonView';
 import { RAW_MODULES } from '../../../lib/mock-data';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileChannels } from '../../../components/mobile/MobileChannels';
+import { MobileSystemHealth } from '../../../components/mobile/MobileSystemHealth';
+import { MobileAuditModule } from '../../../components/mobile/MobileAuditModule';
+import { MobileContacts } from '../../../components/mobile/MobileContacts';
+
+/** وحدات لها شاشات جوال مصممة (W-14/W-16/W-17) — سطح المكتب يبقى
+ *  «قيد التطوير» حتى حزمته الخاصة، والجوال يقدّم التصميم المعتمد
+ *  فوق البيانات الحقيقية المتاحة. */
+const MOBILE_MODULES: Record<string, React.ComponentType> = {
+  channels: MobileChannels,
+  health: MobileSystemHealth,
+  audit: MobileAuditModule,
+  // إدارة جهات الاتصال (W-26): شاشة الجهات المصممة نفسها بعملياتها
+  // الجماعية (تحديد متعدد/استيراد/تصدير/وسم جماعي/دمج) — البوابة
+  // contacts.manage تُفرض أعلاه قبل الوصول إلى هنا.
+  contacts_admin: MobileContacts,
+};
 import { Card, Button, Badge } from '@tripyou/ui';
 
 interface ModulePageProps {
@@ -28,6 +46,24 @@ export default function DynamicModulePage({ params }: ModulePageProps) {
 
   // Permission check
   const hasPermission = !targetModule.required_permission || user.permissions.includes(targetModule.required_permission);
+
+  const MobileComp = MOBILE_MODULES[moduleKey];
+  if (hasPermission && MobileComp) {
+    return (
+      <PhoneSwitch
+        mobile={
+          <AppShell>
+            <MobileComp />
+          </AppShell>
+        }
+        desktop={
+          <AppShell>
+            <ComingSoonView module={targetModule} />
+          </AppShell>
+        }
+      />
+    );
+  }
 
   return (
     <AppShell>
