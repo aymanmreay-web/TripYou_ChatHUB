@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Phone, Mail, Clock, Shield, Check, Search, Radio, Key, Camera, Bell, Sparkles } from 'lucide-react';
 import { MySignatureCard } from '../../components/signatures/MySignatureCard';
 import { MyTimezoneCard } from '../../components/attendance/MyTimezoneCard';
+import { MyLockSecurityCard } from '../../components/profile/MyLockSecurityCard';
 import { AvatarEditor } from '../../components/profile/AvatarEditor';
 import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useApp } from '../../context/AppContext';
@@ -129,6 +130,9 @@ export default function ProfilePage() {
 
         {/* منطقتي الزمنية ودوام اليوم — ATT-1 */}
         <MyTimezoneCard />
+
+        {/* قفل المحادثات والبصمة — LOCK-DB */}
+        <MyLockSecurityCard />
 
         {/* مهامي — مهامي القادمة من وحدة المهام نفسها */}
         {showMyTasks && (

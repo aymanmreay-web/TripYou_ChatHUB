@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requirePermission } from '../../../../../../lib/serverAuth';
 import { denyLine } from '../../../../../../lib/access';
+import { withheldJidsSafe } from '../../../../../../lib/inbox/locks';
 const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://evo.69.62.122.89.sslip.io';
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || 'bc6075e9f95967407faae5d0fa9ac875a8d88a94782172db';
 
@@ -22,6 +23,21 @@ export async function GET(req: Request, { params }: { params: { name: string } }
       return NextResponse.json({ error: `Evolution API error: ${res.status}`, detail: text }, { status: res.status });
     }
     const data = await res.json();
+    // LOCK-DB (Q-029): معاينة المحادثات التي قفلها المستدعي ولم يفكّها
+    // تُنزع من الحمولة نفسها (لا نص آخر رسالة يغادر الخادم) وتُعلَّم
+    // locked لترسم الواجهة «محادثة مقفلة» بدل المعاينة.
+    if (Array.isArray(data)) {
+      const withheld = await withheldJidsSafe(auth.staffId, name);
+      if (withheld.size > 0) {
+        for (const chat of data) {
+          const jid = chat?.remoteJid || chat?.id || '';
+          if (jid && withheld.has(jid)) {
+            delete chat.lastMessage;
+            chat.locked = true;
+          }
+        }
+      }
+    }
     return NextResponse.json(data);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

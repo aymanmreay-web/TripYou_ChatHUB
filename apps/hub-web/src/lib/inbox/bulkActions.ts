@@ -118,6 +118,18 @@ export function unarchiveAction(fetchFn: FetchFn) {
   };
 }
 
+/* ── LOCK-DB: القفل الجماعي عبر مسار القفل الخادمي الفردي نفسه ── */
+
+export function lockAction(fetchFn: FetchFn) {
+  return async (t: BulkTarget) => {
+    const res = await fetchFn(
+      '/api/conversations/locks',
+      jsonInit('POST', { chat_jid: t.chat_jid, instance: t.instance, title: t.title })
+    );
+    await ensureOk(res, 'تعذّر قفل المحادثة');
+  };
+}
+
 /* ── إسناد/حالة/قراءة: PATCH المحادثات القائم بفحوصه لكل حقل ── */
 
 export function patchAction(fetchFn: FetchFn, patch: Record<string, any>) {

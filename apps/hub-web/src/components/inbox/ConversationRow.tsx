@@ -27,6 +27,7 @@ import {
   CheckCheck,
   FileText,
   Image as ImageIcon,
+  Lock,
   Mic,
   Sticker,
   Video,
@@ -222,6 +223,9 @@ export function ConversationRow({
             <CheckCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-label="آخر رسالة صادرة منا" />
           )}
           {KindIcon && <KindIcon className="h-3.5 w-3.5 shrink-0 text-n-400" aria-hidden="true" />}
+          {conv.is_locked && (
+            <Lock className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-label="محادثة مقفلة بقفلك" />
+          )}
           <span className={`min-w-0 flex-1 truncate text-meta leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-n-300'}`}>{preview}</span>
           {showSla && (
             <span className="flex w-16 shrink-0 items-center justify-end">

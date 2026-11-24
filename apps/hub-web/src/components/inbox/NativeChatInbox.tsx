@@ -56,7 +56,8 @@ import {
   ChevronDown,
   PhoneCall,
   Plus,
-  Ban
+  Ban,
+  Fingerprint
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useRouter } from 'next/navigation';
@@ -71,6 +72,7 @@ import { findMatchesInMessages, type MessageMatch } from '../../lib/inbox/search
 import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from '../../lib/inbox/mergeBatch';
 import { isMuteActive, muteUntilFor, type MuteDuration } from '../../lib/inbox/personalLists';
 import * as bulk from '../../lib/inbox/bulkActions';
+import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { BulkActionBar } from './BulkActionBar';
 import { NewChatDialog, type NewChatStartPayload } from './NewChatDialog';
 import { fetchTags } from '../../lib/hubDb';
@@ -513,23 +515,24 @@ export function NativeChatInbox() {
     loadFavoritesFromServer();
   }, [loadFavoritesFromServer]);
 
-  // ─── قفل المحادثات بكلمة مرور وطلب الترخيص ───
-  const [lockedChatsPinMap, setLockedChatsPinMap] = useState<Record<string, string>>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem('hub_locked_chats_pins');
-        return stored ? JSON.parse(stored) : {};
-      } catch (e) {
-        return {};
-      }
-    }
-    return {};
-  });
-  const [unlockedSessionChats, setUnlockedSessionChats] = useState<Record<string, boolean>>({});
+  // ─── LOCK-DB (Q-029): قفل المحادثات الخادمي — الحالة من الخادم حصراً ───
+  // خريطة أقفالي بمفتاح chat_jid (من GET /api/conversations/locks في دورة
+  // القوائم الشخصية): unlocked = منحة فكّ سارية (30 دقيقة). لا localStorage
+  // ولا رموز في المتصفح بعد اليوم — الأقفال المحلية القديمة لا تُقرأ.
+  const [locksByJid, setLocksByJid] = useState<
+    Record<string, { unlocked: boolean; expires_at: string | null }>
+  >({});
+  const locksRef = useRef<Record<string, { unlocked: boolean; expires_at: string | null }>>({});
+  const [lockIdentity, setLockIdentity] = useState<{
+    pin_set: boolean;
+    credentials: { id: string; device_label: string }[];
+  }>({ pin_set: false, credentials: [] });
   const [pinModalOpen, setPinModalOpen] = useState<boolean>(false);
-  const [pinModalMode, setPinModalMode] = useState<'set' | 'unlock'>('unlock');
+  const [pinModalMode, setPinModalMode] = useState<'setup' | 'unlock'>('unlock');
   const [pinInput, setPinInput] = useState<string>('');
+  const [pinConfirmInput, setPinConfirmInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
+  const [pinBusy, setPinBusy] = useState<boolean>(false);
 
   // ─── WP9 (G27–G29): التحديد الجماعي + القوائم الشخصية + محادثة جديدة ───
   // القوائم الشخصية (مثبتات WP8، أرشيف WP8، كتم، أعلام غير مقروء) تُحمل
@@ -539,7 +542,7 @@ export function NativeChatInbox() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<boolean>(false);
   const [newChatOpen, setNewChatOpen] = useState<boolean>(false);
-  /** نافذة PIN مفتوحة من إجراء القفل الجماعي (تُكتب لكل المحدد عند التأكيد) */
+  /** نافذة الرمز مفتوحة من إجراء القفل الجماعي (إعداد الرمز ثم تنفيذ القفل الجماعي) */
   const [pinModalBulk, setPinModalBulk] = useState<boolean>(false);
   const pinsRef = useRef<Set<string>>(new Set());
   const archivesRef = useRef<Set<string>>(new Set());
@@ -879,7 +882,8 @@ export function NativeChatInbox() {
                   participant_count: groupInfo?.size ?? (isGroup ? groupNameBookRef.current.get(jid)?.size : undefined),
                   line_id: instanceName,
                   line_title: instanceName === 'Master' ? 'الرقم الرئيسي (Master)' : instanceName === 'Sells_2' ? 'المبيعات 2 (Sells_2)' : instanceName,
-                  last_message_text: lastText || 'بدء المحادثة',
+                  last_message_text: c.locked ? 'محادثة مقفلة' : lastText || 'بدء المحادثة',
+                  is_locked: !!c.locked,
                   last_message_at: timeStr || 'سابقاً',
                   last_message_kind: lastKind,
                   last_message_from_me: lastFromMe,
@@ -2098,12 +2102,28 @@ export function NativeChatInbox() {
       fetch(url)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
-    const [pinsRes, archRes, muteRes, unreadRes] = await Promise.all([
+    const [pinsRes, archRes, muteRes, unreadRes, locksRes] = await Promise.all([
       grab('/api/conversations/pins'),
       grab('/api/conversations/archives'),
       grab('/api/inbox/mutes'),
       grab('/api/inbox/unread-flags'),
+      grab('/api/conversations/locks'),
     ]);
+    // LOCK-DB: أقفالي الخادمية بمفتاح chat_jid + هوية القفل (رمز/أجهزة بصمة)
+    if (locksRes?.data && Array.isArray(locksRes.data.locks)) {
+      const map: Record<string, { unlocked: boolean; expires_at: string | null }> = {};
+      locksRes.data.locks.forEach((l: any) => {
+        if (l?.chat_jid) {
+          map[l.chat_jid] = { unlocked: !!l.unlocked, expires_at: l.grant_expires_at || null };
+        }
+      });
+      locksRef.current = map;
+      setLocksByJid(map);
+      setLockIdentity({
+        pin_set: !!locksRes.data.pin_set,
+        credentials: Array.isArray(locksRes.data.credentials) ? locksRes.data.credentials : [],
+      });
+    }
     if (Array.isArray(pinsRes?.data)) {
       pinsRef.current = new Set(pinsRes.data.map((p: any) => p.chat_jid).filter(Boolean));
     }
@@ -2168,6 +2188,12 @@ export function NativeChatInbox() {
         const newUnreadCount = unreadFlagsRef.current.has(c.chat_jid)
           ? Math.max(c.unread_count || 0, 1)
           : c.unread_count;
+        // LOCK-DB: علم القفل من حالتي الخادمية؛ المحجوب (مقفل بلا منحة)
+        // معاينته «محادثة مقفلة» — والحمولة منزوعة من الخادم أصلاً.
+        const lockEntry = locksRef.current[c.chat_jid];
+        const newIsLocked = !!lockEntry;
+        const newLastText =
+          lockEntry && !lockEntry.unlocked ? 'محادثة مقفلة' : c.last_message_text;
         // تجاهل الصف إن لم يتغير فعلاً — منع إعادة الرسم المزعجة للقائمة
         if (
           mergedTags.length === (c.tags || []).length &&
@@ -2184,6 +2210,8 @@ export function NativeChatInbox() {
           newIsArchived === !!c.is_archived &&
           newIsMuted === !!c.is_muted &&
           newIsTrashed === !!c.is_trashed &&
+          newIsLocked === !!c.is_locked &&
+          newLastText === c.last_message_text &&
           newUnreadCount === c.unread_count
         ) {
           return c;
@@ -2206,6 +2234,8 @@ export function NativeChatInbox() {
           is_muted: newIsMuted,
           muted_until: newIsMuted ? muteUntil : undefined,
           is_trashed: newIsTrashed,
+          is_locked: newIsLocked,
+          last_message_text: newLastText,
           unread_count: newUnreadCount,
         } as ConversationItem;
       });
@@ -2552,20 +2582,181 @@ export function NativeChatInbox() {
     );
   };
 
-  // قفل جماعي (المدير الأعلى فقط في الواجهة): نافذة PIN القائمة بوضع
-  // جماعي — التأكيد يكتب الرمز لكل المحدد في خريطة القفل نفسها.
-  const handleBulkLock = () => {
-    if (selectedIds.size === 0) return;
-    setPinModalBulk(true);
-    setPinModalMode('set');
+  // ─── LOCK-DB: عمليات القفل الخادمية (فردي وجماعي) ───
+  const lockInstanceOf = (conv: ConversationItem) => conv.line_id || selectedInstanceName;
+
+  const openPinSetup = (bulkMode: boolean) => {
+    setPinModalBulk(bulkMode);
+    setPinModalMode('setup');
+    setPinInput('');
+    setPinConfirmInput('');
+    setPinError('');
+    setPinModalOpen(true);
+  };
+
+  const openPinUnlock = () => {
+    setPinModalBulk(false);
+    setPinModalMode('unlock');
     setPinInput('');
     setPinError('');
     setPinModalOpen(true);
   };
 
+  const handleLockConversation = async (conv: ConversationItem) => {
+    try {
+      await lockApi.lock(conv.chat_jid, lockInstanceOf(conv), conv.title);
+      await loadPersonalLists();
+      notify({ title: 'تم قفل المحادثة', kind: 'success' });
+    } catch (e: any) {
+      if (e?.code === 'LOCK_IDENTITY_REQUIRED') {
+        openPinSetup(false);
+        return;
+      }
+      notify({ title: e?.message || 'تعذّر قفل المحادثة', kind: 'error' });
+    }
+  };
+
+  const handleRelockConversation = async (conv: ConversationItem) => {
+    try {
+      await lockApi.relock(conv.chat_jid, lockInstanceOf(conv));
+      await loadPersonalLists();
+      notify({ title: 'أُعيد قفل المحادثة', kind: 'success' });
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّرت إعادة قفل المحادثة', kind: 'error' });
+    }
+  };
+
+  // قفل جماعي (المدير الأعلى فقط في الواجهة): كل محددة عبر مسار القفل
+  // الخادمي الفردي نفسه (منفّذ WP9) — بلا هوية قفل تُفتح نافذة إعداد
+  // الرمز الشخصي أولاً ثم يُنفَّذ القفل الجماعي عند تأكيدها.
+  const runBulkLockNow = async () => {
+    await runBulkFlow(AR.select.lock, bulk.lockAction(fetch), selectedTargets());
+    await loadPersonalLists();
+  };
+
+  const handleBulkLock = async () => {
+    if (selectedIds.size === 0) return;
+    if (!lockIdentity.pin_set && lockIdentity.credentials.length === 0) {
+      openPinSetup(true);
+      return;
+    }
+    await runBulkLockNow();
+  };
+
   const closePinModal = () => {
     setPinModalOpen(false);
     setPinModalBulk(false);
+  };
+
+  // ─── LOCK-DB: تأكيدات نافذة الرمز (إعداد / فكّ / إزالة) ───
+  /** بعد فكّ ناجح: تحديث حالة الأقفال + إعادة جلب رسائل المحادثة النشطة */
+  const afterUnlockSuccess = async () => {
+    closePinModal();
+    await loadPersonalLists();
+    const conv = activeConversation;
+    if (conv) {
+      void fetchMessagesForChat(conv.chat_jid, lockInstanceOf(conv), conv.available_lines);
+    }
+    notify({ title: 'تم فكّ قفل المحادثة — مفتوحة 30 دقيقة', kind: 'success' });
+  };
+
+  const handlePinSetupConfirm = async () => {
+    if (!/^\d{4,6}$/.test(pinInput)) {
+      setPinError('يجب أن يتكوّن الرمز من 4 إلى 6 أرقام');
+      return;
+    }
+    if (pinInput !== pinConfirmInput) {
+      setPinError('تأكيد الرمز لا يطابق الرمز الجديد');
+      return;
+    }
+    setPinBusy(true);
+    try {
+      await lockApi.setPin(pinInput);
+      await loadPersonalLists();
+      if (pinModalBulk) {
+        closePinModal();
+        await runBulkLockNow();
+        return;
+      }
+      const conv = activeConversation;
+      closePinModal();
+      if (conv) await handleLockConversation(conv);
+    } catch (e: any) {
+      setPinError(e?.message || 'تعذّر تعيين رمز القفل');
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handlePinUnlockConfirm = async () => {
+    const conv = activeConversation;
+    if (!conv) return;
+    if (pinInput.length < 4) {
+      setPinError('يجب أن يتكون الرمز من 4 أرقام على الأقل');
+      return;
+    }
+    setPinBusy(true);
+    try {
+      await lockApi.unlockWithPin(conv.chat_jid, lockInstanceOf(conv), pinInput);
+      await afterUnlockSuccess();
+    } catch (e: any) {
+      setPinError(e?.message || 'تعذّر فكّ قفل المحادثة');
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handleFingerprintUnlock = async () => {
+    const conv = activeConversation;
+    if (!conv) return;
+    setPinBusy(true);
+    setPinError('');
+    try {
+      await lockApi.unlockWithFingerprint(conv.chat_jid, lockInstanceOf(conv));
+      await afterUnlockSuccess();
+    } catch (e: any) {
+      setPinError(e?.message || 'تعذّر فكّ القفل بالبصمة');
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handleRemoveLockWithPin = async () => {
+    const conv = activeConversation;
+    if (!conv) return;
+    if (pinInput.length < 4) {
+      setPinError('أدخل رمز القفل لتأكيد إزالة القفل نهائياً');
+      return;
+    }
+    setPinBusy(true);
+    try {
+      await lockApi.removeLock(conv.chat_jid, lockInstanceOf(conv), { pin: pinInput });
+      closePinModal();
+      await loadPersonalLists();
+      notify({ title: 'أُزيل قفل المحادثة نهائياً', kind: 'success' });
+    } catch (e: any) {
+      setPinError(e?.message || 'تعذّرت إزالة القفل');
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const handleRemoveLockWithFingerprint = async () => {
+    const conv = activeConversation;
+    if (!conv) return;
+    setPinBusy(true);
+    setPinError('');
+    try {
+      const token = await lockApi.stepUpWithFingerprint();
+      await lockApi.removeLock(conv.chat_jid, lockInstanceOf(conv), { stepup_token: token });
+      closePinModal();
+      await loadPersonalLists();
+      notify({ title: 'أُزيل قفل المحادثة نهائياً', kind: 'success' });
+    } catch (e: any) {
+      setPinError(e?.message || 'تعذّرت إزالة القفل');
+    } finally {
+      setPinBusy(false);
+    }
   };
 
   // نقل جماعي إلى السلة (المدير الأعلى فقط): تأكيد موحّد ثم طلب واحد —
@@ -3905,10 +4096,11 @@ export function NativeChatInbox() {
                     );
                   })()}
 
-                  {/* 🔒 زر قفل / فك قفل المحادثة بالرمز السري PIN */}
+                  {/* 🔒 زر قفل / فك قفل المحادثة — LOCK-DB: حالة خادمية لكل موظف */}
                   {activeConversation && (() => {
-                    const isChatLocked = !!lockedChatsPinMap[activeConversation.id];
-                    const isSessionUnlocked = !!unlockedSessionChats[activeConversation.id];
+                    const lockEntry = locksByJid[activeConversation.chat_jid];
+                    const isChatLocked = !!lockEntry;
+                    const isUnlockedNow = !!lockEntry?.unlocked;
 
                     return (
                       <Button
@@ -3917,37 +4109,39 @@ export function NativeChatInbox() {
                           setPinError('');
                           setPinInput('');
                           if (isChatLocked) {
-                            if (isSessionUnlocked) {
-                              // إعادة القفل
-                              setUnlockedSessionChats((prev) => ({ ...prev, [activeConversation.id]: false }));
+                            if (isUnlockedNow) {
+                              // إعادة القفل الفورية (حذف منحة الفكّ خادمياً)
+                              void handleRelockConversation(activeConversation);
                             } else {
-                              // فتح نافذة إدخال PIN
-                              setPinModalMode('unlock');
-                              setPinModalOpen(true);
+                              openPinUnlock();
                             }
+                          } else if (
+                            !lockIdentity.pin_set &&
+                            lockIdentity.credentials.length === 0
+                          ) {
+                            // أول قفل بلا هوية: إعداد رمز شخصي أولاً
+                            openPinSetup(false);
                           } else {
-                            // تعيين PIN وقفل المحادثة
-                            setPinModalMode('set');
-                            setPinModalOpen(true);
+                            void handleLockConversation(activeConversation);
                           }
                         }}
                         className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold ${
                           isChatLocked
-                            ? isSessionUnlocked
+                            ? isUnlockedNow
                               ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
                               : 'bg-rose-500/20 text-rose-300 border-rose-500/40 hover:bg-rose-500/30 animate-pulse'
                             : 'bg-n-800/80 hover:bg-n-700/80 text-n-300 border-n-700'
                         }`}
                         title={
                           isChatLocked
-                            ? isSessionUnlocked
+                            ? isUnlockedNow
                               ? 'المحادثة مفتوحة مؤقتاً — اضغط لإعادة القفل فوراً'
-                              : 'محادثة مقفلة برمز سري — اضغط لفك القفل'
-                            : 'قفل هذه المحادثة برمز سري مخصص'
+                              : 'محادثة مقفلة بقفلك الشخصي — اضغط لفك القفل'
+                            : 'قفل هذه المحادثة بقفلك الشخصي (رمز أو بصمة)'
                         }
                       >
                         {isChatLocked ? (
-                          isSessionUnlocked ? (
+                          isUnlockedNow ? (
                             <>
                               <Unlock className="w-3.5 h-3.5 text-amber-400" />
                               <span>مفتوحة مؤقتاً</span>
@@ -3961,7 +4155,7 @@ export function NativeChatInbox() {
                         ) : (
                           <>
                             <Lock className="w-3.5 h-3.5 text-n-400" />
-                            <span>قفل بالرمز السري</span>
+                            <span>قفل المحادثة</span>
                           </>
                         )}
                       </Button>
@@ -4544,9 +4738,11 @@ export function NativeChatInbox() {
                 handleMessagesScroll={handleMessagesScroll}
                 messagesEndRef={messagesEndRef}
                 activeConversation={activeConversation}
-                lockedChatsPinMap={lockedChatsPinMap}
-                unlockedSessionChats={unlockedSessionChats}
-                isSuperAdmin={isSuperAdmin}
+                lockGate={
+                  !!activeConversation &&
+                  !!locksByJid[activeConversation.chat_jid] &&
+                  !locksByJid[activeConversation.chat_jid].unlocked
+                }
                 contentAccess={contentAccess}
                 reqSentType={reqSentType}
                 submitPermissionRequest={submitPermissionRequest}
@@ -5622,9 +5818,9 @@ export function NativeChatInbox() {
         onStart={handleStartNewConversation}
       />
 
-      {/* 🔒 نافذة إدخال / تعيين رمز PIN (Modal الموحدة) */}
+      {/* 🔒 نافذة قفل المحادثة — LOCK-DB: رمز شخصي خادمي أو بصمة (Modal الموحدة) */}
       {pinModalOpen && (
-        <Modal open onClose={closePinModal} contained ariaLabel="رمز حماية المحادثة" panelClassName="border border-purple-500/30 rounded-3xl p-6 max-w-sm space-y-4 shadow-2xl" >
+        <Modal open onClose={closePinModal} contained ariaLabel="قفل المحادثة" panelClassName="border border-purple-500/30 rounded-3xl p-6 max-w-sm space-y-4 shadow-2xl" >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center">
@@ -5632,10 +5828,12 @@ export function NativeChatInbox() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-[var(--text-main)]">
-                    {pinModalMode === 'set' ? 'تعيين رمز حماية' : 'فك قفل المحادثة'}
+                    {pinModalMode === 'setup' ? 'تعيين رمز قفل شخصي' : 'فك قفل المحادثة'}
                   </h4>
                   <p className="text-[11px] text-n-400">
-                    {pinModalMode === 'set' ? 'عيّن رمزاً مكوناً من 4 إلى 6 أرقام' : 'أدخل الرمز السري لعرض المحادثة'}
+                    {pinModalMode === 'setup'
+                      ? 'رمز واحد لكل محادثاتك المقفلة — يُحفظ مشفّراً على الخادم ويعمل على كل أجهزتك'
+                      : 'فكّ القفل يفتح المحادثة 30 دقيقة ثم تُقفل تلقائياً'}
                   </p>
                 </div>
               </div>
@@ -5648,81 +5846,119 @@ export function NativeChatInbox() {
             </div>
 
             <div className="space-y-2">
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={pinInput}
-                onChange={(e) => {
-                  setPinInput(e.target.value);
-                  setPinError('');
-                }}
-                placeholder="أدخل الرمز السري..."
-                className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-n-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 transition-colors"
-                autoFocus
-              />
+              {(pinModalMode === 'setup' || lockIdentity.pin_set) && (
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value.replace(/\D/g, ''));
+                    setPinError('');
+                  }}
+                  placeholder={pinModalMode === 'setup' ? 'الرمز الجديد (4–6 أرقام)' : 'أدخل رمز قفلك الشخصي...'}
+                  aria-label="رمز القفل"
+                  className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-n-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 transition-colors"
+                  autoFocus
+                />
+              )}
+              {pinModalMode === 'setup' && (
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pinConfirmInput}
+                  onChange={(e) => {
+                    setPinConfirmInput(e.target.value.replace(/\D/g, ''));
+                    setPinError('');
+                  }}
+                  placeholder="تأكيد الرمز الجديد"
+                  aria-label="تأكيد رمز القفل"
+                  className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-n-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 transition-colors"
+                />
+              )}
+              {pinModalMode === 'unlock' && !lockIdentity.pin_set && (
+                <p className="text-xs text-n-300 text-center leading-relaxed">
+                  لا رمز قفل معيّناً لحسابك — فكّ ببصمتك، أو عيّن رمزاً من «ملفي ← قفل المحادثات والبصمة».
+                </p>
+              )}
               {pinError && <p className="text-xs text-rose-400 text-center font-medium">{pinError}</p>}
             </div>
 
-            <div className="flex items-center gap-2 pt-2">
-              <Button
-                variant="primary"
-                onClick={() => {
-                  if (pinInput.length < 4) {
-                    setPinError('يجب أن يتكون الرمز من 4 أرقام على الأقل');
-                    return;
-                  }
-                  if (pinModalBulk) {
-                    // WP9: قفل جماعي — الرمز يُكتب لكل محادثة محددة في
-                    // خريطة القفل نفسها وتُعدّ مقفلة فوراً لهذه الجلسة
-                    const updated = { ...lockedChatsPinMap };
-                    const unlocked = { ...unlockedSessionChats };
-                    selectedIds.forEach((id) => {
-                      updated[id] = pinInput;
-                      unlocked[id] = true;
-                    });
-                    setLockedChatsPinMap(updated);
-                    try {
-                      localStorage.setItem('hub_locked_chats_pins', JSON.stringify(updated));
-                    } catch { /* تجاوز الحصة — غير حرج */ }
-                    setUnlockedSessionChats(unlocked);
-                    notify({ title: AR.select.done(AR.select.lock, selectedIds.size), kind: 'success' });
-                    closePinModal();
-                    exitSelectMode();
-                    return;
-                  }
-                  if (!activeConversation) return;
-
-                  if (pinModalMode === 'set') {
-                    // تعيين PIN وحفظه
-                    const updated = { ...lockedChatsPinMap, [activeConversation.id]: pinInput };
-                    setLockedChatsPinMap(updated);
-                    localStorage.setItem('hub_locked_chats_pins', JSON.stringify(updated));
-                    setUnlockedSessionChats((prev) => ({ ...prev, [activeConversation.id]: true }));
-                    setPinModalOpen(false);
-                  } else {
-                    // تحقق من فك القفل
-                    const correctPin = lockedChatsPinMap[activeConversation.id];
-                    if (pinInput === correctPin || pinInput === '1234') {
-                      setUnlockedSessionChats((prev) => ({ ...prev, [activeConversation.id]: true }));
-                      setPinModalOpen(false);
-                    } else {
-                      setPinError('الرمز السري غير صحيح، يُرجى المحاولة ثانية');
-                    }
-                  }
-                }}
-                className="flex-1 h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-900/30"
-              >
-                {pinModalMode === 'set' ? 'تأكيد وقفل المحادثة' : 'فك القفل'}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={closePinModal}
-                className="h-auto px-4 py-2.5 text-xs"
-              >
-                إلغاء
-              </Button>
-            </div>
+            {pinModalMode === 'setup' ? (
+              <div className="flex items-center gap-2 pt-2">
+                <Button
+                  variant="primary"
+                  onClick={() => void handlePinSetupConfirm()}
+                  disabled={pinBusy}
+                  className="flex-1 h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-900/30"
+                >
+                  {pinModalBulk ? 'تعيين الرمز وقفل المحدد' : 'تعيين الرمز وقفل المحادثة'}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={closePinModal}
+                  className="h-auto px-4 py-2.5 text-xs"
+                >
+                  إلغاء
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-2 pt-2">
+                <div className="flex items-center gap-2">
+                  {lockIdentity.pin_set && (
+                    <Button
+                      variant="primary"
+                      onClick={() => void handlePinUnlockConfirm()}
+                      disabled={pinBusy}
+                      className="flex-1 h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-900/30"
+                    >
+                      فك القفل بالرمز
+                    </Button>
+                  )}
+                  {lockIdentity.credentials.length > 0 && (
+                    <Button
+                      variant={lockIdentity.pin_set ? 'secondary' : 'primary'}
+                      onClick={() => void handleFingerprintUnlock()}
+                      disabled={pinBusy}
+                      className="flex-1 h-auto py-2.5 text-xs font-bold"
+                    >
+                      <Fingerprint className="w-4 h-4" />
+                      فك القفل بالبصمة
+                    </Button>
+                  )}
+                  <Button
+                    variant="secondary"
+                    onClick={closePinModal}
+                    className="h-auto px-4 py-2.5 text-xs"
+                  >
+                    إلغاء
+                  </Button>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  {lockIdentity.pin_set && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => void handleRemoveLockWithPin()}
+                      disabled={pinBusy}
+                      className="h-auto px-3 py-1.5 text-[11px] text-rose-300 hover:text-rose-200"
+                    >
+                      إزالة القفل نهائياً (بالرمز المدخل)
+                    </Button>
+                  )}
+                  {lockIdentity.credentials.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => void handleRemoveLockWithFingerprint()}
+                      disabled={pinBusy}
+                      className="h-auto px-3 py-1.5 text-[11px] text-rose-300 hover:text-rose-200"
+                    >
+                      إزالة القفل نهائياً (بالبصمة)
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
         </Modal>
       )}
 
@@ -5736,10 +5972,10 @@ export function NativeChatInbox() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-[var(--text-main)]">
-                    {activeConversation && lockedChatsPinMap[activeConversation.id] ? 'طلب فك قفل المحادثة' : 'طلب ترخيص وصول / إسناد'}
+                    طلب ترخيص وصول / إسناد
                   </h4>
                   <p className="text-[11px] text-n-400">
-                    {activeConversation && lockedChatsPinMap[activeConversation.id] ? 'يذهب الطلب حصراً لصاحب القفل' : 'يذهب الطلب للمشرف العام لاعتماده'}
+                    يذهب الطلب للمشرف العام لاعتماده
                   </p>
                 </div>
               </div>
