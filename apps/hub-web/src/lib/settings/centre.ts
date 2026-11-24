@@ -12,6 +12,7 @@ export type SettingsSectionKey =
   | 'general'
   | 'appearance'
   | 'lines'
+  | 'inboxes'
   | 'signatures'
   | 'gamification'
   | 'csat'
@@ -28,6 +29,7 @@ export const SETTINGS_SECTIONS_META: SettingsSectionMeta[] = [
   { key: 'general', label: 'عام' },
   { key: 'appearance', label: 'المظهر والثيمات' },
   { key: 'lines', label: 'الخطوط والإرسال' },
+  { key: 'inboxes', label: 'إدارة الصناديق' },
   { key: 'signatures', label: 'التواقيع' },
   { key: 'gamification', label: 'مساحتي والتحفيز' },
   { key: 'csat', label: 'رضا العملاء' },
