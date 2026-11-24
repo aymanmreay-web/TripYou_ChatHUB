@@ -13,6 +13,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// R-1: استيراد ساكن لقالب PDF حتى يحزمه esbuild (استيراده الديناميكي يفشل
+// في حلّ './fontData' بلا لاحقة تحت Node)
+import { buildReportPdfHtml } from '../../apps/hub-web/src/lib/reports/pdfTemplate';
 
 import {
   extractWaTimestampSeconds,
@@ -339,7 +342,161 @@ async function main() {
     assert.ok(questions.includes('Q-025'));
   });
 
-  console.log(`\nREPORTS R-0: ${passed} passed, ${failed} failed`);
+  // ==================================================================
+  // R-1 — الكتالوج والمحرك والتصدير: 8 عائلات، 36 تعريفاً، فجوتان فقط
+  // ==================================================================
+  const catalog = await import(
+    path.join(SRC, 'lib', 'reports', 'catalog.ts')
+  );
+  const params = await import(path.join(SRC, 'lib', 'reports', 'params.ts'));
+  const settings = await import(
+    path.join(SRC, 'lib', 'reports', 'settings.ts')
+  );
+  const exporter = await import(
+    path.join(SRC, 'lib', 'reports', 'export.ts')
+  );
+  const pdfTemplate = { buildReportPdfHtml };
+
+  await check('R-1 catalog: inventory, gaps, scope rules', () => {
+    assert.equal(catalog.REPORT_FAMILIES.length, 8, 'eight families');
+    assert.equal(catalog.REPORTS.length, 36, '36 report definitions (study tables as written)');
+    const gaps = catalog.REPORTS.filter((r: any) => r.gap);
+    assert.equal(gaps.length, 2, 'exactly two gap-stated reports');
+    assert.deepEqual(
+      gaps.map((r: any) => r.key).sort(),
+      ['lines_outages', 'meetings_attendance'],
+      'gaps are هـ-5 (G-6) and ح-3 (VO-2 events)',
+    );
+    const keys = new Set(catalog.REPORTS.map((r: any) => r.key));
+    assert.equal(keys.size, 36, 'unique keys');
+    for (const r of catalog.REPORTS) {
+      assert.ok(r.code && r.title && (r.gap || r.formula.length > 20), `${r.key}: code/title/formula present`);
+      assert.ok(catalog.REPORT_FAMILIES.some((f: any) => f.key === r.family), `${r.key}: family exists`);
+    }
+    // min-permission gates
+    assert.equal(catalog.getReportDef('audit_permissions').minPermission, 'audit.view');
+    assert.ok(catalog.getReportDef('lines_outages').gap.detail.includes('Q-025'), 'gap names its gate');
+    // scope resolution: request clamped by caller max
+    const all = catalog.maxScopeFor({ viewAll: true, viewTeam: true, viewOwn: true });
+    const own = catalog.maxScopeFor({ viewAll: false, viewTeam: false, viewOwn: true });
+    assert.equal(all, 'all');
+    assert.equal(own, 'own');
+    const teamOnly = catalog.getReportDef('team_compare');
+    assert.equal(catalog.resolveScope(teamOnly, own), null, 'team report invisible at own scope');
+    assert.equal(catalog.resolveScope(teamOnly, all, 'all'), 'all', 'manager report honors all scope');
+    assert.equal(catalog.resolveScope(teamOnly, all, 'own'), 'all', 'unsupported requested scope falls back to report default');
+    const mine = catalog.getReportDef('my_card');
+    assert.equal(catalog.resolveScope(mine, own), 'own', 'my_card resolves own for staff');
+    assert.equal(catalog.resolveScope(mine, all, 'own'), 'own', 'my_card honors explicit own');
+    assert.equal(catalog.getReportDef('audit_activity').minPermission, 'audit.view');
+    // my_reports subset: the study's six
+    const mineKeys = catalog.REPORTS.filter((r: any) => r.mine).map((r: any) => r.key);
+    assert.deepEqual(
+      mineKeys.sort(),
+      ['first_response', 'frt_compliance', 'my_card', 'tasks_overdue', 'tasks_productivity', 'tasks_throughput'],
+    );
+  });
+
+  await check('R-1 params: Damascus presets, bounds, granularity', () => {
+    const today = params.resolveRange('today', undefined, undefined, new Date('2026-11-24T10:00:00Z'));
+    assert.ok(today.fromLocal.startsWith('2026-11-24'), 'today starts today');
+    assert.ok(today.toLocal.startsWith('2026-11-24'), 'today ends today');
+    const week = params.resolveRange('week', undefined, undefined, new Date('2026-11-25T10:00:00Z')); // Wednesday
+    assert.ok(week.fromLocal.startsWith('2026-11-23'), 'week starts Monday');
+    const bad = params.normalizeParams(new URLSearchParams({ preset: 'custom', from: '2026-01-01', to: '2025-01-01' }));
+    assert.equal(bad.ok, false, 'from>to rejected');
+    const tooLong = params.normalizeParams(new URLSearchParams({ preset: 'custom', from: '2024-01-01', to: '2026-01-01' }));
+    assert.equal(tooLong.ok, false, '>366 days rejected');
+    const ok = params.normalizeParams(new URLSearchParams({ preset: '7d', granularity: 'hour' }));
+    assert.equal(ok.ok, true);
+    assert.equal(ok.value.granularity, 'day', 'hour clamped to day for 7d range');
+    const hourOk = params.normalizeParams(new URLSearchParams({ preset: 'today', granularity: 'hour' }));
+    assert.equal(hourOk.ok, true);
+    assert.equal(hourOk.value.granularity, 'hour');
+    const badUuid = params.normalizeParams(new URLSearchParams({ line_id: 'not-a-uuid' }));
+    assert.equal(badUuid.ok, false, 'invalid line id rejected');
+  });
+
+  await check('R-1 settings: default 5 min, clamps, formatters', () => {
+    const d = settings.normalizeReportsSettings(null);
+    assert.equal(d.first_response_target_sec, 300, 'default 5 minutes (coordinator default)');
+    const v = settings.validateReportsSettingsInput({ first_response_target_sec: 99999 });
+    assert.equal(v.ok, false, 'out-of-range target rejected, not silently clamped');
+    const vMax = settings.validateReportsSettingsInput({ first_response_target_sec: 3600 });
+    assert.equal(vMax.ok, true);
+    assert.equal(vMax.value.first_response_target_sec, 3600, 'boundary 1h accepted');
+    const bad = settings.validateReportsSettingsInput({ first_response_target_sec: 'x' });
+    assert.equal(bad.ok, false);
+    assert.ok(settings.formatDurationSec(518379).includes('أيام'), 'long durations humanized in days');
+    assert.equal(settings.formatDurationSec(null), '—');
+  });
+
+  await check('R-1 exports: CSV BOM + XLSX + PDF template branding', () => {
+    const fake: any = {
+      key: 'traffic', code: 'أ-1', family: 'traffic', familyTitle: 'المحادثات والرسائل',
+      title: 'حركة الرسائل', formula: 'صيغة تجريبية للاختبار — طويلة بما يكفي',
+      scope: 'all', scopeLabel: 'كل النظام', timezone: 'Asia/Damascus',
+      generatedAt: new Date().toISOString(), rangeLabel: 'آخر 30 يوماً',
+      kpis: [{ key: 'total', label: 'الإجمالي', value: '123' }],
+      columns: [{ key: 'name', label: 'الاسم' }, { key: 'n', label: 'العدد' }],
+      rows: [{ name: 'سطر, بفاصلة', n: 5 }], totalRows: 1,
+      series: [{ name: 'واردة', points: [{ label: '2026-11-24', value: 3 }] }],
+      heatmap: null, note: null,
+    };
+    const csv = exporter.resultToCsv(fake);
+    assert.ok(csv.startsWith('﻿'), 'CSV starts with UTF-8 BOM'); // U+FEFF
+    assert.ok(csv.includes('"سطر, بفاصلة"'), 'CSV quoting');
+    const xlsx = exporter.resultToXlsx(fake);
+    assert.ok(xlsx.length > 1000 && xlsx.subarray(0, 2).toString() === 'PK', 'XLSX is a zip');
+    const html = pdfTemplate.buildReportPdfHtml(fake, {
+      companyName: 'TripYou', primaryColor: '#0d6e5f',
+    });
+    assert.ok(html.includes('dir="rtl"'), 'PDF template is RTL');
+    assert.ok(html.includes('@font-face'), 'PDF template embeds the Arabic font');
+    assert.ok(html.includes('حركة الرسائل'), 'PDF template carries the report title');
+    assert.ok(html.includes('TripYou'), 'PDF template carries branding');
+    assert.ok(html.includes('كيف يُحسب؟'), 'PDF template carries the formula box');
+    const xss = pdfTemplate.buildReportPdfHtml({ ...fake, title: '<script>x</script>' }, { companyName: 'T' });
+    assert.ok(!xss.includes('<script>x</script>'), 'template escapes HTML');
+    const badColor = pdfTemplate.buildReportPdfHtml(fake, { companyName: 'T', primaryColor: 'red;evil' });
+    assert.ok(badColor.includes('#0d6e5f'), 'invalid brand color falls back to default');
+  });
+
+  await check('R-1 surfaces: routes, pages, flips, Dockerfile chromium', () => {
+    const routes = [
+      'app/api/reports/catalog/route.ts',
+      'app/api/reports/[key]/route.ts',
+      'app/api/reports/[key]/export/route.ts',
+      'app/api/reports/settings/route.ts',
+      'app/module/reports/page.tsx',
+      'app/module/my_reports/page.tsx',
+      'components/reports/ReportsExplorer.tsx',
+      'lib/reports/engine.ts',
+      'lib/reports/pdf.ts',
+    ];
+    for (const r of routes) {
+      assert.ok(fs.existsSync(path.join(SRC, r)), `exists: ${r}`);
+    }
+    const mock = read('lib/mock-data.ts');
+    assert.ok(!mock.includes("'my_reports', area: 'user', title_ar: 'تقاريري', status: 'coming_soon'"), 'my_reports flipped live');
+    assert.ok(!mock.includes("'reports', area: 'admin', title_ar: 'التقارير', status: 'coming_soon'"), 'reports flipped live');
+    const contracts = fs.readFileSync(
+      path.join(process.cwd(), 'packages/contracts/modules.json'), 'utf8',
+    );
+    assert.ok(!contracts.includes('"key":"reports","area":"admin","title_ar":"التقارير","status":"coming_soon"'), 'contracts mirror flipped');
+    const dockerfile = fs.readFileSync(path.join(process.cwd(), 'Dockerfile'), 'utf8');
+    assert.ok(dockerfile.includes('chromium') && dockerfile.includes('CHROMIUM_PATH'), 'Dockerfile installs chromium for PDF');
+    const questions = fs.readFileSync(
+      path.join(process.cwd(), 'coordination/QUESTIONS.md'), 'utf8',
+    );
+    assert.ok(questions.includes('Q-028'), 'Q-028 contracts mirror line present');
+    const explorer = read('components/reports/ReportsExplorer.tsx');
+    assert.ok(!/window\.(confirm|alert|prompt)/.test(explorer), 'no native dialogs in explorer');
+    const page = read('app/module/reports/page.tsx');
+    assert.ok(page.includes('ReportsExplorer'), 'reports page renders the explorer');
+  });
+
+  console.log(`\nREPORTS R-0+R-1: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exitCode = 1;
 }
 
