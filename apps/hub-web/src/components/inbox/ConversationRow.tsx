@@ -5,11 +5,19 @@
  * على تصميم v3: ارتفاعه من رمز WP1 ‏(‎--row-h‎: ‏64 مريحة / 56 مدمجة)،
  * صورة squircle بشارة لون الخط على ركنها، الاسم بخط القائمة (13.5px)
  * والوقت، معاينة بأيقونة نوع آخر رسالة وعلامة «صادرة» عند كونها منا،
- * رمز الأعضاء بلا كلمات للمجموعات، شارة غير مقروء، وعدّاد SLA فقط حين
- * تنتظر محادثة فردية رداً (آخر رسالة من العميل ولم نرد بعدها).
+ * وعدّاد SLA فقط حين تنتظر محادثة فردية رداً (آخر رسالة من العميل
+ * ولم نرد بعدها).
  * لا شارة حالة في الصف (قرار 7: الحالة في الترويسة ولوحة المعلومات،
  * والصف للإشارة السريعة فقط) — وهذا يجعل الصف متوافقاً مع مسح
  * الحالات G13 حين تصبح الحالة NULL.
+ *
+ * FIX-INBOX-2 (تشخيص 2026-11-24 + قرارات المالك في اليوم نفسه):
+ * - قصّ داخلي (overflow-hidden) وسلاسل min-w-0 كاملة حتى لا يفيض
+ *   المحتوى على الفواصل عند الأسماء العربية الطويلة والعدّادات الكبيرة.
+ * - موضع محجوز ثابت لعدّاد SLA في سطر المعاينة بدل مشاركته العرض.
+ * - لا عدّ أعضاء للمجموعات في الصف (يبقى في الترويسة واللوحة).
+ * - غير المقروء بلا دائرة عدد خضراء: نقطة بلون التمييز + وقت ومعاينة
+ *   بخط عريض ملوّن؛ العدد نفسه يعيش في تبويب «غير المقروءة» فقط.
  */
 import React from 'react';
 import {
@@ -20,7 +28,6 @@ import {
   Mic,
   Sticker,
   Video,
-  Users,
 } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import { SlaTimer } from './SlaTimer';
@@ -72,6 +79,9 @@ export function ConversationRow({ conv, isSelected, onSelect, lineBadgeColor }: 
   // عدّاد SLA في الصف: فردية فقط، وآخر رسالة من العميل (لم نرد بعدها بعد)
   const showSla = !conv.is_group && conv.last_message_from_me !== true;
 
+  // FIX-INBOX-2: إشارة غير المقروء الجديدة (نقطة + خط عريض ملوّن)
+  const unread = conv.unread_count > 0;
+
   // مصدر الصورة: الرابط المباشر ثم وكيل الصور المحلي (كما كان قبل WP4)
   const proxySrc = conv.chat_jid
     ? `/api/avatars/${encodeURIComponent(conv.chat_jid)}?instance=${encodeURIComponent(conv.line_id || 'Master')}`
@@ -83,59 +93,72 @@ export function ConversationRow({ conv, isSelected, onSelect, lineBadgeColor }: 
       variant="ghost"
       onClick={() => onSelect(conv.id)}
       aria-current={isSelected || undefined}
-      className={`h-[var(--row-h)] min-h-0 [@media(hover:none)]:min-h-0 w-full justify-start gap-2.5 rounded-none px-3 py-0 text-right font-normal ${
+      className={`h-[var(--row-h)] min-h-0 [@media(hover:none)]:min-h-0 w-full justify-start gap-2.5 overflow-hidden rounded-none px-3 py-0 text-right font-normal ${
         isSelected
           ? 'bg-[var(--card-elevated)] shadow-[0_10px_28px_-16px_color-mix(in_srgb,var(--text-main)_45%,transparent)] ring-1 ring-[var(--border-glow)]'
           : ''
       }`}
     >
       <span className="relative shrink-0" title={conv.line_title}>
-        <Avatar
-          name={conv.title}
-          seed={conv.chat_jid}
-          size={40}
-          src={avatarSrc}
-          fallbackSrc={conv.avatar_url ? proxySrc : undefined}
-          presenceColor={lineBadgeColor}
-        />
+        {/* FIX-INBOX-2 (بند 13، قرار المالك 2026-11-24): محادثة فردية غير
+            مقروءة = حلقة غوغل المتحركة حول الصورة (عميل يتحدث/ينتظر الآن)؛
+            تختفي فور القراءة، والمجموعات لا تأخذها (إشارتها النقطة + العريض).
+            مؤشر حالة يحل محل الشارة الرقمية المحذوفة — موثّق في التسليم
+            بخصوص سقف العناصر المتحركة §3-ج. */}
+        {unread && !conv.is_group ? (
+          <span className="avatar-ring inline-flex shrink-0 rounded-full p-[2px]">
+            <Avatar
+              name={conv.title}
+              seed={conv.chat_jid}
+              size={40}
+              src={avatarSrc}
+              fallbackSrc={conv.avatar_url ? proxySrc : undefined}
+              presenceColor={lineBadgeColor}
+            />
+          </span>
+        ) : (
+          <Avatar
+            name={conv.title}
+            seed={conv.chat_jid}
+            size={40}
+            src={avatarSrc}
+            fallbackSrc={conv.avatar_url ? proxySrc : undefined}
+            presenceColor={lineBadgeColor}
+          />
+        )}
       </span>
 
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-        <span className="flex items-center gap-1.5">
-          <span data-row-name className="truncate font-semibold text-list text-[var(--text-main)]">
+        <span className="flex w-full min-w-0 items-center gap-1.5">
+          <span data-row-name className="min-w-0 truncate font-semibold text-list text-[var(--text-main)]">
             {conv.title}
           </span>
-          {conv.is_group && conv.participant_count ? (
-            <span
-              className="inline-flex shrink-0 items-center gap-0.5 text-micro text-n-400"
-              title={`عدد الأعضاء: ${conv.participant_count}`}
-            >
-              <Users className="h-3 w-3" aria-hidden="true" />
-              <bdi>{conv.participant_count}</bdi>
-            </span>
-          ) : null}
           <span className="flex-1" />
-          <span className="shrink-0 text-micro text-n-400">
+          <span className={`shrink-0 text-micro ${unread ? 'font-bold text-[var(--accent)]' : 'text-n-400'}`}>
             <bdi>{conv.last_message_at}</bdi>
           </span>
         </span>
 
-        <span className="flex items-center gap-1.5">
+        <span className="flex w-full min-w-0 items-center gap-1.5">
           {conv.last_message_from_me && (
             <CheckCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-label="آخر رسالة صادرة منا" />
           )}
           {KindIcon && <KindIcon className="h-3.5 w-3.5 shrink-0 text-n-400" aria-hidden="true" />}
-          <span className="truncate text-meta leading-snug text-n-300">{preview}</span>
+          <span className={`min-w-0 flex-1 truncate text-meta leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-n-300'}`}>{preview}</span>
           {showSla && (
-            <SlaTimer since={conv.last_customer_message_timestamp} status={conv.status} isGroup={false} />
+            <span className="flex w-16 shrink-0 items-center justify-end">
+              <SlaTimer since={conv.last_customer_message_timestamp} status={conv.status} isGroup={false} />
+            </span>
           )}
         </span>
       </span>
 
-      {conv.unread_count > 0 && (
-        <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-micro font-bold text-[var(--bubble-user-text)]">
-          <bdi>{conv.unread_count}</bdi>
-        </span>
+      {unread && (
+        <span
+          className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]"
+          role="img"
+          aria-label={`رسائل غير مقروءة: ${conv.unread_count}`}
+        />
       )}
     </Button>
   );

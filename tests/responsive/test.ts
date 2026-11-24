@@ -40,18 +40,18 @@ function check(name: string, fn: () => void) {
   }
 }
 
-// ── الارتفاع الديناميكي dvh (الخطة §11) ──
-check('globals defines .inbox-root-h with vh fallback then 100dvh', () => {
-  const i = globals.indexOf('.inbox-root-h');
-  assert.ok(i >= 0);
-  const block = globals.slice(i, i + 120);
-  assert.ok(block.includes('calc(100vh - 5rem)'), 'vh fallback missing');
-  assert.ok(block.includes('calc(100dvh - 5rem)'), 'dvh value missing');
-  assert.ok(block.indexOf('100vh') < block.indexOf('100dvh'), 'fallback must come first');
+// ── ارتفاع صندوق المحادثات (الخطة §11، حُدّث في FIX-INBOX-2) ──
+// كان: .inbox-root-h { height: calc(100dvh - 5rem) } — حساب ثابت مكدّس
+// فوق حشوة main يترك شريطاً ميتاً أسفل البطاقة. صار: الجذر h-full من
+// سلسلة التخطيط المرنة في AppShell (عمود مرن بملء الشاشة وmain مرن).
+check('globals no longer defines the fixed-calc .inbox-root-h', () => {
+  assert.ok(!globals.includes('.inbox-root-h {'), 'fixed height rule must stay deleted');
+  assert.ok(!globals.includes('calc(100dvh - 5rem)'), 'the stacked calc must stay deleted');
 });
 
-check('inbox root uses inbox-root-h and no longer the 100vh arbitrary class', () => {
-  assert.ok(inbox.includes('inbox-root-h'));
+check('inbox root fills the flex chain (h-full min-h-0), no fixed calc', () => {
+  assert.ok(inbox.includes('flex flex-col h-full min-h-0 rounded-3xl'), 'root must take h-full from the AppShell flex chain');
+  assert.ok(!inbox.includes('inbox-root-h'));
   assert.ok(!inbox.includes('h-[calc(100vh-5rem)]'));
 });
 
@@ -171,6 +171,32 @@ check('WP2: inbox top row is one 44px row above the list column', () => {
   assert.ok(inbox.includes('data-inbox-top-row'));
   assert.ok(inbox.includes('h-[44px] shrink-0 flex items-center gap-1.5'), 'top row is exactly 44px (px, not rem — rem scales with the root font)');
   assert.ok(!inbox.includes('>الصندوق:<'), 'the old «الصندوق:» label row is gone');
+});
+
+// ── عقود FIX-INBOX-2 (تشخيص 2026-11-24 + قرارات المالك) ──
+check('FIX-INBOX-2: info panel is a reserved column on lg (drawer only below lg)', () => {
+  assert.ok(infoPanel.includes('lg:static'), 'panel root must be in-flow on desktop');
+  assert.ok(infoPanel.includes('lg:shrink-0'), 'panel column must reserve its width');
+  assert.ok(infoPanel.includes("mode === 'tasks'"), 'panel must carry the tasks mode');
+  assert.ok(infoPanel.includes('modeTasks'), 'mode switch label comes from AR texts');
+});
+
+check('FIX-INBOX-2: conversation header carries no status chip', () => {
+  assert.ok(!convHeader.includes('statusLabel'), 'status chip must stay out of the header');
+  assert.ok(!convHeader.includes('statusBadge'), 'status badge helpers must stay out of the header');
+});
+
+check('FIX-INBOX-2: list rows show no group member count and no numeric unread badge', () => {
+  const row = read(`${SRC}/components/inbox/ConversationRow.tsx`);
+  assert.ok(!row.includes('participant_count'), 'member count must stay out of list rows');
+  assert.ok(row.includes('overflow-hidden'), 'row must clip its content');
+  assert.ok(!row.includes('min-w-[18px]'), 'the green numeric unread badge must stay deleted');
+});
+
+check('FIX-INBOX-2 item 13: unread 1:1 rows carry the animated Google ring on the avatar', () => {
+  const row = read(`${SRC}/components/inbox/ConversationRow.tsx`);
+  assert.ok(row.includes('unread && !conv.is_group'), 'ring condition: unread individual only, never groups');
+  assert.ok(row.includes('avatar-ring inline-flex'), 'ring treatment mirrors the rail logo ring');
 });
 
 console.log(`tests/responsive: ${passed} passed`);

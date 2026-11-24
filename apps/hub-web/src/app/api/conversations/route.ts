@@ -72,8 +72,10 @@ export async function GET(req: NextRequest) {
       if (jids.length === 0 || instances.length === 0) {
         return NextResponse.json({ items: [] });
       }
+      // FIX-INBOX-2: كل عنصر يحمل db_id (معرّف صف المحادثة) وinstance_name
+      // حتى تربط الواجهة بطاقة المهام بالصف الحقيقي على خطّ المحادثة نفسه.
       const items = await q(
-        `select c.chat_jid, c.status, s.full_name as assigned_staff_name, c.assigned_staff_id,
+        `select c.id as db_id, l.instance_name, c.chat_jid, c.status, s.full_name as assigned_staff_name, c.assigned_staff_id,
                 coalesce(nullif(k.display_name, ''), nullif(k.full_name, ''), nullif(g.subject, ''), c.title) as resolved_title,
                 coalesce(
                   case 
@@ -97,7 +99,7 @@ export async function GET(req: NextRequest) {
          left join hub.conversation_tags ct on ct.conversation_id = c.id
          left join hub.hub_tags t on t.id = ct.tag_id
          where c.chat_jid = any($1::text[]) and l.instance_name = any($2::text[])
-         group by c.id, c.chat_jid, c.status, s.full_name, c.assigned_staff_id, k.display_name, k.full_name, g.subject, k.wa_jid, g.group_jid, k.avatar_url, g.picture_url`,
+         group by c.id, l.instance_name, c.chat_jid, c.status, s.full_name, c.assigned_staff_id, k.display_name, k.full_name, g.subject, k.wa_jid, g.group_jid, k.avatar_url, g.picture_url`,
         [jids, instances]
       );
       // ASSIGN-FIX: مستوى الوصول لكل محادثة من نموذج الرؤية الواحد على

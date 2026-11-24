@@ -62,6 +62,9 @@ export const AR = {
   /** نصوص لوحة المعلومات وبطاقة جهة الاتصال (WP7 — مزروعة حرفياً من فرع WP7) */
   infoPanel: {
     panelTitle: 'تفاصيل المحادثة',
+    /** FIX-INBOX-2: وضعا العمود الأيسر — التفاصيل (panelTitle) أو مهام المحادثة المفتوحة */
+    modeTasks: 'مهام المحادثة',
+    tasksPreparing: 'جارٍ تجهيز مهام المحادثة…',
     close: 'إغلاق التفاصيل',
     pickConversation: 'اختر محادثة لعرض تفاصيلها',
     tabConversation: 'المحادثة',
@@ -168,6 +171,8 @@ export const AR = {
     typingStaff: 'يكتب الآن…',
     draftRestored: 'مسودة محفوظة',
     reactionSendFailed: 'تعذّر إرسال التفاعل',
+    /** FIX-INBOX-2: فشل دمج حالات/إسناد القاعدة في القائمة يُعلَن ولا يمرّ بصمت */
+    mergeSyncFailed: 'تعذّرت مزامنة حالات المحادثات من قاعدة البيانات — ستُعاد المحاولة تلقائياً',
     hideFailed: 'تعذّر إخفاء الرسالة',
     you: 'أنت',
     deleteForEveryoneTitle: 'حذف الرسالة للجميع؟',

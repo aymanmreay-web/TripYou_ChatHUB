@@ -24,7 +24,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Building2, Image as ImageIcon, Save, Upload } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { useApp } from '../../context/AppContext';
-import { fetchCompany, saveCompany, uploadLogo, type CompanyRow } from '../../lib/hubDb';
+import { fetchCompany, uploadLogo, type CompanyRow } from '../../lib/hubDb';
 import { SettingsNav, type SettingsSectionKey } from '../../components/settings/SettingsNav';
 import { SETTINGS_SECTIONS_META } from '../../lib/settings/centre';
 import { AppearancePanel } from '../../components/settings/AppearancePanel';
@@ -117,7 +117,17 @@ export default function SettingsCentrePage() {
         const logoUrl = await uploadLogo(logoFile);
         next = { ...company, logo_url: logoUrl };
       }
-      await saveCompany(next);
+      // FIX-INBOX-2: الحفظ عبر الخادم (/api/settings/company) — مسار
+      // المتصفح المباشر (saveCompany بمفتاح anon) لا يملك تحديث
+      // hub.company_settings في RLS فكان يصيب صفر صفوف بصمت.
+      const res = await fetch('/api/settings/company', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      const savedJson = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(savedJson?.error || 'تعذّر حفظ إعدادات الشركة');
+      if (savedJson?.data) next = savedJson.data as CompanyRow;
       setCompany(next);
       setLogoFile(null);
       setLogoPreview(next.logo_url);
