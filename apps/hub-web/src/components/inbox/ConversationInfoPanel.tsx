@@ -299,9 +299,6 @@ export function ConversationInfoPanel({
 
   return (
     <>
-      {/* حجاب النقر للإغلاق */}
-      {open && <div className="absolute inset-0 z-30" onClick={onClose} aria-hidden="true" />}
-
       <aside
         aria-label={T.panelTitle}
         aria-hidden={!open}
