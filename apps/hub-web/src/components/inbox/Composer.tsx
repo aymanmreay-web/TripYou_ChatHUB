@@ -9,7 +9,7 @@
  */
 import React from 'react';
 import {
-  Ban, Check, ChevronDown, Loader2, Mic, Paperclip, PhoneCall,
+  Ban, Check, ChevronDown, GraduationCap, Loader2, Mic, Paperclip, PhoneCall,
   Reply, Send, ShieldAlert, Smile, Trash2, X, Zap,
 } from 'lucide-react';
 import { Button, IconButton } from '../ui';
@@ -293,8 +293,40 @@ export function Composer({
         </div>
       )}
 
-      {/* شريط الإدخال أو شريط تسجيل الصوت الحي */}
-      {isRecordingVoice ? (
+      {/* ASSIGN-C1 (§12.5): وضع التعلم — شارة واضحة وقراءة فقط */}
+      {contentAccess === 'learning' && (
+        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-3 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+          <GraduationCap className="w-4 h-4 shrink-0" />
+          <span>وضع التعلم — تشاهد محادثة زميلك للقراءة والتعلّم فقط، ولا يمكنك الإرسال أو التدخل.</span>
+        </div>
+      )}
+
+      {/* ASSIGN-C1 (§12.4): وصول قراءة فقط — المحادثة مسندة لزميل وسياسة
+          الصندوق تُبقيها ظاهرة؛ خيارات الطلب تبقى إن أبقاها المشرف مفعّلة. */}
+      {activeConversation && contentAccess === 'readonly' && (
+        <div className="bg-surface border border-line rounded-2xl p-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-muted">
+            هذه المحادثة مسندة إلى {activeConversation.assigned_staff_name || 'زميلك'} — تظهر لك للقراءة فقط.
+          </span>
+          {((activeConversation as any)?.server_keep_options ?? true) && (
+            <>
+              <Button type="button" variant="ghost" onClick={() => submitPermissionRequest('read_write', activeConversation.available_lines?.[0] || activeConversation.line_id)}
+                disabled={reqSentType === 'read_write-sending'}
+                className="h-9 px-3 rounded-xl bg-accent/10 text-accent text-xs font-bold hover:bg-accent/20 disabled:opacity-60">
+                طلب كتابة
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => submitPermissionRequest('assignment', activeConversation.available_lines?.[0] || activeConversation.line_id)}
+                disabled={reqSentType === 'assignment-sending'}
+                className="h-9 px-3 rounded-xl bg-surface-muted text-text text-xs font-bold hover:bg-surface disabled:opacity-60">
+                طلب إسناد إليّ
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* شريط الإدخال أو شريط تسجيل الصوت الحي — مخفي في وضعي التعلم والقراءة فقط */}
+      {contentAccess === 'learning' || contentAccess === 'readonly' ? null : isRecordingVoice ? (
         <div className="flex items-center justify-between gap-3 bg-rose-950/40 border border-rose-500/40 rounded-2xl p-2.5 text-white">
           <div className="flex items-center gap-2.5">
             <div className="w-3.5 h-3.5 rounded-full bg-rose-500 animate-ping" />

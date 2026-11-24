@@ -60,6 +60,19 @@ export async function denyConversation(
 
   const access = await computeConversationAccess(caller, chatJid, instance);
   if (access.level === 'full') return null;
+  // ASSIGN-C1: وضع التعلم (§12.5) — قراءة فقط، والإرسال ممنوع خادمياً هنا
+  // مهما قالت الواجهة؛ فلا مسار إرسال يتجاوز هذا الفحص.
+  if (access.level === 'learning') {
+    return mode === 'read'
+      ? null
+      : FORBID('وضع التعلم: يمكنك قراءة محادثات زملائك للتعلّم فقط — الإرسال غير متاح في هذا الوضع');
+  }
+  // ASSIGN-C1: رؤية قراءة فقط (سياسة الصندوق الظاهرة أو مشاركة بلا إرسال)
+  if (access.level === 'readonly') {
+    return mode === 'read'
+      ? null
+      : FORBID('هذه المحادثة ظاهرة لك للقراءة فقط — الإرسال غير متاح بمستوى وصولك الحالي');
+  }
   if (!access.assignedStaffId) return null; // غير مسندة (للاقتناص) أو لا صف لها بعد
   return FORBID('هذه المحادثة مسندة لموظف آخر — اطلب صلاحية القراءة');
 }

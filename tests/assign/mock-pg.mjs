@@ -35,6 +35,36 @@ function accessFacts(staffId, chatJid, instance) {
     inbox_member: db.inbox_access.some(
       (ia) => ia.staff_id === staffId && db.inbox_lines.some((il) => il.inbox_id === ia.inbox_id && lineIds.has(il.line_id))
     ),
+    // ASSIGN-C1: حقائق المشاركين والسياسات (مرآة استعلامات SQL الجديدة)
+    ...participantFacts(db, convs, staffId),
+  };
+}
+
+/** حقائق §12: صفوف المشاركين النشطة + سياسة صندوق خط المحادثة (الأحدث). */
+function participantFacts(db, convs, staffId) {
+  const now = Date.now();
+  const convIds = new Set(convs.map((c) => c.id));
+  const lineIds = new Set(convs.map((c) => c.line_id));
+  const active = (db.participants || []).filter(
+    (p) => convIds.has(p.conversation_id) && p.staff_id === staffId && !p.removed_at &&
+      (!p.expires_at || new Date(p.expires_at).getTime() > now)
+  );
+  const reqRows = active.filter((p) => p.source === 'request' || p.source === 'manual');
+  const autoRows = active.filter((p) => p.source === 'auto_rule');
+  const inboxIds = new Set(db.inbox_lines.filter((il) => lineIds.has(il.line_id)).map((il) => il.inbox_id));
+  const pols = (db.inbox_policies || []).filter((x) => inboxIds.has(x.inbox_id))
+    .sort((a, b) => new Date(b.updated_at || 0) - new Date(a.updated_at || 0));
+  const vis = pols[0]?.visibility || {};
+  return {
+    part_row: reqRows.length > 0,
+    part_can_send: reqRows.some((p) => p.can_send),
+    part_auto_row: autoRows.length > 0,
+    part_auto_can_send: autoRows.some((p) => p.can_send),
+    learning_row: active.some((p) => p.source === 'learning'),
+    pol_mode: vis.mode ?? null,
+    pol_keep_options: vis.keep_request_options ?? true,
+    pol_learning_explicit: vis.learning && vis.learning.enabled !== undefined ? String(vis.learning.enabled) : null,
+    learning_listed: Array.isArray(vis.learning?.staff_ids) && vis.learning.staff_ids.includes(staffId),
   };
 }
 
@@ -58,7 +88,7 @@ async function dispatch(sql, p = []) {
   /* ─── نموذج الرؤية: حقائق محادثة واحدة / دفعة ─── */
   if (s.includes('count(*)::int as rows_n')) {
     const f = accessFacts(p[1], p[0], p[2]);
-    return [{ rows_n: f.rows_n, is_assignee: f.is_assignee, assignee: f.assignee, has_grant: f.has_grant, is_participant: f.is_participant, is_supervisor: f.is_supervisor, line_read: f.line_read, inbox_member: f.inbox_member }];
+    return [{ rows_n: f.rows_n, is_assignee: f.is_assignee, assignee: f.assignee, has_grant: f.has_grant, is_participant: f.is_participant, is_supervisor: f.is_supervisor, line_read: f.line_read, inbox_member: f.inbox_member, part_row: f.part_row, part_can_send: f.part_can_send, part_auto_row: f.part_auto_row, part_auto_can_send: f.part_auto_can_send, learning_row: f.learning_row, pol_mode: f.pol_mode, pol_keep_options: f.pol_keep_options, pol_learning_explicit: f.pol_learning_explicit, learning_listed: f.learning_listed }];
   }
   if (s.includes('group by c.chat_jid') && s.includes('bool_or(c.assigned_staff_id = $3)')) {
     const out = [];
@@ -66,9 +96,58 @@ async function dispatch(sql, p = []) {
       const f = accessFacts(p[2], jid, undefined);
       const convs = db.conversations.filter((c) => c.chat_jid === jid && p[1].includes(lineById(c.line_id)?.instance_name));
       if (convs.length === 0) continue;
-      out.push({ chat_jid: jid, is_assignee: f.is_assignee, assignee: f.assignee, has_grant: f.has_grant, is_participant: f.is_participant, is_supervisor: f.is_supervisor, line_read: f.line_read, inbox_member: f.inbox_member });
+      out.push({ chat_jid: jid, is_assignee: f.is_assignee, assignee: f.assignee, has_grant: f.has_grant, is_participant: f.is_participant, is_supervisor: f.is_supervisor, line_read: f.line_read, inbox_member: f.inbox_member, part_row: f.part_row, part_can_send: f.part_can_send, part_auto_row: f.part_auto_row, part_auto_can_send: f.part_auto_can_send, learning_row: f.learning_row, pol_mode: f.pol_mode, pol_keep_options: f.pol_keep_options, pol_learning_explicit: f.pol_learning_explicit, learning_listed: f.learning_listed });
     }
     return out;
+  }
+
+  /* ─── ASSIGN-C1: السياسات والمشاركون والأحداث والإعدادات ─── */
+  if (s.startsWith('select 1 from hub.inbox_access')) {
+    return db.inbox_access.some((a) => a.inbox_id === p[0] && a.staff_id === p[1]) ? [{ '?column?': 1 }] : [];
+  }
+  if (s.startsWith('select supervisor_id from hub.inboxes')) {
+    const ib = db.inboxes.find((x) => x.id === p[0]);
+    return ib ? [{ supervisor_id: ib.supervisor_id }] : [];
+  }
+  if (s.includes('from hub.inbox_policies')) {
+    const row = (db.inbox_policies || []).find((x) => x.inbox_id === p[0]);
+    return row ? [{ inbox_id: row.inbox_id, auto_assign: row.auto_assign ?? null, auto_assign_state: row.auto_assign_state ?? null, visibility: row.visibility ?? null, first_responder: row.first_responder ?? null, updated_by: row.updated_by ?? null, updated_at: row.updated_at ?? null }] : [];
+  }
+  if (s.startsWith('insert into hub.inbox_policies')) {
+    const col = /\(inbox_id, (\w+),/.exec(s)?.[1];
+    let row = (db.inbox_policies || []).find((x) => x.inbox_id === p[0]);
+    if (!row) {
+      row = { inbox_id: p[0], auto_assign: null, auto_assign_state: null, visibility: null, first_responder: null };
+      db.inbox_policies.push(row);
+    }
+    if (col) row[col] = typeof p[1] === 'string' ? JSON.parse(p[1]) : p[1];
+    row.updated_by = p[2];
+    row.updated_at = new Date().toISOString();
+    return [{ inbox_id: row.inbox_id, auto_assign: row.auto_assign, auto_assign_state: row.auto_assign_state, visibility: row.visibility, first_responder: row.first_responder, updated_by: row.updated_by, updated_at: row.updated_at }];
+  }
+  if (s.startsWith('insert into hub.inbox_policy_events')) {
+    db.policy_events.push({ id: 'ev-' + (++db.seq), inbox_id: p[0], rule_id: p[1], chat_jid: p[2], actor: p[3], action: p[4], details: typeof p[5] === 'string' ? JSON.parse(p[5]) : p[5], created_at: new Date().toISOString() });
+    return [];
+  }
+  if (s.startsWith('insert into hub.conversation_participants')) {
+    // محرك القرار: اعتماد participate — مرآة دلالة SQL (منع صف نشط مكرر بالمصدر)
+    const convs = db.conversations.filter((c) => c.chat_jid === p[3] && (p[4] == null || c.line_id === p[4]));
+    for (const c of convs) {
+      const dup = db.participants.some((x) => x.conversation_id === c.id && x.staff_id === p[1] && x.source === 'request' && !x.removed_at);
+      if (dup) continue;
+      db.participants.push({ id: 'part-' + (++db.seq), conversation_id: c.id, staff_id: p[1], source: 'request', rule_id: null, can_send: true, expires_at: null, removed_at: null, removed_by: null, granted_via_request_id: p[0], added_by: p[2], created_at: new Date().toISOString() });
+    }
+    return [];
+  }
+  if (s.includes('from hub.app_settings')) {
+    const row = (db.app_settings || []).find((x) => x.key === p[0]);
+    return row ? [{ value: row.value }] : [];
+  }
+  if (s.startsWith('insert into hub.app_settings')) {
+    const val = typeof p[1] === 'string' ? JSON.parse(p[1]) : p[1];
+    const row = (db.app_settings || []).find((x) => x.key === p[0]);
+    if (row) row.value = val; else db.app_settings.push({ key: p[0], value: val });
+    return [];
   }
 
   /* ─── نطاق الخطوط (access.ts) ─── */
@@ -320,13 +399,15 @@ export async function getPool() {
 
 export async function withClient(fn) {
   const db = D();
-  const snap = structuredClone({ requests: db.requests, conversations: db.conversations, audit_log: db.audit_log });
+  const snap = structuredClone({ requests: db.requests, conversations: db.conversations, audit_log: db.audit_log, participants: db.participants || [], inbox_policies: db.inbox_policies || [], policy_events: db.policy_events || [], app_settings: db.app_settings || [] });
   const client = {
     query: async (sql, p = []) => {
       const t = sql.replace(/\s+/g, ' ').trim().toLowerCase();
       if (t === 'begin' || t === 'commit') return { rows: [] };
       if (t === 'rollback') {
         db.requests = snap.requests; db.conversations = snap.conversations; db.audit_log = snap.audit_log;
+        db.participants = snap.participants; db.inbox_policies = snap.inbox_policies;
+        db.policy_events = snap.policy_events; db.app_settings = snap.app_settings;
         return { rows: [] };
       }
       return { rows: await dispatch(sql, p) };

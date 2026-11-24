@@ -343,6 +343,28 @@ export async function decideRequest(p: {
             transferEffectBox.value = { fromStaffId, toStaffId: effectTo };
           }
         }
+
+        // ASSIGN-C1 (Q-024، §12.8-3): اعتماد «participate» يكتب صف مشارك
+        // حقيقياً في hub.conversation_participants بمصدر 'request' ضمن
+        // المعاملة نفسها — فالمشاركة أثر بصف في جدول لا حالة مشتقة فقط،
+        // وتبقى بعد أي إسناد يدوي لاحق حتى تُزال أو تنتهي. منع التكرار:
+        // لا صف نشط ثانٍ بنفس المصدر لنفس (محادثة، موظف).
+        if (decision === 'approved' && r.type === 'participate' && r.chat_jid) {
+          await cq(
+            `insert into hub.conversation_participants
+               (conversation_id, staff_id, granted_via_request_id, can_send, added_by, source)
+             select c.id, $2::uuid, $1::uuid, true, $3::uuid, 'request'
+             from hub.conversations c
+             where c.chat_jid = $4
+               and ($5::uuid is null or c.line_id = $5::uuid)
+               and not exists (
+                 select 1 from hub.conversation_participants p
+                 where p.conversation_id = c.id and p.staff_id = $2::uuid
+                   and p.source = 'request' and p.removed_at is null
+               )`,
+            [requestId, r.staff_id, decidedBy, r.chat_jid, r.line_id]
+          );
+        }
         await cq('commit');
       } catch (e) {
         if (!(e instanceof DecideRaceError)) {

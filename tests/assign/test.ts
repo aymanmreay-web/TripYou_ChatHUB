@@ -27,6 +27,8 @@ import * as lineGrants from '../../apps/hub-web/src/app/api/line-grants/route';
 import * as legacy from '../../apps/hub-web/src/app/api/access-requests/route';
 import * as convRoute from '../../apps/hub-web/src/app/api/conversations/route';
 import * as inboxRoute from '../../apps/hub-web/src/app/api/inboxes/route';
+import * as policyRoute from '../../apps/hub-web/src/app/api/inboxes/[id]/policy/route';
+import * as policyDefaultsRoute from '../../apps/hub-web/src/app/api/inboxes/policy-defaults/route';
 import * as msgRoute from '../../apps/hub-web/src/app/api/evolution/instances/[name]/messages/route';
 import { computeConversationAccess, computeAccessForJids, accessLevelFromFacts } from '../../apps/hub-web/src/lib/conversationAccess';
 import { denyConversation } from '../../apps/hub-web/src/lib/access';
@@ -52,9 +54,16 @@ const JID_B = '222222222222222222@g.us';
 const JID_R = '333333333333333333@g.us';
 const JID_U = '444444444444444444@g.us';
 const JID_T = '555555555555555555@g.us'; // محادثة النقل (محلولة، مسندة للزميل)
+const JID_C1 = '666666666666666666@g.us'; // محادثة C1 النظيفة (مسندة للزميل، بلا منح)
 
-const ALL_KEYS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox.approve_access', 'inbox.assign', 'inbox.change_status', 'inbox.view_all', 'inboxes.manage'];
+const POLICY_KEYS = ['inbox.policy_auto_assign', 'inbox.policy_auto_open', 'inbox.policy_visibility', 'inbox.manage_supervisors'];
+const ALL_KEYS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox.approve_access', 'inbox.assign', 'inbox.change_status', 'inbox.view_all', 'inboxes.manage', ...POLICY_KEYS];
 const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox.assign', 'inbox.change_status'];
+const SUP_NOKEY = '80000000-0000-4000-8000-000000000008'; // مشرف صندوق بلا مفاتيح سياسات
+const TRAINEE = '81000000-0000-4000-8000-000000000009'; // متدرب (دور trainee)
+const VIEWER2 = '82000000-0000-4000-8000-000000000010'; // قارئ ثانٍ بلا أي تاريخ منح — لاختبارات السياسات
+const L3 = '33333333-3333-4333-8333-333333333333'; // خط صندوق المشرف بلا مفاتيح
+const IB3 = '93333333-3333-4333-8333-333333333333'; // مشرفه SUP_NOKEY
 
 (globalThis as any).__DB = {
   seq: 100,
@@ -63,7 +72,11 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
   rolePerms: {
     super_admin: ALL_KEYS,
     support_agent: AGENT_PERMS,
-    sales_lead: [...AGENT_PERMS, 'inbox.approve_access'],
+    // مشرف بمفاتيح السياسات الثلاثة (بلا manage_supervisors — super_only)
+    sales_lead: [...AGENT_PERMS, 'inbox.approve_access', 'inbox.policy_auto_assign', 'inbox.policy_auto_open', 'inbox.policy_visibility'],
+    // مشرف بلا أي مفتاح سياسة — لاختبار بوابة المفتاح
+    lead_nokey: [...AGENT_PERMS, 'inbox.approve_access'],
+    trainee: ['inbox.view'],
     quality: ['inbox.view', 'inbox.view_all'],
   },
   staff: [
@@ -75,35 +88,46 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
     { id: OUTSIDER, full_name: 'خارجي', role: 'support_agent', status: 'active', auth_user_id: 'au_out' },
     { id: VIEWER, full_name: 'قارئ', role: 'support_agent', status: 'active', auth_user_id: 'au_view' },
     { id: NOREAD, full_name: 'بلا قراءة', role: 'support_agent', status: 'active', auth_user_id: 'au_noread' },
+    { id: SUP_NOKEY, full_name: 'مشرف بلا مفاتيح', role: 'lead_nokey', status: 'active', auth_user_id: 'au_sup2' },
+    { id: TRAINEE, full_name: 'متدرب', role: 'trainee', status: 'active', auth_user_id: 'au_trainee' },
+    { id: VIEWER2, full_name: 'قارئ 2', role: 'support_agent', status: 'active', auth_user_id: 'au_view2' },
   ],
   tokens: {
     t_owner: { id: 'au_owner' }, t_denis: { id: 'au_denis' }, t_col: { id: 'au_col' },
     t_sup: { id: 'au_sup' }, t_vall: { id: 'au_vall' }, t_out: { id: 'au_out' }, t_view: { id: 'au_view' },
-    t_noread: { id: 'au_noread' },
+    t_noread: { id: 'au_noread' }, t_sup2: { id: 'au_sup2' }, t_trainee: { id: 'au_trainee' }, t_view2: { id: 'au_view2' },
   },
   lines: [
     { id: L1, instance_name: 'Sells_2', title_ar: 'المبيعات 2' },
     { id: L2, instance_name: 'Master', title_ar: 'الرئيسي' },
+    { id: L3, instance_name: 'Support_3', title_ar: 'الدعم 3' },
   ],
   inboxes: [
     { id: IB1, name_ar: 'صندوق العمليات', supervisor_id: SUPERVISOR },
     { id: IB2, name_ar: 'صندوق عام', supervisor_id: null },
+    { id: IB3, name_ar: 'صندوق الدعم', supervisor_id: SUP_NOKEY },
   ],
   inbox_lines: [
     { inbox_id: IB1, line_id: L1 },
     { inbox_id: IB2, line_id: L2 },
+    { inbox_id: IB3, line_id: L3 },
   ],
   inbox_access: [
     { staff_id: DENIS, inbox_id: IB1 },
     { staff_id: COLLEAGUE, inbox_id: IB1 },
     { staff_id: VIEWER, inbox_id: IB1 },
     { staff_id: NOREAD, inbox_id: IB1 },
+    { staff_id: SUP_NOKEY, inbox_id: IB3 },
+    { staff_id: TRAINEE, inbox_id: IB1 },
+    { staff_id: VIEWER2, inbox_id: IB1 },
   ],
   line_access: [
     { staff_id: DENIS, line_id: L1, can_read: true, can_send: true },
     { staff_id: COLLEAGUE, line_id: L1, can_read: true, can_send: true },
     { staff_id: SUPERVISOR, line_id: L1, can_read: true, can_send: false },
     { staff_id: VIEWER, line_id: L1, can_read: true, can_send: false },
+    { staff_id: TRAINEE, line_id: L1, can_read: true, can_send: true },
+    { staff_id: VIEWER2, line_id: L1, can_read: true, can_send: false },
   ],
   conversations: [
     { id: 'conv-denis', chat_jid: DENIS_JID, line_id: L1, assigned_staff_id: DENIS, status: 'resolved', resolved_at: '2026-11-23T00:00:00Z', title: 'ResvBAR' },
@@ -112,6 +136,8 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
     { id: 'conv-r', chat_jid: JID_R, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'resolved', resolved_at: '2026-11-22T00:00:00Z', title: 'R' },
     { id: 'conv-u', chat_jid: JID_U, line_id: L1, assigned_staff_id: null, status: 'open', resolved_at: null, title: 'U' },
     { id: 'conv-t', chat_jid: JID_T, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'resolved', resolved_at: '2026-11-22T00:00:00Z', title: 'T' },
+    // ASSIGN-C1: محادثة نظيفة بلا أي منح/طلبات سابقة — لمصفوفة السياسات والتعلم
+    { id: 'conv-c1', chat_jid: JID_C1, line_id: L1, assigned_staff_id: COLLEAGUE, status: 'in_progress', resolved_at: null, title: 'C1' },
   ],
   resolution_requests: [{ id: 'rr1', chat_jid: JID_R, status: 'approved' }],
   requests: [
@@ -133,6 +159,11 @@ const AGENT_PERMS = ['inbox.view', 'inbox.reply', 'inbox.request_access', 'inbox
   line_send_grants: [] as any[],
   audit_log: [] as any[],
   notifications: [] as any[],
+  // ASSIGN-C1: جداول السياسات — فارغة افتراضياً (غياب الصف = الكل مطفأ)
+  participants: [] as any[],
+  inbox_policies: [] as any[],
+  policy_events: [] as any[],
+  app_settings: [] as any[],
 };
 const DB = () => (globalThis as any).__DB;
 process.env.LINE_ACCESS_MODE = 'enforce';
@@ -619,5 +650,143 @@ const reqRow = (id: string) => DB().requests.find((r: any) => r.id === id);
   eq(conv(JID_A).assigned_staff_id, COLLEAGUE, 'نقل/انتهاء: لا أثر على الإسناد');
 }
 
-console.log(`\nASSIGN (A+B+TRANSFER): ${passed} passed, ${failed} failed`);
+/* ═══════════ 11) ASSIGN-C1: سياسات الصناديق + وضع التعلم (Q-024، §12.4–12.6) ═══════════ */
+{
+  const db = DB();
+  const viewer = caller(VIEWER, AGENT_PERMS);
+  const viewer2 = caller(VIEWER2, AGENT_PERMS);
+  const outsider = caller(OUTSIDER, AGENT_PERMS);
+  const trainee = { ...caller(TRAINEE, []), roleKey: 'trainee' } as any;
+
+  // ── أ) تكافؤ الإطفاء الافتراضي: لا صفوف سياسات/مشاركين ⇒ سلوك اليوم حرفياً ──
+  // عزل الحالة: اعتماد ASSIGN-B للمشاركة كتب صف مشارك حقيقياً (سلوك C1
+  // الجديد نفسه) — نبدأ هذا القسم من جداول فارغة كما في الإنتاج اليوم،
+  // وعلى محادثة نظيفة (JID_C1) لا منح سابقة عليها من أي قسم.
+  db.participants.length = 0;
+  eq(db.inbox_policies.length, 0, 'C1/إطفاء: لا صفوف سياسات في التجهيزات');
+  eq(db.participants.length, 0, 'C1/إطفاء: لا صفوف مشاركين بعد العزل');
+  eq((await computeConversationAccess(viewer, JID_C1)).level, 'shell', 'C1/إطفاء: عضو بلا منح = قشرة كاليوم');
+  eq((await computeConversationAccess(outsider, JID_C1)).level, 'none', 'C1/إطفاء: خارجي = لا وصول كاليوم');
+  eq((await computeConversationAccess(trainee, JID_C1)).level, 'shell', 'C1/إطفاء: متدرب بلا وضع تعلم = قشرة (عضو صندوق)');
+
+  // ── ب) اعتماد participate يكتب صف مشارك، والسلّم يقرؤه بمصدره ──
+  const createP = await call(permReq, 'POST', 't_view', 'http://localhost/api/permission-requests',
+    { action: 'request', type: 'participate', line_id: L1, chat_jid: JID_C1, inbox_id: IB1, reason: 'متابعة' });
+  eq(createP.status, 200, 'C1/مشارك: إنشاء طلب المشاركة 200');
+  const pReq = db.requests.find((r: any) => r.type === 'participate' && r.staff_id === VIEWER && r.chat_jid === JID_C1 && r.status === 'pending');
+  ok(!!pReq, 'C1/مشارك: الطلب موجود معلقاً');
+  const decideP = await call(permReq, 'POST', 't_owner', 'http://localhost/api/permission-requests',
+    { action: 'decide', request_id: pReq.id, decision: 'approved' });
+  eq(decideP.status, 200, 'C1/مشارك: الاعتماد 200');
+  const prow = db.participants.find((x: any) => x.staff_id === VIEWER && x.conversation_id === 'conv-c1');
+  ok(!!prow, 'C1/مشارك: صف المشارك كُتب في الجدول');
+  eq(prow?.source, 'request', 'C1/مشارك: المصدر request');
+  eq(prow?.can_send, true, 'C1/مشارك: can_send=true افتراضياً للمشاركة المعتمدة');
+  eq(prow?.granted_via_request_id, pReq.id, 'C1/مشارك: مرتبط بطلب الاعتماد');
+  let acc = await computeConversationAccess(viewer, JID_C1);
+  eq(acc.level, 'full', 'C1/مشارك: وصول كامل عبر صف المشارك');
+  eq(acc.via, 'participant', 'C1/مشارك: الدرجة participant');
+  eq(acc.canSend, true, 'C1/مشارك: الإرسال متاح');
+  prow.can_send = false;
+  acc = await computeConversationAccess(viewer, JID_C1);
+  eq(acc.level, 'readonly', 'C1/مشارك: صف بلا إرسال = قراءة فقط');
+  eq(acc.canSend, false, 'C1/مشارك: الإرسال ممنوع بلا can_send');
+  prow.removed_at = new Date().toISOString();
+  // إزالة الصف لا تُلغي منح الطلب المعتمد نفسه — سلوك المرحلة B محفوظ حرفياً
+  acc = await computeConversationAccess(viewer, JID_C1);
+  eq(acc.level, 'full', 'C1/مشارك: بعد إزالة الصف يبقى منح الطلب المعتمد (B محفوظ)');
+  eq(acc.via, 'participant', 'C1/مشارك: الدرجة من حقيقة الطلب بعد زوال الصف');
+  db.participants.length = 0;
+
+  // ── ج) سياسة الرؤية الظاهرة + مفتاح إبقاء خيارات الطلب المستقل ──
+  db.inbox_policies.push({ inbox_id: IB1, auto_assign: null, auto_assign_state: null, first_responder: null, updated_by: OWNER, updated_at: new Date().toISOString(),
+    visibility: { mode: 'visible_readonly', keep_request_options: true, learning: { staff_ids: [] } } });
+  acc = await computeConversationAccess(viewer2, JID_C1);
+  eq(acc.level, 'readonly', 'C1/رؤية: مسندة لزميل + سياسة ظاهرة = قراءة فقط');
+  eq(acc.via, 'policy', 'C1/رؤية: الدرجة policy');
+  eq(acc.keepRequestOptions, true, 'C1/رؤية: خيارات الطلب مُبقاة');
+  eq(await denyConversation(viewer2, JID_C1, 'Sells_2', 'read'), null, 'C1/رؤية: القراءة مسموحة خادمياً');
+  const denySend = await denyConversation(viewer2, JID_C1, 'Sells_2', 'send');
+  eq(denySend?.status, 403, 'C1/رؤية: الإرسال مرفوض خادمياً 403');
+  db.inbox_policies[0].visibility.keep_request_options = false;
+  eq((await computeConversationAccess(viewer2, JID_C1)).keepRequestOptions, false, 'C1/رؤية: إطفاء إبقاء الطلبات يسري');
+  db.inbox_policies[0].visibility.mode = 'hidden';
+  eq((await computeConversationAccess(viewer2, JID_C1)).level, 'shell', 'C1/رؤية: الوضع المخفي يعيد القشرة');
+
+  // ── د) وضع التعلم: متدرب/مُسمّى/صف تعلم — قراءة فقط والإرسال مرفوض خادمياً ──
+  db.inbox_policies[0].visibility = { mode: 'hidden', keep_request_options: true, learning: { enabled: true, staff_ids: [] } };
+  acc = await computeConversationAccess(trainee, JID_C1);
+  eq(acc.level, 'learning', 'C1/تعلم: متدرب + وضع مفعّل = تعلم');
+  eq(acc.via, 'learning', 'C1/تعلم: الدرجة learning');
+  eq(acc.canSend, false, 'C1/تعلم: بلا إرسال');
+  eq(await denyConversation(trainee, JID_C1, 'Sells_2', 'read'), null, 'C1/تعلم: القراءة مسموحة خادمياً');
+  const denyLearn = await denyConversation(trainee, JID_C1, 'Sells_2', 'send');
+  eq(denyLearn?.status, 403, 'C1/تعلم: الإرسال مرفوض خادمياً 403');
+  const learnBody = denyLearn ? await denyLearn.json().catch(() => null) : null;
+  ok(String(learnBody?.error || '').includes('وضع التعلم'), 'C1/تعلم: رسالة الرفض تسمّي وضع التعلم');
+  eq((await computeConversationAccess(viewer2, JID_C1)).level, 'shell', 'C1/تعلم: موظف عادي غير مُسمّى لا يدخل التعلم');
+  // التسمية الصريحة + افتراضي عام مفعّل (بلا enabled في الصندوق)
+  db.app_settings.push({ key: 'inbox_policy_defaults', value: { learning_enabled: true } });
+  db.inbox_policies[0].visibility = { mode: 'hidden', keep_request_options: true, learning: { staff_ids: [VIEWER2] } };
+  eq((await computeConversationAccess(viewer2, JID_C1)).level, 'learning', 'C1/تعلم: مُسمّى صراحة + افتراضي عام = تعلم');
+  eq((await computeConversationAccess(trainee, JID_C1)).level, 'learning', 'C1/تعلم: متدرب يرث الافتراضي العام');
+  // تعطيل صريح في الصندوق يتغلب على الافتراضي العام (§12.10-3)
+  db.inbox_policies[0].visibility.learning = { enabled: false, staff_ids: [] };
+  eq((await computeConversationAccess(trainee, JID_C1)).level, 'shell', 'C1/تعلم: تعطيل الصندوق الصريح يتغلب على العام');
+  // صف تعلم مباشر يسري بلا تفعيل سياسة
+  db.participants.push({ id: 'part-learn', conversation_id: 'conv-c1', staff_id: VIEWER2, source: 'learning', rule_id: null, can_send: false, expires_at: null, removed_at: null, removed_by: null, granted_via_request_id: null, added_by: SUPERVISOR, created_at: new Date().toISOString() });
+  eq((await computeConversationAccess(viewer2, JID_C1)).level, 'learning', 'C1/تعلم: صف source=learning يكفي وحده');
+  db.participants.length = 0;
+  db.inbox_policies.length = 0;
+  db.app_settings.length = 0;
+  eq((await computeConversationAccess(viewer2, JID_C1)).level, 'shell', 'C1/تنظيف: عودة كاملة لتكافؤ الإطفاء');
+
+  // ── هـ) نطاق كتابة السياسات عبر المسار + بوابة تعيين المشرف + سجل الأحداث ──
+  const putOk = await call(policyRoute, 'PUT', 't_sup', `http://localhost/api/inboxes/${IB1}/policy`,
+    { section: 'visibility', value: { mode: 'visible_readonly', keep_request_options: true } }, { id: IB1 });
+  eq(putOk.status, 200, 'C1/نطاق: مشرف الصندوق بمفتاحه يكتب سياسته');
+  eq(db.inbox_policies.find((x: any) => x.inbox_id === IB1)?.visibility?.mode, 'visible_readonly', 'C1/نطاق: الكتابة وصلت الجدول');
+  ok(db.policy_events.some((e: any) => e.action === 'policy_change' && e.inbox_id === IB1 && e.details?.section === 'visibility'), 'C1/نطاق: حدث policy_change سُجّل قبل/بعد');
+  const putOther = await call(policyRoute, 'PUT', 't_sup', `http://localhost/api/inboxes/${IB2}/policy`,
+    { section: 'visibility', value: { mode: 'visible_readonly' } }, { id: IB2 });
+  eq(putOther.status, 403, 'C1/نطاق: مشرف صندوق آخر = 403 على صندوق غيره');
+  const putAgent = await call(policyRoute, 'PUT', 't_denis', `http://localhost/api/inboxes/${IB1}/policy`,
+    { section: 'visibility', value: { mode: 'hidden' } }, { id: IB1 });
+  eq(putAgent.status, 403, 'C1/نطاق: موظف عادي = 403');
+  const putNoKey = await call(policyRoute, 'PUT', 't_sup2', `http://localhost/api/inboxes/${IB3}/policy`,
+    { section: 'visibility', value: { mode: 'visible_readonly' } }, { id: IB3 });
+  eq(putNoKey.status, 403, 'C1/نطاق: مشرف بلا مفتاح العائلة = 403');
+  ok(String(putNoKey.json?.error || '').includes('inbox.policy_visibility'), 'C1/نطاق: الرفض يسمّي المفتاح الناقص');
+  const putOwner = await call(policyRoute, 'PUT', 't_owner', `http://localhost/api/inboxes/${IB2}/policy`,
+    { section: 'auto_assign', value: { enabled: true, strategy: 'rotation' } }, { id: IB2 });
+  eq(putOwner.status, 200, 'C1/نطاق: المدير الأعلى يكتب أي صندوق');
+  const putAutoOpen = await call(policyRoute, 'PUT', 't_owner', `http://localhost/api/inboxes/${IB2}/policy`,
+    { section: 'auto_open', value: { enabled: true } }, { id: IB2 });
+  eq(putAutoOpen.status, 400, 'C1/نطاق: قسم القواعد لا يُكتب في صف السياسة (C2)');
+  const getSup = await call(policyRoute, 'GET', 't_sup', `http://localhost/api/inboxes/${IB1}/policy`, undefined, { id: IB1 });
+  eq(getSup.status, 200, 'C1/نطاق: المشرف يقرأ سياسة صندوقه');
+  eq(getSup.json?.can_write?.visibility, true, 'C1/نطاق: can_write.visibility للمشرف = true');
+  const getSupOther = await call(policyRoute, 'GET', 't_sup', `http://localhost/api/inboxes/${IB2}/policy`, undefined, { id: IB2 });
+  eq(getSupOther.status, 403, 'C1/نطاق: المشرف لا يقرأ سياسة صندوق غيره');
+  const getMember = await call(policyRoute, 'GET', 't_denis', `http://localhost/api/inboxes/${IB1}/policy`, undefined, { id: IB1 });
+  eq(getMember.status, 200, 'C1/نطاق: العضو يقرأ سياسة صندوقه');
+  eq(getMember.json?.can_write?.visibility, false, 'C1/نطاق: العضو بلا كتابة');
+
+  // بوابة تعيين المشرف: inbox.manage_supervisors (super_only)
+  const patchBySup = await call(inboxRoute, 'PATCH', 't_sup', 'http://localhost/api/inboxes', { id: IB2, supervisor_id: SUPERVISOR });
+  eq(patchBySup.status, 403, 'C1/مشرف: مشرف بمفاتيح سياسات لا يعيّن مشرفين (super_only)');
+  const patchByOwner = await call(inboxRoute, 'PATCH', 't_owner', 'http://localhost/api/inboxes', { id: IB2, supervisor_id: SUPERVISOR });
+  eq(patchByOwner.status, 200, 'C1/مشرف: المدير الأعلى يعيّن');
+  ok(db.policy_events.some((e: any) => e.action === 'supervisor_change' && e.inbox_id === IB2 && e.details?.after === SUPERVISOR), 'C1/مشرف: حدث supervisor_change سُجّل');
+  await call(inboxRoute, 'PATCH', 't_owner', 'http://localhost/api/inboxes', { id: IB2, supervisor_id: null });
+
+  // الافتراضيات العامة: كتابة مدير أعلى فقط
+  const defPutAgent = await call(policyDefaultsRoute, 'PUT', 't_sup', 'http://localhost/api/inboxes/policy-defaults', { learning_enabled: true });
+  eq(defPutAgent.status, 403, 'C1/افتراضيات: غير المدير الأعلى لا يكتب');
+  const defPut = await call(policyDefaultsRoute, 'PUT', 't_owner', 'http://localhost/api/inboxes/policy-defaults', { learning_enabled: true });
+  eq(defPut.status, 200, 'C1/افتراضيات: المدير الأعلى يكتب');
+  eq(db.app_settings.find((x: any) => x.key === 'inbox_policy_defaults')?.value?.learning_enabled, true, 'C1/افتراضيات: القيمة في hub.app_settings');
+}
+
+console.log(`\nASSIGN (A+B+TRANSFER+C1): ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;
