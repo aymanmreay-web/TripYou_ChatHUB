@@ -259,7 +259,7 @@ export function MobilePreviewScene() {
           {activeConversation ? (
             <MobileConversation data={data} onBack={() => setActiveId(null)} onConversationAction={() => {}} />
           ) : (
-            <div className="min-h-0 flex-1" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}>
+            <div className="min-h-0 flex-1" style={{ paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}>
               <MobileConversationList
                 data={data}
                 onOpen={(item) => data.selectConversation(item)}

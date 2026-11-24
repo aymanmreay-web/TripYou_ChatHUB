@@ -6,6 +6,9 @@ import {
   Crown, Megaphone, Lock, UserPlus, MessageSquarePlus,
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileGroupsAdmin } from '../../../components/mobile/MobileGroupsAdmin';
+import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { toast } from '../../../components/common/Toaster';
 import { useApp } from '../../../context/AppContext';
 import { GroupItem, JoinRequestRow, LineRow } from '../../../components/groups/groupsApi';
@@ -315,8 +318,17 @@ function GroupsPageContent() {
 
 export default function GroupsAdminPage() {
   return (
-    <AppShell>
-      <GroupsPageContent />
-    </AppShell>
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileGroupsAdmin />
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <GroupsPageContent />
+        </AppShell>
+      }
+    />
   );
 }

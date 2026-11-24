@@ -41,7 +41,7 @@ export function AudioMessagePlayer({ src, msgId, isOut }: AudioPlayerProps) {
   };
 
   const handleLoadedMetadata = () => {
-    if (audioRef.current && audioRef.current.duration && !isNaN(audioRef.current.duration)) {
+    if (audioRef.current && Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0) {
       setDuration(audioRef.current.duration);
     }
   };
@@ -77,12 +77,14 @@ export function AudioMessagePlayer({ src, msgId, isOut }: AudioPlayerProps) {
     handleSeekPct(pct);
   };
 
-  const formatTime = (s: number) =>
-    `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const formatTime = (s: number) => {
+    if (!Number.isFinite(s) || s < 0) return '0:00';
+    return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  };
 
   return (
     <div
-      className={`flex items-center gap-2.5 p-2.5 rounded-2xl min-w-[min(230px,68vw)] max-w-[320px] border border-white/5 transition-all ${
+      className={`flex items-center gap-2.5 p-2.5 rounded-2xl w-[min(230px,68vw)] max-w-full border border-white/5 transition-all ${
         isOut ? 'bg-purple-700/40 shadow-inner' : 'bg-n-800/80 shadow-inner'
       }`}
     >

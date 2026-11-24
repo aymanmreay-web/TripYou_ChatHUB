@@ -98,8 +98,11 @@ check('poll card min-width shrinks below 361px viewports', () => {
   assert.ok(!bubble.includes('min-w-[260px]'));
 });
 
-check('audio player min-width shrinks on narrow viewports', () => {
-  assert.ok(audio.includes('min-w-[min(230px,68vw)]'));
+check('audio player width shrinks on narrow viewports and never overflows its bubble', () => {
+  // عرض محدّد يتقلّص مع الشاشة + سقف بعرض الفقاعة: min-width القديم كان
+  // يفيض خارج فقاعات الجوال الضيقة (إصلاح حزمة أمانة التصميم PWA).
+  assert.ok(audio.includes('w-[min(230px,68vw)]'));
+  assert.ok(audio.includes('max-w-full'));
   assert.ok(!audio.includes('min-w-[230px]'));
 });
 

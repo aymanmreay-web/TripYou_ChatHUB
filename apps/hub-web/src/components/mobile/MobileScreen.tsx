@@ -7,7 +7,7 @@
  * كل نوافذ المراحل 2–3 تُبنى فوقه بدل تكرار الهيكل.
  */
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 export function MobileScreen({
   title,
@@ -35,7 +35,7 @@ export function MobileScreen({
             aria-label="رجوع"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-main)] transition-colors hover:bg-[var(--card-elevated)]"
           >
-            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+            <ChevronRight className="h-[22px] w-[22px]" aria-hidden="true" />
           </button>
         )}
         <div className="min-w-0 flex-1">
@@ -46,7 +46,7 @@ export function MobileScreen({
       </header>
       <div
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-        style={hideTabBarSpace ? undefined : { paddingBottom: 'calc(56px + env(safe-area-inset-bottom))' }}
+        style={hideTabBarSpace ? undefined : { paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}
       >
         {children}
       </div>

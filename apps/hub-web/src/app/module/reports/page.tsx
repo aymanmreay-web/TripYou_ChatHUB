@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, ShieldX } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileReports } from '../../../components/mobile/MobileReports';
 import { useApp } from '../../../context/AppContext';
 import { ReportsExplorer } from '../../../components/reports/ReportsExplorer';
 import { AR } from '../../../lib/i18n/ar';
@@ -15,7 +17,7 @@ import { Button } from '../../../components/ui/Button';
  * تقارير يفرض نطاق الرؤية خادمياً. حامل view_own وحده يُوجَّه إلى
  * «تقاريري».
  */
-export default function ReportsPage() {
+function ReportsPageContent() {
   const { user } = useApp();
   const perms = user?.permissions ?? [];
   const hasPermission = perms.includes('reports.view_all') || perms.includes('reports.view_team');
@@ -55,5 +57,18 @@ export default function ReportsPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function ReportsPage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileReports />
+        </AppShell>
+      }
+      desktop={<ReportsPageContent />}
+    />
   );
 }

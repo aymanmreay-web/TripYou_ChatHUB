@@ -533,7 +533,7 @@ export function MobileInbox() {
         <MobileConversation data={data} onBack={handleBack} onConversationAction={handleDetailsAction} />
       ) : (
         <>
-          <div className="min-h-0 flex-1" style={{ paddingBottom: selectMode ? 0 : 'calc(56px + env(safe-area-inset-bottom))' }}>
+          <div className="min-h-0 flex-1" style={{ paddingBottom: selectMode ? 0 : 'calc(52px + env(safe-area-inset-bottom))' }}>
             <MobileConversationList
               data={data}
               onOpen={openConversation}

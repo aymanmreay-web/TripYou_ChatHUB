@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, ShieldX } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileMeetings } from '../../../components/mobile/MobileMeetings';
 import { useApp } from '../../../context/AppContext';
 import { VoiceOfficePanel } from '../../../components/voice/VoiceOfficePanel';
 import { MeetingsSection } from '../../../components/meetings/MeetingsSection';
@@ -17,7 +19,7 @@ import { Button } from '../../../components/ui/Button';
  * (MeetingsSection)، وحالته كلها من hub.meetings خادمياً.
  * البوابة: meetings.view (واجهة) + كل مسار يفرضها خادمياً.
  */
-export default function MeetingsPage() {
+function MeetingsPageContent() {
   const { user } = useApp();
   const hasPermission = !!user?.permissions?.includes('meetings.view');
   const canCreate = !!user?.permissions?.includes('meetings.create');
@@ -58,5 +60,18 @@ export default function MeetingsPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function MeetingsPage() {
+  return (
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileMeetings />
+        </AppShell>
+      }
+      desktop={<MeetingsPageContent />}
+    />
   );
 }

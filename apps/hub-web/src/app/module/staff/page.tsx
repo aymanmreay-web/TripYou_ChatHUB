@@ -28,6 +28,9 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { AppShell } from '../../../components/layout/AppShell';
+import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
+import { MobileStaff } from '../../../components/mobile/MobileStaff';
+import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 import { fetchStaffAll, fetchRoles, fetchLines, fetchInboxes, saveStaffMember, setStaffStatus, StaffRow, RoleRow, LineOption, InboxRow } from '../../../lib/hubDb';
 import { useEffect as _useEffect } from 'react';
@@ -1164,8 +1167,17 @@ function StaffManagementPageContent() {
 
 export default function StaffManagementPage() {
   return (
-    <AppShell>
-      <StaffManagementPageContent />
-    </AppShell>
+    <PhoneSwitch
+      mobile={
+        <AppShell>
+          <MobileStaff />
+        </AppShell>
+      }
+      desktop={
+        <AppShell>
+          <StaffManagementPageContent />
+        </AppShell>
+      }
+    />
   );
 }
