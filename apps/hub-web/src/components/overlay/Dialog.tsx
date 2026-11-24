@@ -20,14 +20,16 @@ export interface DialogProps {
   panelClassName?: string;
   /** داخل حاوية نسبية بدل الشاشة (لنقله لاحقاً داخل صندوق المحادثات). */
   contained?: boolean;
+  /** موضع اللوحة: وسط الشاشة (الافتراضي) أو ورقة من الأسفل (جوال). */
+  placement?: 'center' | 'bottom';
 }
 
-export function Dialog({ open, onClose, ariaLabel, title, children, panelClassName = '', contained = false }: DialogProps) {
+export function Dialog({ open, onClose, ariaLabel, title, children, panelClassName = '', contained = false, placement = 'center' }: DialogProps) {
   const panelRef = useFocusTrap(open, (reason) => onClose(reason));
   if (!open) return null;
   return (
     <div
-      className={`${contained ? 'absolute' : 'fixed'} inset-0 flex items-center justify-center p-4 overlay-backdrop`}
+      className={`${contained ? 'absolute' : 'fixed'} inset-0 flex ${placement === 'bottom' ? 'items-end justify-center' : 'items-center justify-center p-4'} overlay-backdrop`}
       style={{ zIndex: 'var(--z-modal)' }}
       onClick={() => onClose('backdrop')}
     >

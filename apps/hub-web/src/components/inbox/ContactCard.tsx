@@ -58,6 +58,9 @@ interface ContactCardProps {
   avatarUrl?: string | null;
   isGroup?: boolean;
   onChanged?: (change: ContactCardChange) => void;
+  /** عرض البطاقة: حوار عائم (الافتراضي — سطح المكتب) أو ورقة من
+      الأسفل (تجربة الجوال وفق FOUNDATIONS W-04.4). */
+  presentation?: 'dialog' | 'sheet';
 }
 
 const T = AR.infoPanel;
@@ -78,7 +81,7 @@ function DetailRow({ icon, label, children }: { icon: React.ReactNode; label: st
 }
 
 export function ContactCard({
-  open, onClose, jid, phoneOrJid, fallbackName, avatarUrl, isGroup = false, onChanged,
+  open, onClose, jid, phoneOrJid, fallbackName, avatarUrl, isGroup = false, onChanged, presentation = 'dialog',
 }: ContactCardProps) {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -285,7 +288,12 @@ export function ContactCard({
       open={open}
       onClose={onClose}
       ariaLabel={T.cardTitle}
-      panelClassName="max-w-md rounded-3xl border border-[var(--border-subtle)] p-5"
+      placement={presentation === 'sheet' ? 'bottom' : 'center'}
+      panelClassName={
+        presentation === 'sheet'
+          ? 'w-full max-w-none rounded-b-none rounded-t-[20px] border-x-0 border-b-0 border-t border-[var(--border-subtle)] p-5 pb-[calc(20px+env(safe-area-inset-bottom))]'
+          : 'max-w-md rounded-3xl border border-[var(--border-subtle)] p-5'
+      }
       title={
         <div className="flex items-center gap-2 text-list font-bold text-[var(--text-main)]">
           <UserRound className="w-5 h-5 text-[var(--text-muted)]" aria-hidden />

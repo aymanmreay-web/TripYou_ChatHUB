@@ -6,15 +6,31 @@ import { AppProvider } from '../context/AppContext';
 export const metadata: Metadata = {
   title: 'TripYou_ChatHUB | منصة إدارة المحادثات',
   description: 'TripYou_ChatHUB — منصة إدارة محادثات واتساب الموحدة لشركة سياحة وسفر - © م. أيمن مريعي — By Eng. Ayman Mreay. جميع الحقوق محفوظة',
-  manifest: '/manifest.json',
+  // PWA-1 (PWA-SPEC): المانيفست الموحّد — الأيقونات PNG تُولَّد من شعار
+  // الشركة الحقيقي بسكربت scripts/generate-pwa-icons.mjs وقت بناء النشر،
+  // وأيقونة SVG محفوظة في المستودع متاحة دائماً.
+  manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/favicon.ico',
-    apple: '/icon-192.png',
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icons/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/icons/apple-touch-icon-180.png',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'تريب يو',
+  },
+  other: {
+    'mobile-web-app-capable': 'yes',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0A0C13',
+  // PWA-SPEC: لون الثيم من --bg-main للثيم البنفسجي الداكن الافتراضي
+  themeColor: '#07040E',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,

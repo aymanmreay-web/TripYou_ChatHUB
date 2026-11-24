@@ -2,13 +2,13 @@
 
 import React from 'react';
 import { AppShell } from '../components/layout/AppShell';
-import { NativeChatInbox } from '../components/inbox/NativeChatInbox';
+import { InboxRoot } from '../components/inbox/InboxRoot';
 
 export default function HomePage() {
 
   return (
     <AppShell>
-      <NativeChatInbox />
+      <InboxRoot />
     </AppShell>
   );
 }

@@ -1,0 +1,567 @@
+'use client';
+
+/**
+ * منسّق صندوق محادثات الجوال (PWA-1): يربط خط البيانات (نفس مسارات
+ * سطح المكتب) بقائمة الجوال وشاشة المحادثة، وينشر لهيكل الجوال حالة
+ * «داخل محادثة» (إخفاء شريط التبويبات) ومجموع غير المقروء (شارة
+ * التبويب من مصدر العدّ الوحيد).
+ *
+ * WP9 على الجوال: وضع التحديد المتعدد + BulkActionBar نفسه + حوار
+ * NewChatDialog نفسه بتسلسل البدء نفسه (POST /api/conversations/start
+ * ثم الإرسال الأول عبر نفس مسار التوقيع/القاطع) — لا نسخ موازية.
+ * استثناء موثّق واحد: زر «قفل PIN» في الشريط الجماعي (للمدير الأعلى)
+ * يُدار حالياً من سطح المكتب — نافذة W-04.15 مرحلة لاحقة.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AR } from '../../lib/i18n/ar';
+import { notify } from '../overlay/notify';
+import { useOverlay } from '../overlay/OverlayProvider';
+import type { ConversationItem, ConversationStatus } from '../../types';
+import * as bulk from '../../lib/inbox/bulkActions';
+import { muteUntilFor, type MuteDuration } from '../../lib/inbox/personalLists';
+import { STATUS_META, statusLabel, getDynamicStatuses } from '../../lib/inbox/uiMaps';
+import { resolveSendText } from '../../lib/inbox/signatureSend';
+import { BulkActionBar } from '../inbox/BulkActionBar';
+import { NewChatDialog, type NewChatLineOption, type NewChatStartPayload } from '../inbox/NewChatDialog';
+import { useMobileInboxData } from './useMobileInboxData';
+import { useMobileShell } from './MobileShellContext';
+import { MobileConversationList, type MobileRowAction } from './MobileConversationList';
+import { MobileConversation } from './MobileConversation';
+
+export function MobileInbox() {
+  const data = useMobileInboxData();
+  const shell = useMobileShell();
+  const { ask } = useOverlay();
+  const {
+    conversations, filteredConversations, activeConversation, counts,
+    setConversations, fetchChats, selectConversation, closeConversation,
+  } = data;
+
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [newChatOpen, setNewChatOpen] = useState(false);
+
+  const conversationsRef = useRef<ConversationItem[]>([]);
+  conversationsRef.current = conversations;
+
+  /* نشر حالة الهيكل: داخل محادثة + شارة غير المقروء */
+  useEffect(() => {
+    shell.setInConversation(!!activeConversation);
+    return () => shell.setInConversation(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!activeConversation]);
+  useEffect(() => {
+    shell.setChatsUnreadTotal(counts.unread);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counts.unread]);
+  useEffect(() => {
+    shell.setBulkBarActive(selectMode);
+    return () => shell.setBulkBarActive(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectMode]);
+
+  const openConversation = useCallback((item: ConversationItem) => {
+    selectConversation(item);
+  }, [selectConversation]);
+
+  const handleBack = useCallback(() => {
+    closeConversation();
+  }, [closeConversation]);
+
+  /* ─── WP9: وضع التحديد ─── */
+  const exitSelectMode = useCallback(() => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  }, []);
+  const toggleSelectId = useCallback((id: string) => {
+    setSelectedIds((prev) => bulk.toggleSelected(prev, id));
+  }, []);
+  const enterSelectModeWith = useCallback((id: string) => {
+    setSelectMode(true);
+    setSelectedIds(new Set([id]));
+  }, []);
+
+  const selectedTargets = useCallback((): bulk.BulkTarget[] =>
+    filteredConversations
+      .filter((c) => selectedIds.has(c.id))
+      .map((c) => ({
+        id: c.id,
+        chat_jid: c.chat_jid,
+        instance: c.line_id || 'Master',
+        title: c.title,
+        db_id: c.db_id,
+        is_group: !!c.is_group,
+        is_pinned: !!c.is_pinned,
+        is_archived: !!c.is_archived,
+      })), [filteredConversations, selectedIds]);
+
+  const applyLocalFlags = useCallback((jids: Set<string>, patch: Partial<ConversationItem>) => {
+    if (jids.size === 0) return;
+    setConversations((prev) => prev.map((c) => (jids.has(c.chat_jid) ? { ...c, ...patch } : c)));
+  }, [setConversations]);
+
+  const okJidsOf = (outcome: bulk.BulkOutcome): Set<string> =>
+    new Set(outcome.results.filter((r) => r.ok).map((r) => r.target.chat_jid));
+
+  const notifyBulkResult = useCallback((actionLabel: string, outcome: bulk.BulkOutcome) => {
+    if (outcome.failCount === 0) {
+      notify({ title: AR.select.done(actionLabel, outcome.okCount), kind: 'success' });
+      return;
+    }
+    const failedNames = outcome.results
+      .filter((r) => !r.ok)
+      .map((r) => r.target.title || r.target.chat_jid)
+      .slice(0, 3);
+    notify({
+      title: AR.select.partial(actionLabel, outcome.okCount, outcome.results.length),
+      body: failedNames.length ? AR.select.failedItems(failedNames.join('، ')) : undefined,
+      kind: 'error',
+      durationMs: 8000,
+    });
+  }, []);
+
+  const runBulkFlow = useCallback(async (
+    actionLabel: string,
+    fn: (t: bulk.BulkTarget) => Promise<void>,
+    targets: bulk.BulkTarget[]
+  ): Promise<bulk.BulkOutcome | null> => {
+    if (targets.length === 0 || bulkBusy) return null;
+    setBulkBusy(true);
+    try {
+      const outcome = await bulk.runBulk(targets, fn);
+      notifyBulkResult(actionLabel, outcome);
+      return outcome;
+    } finally {
+      setBulkBusy(false);
+      exitSelectMode();
+    }
+  }, [bulkBusy, exitSelectMode, notifyBulkResult]);
+
+  const handleBulkPinToggle = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0) return;
+    const unpin = targets.every((t) => t.is_pinned);
+    const outcome = await runBulkFlow(
+      unpin ? AR.select.unpin : AR.select.pin,
+      unpin ? bulk.unpinAction(fetch) : bulk.pinAction(fetch),
+      targets
+    );
+    if (outcome) applyLocalFlags(okJidsOf(outcome), { is_pinned: !unpin });
+  };
+
+  const handleBulkArchiveToggle = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0) return;
+    const unarchive = targets.every((t) => t.is_archived);
+    const outcome = await runBulkFlow(
+      unarchive ? AR.select.unarchive : AR.select.archive,
+      unarchive ? bulk.unarchiveAction(fetch) : bulk.archiveAction(fetch),
+      targets
+    );
+    if (outcome) applyLocalFlags(okJidsOf(outcome), { is_archived: !unarchive });
+  };
+
+  const putPersonalEntries = async (url: string, entries: Record<string, string | null>) => {
+    const keys = Object.keys(entries);
+    for (let i = 0; i < keys.length; i += 500) {
+      const slice: Record<string, string | null> = {};
+      keys.slice(i, i + 500).forEach((k) => { slice[k] = entries[k]; });
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries: slice }),
+      });
+      await bulk.ensureOk(res, 'تعذّر حفظ القائمة');
+    }
+  };
+
+  const handleBulkMute = async (duration: MuteDuration | 'unmute') => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    const until = duration === 'unmute' ? null : muteUntilFor(duration, Date.now());
+    const entries: Record<string, string | null> = {};
+    targets.forEach((t) => { entries[t.chat_jid] = until; });
+    setBulkBusy(true);
+    try {
+      await putPersonalEntries('/api/inbox/mutes', entries);
+      applyLocalFlags(
+        new Set(targets.map((t) => t.chat_jid)),
+        until ? { is_muted: true, muted_until: until } : { is_muted: false, muted_until: undefined }
+      );
+      notify({ title: AR.select.done(duration === 'unmute' ? AR.select.unmute : AR.select.mute, targets.length), kind: 'success' });
+      exitSelectMode();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر حفظ الكتم', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkMarkRead = async () => {
+    // نفس سطح المكتب: PATCH تعليم القراءة + إيصال قراءة لكل هدف
+    const outcome = await runBulkFlow(
+      AR.select.markRead,
+      async (t) => {
+        await bulk.patchAction(fetch, { mark_read: true })(t);
+        if (data.user?.id) {
+          await fetch('/api/inboxes/read', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user_id: data.user.id,
+              inbox_id: data.selectedInboxId || 'all',
+              chat_jid: t.chat_jid,
+            }),
+          }).catch(() => {});
+        }
+      },
+      selectedTargets()
+    );
+    if (outcome) applyLocalFlags(okJidsOf(outcome), { unread_count: 0 });
+  };
+
+  const handleBulkMarkUnread = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    const stamp = new Date().toISOString();
+    const entries: Record<string, string | null> = {};
+    targets.forEach((t) => { entries[t.chat_jid] = stamp; });
+    setBulkBusy(true);
+    try {
+      await putPersonalEntries('/api/inbox/unread-flags', entries);
+      const jids = new Set(targets.map((t) => t.chat_jid));
+      setConversations((prev) =>
+        prev.map((c) => (jids.has(c.chat_jid) ? { ...c, unread_count: Math.max(c.unread_count || 0, 1) } : c))
+      );
+      notify({ title: AR.select.done(AR.select.markUnread, targets.length), kind: 'success' });
+      exitSelectMode();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر حفظ التعليم', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkAssign = async (staffId: string | null) => {
+    const outcome = await runBulkFlow(
+      staffId ? AR.select.assign : AR.select.unassign,
+      bulk.patchAction(fetch, { staff_id: staffId }),
+      selectedTargets()
+    );
+    if (!outcome) return;
+    const staffName = staffId ? data.availableStaff.find((s) => s.id === staffId)?.name : undefined;
+    applyLocalFlags(okJidsOf(outcome), { assigned_staff_id: staffId ?? undefined, assigned_staff_name: staffName } as any);
+  };
+
+  const handleBulkStatus = async (statusKey: string) => {
+    const targets = selectedTargets();
+    const uniq = Array.from(new Map(targets.map((t) => [t.chat_jid, t])).values());
+    const outcome = await runBulkFlow(
+      AR.select.status,
+      bulk.patchAction(fetch, { status: statusKey, all_lines: true }),
+      uniq
+    );
+    if (outcome) applyLocalFlags(okJidsOf(outcome), { status: statusKey as ConversationStatus });
+  };
+
+  const handleBulkTags = async (tagIds: string[], mode: 'add' | 'remove') => {
+    const targets = selectedTargets();
+    const uniq = Array.from(new Map(targets.map((t) => [t.chat_jid, t])).values());
+    await runBulkFlow(
+      mode === 'add' ? AR.select.tagAdd : AR.select.tagRemove,
+      async (t) => {
+        for (const tagId of tagIds) {
+          // eslint-disable-next-line no-await-in-loop
+          await bulk.tagAction(fetch, tagId, mode)(t);
+        }
+      },
+      uniq
+    );
+  };
+
+  const handleBulkTask = async (title: string) => {
+    await runBulkFlow(
+      AR.select.task,
+      bulk.taskAction(fetch, (t) => title || `متابعة محادثة: ${t.title || t.chat_jid}`),
+      selectedTargets()
+    );
+  };
+
+  const handleBulkTrash = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    const res = await ask({
+      title: AR.select.trashConfirmTitle,
+      body: AR.select.trashConfirmBody(targets.length),
+      confirmLabel: AR.select.trash,
+      danger: true,
+    });
+    if (!res.confirmed) return;
+    setBulkBusy(true);
+    try {
+      const outcome = await bulk.trashConversations(fetch, targets);
+      notifyBulkResult(AR.select.trash, outcome);
+      applyLocalFlags(okJidsOf(outcome), { is_trashed: true });
+      exitSelectMode();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر نقل المحادثات إلى السلة', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  /* إجراءات صف واحد (سحب/ورقة إجراءات) — نفس عمليات الجماعي على هدف واحد */
+  const handleRowAction = useCallback(async (item: ConversationItem, action: MobileRowAction) => {
+    const target: bulk.BulkTarget = {
+      id: item.id,
+      chat_jid: item.chat_jid,
+      instance: item.line_id || 'Master',
+      title: item.title,
+      db_id: item.db_id,
+      is_group: !!item.is_group,
+      is_pinned: !!item.is_pinned,
+      is_archived: !!item.is_archived,
+    };
+    const single = async (
+      label: string,
+      fn: (t: bulk.BulkTarget) => Promise<void>,
+      patch?: Partial<ConversationItem>
+    ) => {
+      try {
+        await fn(target);
+        if (patch) applyLocalFlags(new Set([item.chat_jid]), patch);
+        notify({ title: AR.select.done(label, 1), kind: 'success' });
+      } catch (e: any) {
+        notify({ title: e?.message || 'تعذّر تنفيذ الإجراء', kind: 'error' });
+      }
+    };
+    switch (action) {
+      case 'pin':
+        return single(AR.select.pin, bulk.pinAction(fetch), { is_pinned: true });
+      case 'unpin':
+        return single(AR.select.unpin, bulk.unpinAction(fetch), { is_pinned: false });
+      case 'archive':
+        return single(AR.select.archive, bulk.archiveAction(fetch), { is_archived: true });
+      case 'unarchive':
+        return single(AR.select.unarchive, bulk.unarchiveAction(fetch), { is_archived: false });
+      case 'mute-8h':
+      case 'mute-week':
+      case 'mute-always': {
+        const duration = action === 'mute-8h' ? '8h' : action === 'mute-week' ? 'week' : 'always';
+        const until = muteUntilFor(duration as MuteDuration, Date.now());
+        return single(AR.select.mute, async () => {
+          await putPersonalEntries('/api/inbox/mutes', { [item.chat_jid]: until });
+        }, { is_muted: true, muted_until: until });
+      }
+      case 'unmute':
+        return single(AR.select.unmute, async () => {
+          await putPersonalEntries('/api/inbox/mutes', { [item.chat_jid]: null });
+        }, { is_muted: false, muted_until: undefined });
+      case 'mark-read':
+        data.markAsReadLocallyAndInDb(item.chat_jid);
+        return;
+      case 'mark-unread': {
+        const stamp = new Date().toISOString();
+        return single(AR.select.markUnread, async () => {
+          await putPersonalEntries('/api/inbox/unread-flags', { [item.chat_jid]: stamp });
+        }, { unread_count: Math.max(item.unread_count || 0, 1) });
+      }
+      case 'select':
+        enterSelectModeWith(item.id);
+        return;
+      case 'trash': {
+        const res = await ask({
+          title: AR.select.trashConfirmTitle,
+          body: AR.select.trashConfirmBody(1),
+          confirmLabel: AR.select.trash,
+          danger: true,
+        });
+        if (!res.confirmed) return;
+        try {
+          const outcome = await bulk.trashConversations(fetch, [target]);
+          notifyBulkResult(AR.select.trash, outcome);
+          applyLocalFlags(okJidsOf(outcome), { is_trashed: true });
+        } catch (e: any) {
+          notify({ title: e?.message || 'تعذّر نقل المحادثة إلى السلة', kind: 'error' });
+        }
+        return;
+      }
+    }
+  }, [applyLocalFlags, ask, data, enterSelectModeWith, notifyBulkResult]);
+
+  /* تفاصيل المحادثة: تثبيت/أرشفة من عقدة التحكم */
+  const handleDetailsAction = useCallback((item: ConversationItem, action: 'pin' | 'unpin' | 'archive' | 'unarchive') => {
+    void handleRowAction(item, action);
+  }, [handleRowAction]);
+
+  /* ─── WP9: محادثة جديدة — نفس تسلسل سطح المكتب ─── */
+  const newChatLines: NewChatLineOption[] = useMemo(
+    () =>
+      data.instances.map((inst) => ({
+        name: inst.name,
+        title: inst.profileName || inst.name,
+        allowed: inst.connectionStatus === 'open',
+        reason: inst.connectionStatus === 'open' ? undefined : 'الخط غير متصل حالياً',
+      })),
+    [data.instances]
+  );
+
+  const waitForConversationItem = useCallback(async (jid: string): Promise<ConversationItem | null> => {
+    for (let i = 0; i < 10; i++) {
+      const found = conversationsRef.current.find((c) => c.chat_jid === jid);
+      if (found) return found;
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    return null;
+  }, []);
+
+  const handleStartNewConversation = async (payload: NewChatStartPayload) => {
+    if (data.isBreakerTripped) throw new Error(AR.newChat.breakerBlocked);
+    const jid = `${payload.phone}@s.whatsapp.net`;
+    const res = await fetch('/api/conversations/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: payload.phone,
+        instance: payload.instance,
+        contact_name: payload.contactName,
+      }),
+    });
+    const resData = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(resData.error || AR.newChat.startFailed);
+
+    if (resData.existed) {
+      await fetchChats();
+      const existing = await waitForConversationItem(jid);
+      if (existing) selectConversation(existing);
+      notify({ title: AR.newChat.startedExisting, kind: 'success' });
+      return;
+    }
+
+    const legacySignature = data.buildSignature(payload.instance);
+    const resolvedSend = await resolveSendText({
+      text: payload.text,
+      line: payload.instance,
+      staffId: data.user?.id,
+      legacySignature,
+    });
+    const sendRes = await fetch(`/api/evolution/instances/${payload.instance}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to: jid,
+        text: resolvedSend.textToSend,
+        ...(resolvedSend.storedSignature
+          ? { signature: resolvedSend.storedSignature, staff_id: data.user?.id }
+          : {}),
+      }),
+    });
+    if (!sendRes.ok) {
+      const errData = await sendRes.json().catch(() => ({}));
+      throw new Error(errData.error || AR.newChat.startFailed);
+    }
+    await fetchChats();
+    const created = await waitForConversationItem(jid);
+    if (created) selectConversation(created);
+    notify({ title: AR.newChat.startedNew, kind: 'success' });
+  };
+
+  const selTargetsNow = selectedTargets();
+  const bulkAllPinned = selTargetsNow.length > 0 && selTargetsNow.every((t) => t.is_pinned);
+  const bulkAllArchived = selTargetsNow.length > 0 && selTargetsNow.every((t) => t.is_archived);
+  const bulkStatusOptions = useMemo(
+    () => [
+      ...Object.keys(STATUS_META)
+        .filter((k) => k !== 'resolved')
+        .map((k) => ({ key: k, label: statusLabel(k as ConversationStatus) })),
+      ...getDynamicStatuses()
+        .filter((d) => !d.is_system && d.key !== 'resolved')
+        .map((d) => ({ key: d.key, label: d.title_ar })),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.statusDefs]
+  );
+
+  const selectAllVisibleIds = useCallback(() => {
+    const pinnedFirst = filteredConversations.some((c) => c.is_pinned)
+      ? [
+          ...filteredConversations.filter((c) => c.is_pinned),
+          ...filteredConversations.filter((c) => !c.is_pinned),
+        ]
+      : filteredConversations;
+    setSelectedIds(new Set(pinnedFirst.slice(0, 50).map((c) => c.id)));
+  }, [filteredConversations]);
+
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col bg-[var(--bg-main)] lg:hidden" dir="rtl">
+      {activeConversation ? (
+        <MobileConversation data={data} onBack={handleBack} onConversationAction={handleDetailsAction} />
+      ) : (
+        <>
+          <div className="min-h-0 flex-1" style={{ paddingBottom: selectMode ? 0 : 'calc(56px + env(safe-area-inset-bottom))' }}>
+            <MobileConversationList
+              data={data}
+              onOpen={openConversation}
+              onNewChat={() => setNewChatOpen(true)}
+              selectMode={selectMode}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleSelectId}
+              onEnterSelectMode={enterSelectModeWith}
+              onRowAction={(item, action) => void handleRowAction(item, action)}
+            />
+          </div>
+          {selectMode && (
+            <div className="shrink-0" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+              <BulkActionBar
+                count={selectedIds.size}
+                busy={bulkBusy}
+                isManager={data.isManager}
+                isSuperAdmin={data.isSuperAdmin}
+                allPinned={bulkAllPinned}
+                allArchived={bulkAllArchived}
+                statusOptions={bulkStatusOptions}
+                staffOptions={data.availableStaff.filter((s) => s.id).map((s) => ({ id: s.id, name: s.name }))}
+                tags={data.dbTags.map((t) => ({
+                  id: t.id,
+                  name: t.name,
+                  color: t.hex_color,
+                  scope: t.scope,
+                  category_key: t.category_key ?? null,
+                  count: t.count,
+                }))}
+                tagCategories={data.tagCategories}
+                onExit={exitSelectMode}
+                onSelectAllVisible={selectAllVisibleIds}
+                onClear={() => setSelectedIds(new Set())}
+                onPinToggle={() => void handleBulkPinToggle()}
+                onArchiveToggle={() => void handleBulkArchiveToggle()}
+                onMute={(d) => void handleBulkMute(d)}
+                onUnmute={() => void handleBulkMute('unmute')}
+                onMarkRead={() => void handleBulkMarkRead()}
+                onMarkUnread={() => void handleBulkMarkUnread()}
+                onAssign={(staffId) => void handleBulkAssign(staffId)}
+                onStatus={(key) => void handleBulkStatus(key)}
+                onTags={(ids, mode) => void handleBulkTags(ids, mode)}
+                onTask={(title) => void handleBulkTask(title)}
+                onLock={() => notify({ title: 'قفل المحادثات برمز PIN يُدار حالياً من واجهة سطح المكتب', kind: 'info', durationMs: 6000 })}
+                onTrash={() => void handleBulkTrash()}
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      <NewChatDialog
+        open={newChatOpen}
+        onClose={() => setNewChatOpen(false)}
+        lines={newChatLines}
+        defaultLine={data.instances.find((i) => i.connectionStatus === 'open')?.name}
+        isQuietHoursActive={data.isQuietHoursActive}
+        breakerTripped={data.isBreakerTripped}
+        onStart={handleStartNewConversation}
+      />
+    </div>
+  );
+}
