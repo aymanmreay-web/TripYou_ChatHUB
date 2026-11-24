@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
 
-import { requireStaff, can, denyUnless } from '../../../lib/serverAuth';
+import { requireStaff, can, denyUnless, writeAudit } from '../../../lib/serverAuth';
 import { logPolicyEvent } from '../../../lib/inboxPolicy';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -123,6 +123,11 @@ export async function PATCH(req: NextRequest) {
         details: { before: before[0].supervisor_id ?? null, after: rows[0].supervisor_id ?? null },
       });
     }
+    // R-0: تدقيق تحديث صندوق (تعيين المشرف)
+    await writeAudit(auth.staffId, 'inboxes.update', 'inbox', id, {
+      supervisor_id: rows[0].supervisor_id ?? null,
+      supervisor_changed: (before[0].supervisor_id ?? null) !== (rows[0].supervisor_id ?? null),
+    });
     return NextResponse.json({ success: true, inbox: rows[0] });
   } catch (err: any) {
     console.error('[inboxes PATCH]', err?.message);

@@ -11,6 +11,8 @@ import { tryAutoAssign } from '../../../../lib/webhookHandlers/autoAssign';
 import { handleAfterHours } from '../../../../lib/webhookHandlers/afterHours';
 import { tryCaptureCsatResponse } from '../../../../lib/csat/server';
 import { broadcastInboxNudge, broadcastCustomerTyping } from '../../../../lib/inboxNudge';
+import { recordMessageStatusEvent } from '../../../../lib/reports/messageStatusEvents';
+import { recordLineConnectionEvent } from '../../../../lib/reports/lineEvents';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -123,9 +125,29 @@ export async function POST(req: Request) {
           const { q } = await import('../../../../lib/pg');
           if (['delivered', 'read'].includes(status)) {
             await q(`update hub.messages set status = $2 where chat_jid = $3 and wa_message_id = $1 and direction = 'out'`, [id, status, d.key.remoteJid || '']);
+            // R-0/G-1: سجل حدث الانتقال + اختصارا delivered_at/read_at
+            // (محروس: لا يكتب قبل تطبيق مقترح Q-025 ولا يُفشل التحديث أبداً)
+            await recordMessageStatusEvent(q, {
+              waMessageId: id,
+              chatJid: d.key.remoteJid || '',
+              status,
+            });
             if (d.key.remoteJid) void broadcastInboxNudge(d.key.remoteJid);
           }
-        } catch { /* غير حرج */ }
+        } catch (e: any) {
+          // R-0: فكّ صمت هذا الـcatch — تحديث حالة ضائع يجب أن يُرى في السجل
+          console.error('[Webhook] messages.update failed:', e?.message);
+        }
+      }
+    } else if (eventName === 'connection.update' && instance) {
+      // R-0/G-6: أحداث اتصال الخطوط → hub.line_events (لم يكن لها فرع قبلاً؛
+      // الكاتب محروس حتى تطبيق مقترح Q-025 الذي يعيد إنشاء الجدول)
+      try {
+        const { q } = await import('../../../../lib/pg');
+        const state = event?.data?.state ?? event?.data?.connection?.state ?? event?.data?.status;
+        await recordLineConnectionEvent(q, { instanceName: instance, state });
+      } catch (e: any) {
+        console.error('[Webhook] connection.update failed:', e?.message);
       }
     }
 

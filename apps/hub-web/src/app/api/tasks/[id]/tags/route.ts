@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../../lib/pg';
-import { requirePermission, requireStaff } from '../../../../../lib/serverAuth';
+import { requirePermission, requireStaff, writeAudit } from '../../../../../lib/serverAuth';
 import { taskVisibleTo } from '../../../../../lib/tasks/permissions';
 import { isUuidLike, sanitizeTagIds } from '../../../../../lib/tags/entityTags';
 
@@ -74,6 +74,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         [params.id, tagId, auth.staffId]
       );
     }
+    // R-0: تدقيق تحديث وسوم مهمة
+    await writeAudit(auth.staffId, 'tasks.tags_update', 'task', params.id, { tag_ids: tagIds });
     return NextResponse.json({ tag_ids: tagIds });
   } catch (err: any) {
     console.error('[PUT /api/tasks/[id]/tags]', err.message);

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
 
-import { requirePermission, requireStaff } from '../../../lib/serverAuth';
+import { requirePermission, requireStaff, writeAudit } from '../../../lib/serverAuth';
 import { taxonomyAvailable } from '../../../lib/tags/serverTaxonomy';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -128,6 +128,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'تعذّر إنشاء الوسم' }, { status: 500 });
     }
 
+    // R-0: تدقيق إنشاء وسم
+    await writeAudit(auth.staffId, 'tags.create', 'tag', rows[0].id, { key: rows[0].key, name: rows[0].name_ar });
     return NextResponse.json({ tag: rows[0] }, { status: 201 });
   } catch (err: any) {
     console.error('[POST /api/tags]', err.message);

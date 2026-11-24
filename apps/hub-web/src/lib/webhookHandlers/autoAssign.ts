@@ -4,6 +4,7 @@ import { governingShifts } from '../attendance/engine';
 import type { ShiftAssignment, ShiftTemplate } from '../attendance/types';
 import { logPolicyEvent } from '../inboxPolicy';
 import { writeAssignmentHistory } from '../requests/engine';
+import { recordAssignmentConversationEvent } from '../reports/conversationEvents';
 import { scheduleActive, conversationTagIds, type RuleSchedule } from '../autoOpen';
 
 /**
@@ -317,6 +318,15 @@ async function commitAssignment(
      values ($1, $2, $3, $4, null, $5, null)`,
     [conv.id, conv.chat_jid, opts.fromStaffId ?? null, chosen.id, opts.reason]
   );
+  // R-0/G-2: الحدث نفسه في سجل أحداث المحادثة الموحّد (محروس — Q-025)
+  await recordAssignmentConversationEvent(q, {
+    conversationId: conv.id,
+    chatJid: conv.chat_jid,
+    actorId: null,
+    fromStaffId: opts.fromStaffId ?? null,
+    toStaffId: chosen.id,
+    detail: { via: opts.reason },
+  });
   await writeAssignmentHistory(q, {
     actorId: null,
     chatJid: conv.chat_jid,
@@ -517,6 +527,15 @@ async function reassignStale(now: Date): Promise<number> {
        values ($1, $2, $3, null, null, 'auto_reassign', null)`,
       [row.conversation_id, row.chat_jid, row.to_staff_id]
     );
+    // R-0/G-2: حدث الإخلاء في سجل أحداث المحادثة الموحّد (محروس — Q-025)
+    await recordAssignmentConversationEvent(q, {
+      conversationId: row.conversation_id,
+      chatJid: row.chat_jid,
+      actorId: null,
+      fromStaffId: row.to_staff_id,
+      toStaffId: null,
+      detail: { via: 'auto_reassign_release' },
+    });
     await logPolicyEvent({
       inboxId: ctx.inboxId,
       chatJid: row.chat_jid,

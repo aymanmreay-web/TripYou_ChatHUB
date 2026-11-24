@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requirePermission, requireStaff } from '../../../../lib/serverAuth';
+import { requirePermission, requireStaff, writeAudit } from '../../../../lib/serverAuth';
 import {
   taxonomyAvailable,
   listCategories,
@@ -44,6 +44,8 @@ export async function POST(req: NextRequest) {
       color: body.color ?? null,
       scope: body.scope || 'both',
     });
+    // R-0: تدقيق إنشاء تصنيف وسوم
+    await writeAudit(auth.staffId, 'tags.category_create', 'tag_category', category.key, { name_ar: category.name_ar });
     return NextResponse.json({ category }, { status: 201 });
   } catch (err: any) {
     console.error('[POST /api/tags/categories]', err.message);
@@ -60,6 +62,8 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'مفتاح التصنيف مطلوب' }, { status: 400 });
     }
     await updateCategory(body.key, body);
+    // R-0: تدقيق تحديث تصنيف وسوم
+    await writeAudit(auth.staffId, 'tags.category_update', 'tag_category', body.key, { fields: Object.keys(body) });
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[PATCH /api/tags/categories]', err.message);
@@ -76,6 +80,8 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'مفتاح التصنيف مطلوب' }, { status: 400 });
     }
     await deleteCategory(key);
+    // R-0: تدقيق حذف تصنيف وسوم
+    await writeAudit(auth.staffId, 'tags.category_delete', 'tag_category', key, {});
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[DELETE /api/tags/categories]', err.message);

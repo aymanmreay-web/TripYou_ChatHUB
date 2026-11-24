@@ -1,5 +1,9 @@
 import { q, withClient } from '../pg';
 import { insertNotification } from '../webhookHandlers/notify';
+import {
+  recordAssignmentConversationEvent,
+  recordStatusConversationEvent,
+} from '../reports/conversationEvents';
 
 /**
  * ASSIGN-FIX — محرك الطلبات الموحد (تدقيق الإسناد §9: إصلاحات 1،2،3،7،8،11).
@@ -291,6 +295,13 @@ export async function decideRequest(p: {
   // خاصية كائن بعدها لا تخضع لتضييق «null» التحليلي في TypeScript.
   const transferEffectBox: { value: { fromStaffId: string | null; toStaffId: string } | null } = { value: null };
 
+  // R-0/G-2: صفوف المحادثات المتأثرة بأثر إسناد/نقل معتمد (تُلتقط داخل
+  // المعاملة قراءةً فقط وبأفضل جهد) لتسجيل أحداث المحادثة بعد التثبيت —
+  // التسجيل نفسه خارج المعاملة ومحروس، فلا يُسقط قراراً أبداً.
+  const effectRowsBox: {
+    value: { id: string; fromStaffId: string | null; prevStatus: string | null }[] | null;
+  } = { value: null };
+
   // ─── المعاملة الذرّية: القرار + الإسناد/إعادة الفتح + سجل التاريخ ───
   try {
     await withClient(async (client) => {
@@ -316,6 +327,21 @@ export async function decideRequest(p: {
         // والأثر والفتح والتاريخ بذات دلالات الإسناد (من ← إلى).
         const effectTo = r.type === 'assignment' ? r.staff_id : r.type === 'transfer' ? r.target_staff_id : null;
         if (decision === 'approved' && effectTo && r.chat_jid) {
+          // R-0/G-2: لقطة الصفوف المتأثرة قبل التحديث (قراءة بأفضل جهد —
+          // فشلها يلغي التسجيل اللاحق فقط، لا القرار)
+          try {
+            const affected = await cq(
+              `select id, assigned_staff_id, status from hub.conversations where chat_jid = $1`,
+              [r.chat_jid]
+            );
+            effectRowsBox.value = affected.map((row: any) => ({
+              id: row.id,
+              fromStaffId: row.assigned_staff_id ?? null,
+              prevStatus: row.status ?? null,
+            }));
+          } catch {
+            effectRowsBox.value = null;
+          }
           const prev = await cq(
             `select distinct assigned_staff_id from hub.conversations where chat_jid = $1 and assigned_staff_id is not null`,
             [r.chat_jid]
@@ -382,6 +408,33 @@ export async function decideRequest(p: {
       status: 500,
       body: { error: 'تعذّر تطبيق القرار — لم يُحفظ شيء وبقي الطلب معلقاً؛ أعد المحاولة' },
     };
+  }
+
+  // R-0/G-2: أحداث المحادثة لأثر الإسناد/النقل المعتمد (بعد التثبيت،
+  // محروسة بمقترح Q-025 — فشلها لا يلغي قراراً محفوظاً أبداً)
+  const eventEffectTo =
+    req.type === 'assignment' ? req.staff_id : req.type === 'transfer' ? req.target_staff_id : null;
+  if (decision === 'approved' && eventEffectTo && req.chat_jid && effectRowsBox.value) {
+    for (const row of effectRowsBox.value) {
+      await recordAssignmentConversationEvent(q, {
+        conversationId: row.id,
+        chatJid: req.chat_jid,
+        actorId: decidedBy,
+        fromStaffId: row.fromStaffId,
+        toStaffId: eventEffectTo,
+        detail: { via: 'permission_request', request_id: requestId, request_type: req.type },
+      });
+      if (row.prevStatus && ['open', 'resolved'].includes(row.prevStatus)) {
+        await recordStatusConversationEvent(q, {
+          conversationId: row.id,
+          chatJid: req.chat_jid,
+          actorId: decidedBy,
+          fromStatus: row.prevStatus,
+          toStatus: 'in_progress',
+          detail: { via: 'assign_side_effect', request_id: requestId },
+        });
+      }
+    }
   }
 
   // إشعار الطالب بالنتيجة (بعد التثبيت — فشله لا يلغي قراراً محفوظاً)

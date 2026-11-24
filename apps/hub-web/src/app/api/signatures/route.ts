@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../lib/supabase';
 
-import { requireStaff, can } from '../../../lib/serverAuth';
+import { requireStaff, can, writeAudit } from '../../../lib/serverAuth';
 import { loadPerms, loadRoles, overlayNewPerms, savePerms } from '../../../lib/signatures/server';
 import { signatureErrorMessage } from '../../../lib/signatures/errors';
 import { SignaturePerms } from '../../../lib/signatures/types';
@@ -163,6 +163,8 @@ export async function POST(req: NextRequest) {
         console.error('[signatures] self save:', selfSave.error);
         return NextResponse.json({ error: 'تعذّر حفظ توقيعك' }, { status: 500 });
       }
+      // R-0: تدقيق حفظ التوقيع الشخصي
+      await writeAudit(auth.staffId, 'signatures.update', 'signature', auth.staffId, { self: true });
       return NextResponse.json({ success: true });
     }
 
@@ -247,6 +249,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // R-0: تدقيق حفظ إعدادات التواقيع وتواقيع الموظفين
+    await writeAudit(auth.staffId, 'signatures.update', 'signature', 'system', {
+      global: !!global,
+      staff_count: Array.isArray(staff) ? staff.length : 0,
+    });
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[signatures] POST:', err);

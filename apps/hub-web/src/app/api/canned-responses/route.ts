@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../lib/pg';
 
-import { requirePermission, denyUnless } from '../../../lib/serverAuth';
+import { requirePermission, denyUnless, writeAudit } from '../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -65,6 +65,8 @@ export async function POST(req: NextRequest) {
         Number(body.sort) || 0,
       ]
     );
+    // R-0: تدقيق إنشاء رد جاهز
+    await writeAudit(auth.staffId, 'canned.create', 'canned_response', rows[0].id, { title: rows[0].title });
     return NextResponse.json({ success: true, data: rows[0] });
   } catch (err: any) {
     console.error('[canned-responses POST]', err?.message);
@@ -104,6 +106,8 @@ export async function PATCH(req: NextRequest) {
     if (rows.length === 0) {
       return NextResponse.json({ error: 'not found' }, { status: 404 });
     }
+    // R-0: تدقيق تحديث رد جاهز
+    await writeAudit(auth.staffId, 'canned.update', 'canned_response', rows[0].id, { title: rows[0].title });
     return NextResponse.json({ success: true, data: rows[0] });
   } catch (err: any) {
     console.error('[canned-responses PATCH]', err?.message);
@@ -121,6 +125,8 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'id required' }, { status: 400 });
     }
     await q(`delete from public.canned_responses where id = $1`, [id]);
+    // R-0: تدقيق حذف رد جاهز
+    await writeAudit(auth.staffId, 'canned.delete', 'canned_response', id, {});
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[canned-responses DELETE]', err?.message);

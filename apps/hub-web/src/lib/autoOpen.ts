@@ -3,6 +3,7 @@ import type { Caller } from './serverAuth';
 import { logPolicyEvent } from './inboxPolicy';
 import { insertNotification, notifyStaffIds } from './webhookHandlers/notify';
 import { writeAssignmentHistory } from './requests/engine';
+import { recordAssignmentConversationEvent } from './reports/conversationEvents';
 
 /**
  * ASSIGN-C2 (Q-024) — محرك الفتح التلقائي والمستجيب الأول (§12.3 + §12.4).
@@ -467,6 +468,15 @@ export async function tryFirstResponderClaim(
      values ($1, $2, null, $3, $3, 'first_responder', null)`,
     [conv.id, conv.chat_jid, caller.staffId]
   );
+  // R-0/G-2: حدث الاقتناص في سجل أحداث المحادثة الموحّد (محروس — Q-025)
+  await recordAssignmentConversationEvent(q, {
+    conversationId: conv.id,
+    chatJid: conv.chat_jid,
+    actorId: caller.staffId,
+    fromStaffId: null,
+    toStaffId: caller.staffId,
+    detail: { via: 'first_responder', rule_id: ruleId },
+  });
   await writeAssignmentHistory(q, {
     actorId: caller.staffId,
     chatJid: conv.chat_jid,
@@ -578,6 +588,15 @@ export async function releaseSilentClaims(now = new Date(), limit = 50): Promise
       toStaffId: null,
       via: 'first_responder_silence',
     }).catch(() => {});
+    // R-0/G-2: حدث التحرير بالصمت في سجل أحداث المحادثة (محروس — Q-025)
+    await recordAssignmentConversationEvent(q, {
+      conversationId: row.conv_id,
+      chatJid: row.chat_jid,
+      actorId: null,
+      fromStaffId: claimer,
+      toStaffId: null,
+      detail: { via: 'first_responder_silence' },
+    });
     await logPolicyEvent({
       inboxId: null,
       chatJid: row.chat_jid,

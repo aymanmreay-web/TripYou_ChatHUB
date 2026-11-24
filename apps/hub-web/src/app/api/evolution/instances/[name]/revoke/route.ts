@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { requirePermission } from '../../../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../../../lib/serverAuth';
 import { denyLine } from '../../../../../../lib/access';
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +33,8 @@ export async function POST(req: Request, { params }: { params: { name: string } 
       const detail = await res.text().catch(() => '');
       return NextResponse.json({ error: `Evolution ${res.status}`, detail: detail.slice(0, 200) }, { status: res.status });
     }
+    // R-0: تدقيق حذف رسالة للجميع
+    await writeAudit(auth.staffId, 'messages.revoke', 'message', key.id, { chat_jid: key.remoteJid, instance: instanceName, from_me: !!key.fromMe });
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

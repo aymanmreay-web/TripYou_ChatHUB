@@ -6,6 +6,10 @@ import { insertNotification } from '../../../lib/webhookHandlers/notify';
 import { denyConversation, readableInstances } from '../../../lib/access';
 import { computeAccessForJids } from '../../../lib/conversationAccess';
 import { writeAssignmentHistory } from '../../../lib/requests/engine';
+import {
+  recordAssignmentConversationEvent,
+  recordStatusConversationEvent,
+} from '../../../lib/reports/conversationEvents';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -299,6 +303,13 @@ export async function PATCH(req: NextRequest) {
         [convId]
       );
       const prevStaffId = prevRow[0]?.assigned_staff_id ?? null;
+      // R-0/G-2: حالة المحادثة قبل الإسناد (استعلام مستقل بأفضل جهد —
+      // لحدث إعادة الفتح/البدء الضمني فقط، لا يمسّ مسار الإسناد القائم)
+      const prevStatusRow = await q<{ status: string }>(
+        `select status from hub.conversations where id = $1`,
+        [convId]
+      ).catch(() => [] as { status: string }[]);
+      const prevConvStatus = prevStatusRow[0]?.status ?? null;
       // ASSIGN-FIX (إصلاح 3): إسناد محادثة محلولة يعيد فتحها (in_progress
       // وتصفير resolved_at) — دون مساس بسجل CSAT/طلبات الحل.
       await q(
@@ -317,6 +328,26 @@ export async function PATCH(req: NextRequest) {
         toStaffId: staffId,
         via: 'inbox_patch',
       }).catch((e: Error) => console.error('[assignment history] failed:', e.message));
+      // R-0/G-2: حدث الإسناد في سجل أحداث المحادثة + حدث إعادة الفتح/البدء
+      // عند قلب الحالة ضمنياً بالإسناد (محروس — مقترح Q-025)
+      await recordAssignmentConversationEvent(q, {
+        conversationId: convId,
+        chatJid: chat_jid,
+        actorId: auth.staffId || null,
+        fromStaffId: prevStaffId,
+        toStaffId: staffId,
+        detail: { via: 'inbox_patch' },
+      });
+      if (staffId && prevConvStatus && ['open', 'resolved'].includes(prevConvStatus)) {
+        await recordStatusConversationEvent(q, {
+          conversationId: convId,
+          chatJid: chat_jid,
+          actorId: auth.staffId || null,
+          fromStatus: prevConvStatus,
+          toStatus: 'in_progress',
+          detail: { via: 'assign_side_effect' },
+        });
+      }
 
       if (staffId) {
         // اسم المحادثة (جهة الاتصال) للإشعار — لا نذكر اسم الموظف المُسند إليه هنا (C11)
@@ -345,6 +376,17 @@ export async function PATCH(req: NextRequest) {
     // ─── تغيير الحالة ───
     if (body.status) {
       const st = String(body.status);
+      // R-0/G-2: التقط الحالات السابقة للصفوف المتأثرة قبل التحديث
+      // لتسجيل أحداث الحالة بعد نجاحه (محروس — مقترح Q-025)
+      const prevStatusRows = body.all_lines
+        ? await q<{ id: string; status: string }>(
+            `select id, status from hub.conversations where chat_jid = $1`,
+            [chat_jid]
+          )
+        : await q<{ id: string; status: string }>(
+            `select id, status from hub.conversations where id = $1`,
+            [convId]
+          );
       // all_lines: نفس العميل عبر كل خطوطه = نفس المحادثة — الحالة موحدة (لا يبقى خط open وآخر in_progress)
       if (body.all_lines) {
         await q(
@@ -366,6 +408,18 @@ export async function PATCH(req: NextRequest) {
            where id = $1`,
           [convId, st]
         );
+      }
+
+      // R-0/G-2: أحداث الحالة لكل صف تغيّر فعلاً
+      for (const row of prevStatusRows) {
+        await recordStatusConversationEvent(q, {
+          conversationId: row.id,
+          chatJid: chat_jid,
+          actorId: auth.staffId || null,
+          fromStatus: row.status,
+          toStatus: st,
+          detail: { via: body.all_lines ? 'inbox_patch_all_lines' : 'inbox_patch' },
+        });
       }
 
       // التصعيد يستدعي المشرفين — إشعار فوري عبر البنية العامة

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 import { taxonomyAvailable } from '../../../../lib/tags/serverTaxonomy';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -79,6 +79,8 @@ export async function PATCH(
       return NextResponse.json({ error: 'الوسم غير موجود' }, { status: 404 });
     }
 
+    // R-0: تدقيق تحديث وسم
+    await writeAudit(auth.staffId, 'tags.update', 'tag', rows[0].id, { fields: setParts.length });
     return NextResponse.json({ success: true, id: rows[0].id });
   } catch (err: any) {
     console.error('[PATCH /api/tags/:id]', err.message);
@@ -115,6 +117,8 @@ export async function DELETE(
 
     await q(`DELETE FROM hub.hub_tags WHERE id = $1`, [tagId]);
 
+    // R-0: تدقيق حذف وسم
+    await writeAudit(auth.staffId, 'tags.delete', 'tag', tagId, { kind: check[0].kind });
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[DELETE /api/tags/:id]', err.message);
