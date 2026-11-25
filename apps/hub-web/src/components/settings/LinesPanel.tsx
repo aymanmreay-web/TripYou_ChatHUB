@@ -12,9 +12,11 @@
 import React, { useEffect, useState } from 'react';
 import { 
   PhoneCall, RefreshCw, Wifi, WifiOff, Loader2, QrCode,
-  Users, MessageSquare, Clock, Plus, ShieldCheck, X, CheckCircle2, Sparkles, Edit3, Tag
+  Users, MessageSquare, Clock, Plus, ShieldCheck, CheckCircle2, Sparkles, Edit3, Tag
 } from 'lucide-react';
 import { notify } from '../overlay/notify';
+import { Dialog } from '../overlay/Dialog';
+import { WindowHeader } from '../overlay/WindowHeader';
 import { LineDiagnosticsPanel } from '../lines/LineDiagnosticsPanel';
 
 interface EvolutionInstance {
@@ -40,9 +42,9 @@ interface EvolutionInstance {
 }
 
 const STATUS_MAP: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  open: { label: 'متصل ومستقر', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30', icon: Wifi },
-  connecting: { label: 'جاري الاتصال', color: 'text-amber-400 bg-amber-500/10 border-amber-500/30', icon: Loader2 },
-  close: { label: 'منقطع', color: 'text-rose-400 bg-rose-500/10 border-rose-500/30', icon: WifiOff },
+  open: { label: 'متصل ومستقر', color: 'text-[var(--ok)] bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] border-[color-mix(in_srgb,var(--ok)_30%,transparent)]', icon: Wifi },
+  connecting: { label: 'جاري الاتصال', color: 'text-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] border-[color-mix(in_srgb,var(--warn)_30%,transparent)]', icon: Loader2 },
+  close: { label: 'منقطع', color: 'text-[var(--bad)] bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] border-[color-mix(in_srgb,var(--bad)_30%,transparent)]', icon: WifiOff },
 };
 
 export function LinesPanel() {
@@ -353,14 +355,14 @@ export function LinesPanel() {
                   {/* Actions */}
                   <div className="flex gap-2 pt-3 border-t border-[var(--border-subtle)]">
                     {rawStatus === 'open' ? (
-                      <button className="flex-1 py-2.5 px-3 rounded-2xl text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center gap-1.5 font-medium cursor-default">
+                      <button className="flex-1 py-2.5 px-3 rounded-2xl text-xs text-[var(--ok)] bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] border border-[color-mix(in_srgb,var(--ok)_20%,transparent)] flex items-center justify-center gap-1.5 font-medium cursor-default">
                         <Wifi className="w-3.5 h-3.5" />
                         <span>الخط متصل ويعمل بنجاح</span>
                       </button>
                     ) : (
                       <button
                         onClick={() => handleOpenConnect(name)}
-                        className="flex-1 py-2.5 px-3 rounded-2xl text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 transition-all flex items-center justify-center gap-1.5 font-bold shadow-sm"
+                        className="flex-1 py-2.5 px-3 rounded-2xl text-xs text-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--warn)_20%,transparent)] transition-all flex items-center justify-center gap-1.5 font-bold shadow-sm"
                       >
                         <QrCode className="w-4 h-4" />
                         <span>ربط عبر رمز QR الآن</span>
@@ -381,25 +383,21 @@ export function LinesPanel() {
         )}
       </div>
 
-      {/* --- نافذة تعديل المسمى الداخلي للخط --- */}
-      {editingInstance && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div dir="rtl" className="bg-[var(--card-bg)] border border-purple-500/40 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-right">
-            <div className="flex items-center justify-between border-b border-purple-900/40 pb-3">
-              <div className="flex items-center gap-2">
-                <Tag className="w-5 h-5 text-purple-400" />
-                <h3 className="font-bold text-base text-[var(--text-main)]">
-                  تسمية الخط داخلياً: <bdi dir="ltr">{editingInstance}</bdi>
-                </h3>
-              </div>
-              <button
-                onClick={() => setEditingInstance(null)}
-                className="p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
+      {/* --- نافذة تعديل المسمى الداخلي للخط (WP11: Dialog الموحّد) --- */}
+      <Dialog
+        open={!!editingInstance}
+        onClose={() => setEditingInstance(null)}
+        ariaLabel="تسمية الخط داخلياً"
+        panelClassName="max-w-md rounded-3xl p-6"
+        title={
+          <WindowHeader
+            icon={<Tag className="h-5 w-5" aria-hidden />}
+            title={<>تسمية الخط داخلياً: <bdi dir="ltr">{editingInstance}</bdi></>}
+            bordered
+          />
+        }
+      >
+        <div className="space-y-4 pt-4 text-right">
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
               اكتب المسمى العربي الذي ترغب أن يظهر للموظفين وفي صندوق المحادثات بدلاً من الاسم التقني (مثال: <strong>المبيعات الخط الثاني</strong>، <strong>خدمة العملاء</strong>، <strong>الخط الرئيسي</strong>):
             </p>
@@ -412,7 +410,7 @@ export function LinesPanel() {
                 value={editTitleInput}
                 onChange={(e) => setEditTitleInput(e.target.value)}
                 placeholder="مثال: المبيعات الخط الثاني"
-                className="w-full px-4 py-2.5 rounded-2xl bg-[var(--card-elevated)] border border-purple-500/40 text-[var(--text-main)] text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 text-right"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] text-right"
               />
             </div>
 
@@ -428,7 +426,7 @@ export function LinesPanel() {
                 max={100000}
                 value={editDailyCap}
                 onChange={(e) => setEditDailyCap(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[var(--card-elevated)] border border-emerald-500/40 text-[var(--text-main)] text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 text-left font-mono"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-main)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] text-left font-mono"
               />
               <p className="text-[10px] text-[var(--text-muted)]">
                 محرك الحملات يتوقف تلقائياً عند بلوغ هذا الحد ويكمل غداً — يحمي الرقم من الحظر
@@ -439,47 +437,42 @@ export function LinesPanel() {
               <button
                 onClick={() => setEditingInstance(null)}
                 disabled={savingTitle}
-                className="px-4 py-2 rounded-xl text-xs text-n-400 hover:text-white bg-n-800/60 transition-all"
+                className="min-h-[44px] px-4 rounded-full text-xs text-[var(--text-main)] bg-[var(--card-surface)] transition-all disabled:opacity-50"
               >
                 إلغاء
               </button>
               <button
                 onClick={handleSaveTitle}
                 disabled={savingTitle || !editTitleInput.trim()}
-                className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold transition-all shadow-md disabled:opacity-50"
+                className="flex min-h-[44px] items-center gap-2 px-5 rounded-full bg-[var(--primary)] hover:opacity-90 text-white text-xs font-bold transition-all disabled:opacity-50"
               >
                 {savingTitle ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                 <span>حفظ التسمية الداخلية</span>
               </button>
             </div>
-          </div>
         </div>
-      )}
+      </Dialog>
 
-      {/* --- نافذة مسح رمز الـ QR Code لربط الخط --- */}
-      {qrModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div dir="rtl" className="bg-[var(--card-bg)] border border-purple-500/40 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-right">
-            <div className="flex items-center justify-between border-b border-purple-900/40 pb-3">
-              <div className="flex items-center gap-2">
-                <QrCode className="w-5 h-5 text-purple-400" />
-                <h3 className="font-bold text-base text-[var(--text-main)]">
-                  ربط جلسة واتساب: <bdi dir="ltr">{activeInstanceName}</bdi>
-                </h3>
-              </div>
-              <button
-                onClick={() => setQrModalOpen(false)}
-                className="p-1 rounded-lg text-n-400 hover:text-[var(--text-main)] hover:bg-white/10"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
+      {/* --- نافذة مسح رمز الـ QR Code لربط الخط (WP11: Dialog الموحّد) --- */}
+      <Dialog
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        ariaLabel="ربط جلسة واتساب"
+        panelClassName="max-w-md rounded-3xl p-6"
+        title={
+          <WindowHeader
+            icon={<QrCode className="h-5 w-5" aria-hidden />}
+            title={<>ربط جلسة واتساب: <bdi dir="ltr">{activeInstanceName}</bdi></>}
+            bordered
+          />
+        }
+      >
+        <div className="space-y-4 pt-4 text-right">
             <p className="text-xs text-n-300 leading-relaxed">
               افتح تطبيق واتساب على هاتفك &larr; الإعدادات &larr; الأجهزة المرتبطة &larr; ربط جهاز، ثم وجّه الكاميرا نحو الرمز التالي:
             </p>
 
-            <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl border-4 border-purple-500/30 shadow-inner">
+            <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl border-4 border-[color-mix(in_srgb,var(--accent)_30%,transparent)] shadow-inner">
               {qrLoading ? (
                 <div className="flex flex-col items-center justify-center h-52 text-n-700 gap-2">
                   <Loader2 className="w-8 h-8 text-purple-600 animate-spin" />
@@ -514,7 +507,7 @@ export function LinesPanel() {
               <button
                 onClick={() => handleOpenConnect(activeInstanceName)}
                 disabled={qrLoading}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 text-xs font-medium border border-purple-500/30 transition-all"
+                className="flex min-h-[44px] items-center gap-1.5 px-3.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-medium border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] transition-all disabled:opacity-50"
               >
                 <span>إعادة توليد الرمز</span>
                 <RefreshCw className={`w-3.5 h-3.5 ${qrLoading ? 'animate-spin' : ''}`} />
@@ -525,14 +518,13 @@ export function LinesPanel() {
                   setQrModalOpen(false);
                   fetchInstances();
                 }}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white text-xs font-bold transition-all shadow-md shadow-purple-950/50"
+                className="min-h-[44px] px-5 rounded-full bg-[var(--primary)] hover:opacity-90 text-white text-xs font-bold transition-all"
               >
                 تم المسح / إغلاق
               </button>
             </div>
-          </div>
         </div>
-      )}
+      </Dialog>
     </>
   );
 }

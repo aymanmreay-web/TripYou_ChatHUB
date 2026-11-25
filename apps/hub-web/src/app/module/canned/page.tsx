@@ -145,7 +145,7 @@ function CannedPageContent() {
           <div>
             <h1 className="text-xl font-black text-[var(--text-main)]">الردود الجاهزة</h1>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              قوالب سريعة تُدرج داخل المحادثات بزر ⚡ أو بكتابة "/" — متاحة لكل الموظفين
+              قوالب سريعة تُدرج داخل المحادثات بزر <Zap className="inline h-3.5 w-3.5 -mt-0.5" aria-hidden /> أو بكتابة "/" — متاحة لكل الموظفين
             </p>
           </div>
         </div>

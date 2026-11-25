@@ -35,6 +35,9 @@ import {
   fetchStatuses, saveStatus, deleteStatus, reorderStatuses,
 } from '../../../lib/hubDb';
 import { ModernColorPicker } from '../../../components/common/ModernColorPicker';
+import { Dialog } from '../../../components/overlay/Dialog';
+import { WindowHeader } from '../../../components/overlay/WindowHeader';
+import { MessageSquare, ArrowLeftRight } from 'lucide-react';
 import {
   groupTagsByCategory, filterTagGroups,
   DEFAULT_CATEGORY, type TagCategoryDef,
@@ -82,7 +85,7 @@ interface WaLabelItem {
  * الكتابة رغم أن الوسم يُنشأ فعلياً. كل الحقول الآن بمتغيرات الثيم.
  */
 const inputCls =
-  'w-full bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:border-purple-500 focus:outline-none';
+  'w-full bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-xl px-3.5 py-2 text-xs text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none';
 
 function LabelsPageContent() {
   const [activeTab, setActiveTab] = useState<'tags' | 'statuses' | 'evolution_labels'>('tags');
@@ -355,7 +358,7 @@ function LabelsPageContent() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-main)] flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-lg">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--primary)] flex items-center justify-center text-white shadow-lg">
                 <Tag className="w-5 h-5" />
               </div>
               الوسوم والحالات
@@ -363,13 +366,13 @@ function LabelsPageContent() {
           </div>
 
           {saveSuccess && (
-            <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold animate-in fade-in">
+            <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[var(--ok)] text-xs font-bold animate-in fade-in">
               <CheckCircle2 className="w-4 h-4" />
               {saveSuccess}
             </div>
           )}
           {saveError && (
-            <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold max-w-md">
+            <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] text-[var(--bad)] text-xs font-bold max-w-md">
               <X className="w-4 h-4 shrink-0" />
               {saveError}
             </div>
@@ -441,17 +444,22 @@ function LabelsPageContent() {
                 <div className="sm:col-span-6 space-y-1">
                   <label className="text-xs text-n-300">نطاق التطبيق — أين يظهر هذا الوسم؟</label>
                   <div className="grid grid-cols-3 gap-1.5">
-                    {([['contact', '🏷 جهات الاتصال'], ['conversation', '💬 المحادثات'], ['both', '🔀 كلاهما']] as const).map(([val, label]) => (
+                    {([
+                      ['contact', 'جهات الاتصال', <Tag key="i" className="h-3.5 w-3.5" aria-hidden />],
+                      ['conversation', 'المحادثات', <MessageSquare key="i" className="h-3.5 w-3.5" aria-hidden />],
+                      ['both', 'كلاهما', <ArrowLeftRight key="i" className="h-3.5 w-3.5" aria-hidden />],
+                    ] as const).map(([val, label, icon]) => (
                       <button
                         key={val}
                         type="button"
                         onClick={() => setNewTagScope(val)}
-                        className={`py-2 rounded-xl text-[11px] font-bold transition-all ${
+                        className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-[11px] font-bold transition-all ${
                           newTagScope === val
-                            ? 'bg-purple-600 text-white shadow-md'
+                            ? 'bg-[var(--primary)] text-white shadow-md'
                             : 'bg-[var(--card-bg)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                         }`}
                       >
+                        {icon}
                         {label}
                       </button>
                     ))}
@@ -642,12 +650,16 @@ function LabelsPageContent() {
                             </div>
                           )}
                           {t.scope && t.scope !== 'both' && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-n-800 text-n-400 mt-1 inline-block">
-                              {t.scope === 'contact' ? '🏷 جهات' : '💬 محادثات'}
+                            <span className="mt-1 inline-flex items-center gap-1 rounded bg-n-800 px-1.5 py-0.5 text-[9px] text-n-400">
+                              {t.scope === 'contact' ? (
+                                <><Tag className="h-3 w-3" aria-hidden /> جهات</>
+                              ) : (
+                                <><MessageSquare className="h-3 w-3" aria-hidden /> محادثات</>
+                              )}
                             </span>
                           )}
                           {t.is_active === false && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 mt-1 inline-block mr-1">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] text-[var(--bad)] mt-1 inline-block mr-1">
                               مؤرشف
                             </span>
                           )}
@@ -668,7 +680,7 @@ function LabelsPageContent() {
 
                         <button
                           onClick={() => handleToggleTagActive(t)}
-                          className="p-1.5 rounded-lg text-n-400 hover:text-amber-300 hover:bg-amber-500/10 transition-colors"
+                          className="p-1.5 rounded-lg text-n-400 hover:text-[var(--warn)] hover:bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] transition-colors"
                           title={t.is_active === false ? 'استعادة من الأرشيف' : 'أرشفة (إخفاء من المنتقيات دون حذف الارتباطات)'}
                         >
                           {t.is_active === false ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
@@ -676,7 +688,7 @@ function LabelsPageContent() {
 
                         <button
                           onClick={() => handleDeleteTag(t.id)}
-                          className="p-1.5 rounded-lg text-n-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                          className="p-1.5 rounded-lg text-n-400 hover:text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] transition-colors"
                           title="حذف"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -723,10 +735,10 @@ function LabelsPageContent() {
             <div className="p-5 rounded-2xl bg-[var(--card-elevated)] border border-dashed border-[var(--border-subtle)] space-y-4 opacity-70" aria-disabled="true">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-xs font-bold text-[var(--text-main)] flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  <Sparkles className="w-4 h-4 text-[var(--warn)]" />
                   قواعد الوسم التلقائي
                 </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--warn)_15%,transparent)] border border-[color-mix(in_srgb,var(--warn)_40%,transparent)] text-[var(--warn)]">
                   قيد الإنجاز — ستُفعَّل لاحقاً
                 </span>
               </div>
@@ -783,17 +795,22 @@ function LabelsPageContent() {
               </div>
             </div>
 
-            {/* Modal تعديل الوسم مع منتقي الألوان العصري */}
-            {editingTag && (
-              <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-[var(--card-bg)] border border-purple-500/40 rounded-3xl max-w-sm w-full p-5 space-y-4 text-right shadow-2xl">
-                  <div className="flex items-center justify-between border-b border-purple-900/40 pb-3">
-                    <h4 className="font-bold text-[var(--text-main)] text-sm">تعديل الوسم</h4>
-                    <button onClick={() => setEditingTag(null)} className="text-n-400 hover:text-[var(--text-main)]">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
+            {/* نافذة تعديل الوسم مع منتقي الألوان العصري (WP11: Dialog الموحّد) */}
+            <Dialog
+              open={!!editingTag}
+              onClose={() => setEditingTag(null)}
+              ariaLabel="تعديل الوسم"
+              panelClassName="max-w-sm rounded-3xl p-5"
+              title={
+                <WindowHeader
+                  icon={<Tag className="h-5 w-5" aria-hidden />}
+                  title="تعديل الوسم"
+                  bordered
+                />
+              }
+            >
+              {editingTag && (
+                <div className="space-y-4 pt-4 text-right">
                   <div className="space-y-2">
                     <label className="text-xs text-n-300">اسم الوسم:</label>
                     <input
@@ -816,17 +833,22 @@ function LabelsPageContent() {
                   <div className="space-y-1.5">
                     <label className="text-xs text-n-300">نطاق التطبيق:</label>
                     <div className="grid grid-cols-3 gap-1.5">
-                      {([['contact', '🏷 جهات'], ['conversation', '💬 محادثات'], ['both', '🔀 كلاهما']] as const).map(([val, label]) => (
+                      {([
+                        ['contact', 'جهات', <Tag key="i" className="h-3.5 w-3.5" aria-hidden />],
+                        ['conversation', 'محادثات', <MessageSquare key="i" className="h-3.5 w-3.5" aria-hidden />],
+                        ['both', 'كلاهما', <ArrowLeftRight key="i" className="h-3.5 w-3.5" aria-hidden />],
+                      ] as const).map(([val, label, icon]) => (
                         <button
                           key={val}
                           type="button"
                           onClick={() => setEditingTagScope(val)}
-                          className={`py-1.5 rounded-xl text-[10px] font-bold transition-all ${
+                          className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-[10px] font-bold transition-all ${
                             editingTagScope === val
-                              ? 'bg-purple-600 text-white'
+                              ? 'bg-[var(--primary)] text-white'
                               : 'bg-[var(--card-bg)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
                           }`}
                         >
+                          {icon}
                           {label}
                         </button>
                       ))}
@@ -866,28 +888,28 @@ function LabelsPageContent() {
                       type="checkbox"
                       checked={editingTag.is_active === false}
                       onChange={(e) => setEditingTag({ ...editingTag, is_active: !e.target.checked })}
-                      className="accent-rose-500"
+                      className="accent-[var(--bad)]"
                     />
                     مؤرشف (لا يظهر في منتقيات الإسناد)
                   </label>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-purple-900/30">
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
                     <button
                       onClick={() => setEditingTag(null)}
-                      className="px-4 py-1.5 rounded-xl text-xs text-n-400 hover:bg-white/5"
+                      className="min-h-[44px] px-4 rounded-full text-xs text-[var(--text-main)] bg-[var(--card-surface)]"
                     >
                       إلغاء
                     </button>
                     <button
                       onClick={handleSaveEditTag}
-                      className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-md"
+                      className="min-h-[44px] px-5 rounded-full bg-[var(--primary)] hover:opacity-90 text-white text-xs font-bold"
                     >
                       حفظ التعديل
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+            </Dialog>
 
           </div>
         )}
@@ -916,7 +938,7 @@ function LabelsPageContent() {
                   });
                   setIsCreatingStatus(true);
                 }}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-bold shadow-md"
               >
                 <Plus className="w-4 h-4" />
                 <span>إضافة حالة مخصصة جديدة</span>
@@ -952,7 +974,7 @@ function LabelsPageContent() {
                         {s.is_custom && (
                           <button
                             onClick={() => handleDeleteCustomStatus(s.key)}
-                            className="p-1 rounded-lg text-n-500 hover:text-rose-400 hover:bg-rose-500/10"
+                            className="p-1 rounded-lg text-n-500 hover:text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bad)_10%,transparent)]"
                             title="حذف هذه الحالة المخصصة"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -970,7 +992,7 @@ function LabelsPageContent() {
                   <div className="pt-3 border-t border-purple-900/30 space-y-3">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-n-400 flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-amber-400" />
+                        <Clock className="w-3.5 h-3.5 text-[var(--warn)]" />
                         مهلة الاستجابة:
                       </span>
                       <span className="font-bold text-[var(--text-main)] font-mono">
@@ -1014,20 +1036,22 @@ function LabelsPageContent() {
               ))}
             </div>
 
-            {/* Modal تعديل أو إضافة حالة مع منتقي الألوان العصري */}
-            {editingStatus && (
-              <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-[var(--card-bg)] border border-purple-500/40 rounded-3xl max-w-md w-full p-6 space-y-4 text-right shadow-2xl">
-                  <div className="flex items-center justify-between border-b border-purple-900/40 pb-3">
-                    <h4 className="font-bold text-[var(--text-main)] text-sm flex items-center gap-2">
-                      <SlidersHorizontal className="w-4 h-4 text-purple-400" />
-                      {isCreatingStatus ? 'إضافة حالة مخصصة جديدة' : `تخصيص الحالة: ${editingStatus.title_ar}`}
-                    </h4>
-                    <button onClick={() => setEditingStatus(null)} className="text-n-400 hover:text-[var(--text-main)]">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
+            {/* نافذة تعديل أو إضافة حالة مع منتقي الألوان العصري (WP11: Dialog الموحّد) */}
+            <Dialog
+              open={!!editingStatus}
+              onClose={() => setEditingStatus(null)}
+              ariaLabel={isCreatingStatus ? 'إضافة حالة مخصصة جديدة' : 'تخصيص الحالة'}
+              panelClassName="max-w-md rounded-3xl p-6"
+              title={
+                <WindowHeader
+                  icon={<SlidersHorizontal className="h-5 w-5" aria-hidden />}
+                  title={isCreatingStatus ? 'إضافة حالة مخصصة جديدة' : `تخصيص الحالة: ${editingStatus?.title_ar ?? ''}`}
+                  bordered
+                />
+              }
+            >
+              {editingStatus && (
+                <div className="space-y-4 pt-4 text-right">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-xs text-n-300">الاسم العربي:</label>
@@ -1084,24 +1108,24 @@ function LabelsPageContent() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-purple-900/30">
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
                     <button
                       onClick={() => setEditingStatus(null)}
-                      className="px-4 py-2 rounded-xl text-xs text-n-400 hover:bg-white/5"
+                      className="min-h-[44px] px-4 rounded-full text-xs text-[var(--text-main)] bg-[var(--card-surface)]"
                     >
                       إلغاء
                     </button>
                     <button
                       onClick={handleSaveStatus}
-                      className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-md flex items-center gap-2"
+                      className="min-h-[44px] px-5 rounded-full bg-[var(--primary)] hover:opacity-90 text-white text-xs font-bold flex items-center gap-2"
                     >
                       <Save className="w-3.5 h-3.5" />
                       حفظ التغييرات
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+            </Dialog>
 
           </div>
         )}
@@ -1112,7 +1136,7 @@ function LabelsPageContent() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-purple-900/30">
               <div>
                 <h2 className="text-base font-bold text-[var(--text-main)] flex items-center gap-2">
-                  <RefreshCw className="w-4 h-4 text-emerald-400" />
+                  <RefreshCw className="w-4 h-4 text-[var(--ok)]" />
                   تسميات WhatsApp Business
                 </h2>
                 <p className="text-xs text-n-300 mt-1">
@@ -1131,7 +1155,7 @@ function LabelsPageContent() {
             </div>
 
             {waSyncSummary && (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+              <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[var(--ok)] text-xs font-bold">
                 <CheckCircle2 className="w-4 h-4" />
                 {waSyncSummary}
               </div>

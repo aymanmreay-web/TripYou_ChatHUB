@@ -48,6 +48,9 @@ import { useApp } from '../../../context/AppContext';
 import { ImportModal } from '../../../components/contacts/ImportModal';
 import { MergePreviewModal } from '../../../components/contacts/MergePreviewModal';
 import { notify } from '../../../components/overlay/notify';
+import { Dialog } from '../../../components/overlay/Dialog';
+import { WindowHeader } from '../../../components/overlay/WindowHeader';
+import { Minus, UserPlus } from 'lucide-react';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
 // FIX-TAGS: المنتقي المصنّف الموحّد (نفس مكوّن صندوق الوارد وصفحة الوسوم)
 import { TagPicker } from '../../../components/tags/TagPicker';
@@ -378,22 +381,27 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, categories, o
   };
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-      <div dir="rtl" className="bg-[var(--card-bg)] border border-purple-500/40 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5 text-right">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-          <div>
-            <h3 className="font-bold text-base text-[var(--text-main)]">🏷️ تعيين وسم جماعي</h3>
-            <p className="text-xs text-n-400 mt-0.5">
+    <Dialog
+      open
+      onClose={onClose}
+      ariaLabel="تعيين وسم جماعي"
+      panelClassName="max-w-md rounded-3xl p-6"
+      title={
+        <WindowHeader
+          icon={<Tag className="h-5 w-5" aria-hidden />}
+          title="تعيين وسم جماعي"
+          subtitle={
+            <>
               ستُطبق العملية على{' '}
-              <bdi className="font-mono font-bold text-indigo-300">{selectedCount}</bdi>{' '}
+              <bdi className="font-mono font-bold text-[var(--accent)]">{selectedCount}</bdi>{' '}
               جهة اتصال محددة
-            </p>
-          </div>
-          <button onClick={onClose} className="text-n-400 hover:text-white">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+            </>
+          }
+          bordered
+        />
+      }
+    >
+      <div dir="rtl" className="space-y-5 pt-4 text-right">
         <div className="space-y-4">
           {/* اختيار العملية */}
           <div>
@@ -401,23 +409,25 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, categories, o
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setTagAction('add')}
-                className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold border transition-all ${
                   tagAction === 'add'
-                    ? 'bg-purple-600/30 text-purple-200 border-purple-500/50'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[color-mix(in_srgb,var(--accent)_45%,transparent)]'
                     : 'bg-[var(--card-elevated)] text-n-400 border-[var(--border-subtle)]'
                 }`}
               >
-                ➕ إضافة وسم
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                إضافة وسم
               </button>
               <button
                 onClick={() => setTagAction('remove')}
-                className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold border transition-all ${
                   tagAction === 'remove'
-                    ? 'bg-rose-600/30 text-rose-200 border-rose-500/50'
+                    ? 'bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] text-[var(--bad)] border-[color-mix(in_srgb,var(--bad)_45%,transparent)]'
                     : 'bg-[var(--card-elevated)] text-n-400 border-[var(--border-subtle)]'
                 }`}
               >
-                ➖ إزالة وسم
+                <Minus className="h-3.5 w-3.5" aria-hidden />
+                إزالة وسم
               </button>
             </div>
           </div>
@@ -446,14 +456,14 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, categories, o
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 text-xs font-semibold transition-all"
+            className="min-h-[44px] px-4 rounded-full bg-[var(--card-surface)] text-[var(--text-main)] text-xs font-semibold transition-all"
           >
             إلغاء
           </button>
           <button
             onClick={handleApply}
             disabled={loading || !selectedTagId}
-            className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-all shadow-lg disabled:opacity-50 flex items-center gap-1.5"
+            className="min-h-[44px] px-5 rounded-full bg-[var(--primary)] hover:opacity-90 text-white text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
           >
             {loading ? (
               <><RefreshCw className="w-3.5 h-3.5 animate-spin" /><span>جاري التطبيق...</span></>
@@ -463,7 +473,7 @@ function BulkTagModal({ selectedCount, selectedIds, availableTags, categories, o
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -512,22 +522,28 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
   };
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-      <div dir="rtl" className="bg-[var(--card-bg)] border border-emerald-500/40 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5 text-right">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-          <div>
-            <h3 className="font-bold text-base text-[var(--text-main)]">📋 إنشاء قائمة حملات</h3>
-            <p className="text-xs text-n-400 mt-0.5">
+    <Dialog
+      open
+      onClose={onClose}
+      ariaLabel="إنشاء قائمة حملات"
+      panelClassName="max-w-md rounded-3xl p-6"
+      title={
+        <WindowHeader
+          icon={<ListPlus className="h-5 w-5" aria-hidden />}
+          tone="success"
+          title="إنشاء قائمة حملات"
+          subtitle={
+            <>
               ستُضاف{' '}
-              <bdi className="font-mono font-bold text-emerald-300">{selectedCount}</bdi>{' '}
+              <bdi className="font-mono font-bold text-[var(--ok)]">{selectedCount}</bdi>{' '}
               جهة اتصال إلى القائمة الجديدة
-            </p>
-          </div>
-          <button onClick={onClose} className="text-n-400 hover:text-white">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+            </>
+          }
+          bordered
+        />
+      }
+    >
+      <div dir="rtl" className="space-y-5 pt-4 text-right">
         <div className="space-y-3">
           <div>
             <label className="block text-xs text-n-300 font-medium mb-1.5">اسم القائمة *</label>
@@ -536,7 +552,7 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="مثال: عملاء مكة رمضان 2025"
-              className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-emerald-500 outline-none text-right text-sm"
+              className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--ok)] outline-none text-right text-sm"
               dir="rtl"
             />
           </div>
@@ -547,26 +563,27 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="وصف مختصر للقائمة وهدف الحملة..."
-              className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-emerald-500 outline-none resize-none text-right text-xs"
+              className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--ok)] outline-none resize-none text-right text-xs"
               dir="rtl"
             />
           </div>
-          <div className="p-3 bg-emerald-950/40 border border-emerald-500/20 rounded-xl text-xs text-emerald-200/80">
-            ✅ ستظهر القائمة فور إنشائها في قسم <strong>إدارة الحملات</strong> وتكون جاهزة للاستخدام الفوري.
+          <div className="flex items-start gap-2 p-3 bg-[color-mix(in_srgb,var(--ok)_8%,transparent)] border border-[color-mix(in_srgb,var(--ok)_25%,transparent)] rounded-xl text-xs text-[var(--ok)]">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span>ستظهر القائمة فور إنشائها في قسم <strong>إدارة الحملات</strong> وتكون جاهزة للاستخدام الفوري.</span>
           </div>
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 text-xs font-semibold transition-all"
+            className="min-h-[44px] px-4 rounded-full bg-[var(--card-surface)] text-[var(--text-main)] text-xs font-semibold transition-all"
           >
             إلغاء
           </button>
           <button
             onClick={handleCreate}
             disabled={loading || !title.trim()}
-            className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-lg disabled:opacity-50 flex items-center gap-1.5"
+            className="min-h-[44px] px-5 rounded-full bg-[var(--ok)] hover:opacity-90 text-white text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
           >
             {loading ? (
               <><RefreshCw className="w-3.5 h-3.5 animate-spin" /><span>جاري الإنشاء...</span></>
@@ -576,7 +593,7 @@ function CreateCampaignListModal({ selectedCount, selectedIds, onClose, onDone }
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -1019,8 +1036,8 @@ function ContactsPageContent() {
 
     if (isNewsletter) {
       return (
-        <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-          <Radio className="w-3 h-3 text-indigo-400" />
+        <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)]">
+          <Radio className="w-3 h-3 text-[var(--accent)]" />
           <span>قناة / نشرة</span>
         </span>
       );
@@ -1029,8 +1046,8 @@ function ContactsPageContent() {
     switch (contact.entity_type) {
       case 'individual':
         return (
-          <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">
-            <User className="w-3 h-3 text-blue-400" />
+          <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)]">
+            <User className="w-3 h-3 text-[var(--accent)]" />
             <span>فرد</span>
           </span>
         );
@@ -1043,15 +1060,15 @@ function ContactsPageContent() {
         );
       case 'group':
         return (
-          <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-            <Users className="w-3 h-3 text-amber-400" />
+          <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--warn)_15%,transparent)] text-[var(--warn)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)]">
+            <Users className="w-3 h-3 text-[var(--warn)]" />
             <span>مجموعة</span>
           </span>
         );
       default:
         return (
-          <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">
-            <User className="w-3 h-3 text-blue-400" />
+          <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)]">
+            <User className="w-3 h-3 text-[var(--accent)]" />
             <span>فرد</span>
           </span>
         );
@@ -1069,16 +1086,16 @@ function ContactsPageContent() {
       if (!hasClientKeyword) {
         return null;
       }
-      return <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-950/60 text-cyan-300 border border-cyan-500/30 font-medium">عميل B2C</span>;
+      return <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] font-medium">عميل B2C</span>;
     }
 
     switch (role) {
       case 'b2b':
-        return <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-950/60 text-indigo-300 border border-indigo-500/30 font-medium">شركة B2B</span>;
+        return <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] font-medium">شركة B2B</span>;
       case 'vendor':
-        return <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-950/60 text-orange-300 border border-orange-500/30 font-medium">مورد فندقي</span>;
+        return <span className="text-[10px] px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] text-[var(--warn)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] font-medium">مورد فندقي</span>;
       case 'partner':
-        return <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 font-medium">شريك أعمال</span>;
+        return <span className="text-[10px] px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ok)_12%,transparent)] text-[var(--ok)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] font-medium">شريك أعمال</span>;
       case 'staff':
         return <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-950/60 text-violet-300 border border-violet-500/30 font-medium">فريق العمل</span>;
       default:
@@ -1135,10 +1152,10 @@ function ContactsPageContent() {
       return arabicLines.map((line) => (
         <span
           key={line}
-          className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-sm"
+          className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] text-[var(--ok)] border border-[color-mix(in_srgb,var(--ok)_40%,transparent)] shadow-sm"
           dir="rtl"
         >
-          <Smartphone className="w-3 h-3 text-emerald-400 shrink-0" />
+          <Smartphone className="w-3 h-3 text-[var(--ok)] shrink-0" />
           <span>{line}</span>
         </span>
       ));
@@ -1147,8 +1164,8 @@ function ContactsPageContent() {
     if (source === 'evolution') {
       const lineName = cleanDetail.replace(/evolution:/g, '').trim() || 'خط واتساب';
       return (
-        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-sm" dir="rtl">
-          <Smartphone className="w-3 h-3 text-emerald-400 shrink-0" />
+        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] text-[var(--ok)] border border-[color-mix(in_srgb,var(--ok)_40%,transparent)] shadow-sm" dir="rtl">
+          <Smartphone className="w-3 h-3 text-[var(--ok)] shrink-0" />
           <span>{lineName}</span>
         </span>
       );
@@ -1157,15 +1174,15 @@ function ContactsPageContent() {
     switch (source) {
       case 'excel_import':
         return (
-          <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-900/40 text-emerald-300 border border-emerald-600/40 shadow-sm" dir="rtl">
-            <FileSpreadsheet className="w-3 h-3 text-emerald-400 shrink-0" />
+          <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] text-[var(--ok)] border border-[color-mix(in_srgb,var(--ok)_40%,transparent)] shadow-sm" dir="rtl">
+            <FileSpreadsheet className="w-3 h-3 text-[var(--ok)] shrink-0" />
             <span>{cleanDetail || 'استيراد إكسل'}</span>
           </span>
         );
       case 'contacts_file':
         return (
-          <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-900/40 text-sky-300 border border-sky-500/40 shadow-sm" dir="rtl">
-            <FileText className="w-3 h-3 text-sky-400 shrink-0" />
+          <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] shadow-sm" dir="rtl">
+            <FileText className="w-3 h-3 text-[var(--accent)] shrink-0" />
             <span>{cleanDetail || 'ملف جهات (VCF)'}</span>
           </span>
         );
@@ -1205,20 +1222,20 @@ function ContactsPageContent() {
             {can('contacts.merge') && (
             <button
               onClick={() => setMergeModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-950/60 hover:bg-indigo-900/80 text-indigo-200 border border-indigo-500/40 text-xs font-medium transition-all shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--accent-soft)] hover:opacity-90 text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-xs font-medium transition-all shadow-sm"
               title="معاينة ودمج جهات الاتصال المكررة"
             >
-              <GitMerge className="w-4 h-4 text-indigo-400" />
+              <GitMerge className="w-4 h-4 text-[var(--accent)]" />
               <span>معاينة ودمج الجهات</span>
             </button>
             )}
             {can('contacts.delete') && (
             <button
               onClick={() => setClearModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/80 text-rose-200 border border-rose-500/40 text-xs font-medium transition-all shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--bad)_20%,transparent)] text-[var(--bad)] border border-[color-mix(in_srgb,var(--bad)_40%,transparent)] text-xs font-medium transition-all shadow-sm"
               title="مسح كافة جهات الاتصال لإعادة ضبط الدليل"
             >
-              <Trash2 className="w-4 h-4 text-rose-400" />
+              <Trash2 className="w-4 h-4 text-[var(--bad)]" />
               <span>مسح كل جهات الاتصال</span>
             </button>
             )}
@@ -1242,7 +1259,7 @@ function ContactsPageContent() {
             )}
             <button
               onClick={openAddModal}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold transition-all shadow-lg"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-white text-xs font-bold transition-all shadow-lg"
             >
               <Plus className="w-4 h-4" />
               <span>إضافة جهة اتصال</span>
@@ -1255,15 +1272,15 @@ function ContactsPageContent() {
           <div
             className={`p-3.5 rounded-2xl border flex items-center justify-between text-xs font-semibold shadow-md ${
               actionAlert.type === 'success'
-                ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50'
-                : 'bg-rose-950/70 text-rose-300 border-rose-500/50'
+                ? 'bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] text-[var(--ok)] border-[color-mix(in_srgb,var(--ok)_50%,transparent)]'
+                : 'bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] text-[var(--bad)] border-[color-mix(in_srgb,var(--bad)_50%,transparent)]'
             }`}
           >
             <div className="flex items-center gap-2.5">
               {actionAlert.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[var(--ok)] shrink-0" />
               ) : (
-                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                <AlertTriangle className="w-4 h-4 text-[var(--bad)] shrink-0" />
               )}
               <span>{actionAlert.message}</span>
             </div>
@@ -1283,10 +1300,10 @@ function ContactsPageContent() {
         {selectedIds.size > 0 && (
           <div
             dir="rtl"
-            className="sticky top-2 z-30 p-3 rounded-2xl bg-indigo-950/90 border border-indigo-500/50 backdrop-blur-md flex flex-wrap items-center gap-3 shadow-xl"
+            className="sticky top-2 z-30 p-3 rounded-2xl bg-[var(--card-elevated)] border border-[color-mix(in_srgb,var(--accent)_45%,transparent)] backdrop-blur-md flex flex-wrap items-center gap-3 shadow-xl"
           >
-            <div className="flex items-center gap-2 text-sm font-bold text-indigo-200 shrink-0">
-              <CheckSquare className="w-4 h-4 text-indigo-400" />
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--accent)] shrink-0">
+              <CheckSquare className="w-4 h-4 text-[var(--accent)]" />
               <span>
                 تم تحديد{' '}
                 <bdi className="font-mono text-white">{selectedIds.size}</bdi>{' '}
@@ -1303,7 +1320,7 @@ function ContactsPageContent() {
               </button>
               <button
                 onClick={() => setCreateListModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200 hover:text-white border border-emerald-500/40 text-xs font-semibold transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--ok)_20%,transparent)] hover:bg-[var(--ok)] text-[var(--ok)] hover:text-white border border-[color-mix(in_srgb,var(--ok)_40%,transparent)] text-xs font-semibold transition-all"
               >
                 <ListPlus className="w-3.5 h-3.5" />
                 <span>إنشاء قائمة حملات</span>
@@ -1319,7 +1336,7 @@ function ContactsPageContent() {
               )}
               <button
                 onClick={clearSelection}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 text-xs font-semibold transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] hover:bg-[color-mix(in_srgb,var(--bad)_30%,transparent)] text-[var(--bad)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] text-xs font-semibold transition-all"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>إلغاء التحديد</span>
@@ -1338,7 +1355,7 @@ function ContactsPageContent() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث بالاسم، رقم الهاتف، المنشأة، معرف واتساب، أو الملاحظات..."
-                className="w-full bg-[var(--card-elevated)] text-xs text-[var(--text-main)] pr-10 pl-24 py-2.5 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] text-right"
+                className="w-full bg-[var(--card-elevated)] text-xs text-[var(--text-main)] pr-10 pl-24 py-2.5 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none placeholder:text-[var(--text-muted)] text-right"
               />
               <div className="absolute left-2 top-1.5 flex items-center gap-1">
                 {searchQuery && (
@@ -1349,7 +1366,7 @@ function ContactsPageContent() {
                       setPage(1);
                       fetchContacts(1, pageSize, '');
                     }}
-                    className="p-1 rounded-lg hover:bg-white/10 text-n-400 hover:text-rose-400 transition-all"
+                    className="p-1 rounded-lg hover:bg-white/10 text-n-400 hover:text-[var(--bad)] transition-all"
                     title="إلغاء البحث ومسح النص"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1370,15 +1387,15 @@ function ContactsPageContent() {
                 onClick={() => setShowLids((prev) => !prev)}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
                   showLids
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm'
+                    ? 'bg-[color-mix(in_srgb,var(--warn)_18%,transparent)] text-[var(--warn)] border-[color-mix(in_srgb,var(--warn)_40%,transparent)] shadow-sm'
                     : 'bg-[var(--card-elevated)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-white'
                 }`}
                 title="إظهار جهات الاتصال المشفرة (تظهر في أسفل القائمة)"
               >
-                <Lock className={`w-3.5 h-3.5 ${showLids ? 'text-amber-400' : 'text-n-400'}`} />
+                <Lock className={`w-3.5 h-3.5 ${showLids ? 'text-[var(--warn)]' : 'text-n-400'}`} />
                 <span>إظهار المشفرين</span>
                 {globalStats.lids > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/40 text-amber-300 font-mono">
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/40 text-[var(--warn)] font-mono">
                     <bdi dir="ltr">{globalStats.lids}</bdi>
                   </span>
                 )}
@@ -1388,11 +1405,11 @@ function ContactsPageContent() {
                 onClick={() => setOnlyFavorites((prev) => !prev)}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
                   onlyFavorites
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm'
+                    ? 'bg-[color-mix(in_srgb,var(--warn)_18%,transparent)] text-[var(--warn)] border-[color-mix(in_srgb,var(--warn)_40%,transparent)] shadow-sm'
                     : 'bg-[var(--card-elevated)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-white'
                 }`}
               >
-                <Star className={`w-3.5 h-3.5 ${onlyFavorites ? 'fill-amber-400 text-amber-400' : ''}`} />
+                <Star className={`w-3.5 h-3.5 ${onlyFavorites ? 'fill-[var(--warn)] text-[var(--warn)]' : ''}`} />
                 <span>المفضلة</span>
               </button>
 
@@ -1422,7 +1439,7 @@ function ContactsPageContent() {
               <select
                 value={lineFilter}
                 onChange={(e) => setLineFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-emerald-400 border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-purple-500 font-semibold text-right"
+                className="bg-[var(--card-elevated)] text-[var(--ok)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-[var(--accent)] font-semibold text-right"
               >
                 <option value="all">كل الخطوط</option>
                 <option value="Master">الرئيسي (Master)</option>
@@ -1438,7 +1455,7 @@ function ContactsPageContent() {
               <select
                 value={originFilter}
                 onChange={(e) => setOriginFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-purple-500 font-medium text-right"
+                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-[var(--accent)] font-medium text-right"
               >
                 <option value="all">كل الأصول</option>
                 <option value="saved_phone">📱 أرقام وأسماء محفوظة</option>
@@ -1454,7 +1471,7 @@ function ContactsPageContent() {
               <select
                 value={tagFilter}
                 onChange={(e) => setTagFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-purple-300 border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-purple-500 font-medium text-right"
+                className="bg-[var(--card-elevated)] text-purple-300 border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-[var(--accent)] font-medium text-right"
               >
                 <option value="all">كل الوسوم</option>
                 <optgroup label="خطوط الواتساب">
@@ -1480,20 +1497,20 @@ function ContactsPageContent() {
                   <option value="QA">🇶🇦 قطر</option>
                   <option value="OM">🇴🇲 عمان</option>
                   <option value="BH">🇧🇭 البحرين</option>
-                  <option value="XX">🌐 عام</option>
+                  <option value="XX">عام</option>
                 </optgroup>
                 <optgroup label="أصل ومصدر السجل">
-                  <option value="saved_phone">📱 دفتر الجوال</option>
-                  <option value="group_member">👥 عضو مجموعة</option>
-                  <option value="excel_import">📊 استيراد إكسل</option>
-                  <option value="contacts_file">📁 ملف جهات (VCF)</option>
+                  <option value="saved_phone">دفتر الجوال</option>
+                  <option value="group_member">عضو مجموعة</option>
+                  <option value="excel_import">استيراد إكسل</option>
+                  <option value="contacts_file">ملف جهات (VCF)</option>
                 </optgroup>
                 {/* FIX-TAGS: الوسوم المخصصة مجمّعة بتصنيفاتها */}
                 {groupTagsByCategory(availableTags, tagCategories).map((g) => (
                   <optgroup key={g.category.key} label={g.category.name_ar}>
                     {g.tags.map((t) => (
                       <option key={t.id} value={t.name}>
-                        🏷️ {t.name}
+                        {t.name}
                       </option>
                     ))}
                   </optgroup>
@@ -1507,7 +1524,7 @@ function ContactsPageContent() {
               <select
                 value={entityFilter}
                 onChange={(e) => setEntityFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-purple-500 font-medium text-right"
+                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-[var(--accent)] font-medium text-right"
               >
                 <option value="all">كل الكيانات</option>
                 <option value="individual">🧑 أفراد</option>
@@ -1524,7 +1541,7 @@ function ContactsPageContent() {
               <select
                 value={countryFilter}
                 onChange={(e) => setCountryFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-purple-500 font-medium text-right"
+                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-[var(--accent)] font-medium text-right"
               >
                 <option value="all">كل الدول</option>
                 <option value="SA">🇸🇦 السعودية</option>
@@ -1550,7 +1567,7 @@ function ContactsPageContent() {
               <select
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-purple-500 font-medium text-right"
+                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-[var(--accent)] font-medium text-right"
               >
                 <option value="all">كل الأدوار</option>
                 <option value="b2c">عميل مباشر (B2C)</option>
@@ -1567,7 +1584,7 @@ function ContactsPageContent() {
               <select
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-purple-500 font-medium text-right"
+                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-[var(--accent)] font-medium text-right"
               >
                 <option value="all">كل المصادر</option>
                 <option value="evolution">📱 خطوط واتساب</option>
@@ -1584,7 +1601,7 @@ function ContactsPageContent() {
               <select
                 value={cityFilter}
                 onChange={(e) => setCityFilter(e.target.value)}
-                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-purple-500 font-medium text-right"
+                className="bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2 py-1.5 outline-none focus:border-[var(--accent)] font-medium text-right"
               >
                 <option value="all">كل المدن</option>
                 <option value="مكة المكرمة">مكة المكرمة</option>
@@ -1624,7 +1641,7 @@ function ContactsPageContent() {
                 className="flex items-center gap-2 text-xs text-n-400 hover:text-white transition-colors"
               >
                 {isAllSelected ? (
-                  <CheckSquare className="w-4 h-4 text-indigo-400" />
+                  <CheckSquare className="w-4 h-4 text-[var(--accent)]" />
                 ) : (
                   <Square className="w-4 h-4" />
                 )}
@@ -1638,7 +1655,7 @@ function ContactsPageContent() {
                 key={contact.id}
                 className={`p-4 rounded-3xl bg-[var(--card-bg)] border transition-all shadow-lg flex flex-col justify-between group relative ${
                   selectedIds.has(contact.id)
-                    ? 'border-indigo-500/60 bg-indigo-950/20'
+                    ? 'border-[color-mix(in_srgb,var(--accent)_55%,transparent)] bg-[var(--accent-soft)]'
                     : 'border-[var(--border-subtle)] hover:border-purple-500/40'
                 }`}
               >
@@ -1648,11 +1665,11 @@ function ContactsPageContent() {
                     <div className="flex items-center gap-2 min-w-0">
                       <button
                         onClick={() => toggleSelectContact(contact.id)}
-                        className="shrink-0 p-0.5 rounded-lg hover:bg-indigo-500/20 transition-colors"
+                        className="shrink-0 p-0.5 rounded-lg hover:bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] transition-colors"
                         title={selectedIds.has(contact.id) ? 'إلغاء التحديد' : 'تحديد'}
                       >
                         {selectedIds.has(contact.id) ? (
-                          <CheckSquare className="w-4 h-4 text-indigo-400" />
+                          <CheckSquare className="w-4 h-4 text-[var(--accent)]" />
                         ) : (
                           <Square className="w-4 h-4 text-n-500 group-hover:text-n-400" />
                         )}
@@ -1660,10 +1677,10 @@ function ContactsPageContent() {
                       <div
                         className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-base shrink-0 shadow-md ${
                           contact.entity_type === 'organization'
-                            ? 'bg-gradient-to-tr from-purple-700 to-indigo-700 text-white'
+                            ? 'bg-[var(--primary)] text-white'
                             : contact.entity_type === 'group'
-                            ? 'bg-gradient-to-tr from-amber-600 to-orange-600 text-white'
-                            : 'bg-gradient-to-tr from-blue-600 to-cyan-600 text-white'
+                            ? 'bg-[var(--warn)] text-n-950'
+                            : 'bg-[var(--accent)] text-white'
                         }`}
                       >
                         {contact.avatar_url ? (
@@ -1691,10 +1708,10 @@ function ContactsPageContent() {
 
                     <button
                       onClick={() => handleToggleFavorite(contact)}
-                      className="p-1 rounded-lg text-n-400 hover:text-amber-400 transition-colors shrink-0"
+                      className="p-1 rounded-lg text-n-400 hover:text-[var(--warn)] transition-colors shrink-0"
                       title={contact.is_favorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
                     >
-                      <Star className={`w-4 h-4 ${contact.is_favorite ? 'fill-amber-400 text-amber-400' : ''}`} />
+                      <Star className={`w-4 h-4 ${contact.is_favorite ? 'fill-[var(--warn)] text-[var(--warn)]' : ''}`} />
                     </button>
                   </div>
 
@@ -1719,7 +1736,7 @@ function ContactsPageContent() {
                     {contact.wa_jid && !contact.primary_phone_e164 && (
                       <div className="flex items-center gap-2">
                         {contact.wa_jid.includes('@g.us') ? (
-                          <Users className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <Users className="w-3.5 h-3.5 text-[var(--warn)] shrink-0" />
                         ) : (
                           <Lock className="w-3.5 h-3.5 text-n-400 shrink-0" />
                         )}
@@ -1781,7 +1798,7 @@ function ContactsPageContent() {
                     {can('contacts.delete') && (
 <button
                       onClick={() => handleDeleteContact(contact.id, contact.display_name)}
-                      className="p-1.5 rounded-xl hover:bg-rose-500/20 text-[var(--text-muted)] hover:text-rose-400 transition-colors"
+                      className="p-1.5 rounded-xl hover:bg-[color-mix(in_srgb,var(--bad)_18%,transparent)] text-[var(--text-muted)] hover:text-[var(--bad)] transition-colors"
                       title="حذف"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1803,7 +1820,7 @@ function ContactsPageContent() {
                     <th className="p-3 w-10">
                       <button onClick={isAllSelected ? clearSelection : selectAll} className="p-0.5">
                         {isAllSelected ? (
-                          <CheckSquare className="w-4 h-4 text-indigo-400" />
+                          <CheckSquare className="w-4 h-4 text-[var(--accent)]" />
                         ) : (
                           <Square className="w-4 h-4" />
                         )}
@@ -1823,12 +1840,12 @@ function ContactsPageContent() {
                   {contacts.map((contact) => (
                     <tr
                       key={contact.id}
-                      className={`transition-colors ${selectedIds.has(contact.id) ? 'bg-indigo-950/30' : 'hover:bg-purple-950/20'}`}
+                      className={`transition-colors ${selectedIds.has(contact.id) ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--accent-soft)]'}`}
                     >
                       <td className="p-3">
                         <button onClick={() => toggleSelectContact(contact.id)} className="p-0.5">
                           {selectedIds.has(contact.id) ? (
-                            <CheckSquare className="w-4 h-4 text-indigo-400" />
+                            <CheckSquare className="w-4 h-4 text-[var(--accent)]" />
                           ) : (
                             <Square className="w-4 h-4 text-n-500" />
                           )}
@@ -1837,7 +1854,7 @@ function ContactsPageContent() {
                       <td className="p-3">
                         <div className="flex items-center gap-2">
                           <button onClick={() => handleToggleFavorite(contact)}>
-                            <Star className={`w-3.5 h-3.5 ${contact.is_favorite ? 'fill-amber-400 text-amber-400' : 'text-n-600'}`} />
+                            <Star className={`w-3.5 h-3.5 ${contact.is_favorite ? 'fill-[var(--warn)] text-[var(--warn)]' : 'text-n-600'}`} />
                           </button>
                           <div>
                             <span className="font-bold text-[var(--text-main)] block">{contact.display_name}</span>
@@ -1872,7 +1889,7 @@ function ContactsPageContent() {
                           {can('contacts.delete') && (
 <button
                             onClick={() => handleDeleteContact(contact.id, contact.display_name)}
-                            className="p-1.5 rounded-lg hover:bg-rose-500/20 text-n-400 hover:text-rose-400"
+                            className="p-1.5 rounded-lg hover:bg-[color-mix(in_srgb,var(--bad)_18%,transparent)] text-n-400 hover:text-[var(--bad)]"
                             title="حذف"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1927,7 +1944,7 @@ function ContactsPageContent() {
                         onClick={() => handlePageChange(p)}
                         className={`w-8 h-8 rounded-xl font-bold font-mono text-xs transition-all ${
                           p === page
-                            ? 'bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md'
+                            ? 'bg-[var(--primary)] text-white shadow-md'
                             : 'bg-[var(--card-elevated)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-white'
                         }`}
                       >
@@ -1958,7 +1975,7 @@ function ContactsPageContent() {
                   setPage(1);
                   fetchContacts(1, newSize);
                 }}
-                className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2.5 py-1.5 outline-none font-mono focus:border-purple-500"
+                className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-2.5 py-1.5 outline-none font-mono focus:border-[var(--accent)]"
               >
                 <option value={50}>50</option>
                 <option value={100}>100</option>
@@ -1969,20 +1986,23 @@ function ContactsPageContent() {
           </div>
         )}
 
-        {/* نافذة إضافة / تعديل جهة اتصال */}
-        {addModalOpen && (
-          <div className="fixed inset-0 z-[150] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-            <div dir="rtl" className="bg-[var(--card-bg)] border border-purple-500/40 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 text-right">
-              <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-                <h3 className="font-bold text-base text-[var(--text-main)]">
-                  {editContact ? '✏️ تعديل بيانات جهة الاتصال' : '➕ إضافة جهة اتصال جديدة'}
-                </h3>
-                <button onClick={() => setAddModalOpen(false)} className="text-n-400 hover:text-white">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveContact} className="space-y-3.5 text-xs max-h-[75vh] overflow-y-auto pr-1">
+        {/* نافذة إضافة / تعديل جهة اتصال (WP11: Dialog الموحّد) */}
+        <Dialog
+          open={addModalOpen}
+          onClose={() => setAddModalOpen(false)}
+          ariaLabel={editContact ? 'تعديل بيانات جهة الاتصال' : 'إضافة جهة اتصال جديدة'}
+          panelClassName="max-w-xl rounded-3xl p-6"
+          title={
+            <WindowHeader
+              icon={editContact ? <Edit2 className="h-5 w-5" aria-hidden /> : <UserPlus className="h-5 w-5" aria-hidden />}
+              title={editContact ? 'تعديل بيانات جهة الاتصال' : 'إضافة جهة اتصال جديدة'}
+              bordered
+            />
+          }
+        >
+          {addModalOpen && (
+            <div dir="rtl" className="pt-4 text-right">
+              <form onSubmit={handleSaveContact} className="space-y-3.5 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] text-n-300 font-medium mb-1">الاسم الكامل *</label>
@@ -1992,7 +2012,7 @@ function ContactsPageContent() {
                       value={formData.display_name}
                       onChange={(e) => setFormData({ ...formData, display_name: e.target.value })}
                       placeholder="مثال: فندق صفوة المدينة أو أ. عبدالله"
-                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none text-right"
+                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none text-right"
                     />
                   </div>
 
@@ -2007,7 +2027,7 @@ function ContactsPageContent() {
                             setActionAlert({ type: 'success', message: 'تم نسخ رقم الهاتف بنجاح' });
                             setTimeout(() => setActionAlert(null), 3000);
                           }}
-                          className="flex items-center gap-1 text-[10px] text-purple-400 hover:text-purple-300 font-medium px-2 py-0.5 rounded bg-purple-500/10 border border-purple-500/20"
+                          className="flex items-center gap-1 text-[10px] text-[var(--accent)] hover:opacity-80 font-medium px-2 py-0.5 rounded bg-[var(--accent-soft)] border border-[color-mix(in_srgb,var(--accent)_25%,transparent)]"
                           title="نسخ الرقم كاملاً إلى الحافظة"
                         >
                           <Copy className="w-3 h-3" />
@@ -2029,7 +2049,7 @@ function ContactsPageContent() {
                           setFormData({ ...formData, primary_phone: val, country_code: autoCountry });
                         }}
                         placeholder="+9665xxxxxxxx أو 05xxxxxxxx"
-                        className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none text-left font-mono"
+                        className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none text-left font-mono"
                       />
                     </div>
                   </div>
@@ -2041,7 +2061,7 @@ function ContactsPageContent() {
                     <select
                       value={formData.country_code}
                       onChange={(e) => setFormData({ ...formData, country_code: e.target.value })}
-                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none text-right"
+                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none text-right"
                     >
                       <option value="SA">🇸🇦 السعودية</option>
                       <option value="SY">🇸🇾 سوريا</option>
@@ -2067,11 +2087,11 @@ function ContactsPageContent() {
                     <select
                       value={formData.entity_type}
                       onChange={(e) => setFormData({ ...formData, entity_type: e.target.value as any })}
-                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none text-right"
+                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none text-right"
                     >
-                      <option value="individual">🧑 فرد</option>
-                      <option value="organization">🏢 منشأة / شركة</option>
-                      <option value="group">👥 مجموعة</option>
+                      <option value="individual">فرد</option>
+                      <option value="organization">منشأة / شركة</option>
+                      <option value="group">مجموعة</option>
                     </select>
                   </div>
 
@@ -2080,7 +2100,7 @@ function ContactsPageContent() {
                     <select
                       value={formData.commercial_role}
                       onChange={(e) => setFormData({ ...formData, commercial_role: e.target.value as any })}
-                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none text-right"
+                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none text-right"
                     >
                       <option value="b2c">عميل مباشر (B2C)</option>
                       <option value="b2b">شركة (B2B)</option>
@@ -2099,7 +2119,7 @@ function ContactsPageContent() {
                       value={formData.company}
                       onChange={(e) => setFormData({ ...formData, company: e.target.value })}
                       placeholder="مثال: شركة ريزف بار"
-                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none text-right"
+                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none text-right"
                     />
                   </div>
 
@@ -2110,7 +2130,7 @@ function ContactsPageContent() {
                       value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                       placeholder="مكة المكرمة"
-                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none text-right"
+                      className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none text-right"
                     />
                   </div>
                 </div>
@@ -2122,7 +2142,7 @@ function ContactsPageContent() {
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     placeholder="ملاحظات حول جهة الاتصال والاتفاقات..."
-                    className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none resize-none text-right"
+                    className="w-full bg-[var(--card-elevated)] text-[var(--text-main)] px-3 py-2 rounded-xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none resize-none text-right"
                   />
                 </div>
 
@@ -2130,22 +2150,22 @@ function ContactsPageContent() {
                   <button
                     type="button"
                     onClick={() => setAddModalOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 font-semibold transition-all"
+                    className="min-h-[44px] px-4 rounded-full bg-[var(--card-surface)] text-[var(--text-main)] font-semibold transition-all"
                   >
                     إلغاء
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold transition-all shadow-lg disabled:opacity-50"
+                    className="min-h-[44px] px-5 rounded-full bg-[var(--primary)] hover:opacity-90 text-white font-bold transition-all disabled:opacity-50"
                   >
                     {isSubmitting ? 'جاري الحفظ...' : editContact ? 'حفظ التعديلات' : 'إضافة جهة الاتصال'}
                   </button>
                 </div>
               </form>
             </div>
-          </div>
-        )}
+          )}
+        </Dialog>
 
         {/* نافذة الاستيراد الجماعي للملفات */}
         <ImportModal
@@ -2171,32 +2191,29 @@ function ContactsPageContent() {
           }}
         />
 
-        {/* نافذة تأكيد مسح كافة جهات الاتصال */}
-        {clearModalOpen && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div
-              dir="rtl"
-              className="bg-[var(--card-bg)] border border-rose-500/50 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl text-right animate-in fade-in zoom-in-95 duration-200"
-            >
-              <div className="flex items-center gap-3 text-rose-400">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-6 h-6 text-rose-400" />
-                </div>
-                <div>
-                  <h3 className="font-black text-base text-[var(--text-main)]">
-                    تأكيد مسح كافة جهات الاتصال
-                  </h3>
-                  <p className="text-xs text-rose-300/80">
-                    تصفير الدليل بالكامل لإعادة الاستيراد النظيف
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-rose-950/40 border border-rose-500/30 space-y-2 text-xs text-n-300">
+        {/* نافذة تأكيد مسح كافة جهات الاتصال (WP11: Dialog الموحّد) */}
+        <Dialog
+          open={clearModalOpen}
+          onClose={() => { if (!isClearing) setClearModalOpen(false); }}
+          ariaLabel="تأكيد مسح كافة جهات الاتصال"
+          panelClassName="max-w-md rounded-3xl p-6"
+          title={
+            <WindowHeader
+              icon={<AlertTriangle className="h-5 w-5" aria-hidden />}
+              tone="danger"
+              title="تأكيد مسح كافة جهات الاتصال"
+              subtitle="تصفير الدليل بالكامل لإعادة الاستيراد النظيف"
+              bordered
+            />
+          }
+        >
+          {clearModalOpen && (
+            <div dir="rtl" className="space-y-4 pt-4 text-right">
+              <div className="p-4 rounded-2xl bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] space-y-2 text-xs text-n-300">
                 <p>
-                  هل أنت متأكد من رغبتك في حذف <bdi className="font-bold text-white">كافة جهات الاتصال المسجلة</bdi> نهائياً؟
+                  هل أنت متأكد من رغبتك في حذف <bdi className="font-bold text-[var(--text-main)]">كافة جهات الاتصال المسجلة</bdi> نهائياً؟
                 </p>
-                <p className="text-[11px] text-rose-200/90 leading-relaxed">
+                <p className="text-[11px] text-[var(--bad)] leading-relaxed">
                   سيتم تصفير الدليل مع الحفاظ الكامل على نصوص وسجلات المحادثات والشات في صندوق الوارد بأمان تام.
                 </p>
               </div>
@@ -2206,7 +2223,7 @@ function ContactsPageContent() {
                   type="button"
                   disabled={isClearing}
                   onClick={() => setClearModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-n-300 text-xs font-semibold transition-all disabled:opacity-50"
+                  className="min-h-[44px] px-4 rounded-full bg-[var(--card-surface)] text-[var(--text-main)] text-xs font-semibold transition-all disabled:opacity-50"
                 >
                   إلغاء
                 </button>
@@ -2214,7 +2231,7 @@ function ContactsPageContent() {
                   type="button"
                   disabled={isClearing}
                   onClick={handleClearAllContacts}
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all shadow-lg shadow-rose-900/50 disabled:opacity-50 flex items-center gap-1.5"
+                  className="min-h-[44px] px-5 rounded-full bg-[var(--bad)] hover:opacity-90 text-white text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
                 >
                   {isClearing ? (
                     <>
@@ -2230,8 +2247,8 @@ function ContactsPageContent() {
                 </button>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </Dialog>
       </div>
 
       {/* ===== نافذة الوسم الجماعي ===== */}
