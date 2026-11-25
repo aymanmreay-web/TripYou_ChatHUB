@@ -39,6 +39,7 @@ import { stripWhatsAppFormatting } from '../../lib/inbox/whatsappPlainText';
 import type { ConversationFilterTab } from '../../lib/inbox/conversationList';
 import type { MobileInboxData } from './useMobileInboxData';
 import { MobileSheet } from './MobileSheet';
+import { useWheelScrollX } from '../../lib/pwa/useWheelScrollX';
 
 export type MobileRowAction =
   | 'pin' | 'unpin' | 'archive' | 'unarchive'
@@ -119,6 +120,9 @@ export function MobileConversationList({
     instances, lineFilter, setLineFilter, lineCounts, getLineDisplayTitle, can, getDraft,
   } = data;
 
+  // WP12 (ب-8): تمرير صفوف الرقائق بعجلة الفأرة (تابلت بفأرة/سطح مكتب ضيق)
+  const inboxRowRef = useWheelScrollX<HTMLDivElement>();
+  const chipRowRef = useWheelScrollX<HTMLDivElement>();
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [sheetItem, setSheetItem] = useState<ConversationItem | null>(null);
   const [pinnedOnly, setPinnedOnly] = useState(false);
@@ -226,7 +230,7 @@ export function MobileConversationList({
 
       {/* الصناديق (عند تعددها) — بلغة شرائح التصميم نفسها */}
       {inboxesList.length > 1 && (
-        <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto px-3.5 pb-2 scrollbar-none" dir="rtl">
+        <div ref={inboxRowRef} className="flex shrink-0 items-center gap-1.5 overflow-x-auto px-3.5 pb-2 scrollbar-none" dir="rtl">
           {isManager && (
             <button
               type="button"
@@ -274,7 +278,7 @@ export function MobileConversationList({
 
       {/* الفلاتر: شرائح التصميم + زر «⋯» بقائمة صلبة */}
       <div className="relative flex shrink-0 items-center gap-1.5 px-3.5 pb-2.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" dir="rtl" role="tablist" aria-label="فلاتر المحادثات">
+        <div ref={chipRowRef} className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" dir="rtl" role="tablist" aria-label="فلاتر المحادثات">
           {PRIMARY_CHIPS.map((chip) => {
             const selected = activeChip === chip.key;
             return (

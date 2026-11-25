@@ -528,7 +528,7 @@ export function MobileInbox() {
   }, [filteredConversations]);
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col bg-[var(--bg-main)] lg:hidden" dir="rtl">
+    <div className="fixed inset-0 z-30 flex flex-col bg-[var(--bg-main)] lg:hidden" dir="rtl" style={{ height: 'var(--vvh, 100dvh)' }}>
       {activeConversation ? (
         <MobileConversation data={data} onBack={handleBack} onConversationAction={handleDetailsAction} />
       ) : (

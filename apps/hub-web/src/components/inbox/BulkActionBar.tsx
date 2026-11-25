@@ -32,6 +32,7 @@ import type { MuteDuration } from '../../lib/inbox/personalLists';
 import { TagPicker } from '../tags/TagPicker';
 import type { CategorizedTag, TagCategoryDef } from '../../lib/tags/grouping';
 import { Button, IconButton, Segmented } from '../ui';
+import { useWheelScrollX } from '../../lib/pwa/useWheelScrollX';
 import { Dialog } from '../overlay/Dialog';
 import { WindowHeader } from '../overlay/WindowHeader';
 
@@ -85,6 +86,8 @@ export function BulkActionBar(props: BulkActionBarProps) {
     onPinToggle, onArchiveToggle, onMute, onUnmute, onMarkRead, onMarkUnread,
     onAssign, onStatus, onTags, onTask, onLock, onTrash,
   } = props;
+  // WP12 (ب-8): تمرير صف الإجراءات بعجلة الفأرة
+  const actionRowRef = useWheelScrollX<HTMLDivElement>();
   const [menu, setMenu] = useState<MenuKind>(null);
   const [tagOpen, setTagOpen] = useState(false);
   const [tagMode, setTagMode] = useState<'add' | 'remove'>('add');
@@ -173,8 +176,9 @@ export function BulkActionBar(props: BulkActionBarProps) {
         </Button>
       </div>
 
-      {/* صف الإجراءات — تمرير أفقي بالماوس/اللمس كما في شريط التبويبات */}
-      <div className="scrollbar-none flex items-start gap-0.5 overflow-x-auto" dir="rtl">
+      {/* صف الإجراءات — تمرير أفقي بالماوس/اللمس كما في شريط التبويبات
+          (WP12: وبعجلة الفأرة عبر الخطاف، ب-8) */}
+      <div ref={actionRowRef} className="scrollbar-none flex items-start gap-0.5 overflow-x-auto" dir="rtl">
         {actionBtn(
           allPinned ? <PinOff className="h-[18px] w-[18px]" /> : <Pin className="h-[18px] w-[18px]" />,
           allPinned ? AR.select.unpin : AR.select.pin,

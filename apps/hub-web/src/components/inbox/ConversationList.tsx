@@ -18,6 +18,7 @@ import type { ConversationFilterTab, ConversationCounts } from '../../lib/inbox/
 import { AR } from '../../lib/i18n/ar';
 import { ConversationRow } from './ConversationRow';
 import { Button, FilterChip } from '../ui';
+import { useWheelScrollX } from '../../lib/pwa/useWheelScrollX';
 
 interface ConversationListProps {
   /** على الجوال: هل لوحة المحادثة مفتوحة (تُخفى القائمة)؟ */
@@ -84,6 +85,8 @@ export function ConversationList({
   onEnterSelectMode,
   selectionBar,
 }: ConversationListProps) {
+  // WP12 (ب-8): تمرير صف التبويبات بعجلة الفأرة
+  const tabRowRef = useWheelScrollX<HTMLDivElement>();
   // WP4: المثبتة أولاً (قسم مستقل بعنوان «المثبتة · n من 10») ثم الباقي،
   // والتقطيع التدريجي يعمل على القائمة المرتبة كلها كما كان.
   const pinned = conversations.filter((c) => c.is_pinned);
@@ -146,8 +149,10 @@ export function ConversationList({
           </Button>
         </div>
 
-        {/* Filter Tabs — WP4: رقائق FilterChip الموحّدة (WP3) بنفس العدّادات والدلالات */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none snap-x" dir="rtl">
+        {/* Filter Tabs — WP4: رقائق FilterChip الموحّدة (WP3) بنفس العدّادات والدلالات.
+            WP12 (ب-8): تمرير بعجلة الفأرة أيضاً — الصفّ قابل للتمرير باللمس،
+            والخطاف يجعل التبويبات الأخيرة قابلة للبلوغ بالفأرة على سطح المكتب. */}
+        <div ref={tabRowRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none snap-x" dir="rtl">
           <FilterChip
             selected={filterTab === 'all'}
             count={counts.all}
