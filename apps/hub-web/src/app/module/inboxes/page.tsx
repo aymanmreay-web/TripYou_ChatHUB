@@ -24,6 +24,8 @@ import { MobileInboxesAdmin } from '../../../components/mobile/MobileInboxesAdmi
 import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { supabase } from '../../../lib/supabase';
 import { ModernColorPicker } from '../../../components/common/ModernColorPicker';
+import { Dialog } from '../../../components/overlay/Dialog';
+import { WindowHeader } from '../../../components/overlay/WindowHeader';
 import { fetchInboxes, fetchLines, saveInbox, deleteInbox, LineOption } from '../../../lib/hubDb';
 
 interface InboxItem {
@@ -145,7 +147,7 @@ function InboxesPageContent() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-main)] flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-lg">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--primary)] flex items-center justify-center text-white shadow-lg">
                 <Inbox className="w-5 h-5" />
               </div>
               إدارة الصناديق
@@ -157,14 +159,14 @@ function InboxesPageContent() {
 
           <div className="flex items-center gap-3">
             {saveError && (
-              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold max-w-md">
+              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] text-[var(--bad)] text-xs font-bold max-w-md">
                 <X className="w-4 h-4 shrink-0" />
                 {saveError}
               </div>
             )}
 
             {saveNotification && (
-              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold animate-in fade-in">
+              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[var(--ok)] text-xs font-bold animate-in fade-in">
                 <CheckCircle2 className="w-4 h-4" />
                 {saveNotification}
               </div>
@@ -183,7 +185,7 @@ function InboxesPageContent() {
                 });
                 setIsCreating(true);
               }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-purple-950/40 transition-all"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--primary)] hover:opacity-90 text-white font-bold text-xs sm:text-sm shadow-lg transition-all"
             >
               <Plus className="w-4 h-4" />
               إنشاء صندوق جديد
@@ -222,7 +224,7 @@ function InboxesPageContent() {
                     </button>
                     <button
                       onClick={() => handleDeleteInbox(ibx.id)}
-                      className="p-1.5 rounded-xl text-n-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                      className="p-1.5 rounded-xl text-n-400 hover:text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] transition-colors"
                       title="حذف الصندوق"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -246,14 +248,14 @@ function InboxesPageContent() {
               {/* الخطوط المرتبطة */}
               <div className="pt-3 border-t border-purple-900/30 space-y-2">
                 <span className="text-[11px] font-semibold text-n-400 flex items-center gap-1.5">
-                  <PhoneCall className="w-3 h-3 text-emerald-400" />
+                  <PhoneCall className="w-3 h-3 text-[var(--ok)]" />
                   الخطوط التابعة ({ibx.assigned_lines.length}):
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {ibx.assigned_lines.map((ln, idx) => (
                     <span
                       key={idx}
-                      className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 text-[10px] font-semibold"
+                      className="px-2 py-0.5 rounded-lg bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] text-[var(--ok)] border border-[color-mix(in_srgb,var(--ok)_20%,transparent)] text-[10px] font-semibold"
                     >
                       {ln}
                     </span>
@@ -267,21 +269,22 @@ function InboxesPageContent() {
           ))}
         </div>
 
-        {/* Modal إنشاء وتعديل الصندوق */}
-        {editingInbox && (
-          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-[var(--card-bg)] border border-purple-500/40 rounded-3xl max-w-lg w-full p-6 space-y-5 text-right shadow-2xl">
-              
-              <div className="flex items-center justify-between border-b border-purple-900/40 pb-3">
-                <h4 className="font-bold text-[var(--text-main)] text-base flex items-center gap-2">
-                  <Inbox className="w-5 h-5 text-purple-400" />
-                  {isCreating ? 'إنشاء صندوق محادثات جديد' : `تعديل: ${editingInbox.name_ar}`}
-                </h4>
-                <button onClick={() => setEditingInbox(null)} className="text-n-400 hover:text-[var(--text-main)]">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
+        {/* نافذة إنشاء وتعديل الصندوق (WP11: Dialog الموحّد) */}
+        <Dialog
+          open={!!editingInbox}
+          onClose={() => setEditingInbox(null)}
+          ariaLabel={isCreating ? 'إنشاء صندوق محادثات جديد' : 'تعديل صندوق المحادثات'}
+          panelClassName="max-w-lg rounded-3xl p-6"
+          title={
+            <WindowHeader
+              icon={<Inbox className="h-5 w-5" aria-hidden />}
+              title={isCreating ? 'إنشاء صندوق محادثات جديد' : `تعديل: ${editingInbox?.name_ar ?? ''}`}
+              bordered
+            />
+          }
+        >
+          {editingInbox && (
+            <div className="space-y-5 pt-4 text-right">
               {/* الاسم والوصف */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-n-300">اسم الصندوق:</label>
@@ -290,7 +293,7 @@ function InboxesPageContent() {
                   placeholder="مثال: صندوق عملاء الخليج، استفسارات الطيران..."
                   value={editingInbox.name_ar}
                   onChange={(e) => setEditingInbox({ ...editingInbox, name_ar: e.target.value })}
-                  className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                  className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
@@ -301,7 +304,7 @@ function InboxesPageContent() {
                   placeholder="شرح موجز لنوع المحادثات التابعة له..."
                   value={editingInbox.description}
                   onChange={(e) => setEditingInbox({ ...editingInbox, description: e.target.value })}
-                  className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                  className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
                 />
               </div>
 
@@ -312,7 +315,7 @@ function InboxesPageContent() {
                   <select
                     value={editingInbox.filter_type}
                     onChange={(e) => setEditingInbox({ ...editingInbox, filter_type: e.target.value as any })}
-                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none"
                   >
                     <option value="all">الكل (فردية ومجموعات)</option>
                     <option value="dm">محادثات فردية فقط</option>
@@ -330,9 +333,9 @@ function InboxesPageContent() {
               </div>
 
               {/* تحديد الخطوط المسندة */}
-              <div className="space-y-2 pt-2 border-t border-purple-900/30">
+              <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
                 <label className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                  <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />
+                  <PhoneCall className="w-3.5 h-3.5 text-[var(--ok)]" />
                   الخطوط التابعة لهذا الصندوق:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -350,12 +353,12 @@ function InboxesPageContent() {
                         }}
                         className={`p-2.5 rounded-xl border text-xs font-semibold text-right transition-all flex items-center justify-between ${
                           isChecked
-                            ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/50 shadow'
-                            : 'bg-n-900/80 text-n-400 border-n-800'
+                            ? 'bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] text-[var(--ok)] border-[color-mix(in_srgb,var(--ok)_40%,transparent)] shadow'
+                            : 'bg-[var(--card-elevated)] text-n-400 border-[var(--border-subtle)]'
                         }`}
                       >
                         <span>{ln}</span>
-                        {isChecked && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                        {isChecked && <Check className="w-3.5 h-3.5" />}
                       </button>
                     );
                   })}
@@ -363,16 +366,16 @@ function InboxesPageContent() {
               </div>
 
               {/* أزرار الإجراء */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-purple-900/30">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
                 <button
                   onClick={() => setEditingInbox(null)}
-                  className="px-4 py-2 rounded-xl text-xs text-n-400 hover:bg-white/5"
+                  className="min-h-[44px] px-4 rounded-full text-xs text-[var(--text-main)] bg-[var(--card-surface)]"
                 >
                   إلغاء
                 </button>
                 <button
                   onClick={handleSaveModal}
-                  className="px-6 py-2 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-purple-950/40 flex items-center gap-2"
+                  className="min-h-[44px] px-6 rounded-full bg-[var(--primary)] hover:opacity-90 text-white text-xs font-bold flex items-center gap-2"
                 >
                   <Save className="w-4 h-4" />
                   حفظ الصندوق
@@ -380,8 +383,8 @@ function InboxesPageContent() {
               </div>
 
             </div>
-          </div>
-        )}
+          )}
+        </Dialog>
 
       </div>
     </>

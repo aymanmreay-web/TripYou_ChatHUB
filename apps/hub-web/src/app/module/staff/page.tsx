@@ -32,6 +32,8 @@ import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
 import { MobileStaff } from '../../../components/mobile/MobileStaff';
 import { MobileScreen } from '../../../components/mobile/MobileScreen';
 import { useOverlay } from '../../../components/overlay/OverlayProvider';
+import { Dialog } from '../../../components/overlay/Dialog';
+import { WindowHeader } from '../../../components/overlay/WindowHeader';
 import { fetchStaffAll, fetchRoles, fetchLines, fetchInboxes, saveStaffMember, setStaffStatus, StaffRow, RoleRow, LineOption, InboxRow } from '../../../lib/hubDb';
 import { useEffect as _useEffect } from 'react';
 // ATT-1: الورديات والحضور — قوالب وإسنادات متعددة ومراقبة اليوم وعدّاد بجانب الاسم
@@ -249,7 +251,7 @@ function StaffManagementPageContent() {
               <ArrowRight className="w-3.5 h-3.5" /> رجوع إلى الموظفين
             </button>
             <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-main)] flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-600 flex items-center justify-center text-white shadow-lg">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--primary)] flex items-center justify-center text-white shadow-lg">
                 <Clock className="w-5 h-5" />
               </div>
               الورديات والدوام والحضور
@@ -287,7 +289,7 @@ function StaffManagementPageContent() {
                 <ArrowRight className="w-3.5 h-3.5" /> رجوع إلى الموظفين
               </button>
               <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-main)] flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-lg">
+                <div className="w-10 h-10 rounded-2xl bg-[var(--warn)] flex items-center justify-center text-n-950 shadow-lg">
                   <Building2 className="w-5 h-5" />
                 </div>
                 إدارة الشركة — الأقسام وربط الموظفين
@@ -297,8 +299,8 @@ function StaffManagementPageContent() {
               </p>
             </div>
             <div className="flex items-center gap-3">
-              {saveError && <div className="px-3.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold">{saveError}</div>}
-              {actionSuccess && <div className="px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">{actionSuccess}</div>}
+              {saveError && <div className="px-3.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] text-[var(--bad)] text-xs font-bold">{saveError}</div>}
+              {actionSuccess && <div className="px-3.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[var(--ok)] text-xs font-bold">{actionSuccess}</div>}
             </div>
           </div>
 
@@ -349,7 +351,7 @@ function StaffManagementPageContent() {
                             deptCall({ action: 'dept_rename', id: d.id, title_ar: editingDeptName });
                             setEditingDeptId(null);
                           }}
-                          className="p-1.5 rounded-lg bg-emerald-600 text-white"
+                          className="p-1.5 rounded-lg bg-[var(--ok)] text-white"
                           title="حفظ الاسم"
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -382,7 +384,7 @@ function StaffManagementPageContent() {
                                 deptCall({ action: 'dept_delete', id: d.id });
                               }
                             }}
-                            className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/30"
+                            className="p-1.5 rounded-lg bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bad)_30%,transparent)]"
                             title="حذف القسم"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -399,7 +401,7 @@ function StaffManagementPageContent() {
                         {m.name}
                         <button
                           onClick={() => deptCall({ action: 'dept_unassign', staff_id: m.id })}
-                          className="text-rose-400 hover:text-rose-300"
+                          className="text-[var(--bad)] hover:opacity-80"
                           title="فك الارتباط"
                         >
                           <X className="w-3 h-3" />
@@ -454,7 +456,7 @@ function StaffManagementPageContent() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-main)] flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-lg">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--primary)] flex items-center justify-center text-white shadow-lg">
                 <UserCheck className="w-5 h-5" />
               </div>
               إدارة فريق العمل، الخطوط، والصلاحيات
@@ -485,7 +487,7 @@ function StaffManagementPageContent() {
                 }}
                 className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                   (companyTab as string) === 'departments'
-                    ? 'bg-amber-600 text-white shadow-md shadow-amber-950/40'
+                    ? 'bg-[var(--warn)] text-n-950 shadow-md'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
@@ -506,12 +508,12 @@ function StaffManagementPageContent() {
 
           <div className="flex items-center gap-3">
             {saveError && (
-              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold max-w-md">
+              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] text-[var(--bad)] text-xs font-bold max-w-md">
                 {saveError}
               </div>
             )}
             {actionSuccess && (
-              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold animate-in fade-in">
+              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[var(--ok)] text-xs font-bold animate-in fade-in">
                 <CheckCircle2 className="w-4 h-4" />
                 {actionSuccess}
               </div>
@@ -535,7 +537,7 @@ function StaffManagementPageContent() {
                 });
                 setIsNewModal(true);
               }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-purple-950/40 transition-all"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--primary)] hover:opacity-90 text-white font-bold text-xs sm:text-sm shadow-lg transition-all"
             >
               <UserPlus className="w-4 h-4" />
               إضافة موظف جديد يدوياً
@@ -547,15 +549,15 @@ function StaffManagementPageContent() {
             1. قسم خاص: طلبات الانضمام بانتظار ترخيص المدير
            ═════════════════════════════════════════════════════════ */}
         {pendingApprovals.length > 0 && (
-          <div className="p-5 rounded-3xl bg-gradient-to-br from-[var(--card-elevated)] via-[var(--card-bg)] to-[var(--bg-main)] border-2 border-amber-500/40 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-amber-500/20 pb-3">
+          <div className="p-5 rounded-3xl bg-gradient-to-br from-[var(--card-elevated)] via-[var(--card-bg)] to-[var(--bg-main)] border-2 border-[color-mix(in_srgb,var(--warn)_40%,transparent)] shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-[color-mix(in_srgb,var(--warn)_20%,transparent)] pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="w-3 h-3 rounded-full bg-amber-400 animate-ping" />
-                <h3 className="font-extrabold text-sm sm:text-base text-amber-200">
+                <span className="w-3 h-3 rounded-full bg-[var(--warn)] animate-ping" />
+                <h3 className="font-extrabold text-sm sm:text-base text-[var(--warn)]">
                   طلبات موظفين جدد بانتظار ترخيص المشرف ({pendingApprovals.length})
                 </h3>
               </div>
-              <span className="text-[11px] text-amber-300/80 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/30">
+              <span className="text-[11px] text-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] px-3 py-1 rounded-full border border-[color-mix(in_srgb,var(--warn)_30%,transparent)]">
                 سجلوا عبر Google ولم يُمنحوا ترخيصاً بعد
               </span>
             </div>
@@ -564,12 +566,12 @@ function StaffManagementPageContent() {
               {pendingApprovals.map((st) => (
                 <div
                   key={st.id}
-                  className="p-4 rounded-2xl bg-n-900/90 border border-amber-500/30 space-y-3 flex flex-col justify-between"
+                  className="p-4 rounded-2xl bg-[var(--card-elevated)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] space-y-3 flex flex-col justify-between"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[var(--text-main)] text-sm">{st.name}</span>
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[color-mix(in_srgb,var(--warn)_18%,transparent)] text-[var(--warn)] border border-[color-mix(in_srgb,var(--warn)_40%,transparent)]">
                         معلق
                       </span>
                     </div>
@@ -584,7 +586,7 @@ function StaffManagementPageContent() {
                     <span className="text-[10px] text-n-500">يحتاج تعيين الخطوط والدور</span>
                     <button
                       onClick={() => handleApproveStaff(st)}
-                      className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-n-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--warn)] hover:opacity-90 text-n-950 font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
                       ترخيص وتعيين الصلاحيات
@@ -680,7 +682,7 @@ function StaffManagementPageContent() {
                       {st.line_ids.map((lid, idx) => (
                         <span
                           key={idx}
-                          className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold flex items-center gap-1"
+                          className="px-2 py-0.5 rounded-lg bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] text-[var(--ok)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[10px] font-semibold flex items-center gap-1"
                         >
                           <PhoneCall className="w-2.5 h-2.5" />
                           {lines.find((l) => l.id === lid)?.name || '—'}
@@ -695,7 +697,7 @@ function StaffManagementPageContent() {
                       {st.inbox_ids.map((iid, idx) => (
                         <span
                           key={idx}
-                          className="px-2 py-0.5 rounded-lg bg-blue-500/10 text-blue-300 border border-blue-500/30 text-[10px] font-semibold flex items-center gap-1"
+                          className="px-2 py-0.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] text-[10px] font-semibold flex items-center gap-1"
                         >
                           <Inbox className="w-2.5 h-2.5" />
                           {inboxes.find((i) => i.id === iid)?.name_ar || '—'}
@@ -707,7 +709,7 @@ function StaffManagementPageContent() {
                   {/* صلاحية قفل المحادثات */}
                   <td className="p-4 text-center">
                     {st.can_lock_conversations ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[color-mix(in_srgb,var(--warn)_15%,transparent)] text-[var(--warn)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] text-[10px] font-bold">
                         <Lock className="w-3 h-3" />
                         يملك صلاحية القفل
                       </span>
@@ -739,7 +741,7 @@ function StaffManagementPageContent() {
                     <div className="flex items-center justify-center gap-1.5">
                       <button
                         onClick={() => openOverridesModal(st)}
-                        className="p-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-600 text-amber-300 hover:text-white transition-all border border-amber-500/30"
+                        className="p-1.5 rounded-xl bg-[color-mix(in_srgb,var(--warn)_18%,transparent)] hover:bg-[var(--warn)] text-[var(--warn)] hover:text-n-950 transition-all border border-[color-mix(in_srgb,var(--warn)_30%,transparent)]"
                         title="استثناءات الصلاحيات الفردية (سماح / منع خاص)"
                       >
                         <Sliders className="w-3.5 h-3.5" />
@@ -760,8 +762,8 @@ function StaffManagementPageContent() {
                         onClick={() => handleToggleSuspend(st.id)}
                         className={`p-1.5 rounded-xl transition-all border ${
                           st.status === 'active'
-                            ? 'bg-rose-500/10 hover:bg-rose-600 text-rose-300 hover:text-white border-rose-500/30'
-                            : 'bg-emerald-500/10 hover:bg-emerald-600 text-emerald-300 hover:text-white border-emerald-500/30'
+                            ? 'bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] hover:bg-[var(--bad)] text-[var(--bad)] hover:text-white border-[color-mix(in_srgb,var(--bad)_30%,transparent)]'
+                            : 'bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] hover:bg-[var(--ok)] text-[var(--ok)] hover:text-white border-[color-mix(in_srgb,var(--ok)_30%,transparent)]'
                         }`}
                         title={st.status === 'active' ? 'تجميد الحساب مؤقتاً' : 'إعادة تفعيل الحساب'}
                       >
@@ -777,27 +779,23 @@ function StaffManagementPageContent() {
         </div>
 
         {/* ═════════════════════════════════════════════════════════
-            Modal الترخيص وتعيين الصلاحيات المتقدمة
+            نافذة الترخيص وتعيين الصلاحيات المتقدمة (WP11: Dialog الموحّد)
            ═════════════════════════════════════════════════════════ */}
-        {editingStaff && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="bg-[var(--card-bg)] border border-purple-500/50 rounded-3xl max-w-xl w-full p-6 space-y-5 text-right shadow-2xl max-h-[90vh] overflow-y-auto">
-              
-              <div className="flex items-center justify-between border-b border-purple-900/40 pb-3">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-purple-400" />
-                  <h3 className="font-extrabold text-base text-[var(--text-main)]">
-                    {isNewModal ? 'إضافة وترخيص موظف جديد' : `تعديل صلاحيات وترخيص: ${editingStaff.name}`}
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setEditingStaff(null)}
-                  className="p-1 rounded-lg text-n-400 hover:text-[var(--text-main)]"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
+        <Dialog
+          open={!!editingStaff}
+          onClose={() => setEditingStaff(null)}
+          ariaLabel={isNewModal ? 'إضافة وترخيص موظف جديد' : 'تعديل صلاحيات وترخيص الموظف'}
+          panelClassName="max-w-xl rounded-3xl p-6"
+          title={
+            <WindowHeader
+              icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
+              title={isNewModal ? 'إضافة وترخيص موظف جديد' : `تعديل صلاحيات وترخيص: ${editingStaff?.name ?? ''}`}
+              bordered
+            />
+          }
+        >
+          {editingStaff && (
+            <div className="space-y-5 pt-4 text-right">
               {/* البيانات الأساسية */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -806,7 +804,7 @@ function StaffManagementPageContent() {
                     type="text"
                     value={editingStaff.name}
                     onChange={(e) => setEditingStaff({ ...editingStaff, name: e.target.value })}
-                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                    className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
                   />
                 </div>
 
@@ -816,7 +814,7 @@ function StaffManagementPageContent() {
                     type="email"
                     value={editingStaff.email}
                     onChange={(e) => setEditingStaff({ ...editingStaff, email: e.target.value })}
-                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:border-purple-500 focus:outline-none"
+                    className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] font-mono focus:border-[var(--accent)] focus:outline-none"
                   />
                 </div>
               </div>
@@ -835,7 +833,7 @@ function StaffManagementPageContent() {
                         role_title_ar: r ? r.title_ar : editingStaff.role_title_ar
                       });
                     }}
-                    className="w-full bg-n-900 border border-n-700 rounded-xl px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
+                    className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
                   >
                     {roles.map((r) => (
                       <option key={r.key} value={r.key}>{r.title_ar}</option>
@@ -845,9 +843,9 @@ function StaffManagementPageContent() {
               </div>
 
               {/* تعيين الخطوط المسموحة (Line Access) */}
-              <div className="space-y-2 pt-2 border-t border-purple-900/30">
+              <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
                 <label className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                  <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />
+                  <PhoneCall className="w-3.5 h-3.5 text-[var(--ok)]" />
                   الخطوط المسموح للموظف القراءة والإرسال منها:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -865,12 +863,12 @@ function StaffManagementPageContent() {
                         }}
                         className={`p-2.5 rounded-xl border text-xs font-semibold text-right transition-all flex items-center justify-between ${
                           isAssigned
-                            ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/50 shadow'
-                            : 'bg-n-900/80 text-n-400 border-n-800'
+                            ? 'bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] text-[var(--ok)] border-[color-mix(in_srgb,var(--ok)_40%,transparent)] shadow'
+                            : 'bg-[var(--card-elevated)] text-n-400 border-[var(--border-subtle)]'
                         }`}
                       >
                         <span>{ln.name}</span>
-                        {isAssigned && <Check className="w-3.5 h-3.5 text-emerald-400" />}
+                        {isAssigned && <Check className="w-3.5 h-3.5" />}
                       </button>
                     );
                   })}
@@ -878,9 +876,9 @@ function StaffManagementPageContent() {
               </div>
 
               {/* تعيين الصناديق المسموحة (Inbox Access) */}
-              <div className="space-y-2 pt-2 border-t border-purple-900/30">
+              <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
                 <label className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
-                  <Inbox className="w-3.5 h-3.5 text-blue-400" />
+                  <Inbox className="w-3.5 h-3.5 text-[var(--accent)]" />
                   الصناديق المسندة للموظف:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -898,12 +896,12 @@ function StaffManagementPageContent() {
                         }}
                         className={`p-2.5 rounded-xl border text-xs font-semibold text-right transition-all flex items-center justify-between ${
                           isAssigned
-                            ? 'bg-blue-500/20 text-blue-200 border-blue-500/50 shadow'
-                            : 'bg-n-900/80 text-n-400 border-n-800'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[color-mix(in_srgb,var(--accent)_40%,transparent)] shadow'
+                            : 'bg-[var(--card-elevated)] text-n-400 border-[var(--border-subtle)]'
                         }`}
                       >
                         <span>{ibx.name_ar}</span>
-                        {isAssigned && <Check className="w-3.5 h-3.5 text-blue-400" />}
+                        {isAssigned && <Check className="w-3.5 h-3.5" />}
                       </button>
                     );
                   })}
@@ -911,13 +909,13 @@ function StaffManagementPageContent() {
               </div>
 
               {/* ميزة قفل المحادثات (Conversation Lock Permission) */}
-              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3">
+              <div className="p-3.5 rounded-2xl bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] flex items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <span className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="text-xs font-bold text-[var(--warn)] flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5" />
                     صلاحية قفل المحادثات التابعة لخطه (Lock Conversation)
                   </span>
-                  <p className="text-[11px] text-amber-300/70">
+                  <p className="text-[11px] text-[var(--text-muted)]">
                     تمكين الموظف من قفل المحادثة على خطه المسموح لمنع أي موظف آخر من التداخل أو الرد عليها
                   </p>
                 </div>
@@ -932,8 +930,8 @@ function StaffManagementPageContent() {
                   }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                     editingStaff.can_lock_conversations
-                      ? 'bg-amber-500 text-n-950 border-amber-400'
-                      : 'bg-n-900 text-n-400 border-n-700'
+                      ? 'bg-[var(--warn)] text-n-950 border-[var(--warn)]'
+                      : 'bg-[var(--card-elevated)] text-n-400 border-[var(--border-subtle)]'
                   }`}
                 >
                   {editingStaff.can_lock_conversations ? 'مفعّلة ومسموحة' : 'معطلة'}
@@ -941,11 +939,11 @@ function StaffManagementPageContent() {
               </div>
 
               {/* أزرار الإجراء */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-purple-900/30">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
                 <button
                   type="button"
                   onClick={() => setEditingStaff(null)}
-                  className="px-4 py-2 rounded-xl text-xs text-n-400 hover:bg-white/5"
+                  className="min-h-[44px] px-4 rounded-full text-xs text-[var(--text-main)] bg-[var(--card-surface)]"
                 >
                   إلغاء
                 </button>
@@ -954,10 +952,10 @@ function StaffManagementPageContent() {
                   type="button"
                   onClick={handleSaveStaffModal}
                   disabled={saving}
-                  className={`px-6 py-2.5 rounded-2xl text-white text-xs sm:text-sm font-bold shadow-lg shadow-purple-950/40 flex items-center gap-2 transition-opacity ${
+                  className={`min-h-[44px] px-6 rounded-full text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-opacity ${
                     saving
                       ? 'bg-n-600 cursor-not-allowed opacity-60'
-                      : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500'
+                      : 'bg-[var(--primary)] hover:opacity-90'
                   }`}
                 >
                   <Save className="w-4 h-4" />
@@ -966,42 +964,38 @@ function StaffManagementPageContent() {
               </div>
 
             </div>
-          </div>
-        )}
+          )}
+        </Dialog>
 
         {/* ═════════════════════════════════════════════════════════
-            Modal استثناءات الصلاحيات الفردية للموظف (سماح / منع)
+            نافذة استثناءات الصلاحيات الفردية للموظف (سماح / منع) — WP11: Dialog الموحّد
            ═════════════════════════════════════════════════════════ */}
-        {overridesStaff && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4" dir="rtl">
-            <div className="bg-[var(--card-bg)] border border-amber-500/50 rounded-3xl max-w-2xl w-full p-6 space-y-5 text-right shadow-2xl max-h-[90vh] overflow-y-auto">
-              
-              <div className="flex items-center justify-between border-b border-amber-900/40 pb-3" dir="rtl">
-                <div className="flex items-center gap-2">
-                  <Sliders className="w-5 h-5 text-amber-400" />
-                  <div>
-                    <h3 className="font-extrabold text-base text-[var(--text-main)]">
-                      <span>استثناءات الصلاحيات الفردية: </span>
-                      <span>{overridesStaff.name}</span>
-                    </h3>
-                    <p className="text-xs text-n-400 mt-0.5">
-                      <span>الدور الأساسي: </span>
-                      <span className="text-purple-300 font-bold">{overridesStaff.role_title_ar}</span>
-                      <span> — تتيح لك هذه الشاشة منح صلاحية غير موجودة بدوره أو حجب صلاحية يملكها دوره.</span>
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setOverridesStaff(null)}
-                  className="p-1.5 rounded-xl hover:bg-white/5 text-n-400 hover:text-white"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
+        <Dialog
+          open={!!overridesStaff}
+          onClose={() => setOverridesStaff(null)}
+          ariaLabel="استثناءات الصلاحيات الفردية"
+          panelClassName="max-w-2xl rounded-3xl p-6"
+          title={
+            <WindowHeader
+              icon={<Sliders className="h-5 w-5" aria-hidden />}
+              tone="warn"
+              title={<>استثناءات الصلاحيات الفردية: {overridesStaff?.name ?? ''}</>}
+              subtitle={
+                <>
+                  <span>الدور الأساسي: </span>
+                  <span className="font-bold text-[var(--text-secondary)]">{overridesStaff?.role_title_ar ?? ''}</span>
+                  <span> — تتيح لك هذه الشاشة منح صلاحية غير موجودة بدوره أو حجب صلاحية يملكها دوره.</span>
+                </>
+              }
+              bordered
+            />
+          }
+        >
+          {overridesStaff && (
+            <div className="space-y-5 pt-4 text-right">
               {overridesLoading ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-3 text-n-400">
-                  <RefreshCw className="w-6 h-6 animate-spin text-amber-400" />
+                  <RefreshCw className="w-6 h-6 animate-spin text-[var(--warn)]" />
                   <span className="text-xs">جارٍ تحميل بيانات الصلاحيات...</span>
                 </div>
               ) : overridesData ? (
@@ -1015,7 +1009,7 @@ function StaffManagementPageContent() {
                       value={overridesSearch}
                       onChange={(e) => setOverridesSearch(e.target.value)}
                       placeholder="ابحث بالاسم العربي أو الرمز..."
-                      className="w-full bg-n-900/80 border border-n-700 rounded-xl pr-9 pl-3 py-2 text-xs text-right text-n-200 placeholder:text-n-500 focus:outline-none focus:border-amber-500/50"
+                      className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl pr-9 pl-3 py-2 text-xs text-right text-[var(--text-main)] placeholder:text-n-500 focus:outline-none focus:border-[var(--warn)]"
                     />
                   </div>
 
@@ -1040,12 +1034,12 @@ function StaffManagementPageContent() {
                             key={p.key}
                             className={`p-3 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                               effect === 'allow'
-                                ? 'bg-emerald-950/20 border-emerald-500/50'
+                                ? 'bg-[color-mix(in_srgb,var(--ok)_8%,transparent)] border-[color-mix(in_srgb,var(--ok)_45%,transparent)]'
                                 : effect === 'deny'
-                                ? 'bg-rose-950/20 border-rose-500/50'
+                                ? 'bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] border-[color-mix(in_srgb,var(--bad)_45%,transparent)]'
                                 : inRole
-                                ? 'bg-n-900/60 border-purple-500/30'
-                                : 'bg-n-900/30 border-n-800'
+                                ? 'bg-[var(--card-elevated)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)]'
+                                : 'bg-[var(--card-elevated)] border-[var(--border-subtle)]'
                             }`}
                           >
                             <div className="space-y-0.5 text-right flex-1">
@@ -1055,7 +1049,7 @@ function StaffManagementPageContent() {
                                   {p.key}
                                 </bdi>
                                 {p.super_only && (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--warn)_18%,transparent)] text-[var(--warn)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] font-bold">
                                     مدير أعلى
                                   </span>
                                 )}
@@ -1063,7 +1057,7 @@ function StaffManagementPageContent() {
                               {p.desc_ar && <p className="text-[11px] text-n-400 leading-relaxed">{p.desc_ar}</p>}
                               <div className="text-[10px] text-n-500 flex items-center gap-1 mt-1">
                                 <span>الوضع بالدور: </span>
-                                <span className={inRole ? 'text-purple-300 font-semibold' : 'text-n-400'}>
+                                <span className={inRole ? 'text-[var(--text-secondary)] font-semibold' : 'text-n-400'}>
                                   {inRole ? 'مسموح افتراضياً للدور' : 'غير ممنوح للدور'}
                                 </span>
                               </div>
@@ -1098,8 +1092,8 @@ function StaffManagementPageContent() {
                                 }}
                                 className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
                                   effect === 'allow'
-                                    ? 'bg-emerald-600 text-white border-emerald-400 shadow-md shadow-emerald-950/40'
-                                    : 'bg-emerald-950/20 text-emerald-400 border-emerald-900/40 hover:bg-emerald-900/30'
+                                    ? 'bg-[var(--ok)] text-white border-[var(--ok)] shadow-md'
+                                    : 'bg-[color-mix(in_srgb,var(--ok)_8%,transparent)] text-[var(--ok)] border-[color-mix(in_srgb,var(--ok)_25%,transparent)] hover:bg-[color-mix(in_srgb,var(--ok)_15%,transparent)]'
                                 }`}
                                 title="منح صلاحية فردية (سماح خاص)"
                               >
@@ -1116,8 +1110,8 @@ function StaffManagementPageContent() {
                                 }}
                                 className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
                                   effect === 'deny'
-                                    ? 'bg-rose-600 text-white border-rose-400 shadow-md shadow-rose-950/40'
-                                    : 'bg-rose-950/20 text-rose-400 border-rose-900/40 hover:bg-rose-900/30'
+                                    ? 'bg-[var(--bad)] text-white border-[var(--bad)] shadow-md'
+                                    : 'bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] text-[var(--bad)] border-[color-mix(in_srgb,var(--bad)_25%,transparent)] hover:bg-[color-mix(in_srgb,var(--bad)_15%,transparent)]'
                                 }`}
                                 title="حجب صلاحية فردية (منع خاص)"
                               >
@@ -1130,11 +1124,11 @@ function StaffManagementPageContent() {
                   </div>
 
                   {/* أزرار الحفظ والإلغاء */}
-                  <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-amber-900/30">
+                  <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
                     <button
                       type="button"
                       onClick={() => setOverridesStaff(null)}
-                      className="px-4 py-2 rounded-xl text-xs text-n-400 hover:bg-white/5"
+                      className="min-h-[44px] px-4 rounded-full text-xs text-[var(--text-main)] bg-[var(--card-surface)]"
                     >
                       إلغاء
                     </button>
@@ -1143,10 +1137,10 @@ function StaffManagementPageContent() {
                       type="button"
                       onClick={handleSaveOverrides}
                       disabled={overridesSaving}
-                      className={`px-6 py-2.5 rounded-2xl text-white text-xs sm:text-sm font-bold shadow-lg shadow-amber-950/40 flex items-center gap-2 transition-opacity ${
+                      className={`min-h-[44px] px-6 rounded-full text-n-950 text-xs sm:text-sm font-bold flex items-center gap-2 transition-opacity ${
                         overridesSaving
                           ? 'bg-n-600 cursor-not-allowed opacity-60'
-                          : 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500'
+                          : 'bg-[var(--warn)] hover:opacity-90'
                       }`}
                     >
                       <Save className="w-4 h-4" />
@@ -1157,8 +1151,8 @@ function StaffManagementPageContent() {
               ) : null}
 
             </div>
-          </div>
-        )}
+          )}
+        </Dialog>
 
       </div>
     </>

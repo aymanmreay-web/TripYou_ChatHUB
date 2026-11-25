@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Loader2, X, Crown, Link2, Copy, RotateCcw, Send, UserPlus, UserMinus, ChevronUp,
+  Loader2, X, Crown, Link2, Copy, RotateCcw, Send, UserPlus, UserMinus, ChevronUp, Star,
   ChevronDown, LogOut, ImageUp, Pencil, AlertTriangle, Users2, RefreshCw,
 } from 'lucide-react';
 import { toast } from '../../components/common/Toaster';
@@ -377,7 +377,7 @@ export function GroupDetailsDrawer({ group, canManage, onClose, onChanged }: Dra
                         <span className="truncate">{p.display_name || p.participant_name || fmtDigits(p.phone_number) || p.participant_jid}</span>
                         {p.is_super_admin && <span className="text-[9px] text-rose-300 font-bold">مالك</span>}
                         {p.is_admin && !p.is_super_admin && <span className="text-[9px] text-amber-300 font-bold">أدمن</span>}
-                        {p.is_our_line && <span className="text-[9px] text-purple-300 font-bold">⭐ {p.our_line_title}</span>}
+                        {p.is_our_line && <span className="inline-flex items-center gap-1 text-[9px] text-purple-300 font-bold"><Star className="h-3 w-3 fill-current" aria-hidden /> {p.our_line_title}</span>}
                       </div>
                       <p className="text-[9px] text-[var(--text-muted)] font-mono" dir="ltr">
                         {fmtDigits(p.phone_number) || p.participant_jid}

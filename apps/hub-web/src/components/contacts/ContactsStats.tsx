@@ -42,18 +42,18 @@ export const ContactsStats: React.FC<StatsProps> = ({ stats }) => {
 
       {/* 2. الأفراد */}
       <div className="p-3 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-subtle)] flex flex-col justify-between shadow-sm">
-        <span className="text-[11px] text-[var(--text-muted)] font-medium">🧑 أفراد معلنون</span>
+        <span className="text-[11px] text-[var(--text-muted)] font-medium">أفراد معلنون</span>
         <div className="flex items-center justify-between mt-1">
-          <span className="text-xl font-bold text-blue-400 font-mono">
+          <span className="text-xl font-bold text-[var(--accent)] font-mono">
             <bdi dir="ltr">{stats.individuals}</bdi>
           </span>
-          <User className="w-4 h-4 text-blue-400" />
+          <User className="w-4 h-4 text-[var(--accent)]" />
         </div>
       </div>
 
       {/* 3. منشآت وشركات */}
       <div className="p-3 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-subtle)] flex flex-col justify-between shadow-sm">
-        <span className="text-[11px] text-[var(--text-muted)] font-medium">🏢 شركات ومنشآت</span>
+        <span className="text-[11px] text-[var(--text-muted)] font-medium">شركات ومنشآت</span>
         <div className="flex items-center justify-between mt-1">
           <span className="text-xl font-bold text-purple-400 font-mono">
             <bdi dir="ltr">{stats.orgs}</bdi>
@@ -64,12 +64,12 @@ export const ContactsStats: React.FC<StatsProps> = ({ stats }) => {
 
       {/* 4. المجموعات */}
       <div className="p-3 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-subtle)] flex flex-col justify-between shadow-sm">
-        <span className="text-[11px] text-[var(--text-muted)] font-medium">👥 مجموعات</span>
+        <span className="text-[11px] text-[var(--text-muted)] font-medium">مجموعات</span>
         <div className="flex items-center justify-between mt-1">
-          <span className="text-xl font-bold text-amber-400 font-mono">
+          <span className="text-xl font-bold text-[var(--warn)] font-mono">
             <bdi dir="ltr">{stats.groups}</bdi>
           </span>
-          <Users className="w-4 h-4 text-amber-400" />
+          <Users className="w-4 h-4 text-[var(--warn)]" />
         </div>
       </div>
 

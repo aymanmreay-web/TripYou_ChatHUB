@@ -181,7 +181,7 @@ export function CsatTemplates() {
 
                 {/* معاينة كما يراها العميل */}
                 <div className="mt-3 rounded-2xl bg-[var(--card-bg)] p-3" dir="rtl">
-                  <p className="text-xs font-bold text-[var(--text-main)]">⭐ {tpl.title}</p>
+                  <p className="text-xs font-bold text-[var(--text-main)]">{tpl.title}</p>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--text-main)]">{tpl.message}</p>
                   {tpl.kind === 'buttons' ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
