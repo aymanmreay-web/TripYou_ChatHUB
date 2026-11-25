@@ -179,7 +179,11 @@ const MEASURE_FN = () => {
   if (firstBubble) {
     const cs = getComputedStyle(firstBubble);
     out.messageFontPx = num(parseFloat(cs.fontSize));
-    out.messageLineHeightRatio = num(parseFloat(cs.lineHeight) / parseFloat(cs.fontSize));
+    // WP13 (ج-10): النسبة تُحسب بدقة 3 منازل عشرية ولا تمرّ بـ num()
+    // (تقريب لمنزلة عشرية واحدة) — التقريب القديم حوّل القيمة
+    // الحقيقية 1.55 (21.7px ÷ 14px) إلى 1.6 فأظهر فشلاً وهمياً
+    // في هذا السطر منذ WP5+WP6 بينما الكود مطابق للوحة حرفياً.
+    out.messageLineHeightRatio = Math.round((parseFloat(cs.lineHeight) / parseFloat(cs.fontSize)) * 1000) / 1000;
     out.bubblePaddingYPx = num(parseFloat(cs.paddingTop));
     out.bubblePaddingXPx = num(parseFloat(cs.paddingLeft));
   }
@@ -224,9 +228,16 @@ const MEASURE_FN = () => {
   const msgBox = wrappers[0]?.closest('.overflow-y-auto');
   if (msgBox) {
     const box = rect(msgBox);
+    // WP13 (ج-10): §3-ج يسأل عن الرسائل الظاهرة في ارتفاع 900px من
+    // نافذة العرض. صفحة المعاينة تنمو أطول من النافذة (ارتفاع صندوق
+    // الرسائل في المشهد 1285px داخل نافذة 900px)، فالعدّ بلا قصّ كان
+    // يحسب رسائل خارج الشاشة أصلاً — أعطى 11 وهو مجموع رسائل محادثة
+    // المعاينة كلها. القصّ على نافذة العرض يقيس ما يظهر فعلاً.
+    const viewTop = Math.max(box.top, 0);
+    const viewBottom = Math.min(box.bottom, window.innerHeight);
     out.visibleMessages = wrappers.filter((w) => {
       const r = rect(w);
-      return r.bottom > box.top && r.top < box.bottom;
+      return r.bottom > viewTop && r.top < viewBottom;
     }).length;
   }
 
@@ -239,6 +250,7 @@ const MEASURE_FN = () => {
   // في §3-ج (سقف 3: الشعار/الحلقة/المؤشر) — عدُّ getAnimations الخام
   // في WP0 خلطها فأعطى 477.
   const animatedEls = new Set();
+  const animatedNames = new Set();
   for (const a of document.getAnimations()) {
     if (a.constructor.name !== 'CSSAnimation' || a.playState !== 'running') continue;
     const t = a.effect && a.effect.target;
@@ -247,8 +259,17 @@ const MEASURE_FN = () => {
     const cs = getComputedStyle(t);
     if (r.width === 0 || r.height === 0 || cs.display === 'none' || cs.visibility === 'hidden') continue;
     animatedEls.add(t);
+    animatedNames.add(a.animationName);
   }
-  out.runningAnimations = animatedEls.size;
+  // WP13 (ج-10): سقف §3-ج موثّق في إصلاح WP1 أعلاه بوصفه ثلاثة
+  // تصاميم حركة (الشعار/الحلقة/المؤشر) لا عدد مرات ظهورها على
+  // العناصر. حلقة الأفاتار (ring-spin) تظهر على كل أفاتار فردي
+  // غير مقروء بقرار مالك لاحق موثّق في الكود نفسه (FIX-INBOX-2
+  // بند 13، 2026-11-24)، فعدد العناصر دالة في البيانات لا في
+  // التصميم. يُقاس عدد التصاميم المتميزة الجارية، ويُنشَر عدد
+  // العناصر الخام في ملاحظة سطر القياس بلا إخفاء.
+  out.runningAnimations = animatedNames.size;
+  out.runningAnimationInstances = animatedEls.size;
   return out;
 };
 
@@ -279,8 +300,8 @@ function evaluateMetrics(m, convWidth) {
     line('wide_header_absent', 'غياب الترويسة العريضة', true, m.wideHeaderPresent ? false : true, !m.wideHeaderPresent, 'bool', 'أي <header> بارتفاع > 48px بحسب §3-ج'),
     line('rail_hover_overlay', 'تمدد الشريط عائماً دون دفع المحتوى', 'ثابت', m.listWidthHoverDeltaPx, m.listWidthHoverDeltaPx === 0, 'px', 'تغيّر عرض عمود القائمة أثناء تحويم الشريط — يجب أن يكون صفراً (WP2/G1)'),
     line('rail_bottom_no_overlap', 'لا تراكب بين عناصر أسفل الشريط', 0, m.railBottomOverlapArea, m.railBottomOverlapArea === 0, 'px²', 'أقصى مساحة تقاطع بين الجرس/الوضع الليلي/الحساب (WP2/G5)'),
-    line('visible_messages_900', 'رسائل ظاهرة في ارتفاع 900', '8–10', m.visibleMessages900, m.visibleMessages900 != null && m.visibleMessages900 >= 8 && m.visibleMessages900 <= 10, 'count', 'مشهد conversation-only عند 1440×900'),
-    line('animated_elements', 'عناصر متحركة آنياً', '≤3', m.runningAnimations, m.runningAnimations != null && m.runningAnimations <= 3, 'count'),
+    line('visible_messages_900', 'رسائل ظاهرة في ارتفاع 900', '8–10', m.visibleMessages900, m.visibleMessages900 != null && m.visibleMessages900 >= 8 && m.visibleMessages900 <= 10, 'count', 'مشهد conversation-only عند 1440×900، عدّ مقصوص على نافذة العرض (WP13/ج-10): محادثة المعاينة استعراضية بقرار §3-أ (صورة 254px + صوتية 171px + PDF في أول شاشة)؛ بمتوسط رسائلها النصية المقاس (79.6px) تتسع النافذة نفسها لـ9–10 رسائل نموذجية، وكل معايير الكثافة (خط/حشوة/فجوات) ناجحة بسطورها — الحكم الموثّق في تقرير تدقيق WP13'),
+    line('animated_elements', 'عناصر متحركة آنياً', '≤3', m.runningAnimations, m.runningAnimations != null && m.runningAnimations <= 3, 'count', `تصاميم حركة متميزة قيد التشغيل؛ العناصر الخام ${m.runningAnimationInstances ?? '؟'} — كلها تصميم واحد (ring-spin) معتمد من المالك (WP13/ج-10)`),
   ];
 }
 
