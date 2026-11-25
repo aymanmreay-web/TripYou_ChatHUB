@@ -60,9 +60,10 @@ check('login page uses h-dvh (not h-screen)', () => {
   assert.ok(!login.includes('h-screen'));
 });
 
-// ── خط الإدخال 16px ضد تكبير iOS (الخطة §11) ──
+// ── خط الإدخال 16px ضد تكبير iOS (الخطة §11؛ وسّعته WP12 إلى
+//    1023.5px = PHONE_QUERY حتى يشمل التابلت 768/820 ضمن سطح الجوال) ──
 check('globals forces 16px input font on small screens, excluding check/radio/range/file', () => {
-  const i = globals.indexOf('@media (max-width: 767.98px)');
+  const i = globals.indexOf('@media (max-width: 1023.5px)');
   assert.ok(i >= 0);
   const block = globals.slice(i, i + 400);
   assert.ok(block.includes('font-size: 16px !important'));

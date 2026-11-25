@@ -9,7 +9,7 @@
  *    (useConversationList عبر خط بيانات الجوال) — تنشره القائمة عند
  *    تركيبها، والشريط يعرضه شارةً صغيرة بلون التمييز.
  */
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 export interface MobileShellContextValue {
   inConversation: boolean;
@@ -33,6 +33,28 @@ const FALLBACK: MobileShellContextValue = {
 const MobileShellContext = createContext<MobileShellContextValue>(FALLBACK);
 
 export function MobileShellProvider({ children }: { children: React.ReactNode }) {
+  // WP12 (§WP12: ‏visualViewport للوحة المفاتيح): ننشر ارتفاع نافذة
+  // العرض المرئية في المتغير --vvh على <html> ما دام الهيكل مركّباً؛
+  // جذر صندوق الجوال (MobileInbox) يستهلكه ارتفاعاً لطبقته الثابتة،
+  // فحين تفتح لوحة المفاتيح (وينكمش visualViewport خصوصاً على iOS
+  // حيث لا ينكمش 100dvh) يتقلّص الهيكل معها ويبقى المؤلّف فوق اللوحة
+  // بدل أن يُدفن تحتها. عند غياب اللوحة يساوي الارتفاعُ ارتفاعَ
+  // الشاشة نفسه فلا يتغير أي رسم.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const rootEl = document.documentElement;
+    const sync = () => rootEl.style.setProperty('--vvh', `${vv.height}px`);
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    return () => {
+      vv.removeEventListener('resize', sync);
+      vv.removeEventListener('scroll', sync);
+      rootEl.style.removeProperty('--vvh');
+    };
+  }, []);
+
   const [inConversation, setInConversation] = useState(false);
   const [bulkBarActive, setBulkBarActive] = useState(false);
   const [chatsUnreadTotal, setChatsUnreadTotal] = useState(0);
