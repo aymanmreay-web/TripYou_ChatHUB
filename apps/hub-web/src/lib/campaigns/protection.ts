@@ -8,6 +8,52 @@ import type { ProtectionSettings, WarmupStage } from './types';
 
 export const PROTECTION_KEY = 'campaign_protection';
 
+/** سياسة ساعات الهدوء الموحّدة (قرار المالك 2026-11-26): تُدار من قسم
+ * «ساعات الهدوء» في الإعدادات بيد المدير الأعلى فقط، وتُخزَّن داخل إعدادات
+ * الحماية نفسها (hub.app_settings بالمفتاح 'campaign_protection') — لا مخزن
+ * موازٍ. الافتراضي المعتمد C-1: 22:00–08:00 بتوقيت دمشق. */
+export type QuietHours = ProtectionSettings['quiet_hours'];
+
+export const DEFAULT_QUIET_HOURS: QuietHours = {
+  enabled: true,
+  from_hour: 22,
+  to_hour: 8,
+  timezone: 'Asia/Damascus',
+};
+
+/** تطبيع سياسة ساعات هدوء مخزّنة/قادمة — أي حقل فاسد يعود لافتراضيه */
+export function normalizeQuietHours(raw: unknown): QuietHours {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_QUIET_HOURS };
+  const qh = raw as Record<string, any>;
+  return {
+    enabled: qh.enabled !== false,
+    from_hour: Math.round(num(qh.from_hour, DEFAULT_QUIET_HOURS.from_hour, 0, 23)),
+    to_hour: Math.round(num(qh.to_hour, DEFAULT_QUIET_HOURS.to_hour, 0, 24)),
+    timezone:
+      typeof qh.timezone === 'string' && qh.timezone ? qh.timezone : DEFAULT_QUIET_HOURS.timezone,
+  };
+}
+
+export type QuietHoursInputResult = { ok: true; value: QuietHours } | { ok: false; error: string };
+
+/** تحقق جسم حفظ ساعات الهدوء القادم من واجهة قسم «ساعات الهدوء» */
+export function validateQuietHoursInput(body: unknown): QuietHoursInputResult {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, error: 'جسم الطلب غير صالح' };
+  }
+  const r = body as Record<string, any>;
+  if (r.from_hour !== undefined && !Number.isFinite(Number(r.from_hour))) {
+    return { ok: false, error: 'ساعة بدء الهدوء غير صالحة' };
+  }
+  if (r.to_hour !== undefined && !Number.isFinite(Number(r.to_hour))) {
+    return { ok: false, error: 'ساعة انتهاء الهدوء غير صالحة' };
+  }
+  if (r.from_hour !== undefined && r.to_hour !== undefined && Number(r.from_hour) === Number(r.to_hour)) {
+    return { ok: false, error: 'ساعة البدء والانتهاء متطابقتان — اختر نافذة هدوء صالحة' };
+  }
+  return { ok: true, value: normalizeQuietHours(r) };
+}
+
 export const DEFAULT_PROTECTION: ProtectionSettings = {
   approval_threshold: 500,
   approval_for_cold: true,
@@ -15,7 +61,7 @@ export const DEFAULT_PROTECTION: ProtectionSettings = {
   global_freq_per_week: 3,
   cooldown_days: 0,
   forced_optout_line_cold: true,
-  quiet_hours: { enabled: true, from_hour: 22, to_hour: 8, timezone: 'Asia/Damascus' },
+  quiet_hours: { ...DEFAULT_QUIET_HOURS },
   breaker: {
     consecutive_failures: 3,
     failure_rate_window: 100,
@@ -54,7 +100,6 @@ function normalizeWarmupCurve(raw: unknown): WarmupStage[] {
 export function normalizeProtection(raw: unknown): ProtectionSettings {
   if (!raw || typeof raw !== 'object') return structuredClone(DEFAULT_PROTECTION);
   const r = raw as Record<string, any>;
-  const qh = (r.quiet_hours || {}) as Record<string, any>;
   const br = (r.breaker || {}) as Record<string, any>;
   return {
     approval_threshold: Math.round(num(r.approval_threshold, DEFAULT_PROTECTION.approval_threshold, 0, 1_000_000)),
@@ -63,12 +108,7 @@ export function normalizeProtection(raw: unknown): ProtectionSettings {
     global_freq_per_week: Math.round(num(r.global_freq_per_week, 3, 0, 200)),
     cooldown_days: Math.round(num(r.cooldown_days, 0, 0, 365)),
     forced_optout_line_cold: r.forced_optout_line_cold !== false,
-    quiet_hours: {
-      enabled: qh.enabled !== false,
-      from_hour: Math.round(num(qh.from_hour, 22, 0, 23)),
-      to_hour: Math.round(num(qh.to_hour, 8, 0, 24)),
-      timezone: typeof qh.timezone === 'string' && qh.timezone ? qh.timezone : 'Asia/Damascus',
-    },
+    quiet_hours: normalizeQuietHours(r.quiet_hours),
     breaker: {
       consecutive_failures: Math.round(num(br.consecutive_failures, 3, 1, 50)),
       failure_rate_window: Math.round(num(br.failure_rate_window, 100, 10, 10000)),

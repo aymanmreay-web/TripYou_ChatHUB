@@ -4,7 +4,7 @@
  * الخطوط، حالات القواطع، وأحداث الخطوط. كل دالة تتدهور بأمان عند غياب
  * جدول/عمود (نمط HUB-103): تعيد الافتراضي أو «غير متاح» ولا ترمي.
  */
-import { normalizeProtection, effectiveDailyCap, isInWarmup, lineAgeDays, warmupStageFor, PROTECTION_KEY } from './protection';
+import { normalizeProtection, normalizeQuietHours, effectiveDailyCap, isInWarmup, lineAgeDays, warmupStageFor, PROTECTION_KEY, type QuietHours } from './protection';
 import { computeLineHealth } from './health';
 import { normalizeBreaker, type BreakerState } from './breaker';
 import type { LineHealth, ProtectionSettings } from './types';
@@ -21,6 +21,28 @@ export async function loadProtection(q: Q): Promise<ProtectionSettings> {
   } catch {
     return normalizeProtection(null);
   }
+}
+
+/** سياسة ساعات الهدوء الموحّدة وحدها (من إعدادات الحماية نفسها) — الافتراضي
+ * المعتمد 22:00–08:00 Asia/Damascus عند غياب أي قيمة مخزّنة */
+export async function loadQuietHours(q: Q): Promise<QuietHours> {
+  return (await loadProtection(q)).quiet_hours;
+}
+
+/**
+ * حفظ سياسة ساعات الهدوء داخل إعدادات الحماية نفسها (قراءة–تعديل–كتابة):
+ * تُستبدل quiet_hours وحدها وتُحفَظ بقية حقول الحماية كما هي مخزّنة، فلا
+ * يمسّ حفظ الهدوء سقوفاً أو قواطع مضبوطة من شاشة الحماية.
+ */
+export async function saveQuietHours(q: Q, quietHours: QuietHours): Promise<ProtectionSettings> {
+  const current = await loadProtection(q);
+  const next: ProtectionSettings = { ...current, quiet_hours: normalizeQuietHours(quietHours) };
+  await q(
+    `insert into hub.app_settings (key, value) values ($1, $2::jsonb)
+     on conflict (key) do update set value = $2::jsonb, updated_at = now()`,
+    [PROTECTION_KEY, JSON.stringify(next)]
+  );
+  return next;
 }
 
 export interface SchemaCaps {

@@ -330,6 +330,22 @@ function computeLineHealth(input, minForCampaign = 30) {
 }
 
 // apps/hub-web/src/lib/campaigns/protection.ts
+var DEFAULT_QUIET_HOURS = {
+  enabled: true,
+  from_hour: 22,
+  to_hour: 8,
+  timezone: "Asia/Damascus"
+};
+function normalizeQuietHours(raw) {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_QUIET_HOURS };
+  const qh = raw;
+  return {
+    enabled: qh.enabled !== false,
+    from_hour: Math.round(num2(qh.from_hour, DEFAULT_QUIET_HOURS.from_hour, 0, 23)),
+    to_hour: Math.round(num2(qh.to_hour, DEFAULT_QUIET_HOURS.to_hour, 0, 24)),
+    timezone: typeof qh.timezone === "string" && qh.timezone ? qh.timezone : DEFAULT_QUIET_HOURS.timezone
+  };
+}
 var DEFAULT_PROTECTION = {
   approval_threshold: 500,
   approval_for_cold: true,
@@ -337,7 +353,7 @@ var DEFAULT_PROTECTION = {
   global_freq_per_week: 3,
   cooldown_days: 0,
   forced_optout_line_cold: true,
-  quiet_hours: { enabled: true, from_hour: 22, to_hour: 8, timezone: "Asia/Damascus" },
+  quiet_hours: { ...DEFAULT_QUIET_HOURS },
   breaker: {
     consecutive_failures: 3,
     failure_rate_window: 100,
@@ -369,7 +385,6 @@ function normalizeWarmupCurve(raw) {
 function normalizeProtection(raw) {
   if (!raw || typeof raw !== "object") return structuredClone(DEFAULT_PROTECTION);
   const r = raw;
-  const qh = r.quiet_hours || {};
   const br = r.breaker || {};
   return {
     approval_threshold: Math.round(num2(r.approval_threshold, DEFAULT_PROTECTION.approval_threshold, 0, 1e6)),
@@ -378,12 +393,7 @@ function normalizeProtection(raw) {
     global_freq_per_week: Math.round(num2(r.global_freq_per_week, 3, 0, 200)),
     cooldown_days: Math.round(num2(r.cooldown_days, 0, 0, 365)),
     forced_optout_line_cold: r.forced_optout_line_cold !== false,
-    quiet_hours: {
-      enabled: qh.enabled !== false,
-      from_hour: Math.round(num2(qh.from_hour, 22, 0, 23)),
-      to_hour: Math.round(num2(qh.to_hour, 8, 0, 24)),
-      timezone: typeof qh.timezone === "string" && qh.timezone ? qh.timezone : "Asia/Damascus"
-    },
+    quiet_hours: normalizeQuietHours(r.quiet_hours),
     breaker: {
       consecutive_failures: Math.round(num2(br.consecutive_failures, 3, 1, 50)),
       failure_rate_window: Math.round(num2(br.failure_rate_window, 100, 10, 1e4)),

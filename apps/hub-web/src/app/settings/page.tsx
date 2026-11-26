@@ -37,6 +37,7 @@ import { GamificationToggles } from '../../components/settings/GamificationToggl
 
 import { CsatTemplates } from '../../components/settings/CsatTemplates';
 import { CampaignProtectionSettings } from '../../components/settings/CampaignProtectionSettings';
+import { QuietHoursSettings } from '../../components/settings/QuietHoursSettings';
 import { WorkTimeSettings } from '../../components/settings/WorkTimeSettings';
 import { AuditTable } from '../../components/settings/AuditTable';
 import { TrashTable } from '../../components/trash/TrashTable';
@@ -325,6 +326,8 @@ function SettingsCentrePageContent() {
             {section === 'gamification' && <GamificationToggles isSuper={isSuper} />}
 
             {section === 'csat' && <CsatTemplates />}
+
+            {section === 'quiet-hours' && isSuper && <QuietHoursSettings />}
 
             {section === 'trash' && isSuper && (
               <>

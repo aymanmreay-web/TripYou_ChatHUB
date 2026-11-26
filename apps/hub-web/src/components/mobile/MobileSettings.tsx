@@ -34,7 +34,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Globe, Palette, Phone, PenTool, Inbox, Clock, Trash2, ClipboardList,
-  Sparkles, Star, ChevronLeft, Send, Save, Search,
+  Sparkles, Star, ChevronLeft, Send, Save, Search, MoonStar,
   type LucideIcon,
 } from 'lucide-react';
 import { useApp, type AppTheme } from '../../context/AppContext';
@@ -51,6 +51,7 @@ import { attendanceApi } from '../attendance/api';
 import { GamificationToggles } from '../settings/GamificationToggles';
 import { LinesPanel } from '../settings/LinesPanel';
 import { CampaignProtectionSettings } from '../settings/CampaignProtectionSettings';
+import { QuietHoursSettings } from '../settings/QuietHoursSettings';
 import { CsatTemplates } from '../settings/CsatTemplates';
 import { auditApi, trashApi } from '../../lib/trash/trashApi';
 import {
@@ -196,7 +197,7 @@ function relativeTime(iso: string): string {
 
 type SectionKey =
   | 'general' | 'appearance' | 'lines' | 'signatures' | 'inboxes'
-  | 'shifts' | 'trash' | 'audit' | 'gamification' | 'csat';
+  | 'shifts' | 'trash' | 'audit' | 'gamification' | 'csat' | 'quiet-hours';
 
 const DESIGN_SECTIONS: { key: SectionKey; label: string; icon: LucideIcon; superOnly?: boolean }[] = [
   { key: 'general', label: 'عام', icon: Globe },
@@ -209,10 +210,11 @@ const DESIGN_SECTIONS: { key: SectionKey; label: string; icon: LucideIcon; super
   { key: 'audit', label: 'التدقيق', icon: ClipboardList, superOnly: true },
 ];
 
-/** قسما مركز سطح المكتب بلا مقابل في تصميم الجوال — يبقيان متاحين */
-const EXTRA_SECTIONS: { key: SectionKey; label: string; icon: LucideIcon }[] = [
+/** أقسام مركز سطح المكتب بلا مقابل في تصميم الجوال — تبقى متاحة */
+const EXTRA_SECTIONS: { key: SectionKey; label: string; icon: LucideIcon; superOnly?: boolean }[] = [
   { key: 'gamification', label: 'مساحتي والتحفيز', icon: Sparkles },
   { key: 'csat', label: 'رضا العملاء', icon: Star },
+  { key: 'quiet-hours', label: 'ساعات الهدوء', icon: MoonStar, superOnly: true },
 ];
 
 const ALL_SECTIONS = [...DESIGN_SECTIONS, ...EXTRA_SECTIONS];
@@ -254,6 +256,7 @@ export function MobileSettings() {
           {section === 'audit' && isSuper && <MobileAudit />}
           {section === 'gamification' && <GamificationToggles isSuper={isSuper} />}
           {section === 'csat' && <CsatTemplates />}
+          {section === 'quiet-hours' && isSuper && <QuietHoursSettings />}
         </div>
       </MobileScreen>
     );

@@ -10,6 +10,10 @@ export const dynamic = 'force-dynamic';
  * بالمفتاح 'campaign_protection' (نمط HUB-103 نفسه). القراءة لحاملي
  * campaigns.view، والحفظ لحاملي campaigns.manage، وكل حفظ يُدقَّق.
  * عند غياب الجدول تُعاد الافتراضيات الآمنة للقراءة ويُرفض الحفظ بعربية واضحة.
+ * استثناء (قرار المالك 2026-11-26): ساعات الهدوء لا تُعدَّل من هنا إطلاقاً —
+ * تُدار من قسم «ساعات الهدوء» بيد المدير الأعلى فقط عبر
+ * /api/settings/quiet-hours، وأي قيمة قادمة في جسم الحفظ تُتجاهل وتُحفَظ
+ * القيمة المخزّنة كما هي.
  */
 export async function GET(req: NextRequest) {
   const auth = await requirePermission(req, 'campaigns.view');
@@ -33,6 +37,9 @@ export async function POST(req: NextRequest) {
   }
   const valid = validateProtectionInput(body);
   if (!valid.ok) return NextResponse.json({ error: valid.error }, { status: 400 });
+  // ساعات الهدوء للمدير الأعلى فقط (قسم «ساعات الهدوء»): تُثبَّت القيمة
+  // المخزّنة الحالية مهما أرسلت الواجهة هنا، فلا يتغيّر الهدوء من هذا المسار.
+  valid.value.quiet_hours = (await loadProtection(q)).quiet_hours;
   try {
     await q(
       `insert into hub.app_settings (key, value) values ($1, $2::jsonb)
