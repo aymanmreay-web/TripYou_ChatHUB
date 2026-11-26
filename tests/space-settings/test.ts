@@ -55,18 +55,18 @@ check('isSettingsPath covers centre + legacy path only', () => {
 });
 
 // ── أقسام مركز الإعدادات ──
-check('centre has exactly 9 sections in plan order (csat added by CSAT-1, inboxes by ASSIGN-C3)', () => {
+check('centre has exactly 10 sections in plan order (csat by CSAT-1, inboxes by ASSIGN-C3, quiet-hours by QUIET-HOURS)', () => {
   assert.deepEqual(
     SETTINGS_SECTIONS_META.map((s) => s.key),
-    ['general', 'appearance', 'lines', 'inboxes', 'signatures', 'gamification', 'csat', 'trash', 'audit']
+    ['general', 'appearance', 'lines', 'inboxes', 'signatures', 'gamification', 'csat', 'quiet-hours', 'trash', 'audit']
   );
 });
-check('non-super does not see trash/audit sections', () => {
+check('non-super does not see trash/audit/quiet-hours sections', () => {
   const keys = visibleSettingsSections(false).map((s) => s.key);
   assert.deepEqual(keys, ['general', 'appearance', 'lines', 'inboxes', 'signatures', 'gamification', 'csat']);
 });
-check('super sees all 9 sections', () => {
-  assert.equal(visibleSettingsSections(true).length, 9);
+check('super sees all 10 sections', () => {
+  assert.equal(visibleSettingsSections(true).length, 10);
 });
 check('gamification control is super-only (§9b)', () => {
   assert.equal(canEditGamification(true), true);

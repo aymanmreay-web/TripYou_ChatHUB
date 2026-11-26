@@ -16,6 +16,7 @@ export type SettingsSectionKey =
   | 'signatures'
   | 'gamification'
   | 'csat'
+  | 'quiet-hours'
   | 'trash'
   | 'audit';
 
@@ -33,6 +34,7 @@ export const SETTINGS_SECTIONS_META: SettingsSectionMeta[] = [
   { key: 'signatures', label: 'التواقيع' },
   { key: 'gamification', label: 'مساحتي والتحفيز' },
   { key: 'csat', label: 'رضا العملاء' },
+  { key: 'quiet-hours', label: 'ساعات الهدوء', superOnly: true },
   { key: 'trash', label: 'سلة المحذوفات', superOnly: true },
   { key: 'audit', label: 'سجل التدقيق', superOnly: true },
 ];

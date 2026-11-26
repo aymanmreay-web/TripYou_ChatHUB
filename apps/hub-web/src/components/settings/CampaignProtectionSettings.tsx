@@ -5,9 +5,11 @@ import { notify } from '../overlay/notify';
 
 /**
  * إعدادات حماية الخطوط والحملات (C-1): كل ما يضبطه المدير لحماية الخطوط
- * من الحظر — سقوف يومية، ساعات صمت قسرية، سقف تكرار لكل جهة، عتبة
- * الموافقة، منحنى التسخين، وحساسية قواطع الدائرة. تُحفظ في
- * hub.app_settings وتُفرض خادمياً في محرك الحملات.
+ * من الحظر — سقوف يومية، سقف تكرار لكل جهة، عتبة الموافقة، منحنى
+ * التسخين، وحساسية قواطع الدائرة. تُحفظ في hub.app_settings وتُفرض
+ * خادمياً في محرك الحملات. ساعات الهدوء ليست هنا: تُدار من قسم
+ * «ساعات الهدوء» بيد المدير الأعلى فقط (قرار المالك 2026-11-26)،
+ * وتظهر هنا للعرض فقط.
  */
 type WarmupStage = { max_age_days: number; daily_cap: number };
 type Protection = {
@@ -23,8 +25,6 @@ type Protection = {
   breaker: { consecutive_failures: number; failure_rate_window: number; failure_rate_max: number; optout_rate_max: number; optout_min_sample: number };
   min_health_for_campaign: number;
 };
-
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 export function CampaignProtectionSettings() {
   const { ask } = useOverlay();
@@ -74,17 +74,6 @@ export function CampaignProtectionSettings() {
         {hint && <span className="block text-[11px] text-n-400">{hint}</span>}
       </span>
     </label>
-  );
-
-  const hourSelect = (value: number, onChange: (n: number) => void) => (
-    <select
-      value={value}
-      disabled={!canEdit}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className="rounded-xl border border-n-200 bg-n-50 px-2 py-2 text-sm text-n-800 outline-none focus:border-fuchsia-400 disabled:opacity-60 dark:border-n-700 dark:bg-n-800"
-    >
-      {HOURS.map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-    </select>
   );
 
   async function save() {
@@ -143,20 +132,16 @@ export function CampaignProtectionSettings() {
       </div>
 
       <div className="mt-5 rounded-xl border border-n-200 bg-white/60 p-3 dark:border-n-700 dark:bg-n-900/40">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-bold text-n-700 dark:text-n-200">ساعات الصمت القسرية</span>
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-n-500">
-            <input type="checkbox" checked={data.quiet_hours.enabled} disabled={!canEdit} onChange={(e) => set({ quiet_hours: { ...data.quiet_hours, enabled: e.target.checked } })} className="h-4 w-4 accent-fuchsia-600 disabled:opacity-60" />
-            مفعّلة
-          </label>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-n-600 dark:text-n-300">
-          <span>من</span>
-          {hourSelect(data.quiet_hours.from_hour, (n) => set({ quiet_hours: { ...data.quiet_hours, from_hour: n } }))}
-          <span>إلى</span>
-          {hourSelect(data.quiet_hours.to_hour, (n) => set({ quiet_hours: { ...data.quiet_hours, to_hour: n } }))}
-          <span className="text-xs text-n-400">({data.quiet_hours.timezone}) — لا إرسال حملات إطلاقاً داخلها، حتى لو نافذة الحملة مفتوحة</span>
-        </div>
+        <span className="mb-1 block text-xs font-bold text-n-700 dark:text-n-200">ساعات الهدوء (للعرض فقط هنا)</span>
+        <p className="text-sm text-n-600 dark:text-n-300">
+          {data.quiet_hours.enabled
+            ? `مفعّلة: لا إرسال حملات من ${String(data.quiet_hours.from_hour).padStart(2, '0')}:00 إلى ${String(data.quiet_hours.to_hour).padStart(2, '0')}:00 (${data.quiet_hours.timezone}) — حتى لو نافذة الحملة مفتوحة.`
+            : 'معطّلة حالياً — الحملات ترسل في أي ساعة ضمن نوافذها الخاصة.'}
+        </p>
+        <p className="mt-1 text-[11px] text-n-400">
+          تُدار ساعات الهدوء من قسم «ساعات الهدوء» في الإعدادات بيد المدير الأعلى فقط (قرار المالك 2026-11-26)،
+          ولا تُعدَّل من شاشة الحماية هذه.
+        </p>
       </div>
 
       <div className="mt-4 rounded-xl border border-n-200 bg-white/60 p-3 dark:border-n-700 dark:bg-n-900/40">
