@@ -46,8 +46,7 @@ export function MobileNotifications() {
   const highlightRef = useRef<HTMLDivElement | null>(null);
 
   const canDecide = user?.role === 'super_admin' || user?.role === 'sales_lead' ||
-    user?.role === 'manager' || user?.role === 'admin' ||
-    Boolean(user?.email_masked?.toLowerCase().includes('ayman'));
+    user?.role === 'manager' || user?.role === 'admin';
 
   const showActionableTab = isApprover === true || (isApprover === null && canDecide);
   const pendingIds = pendingIdSet(pendingRequests);

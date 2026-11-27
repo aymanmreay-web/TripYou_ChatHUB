@@ -148,7 +148,7 @@ export function useMobileInboxData() {
     [inboxesList, selectedInboxId]
   );
   const isSuperAdmin = useMemo(
-    () => user?.role === 'super_admin' || Boolean(user?.email_masked?.toLowerCase().includes('ayman')),
+    () => user?.role === 'super_admin',
     [user]
   );
   const can = useCallback(
@@ -194,7 +194,7 @@ export function useMobileInboxData() {
         const data = await res.json();
         const inboxes = data.inboxes || [];
         setInboxesList(inboxes);
-        const isMgr = user?.role === 'manager' || user?.role === 'admin' || user?.role === 'super_admin' || Boolean(user?.email_masked?.toLowerCase().includes('ayman'));
+        const isMgr = user?.role === 'manager' || user?.role === 'admin' || user?.role === 'super_admin';
         if (!isMgr && inboxes.length > 0) setSelectedInboxId(inboxes[0].id);
       }
     } catch (e) {

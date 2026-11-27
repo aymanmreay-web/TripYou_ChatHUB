@@ -265,10 +265,7 @@ export function NativeChatInbox() {
   // بقية الأدوار: موظف عادي — يرى محادثاته المسندة فقط
 
   const isSuperAdmin = useMemo(() => {
-    return (
-      user?.role === 'super_admin' ||
-      Boolean(user?.email_masked?.toLowerCase().includes('ayman'))
-    );
+    return user?.role === 'super_admin';
   }, [user]);
 
   // الواجهة تُخفي ما لا يملك الموظف صلاحيته؛ الخادم يرفضه على أي حال (lib/serverAuth.ts)

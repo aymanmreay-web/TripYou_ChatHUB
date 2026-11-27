@@ -8,3 +8,7 @@ out/
 # WP0: مخرجات الالتقاط البصري المحلية وأدوات المتصفح (لا تُدفع — تُراجع عند بوابة المالك)
 artifacts/
 .playwright-browsers/
+CREDENTIALS_AND_ACCESS.md
+docs/CREDENTIALS_AND_ACCESS.md
+*CREDENTIALS*
+

@@ -86,7 +86,7 @@ export function ConversationActions({
                         onChange={(e) => handleAssignStaff(e.target.value)}
                         className="bg-transparent text-xs text-[var(--text-main)] outline-none font-medium cursor-pointer"
                       >
-                        {availableStaff.filter((s) => !/مدير/.test(s.role || '')).map((s) => (
+                        {availableStaff.map((s) => (
                           <option key={s.id || 'unassigned'} value={s.name} className="bg-[var(--card-bg)] text-[var(--text-main)]">
                             {s.name} ({s.role.split(' ')[0]})
                           </option>

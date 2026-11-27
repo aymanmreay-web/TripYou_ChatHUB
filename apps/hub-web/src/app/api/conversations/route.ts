@@ -117,9 +117,28 @@ export async function GET(req: NextRequest) {
       const accessMap = await computeAccessForJids(auth, jids, instances);
       const withAccess = (items as any[]).map((it) => {
         const acc = accessMap.get(it.chat_jid);
+        const level = acc?.level || 'none';
+        if (level === 'none') {
+          return {
+            id: it.id,
+            chat_jid: it.chat_jid,
+            instance_name: it.instance_name,
+            status: it.status,
+            access_level: 'none',
+            access_via: 'none',
+            access_can_send: false,
+            access_keep_options: false,
+            tags: [],
+            assigned_staff_name: null,
+            assigned_staff_id: null,
+            resolved_title: null,
+            avatar_url: null,
+            trashed: false,
+          };
+        }
         return {
           ...it,
-          access_level: acc?.level || 'none',
+          access_level: level,
           access_via: acc?.via || 'none',
           access_can_send: acc?.canSend ?? false,
           access_keep_options: acc?.keepRequestOptions ?? true,

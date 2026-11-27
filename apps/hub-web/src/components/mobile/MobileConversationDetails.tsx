@@ -358,7 +358,6 @@ function MobileConversationActions({
       <MobileSheet open={assignOpen} onClose={() => setAssignOpen(false)} title="إسناد المحادثة" ariaLabel="إسناد المحادثة">
         <div className="flex flex-col px-2 pb-4" dir="rtl">
           {data.availableStaff
-            .filter((s) => !/مدير/.test(s.role || ''))
             .map((s) => (
               <button
                 key={s.id || 'unassigned'}
