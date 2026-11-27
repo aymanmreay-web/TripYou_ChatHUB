@@ -165,7 +165,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
         setInboxesList(inboxes);
 
         // إذا كان المستخدم موظفاً غير مدير ولديه صناديق مخصصة، نحدد أول صندوق له تلقائياً
-        const isMgr = user?.role === 'manager' || user?.role === 'admin' || user?.role === 'super_admin' || Boolean(user?.email_masked?.toLowerCase().includes('ayman'));
+        const isMgr = user?.role === 'manager' || user?.role === 'admin' || user?.role === 'super_admin';
         if (!isMgr && inboxes.length > 0) {
           setSelectedInboxId(inboxes[0].id);
         }

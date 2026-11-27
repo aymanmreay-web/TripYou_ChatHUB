@@ -477,15 +477,21 @@ export function useConversationOps({
     chatJid: string,
     instance: string,
     patch: { status?: ConversationStatus; staff_id?: string | null; mark_read?: boolean }
-  ) => {
+  ): Promise<boolean> => {
     try {
-      await fetch('/api/conversations', {
+      const res = await fetch('/api/conversations', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_jid: chatJid, instance, ...patch }),
       });
+      if (!res.ok) {
+        console.warn('[conversations PATCH] server error:', res.status);
+        return false;
+      }
+      return true;
     } catch (err) {
       console.warn('[conversations PATCH] non-critical:', err);
+      return false;
     }
   }, []);
 
@@ -1162,20 +1168,33 @@ export function useConversationOps({
   };
 
   // --- دورة الإسناد: إسناد المحادثة لموظف (محلي + قاعدة حقيقية) — للمدير والمشرف فقط (قرار المالك) ---
-  const handleAssignStaff = (staffName: string) => {
+  const handleAssignStaff = async (staffName: string) => {
     if (!activeConversation || !isManager) return;
     const staffMember = availableStaff.find((s) => s.name === staffName);
+    const prevName = activeConversation.assigned_staff_name;
+    const prevId = activeConversation.assigned_staff_id;
+
     setConversations((prev) =>
       prev.map((c) => (c.id === activeConversation.id ? { ...c, assigned_staff_name: staffName, assigned_staff_id: staffMember?.id } : c))
     );
-    // حفظ في القاعدة بشكل غير متزامن — الإسناد يولّد إشعاراً للموظف المختار
-    patchConversationDb(activeConversation.chat_jid, activeConversation.line_id || selectedInstanceName, {
+    // حفظ في القاعدة والتحقق من الاستجابة — الإسناد يولّد إشعاراً للموظف المختار
+    const ok = await patchConversationDb(activeConversation.chat_jid, activeConversation.line_id || selectedInstanceName, {
       staff_id: staffMember?.id || null,
     });
-    toast({
-      title: staffMember?.id ? `أُسندت المحادثة إلى ${staffName}` : 'أُلغي الإسناد — عادت للصندوق العام',
-      kind: 'success',
-    });
+    if (ok) {
+      toast({
+        title: staffMember?.id ? `أُسندت المحادثة إلى ${staffName}` : 'أُلغي الإسناد — عادت للصندوق العام',
+        kind: 'success',
+      });
+    } else {
+      setConversations((prev) =>
+        prev.map((c) => (c.id === activeConversation.id ? { ...c, assigned_staff_name: prevName, assigned_staff_id: prevId } : c))
+      );
+      toast({
+        title: 'تعذر حفظ الإسناد على الخادم',
+        kind: 'error',
+      });
+    }
   };
 
   // --- طلب ترخيص الوصول/الإسناد: عبر نظام الطلبات الموحد القابل للقرار ---

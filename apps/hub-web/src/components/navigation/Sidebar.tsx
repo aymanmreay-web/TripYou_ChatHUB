@@ -579,11 +579,8 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         >
           {/* Header عنوان القسم الحالي عند الفتح */}
           {showLabels && (
-            <div className="px-3 pb-2 text-[10px] font-bold text-[var(--text-muted)] tracking-wider uppercase flex items-center justify-between">
+            <div className="px-3 pb-2 text-[10px] font-bold text-[var(--text-muted)] tracking-wider uppercase">
               <span>{activeTab === 'admin' ? 'لوحة الإدارة والإشراف' : 'مساحة الموظف'}</span>
-              <span className="text-[10px] font-mono text-purple-400">
-                {currentModules.length} أقسام
-              </span>
             </div>
           )}
 
@@ -684,10 +681,18 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
               title={user?.full_name || 'الحساب'}
               aria-label="الحساب"
             >
-              <span className="w-9 h-9 rounded-full avatar-ring p-[2px] shrink-0">
-                <span className="w-full h-full rounded-full bg-[var(--card-elevated)] flex items-center justify-center text-[var(--text-main)] font-bold text-sm">
-                  {(user?.full_name || 'م').trim().charAt(0) || 'م'}
-                </span>
+              <span className="w-9 h-9 rounded-full avatar-ring p-[2px] shrink-0 overflow-hidden">
+                {user?.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={user.full_name || 'الحساب'}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="w-full h-full rounded-full bg-[var(--card-elevated)] flex items-center justify-center text-[var(--text-main)] font-bold text-sm">
+                    {(user?.full_name || 'م').trim().charAt(0) || 'م'}
+                  </span>
+                )}
               </span>
               {showLabels && (
                 <>
