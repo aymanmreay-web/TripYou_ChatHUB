@@ -1,24 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="تريب يو — مركز المحادثات">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TripYou ChatHUB">
   <defs>
-    <linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7C3AED"/>
-      <stop offset="1" stop-color="#A855F7"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#180F31"/>
+      <stop offset="1" stop-color="#07040E"/>
+    </linearGradient>
+    <!-- ألوان حروف U الأربع من هوية TripYou -->
+    <linearGradient id="gU1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E8333A"/>
+      <stop offset="1" stop-color="#F05C5C"/>
+    </linearGradient>
+    <linearGradient id="gU2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F5A623"/>
+      <stop offset="1" stop-color="#F7BE58"/>
+    </linearGradient>
+    <linearGradient id="gU3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34A853"/>
+      <stop offset="1" stop-color="#5EC97A"/>
+    </linearGradient>
+    <linearGradient id="gU4" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4285F4"/>
+      <stop offset="1" stop-color="#6BA8FF"/>
     </linearGradient>
   </defs>
-  <!-- خلفية سكويركل بهوية الخلفية الرئيسية الداكنة -->
-  <rect x="8" y="8" width="496" height="496" rx="112" fill="#07040E"/>
-  <!-- حلقة غوغل الثابتة: أربعة أقواس بألوان الهوية -->
-  <g fill="none" stroke-width="15" stroke-linecap="round">
-    <path d="M256 96 A160 160 0 0 1 416 256" stroke="#4285F4"/>
-    <path d="M416 256 A160 160 0 0 1 256 416" stroke="#EA4335"/>
-    <path d="M256 416 A160 160 0 0 1 96 256" stroke="#FBBC04"/>
-    <path d="M96 256 A160 160 0 0 1 256 96" stroke="#34A853"/>
-  </g>
-  <!-- فقاعة محادثة -->
-  <path d="M176 186 h160 a28 28 0 0 1 28 28 v74 a28 28 0 0 1 -28 28 h-96 l-38 34 v-34 h-26 a28 28 0 0 1 -28 -28 v-74 a28 28 0 0 1 28 -28 z" fill="url(#bubble)"/>
-  <g fill="#FFFFFF">
-    <circle cx="216" cy="251" r="12"/>
-    <circle cx="256" cy="251" r="12"/>
-    <circle cx="296" cy="251" r="12"/>
-  </g>
+  <!-- خلفية مربعة بزوايا ناعمة -->
+  <rect width="512" height="512" rx="110" fill="url(#bg)"/>
+  <!-- حرف U الأحمر (يسار الخلف) -->
+  <path d="M100 160 L100 300 Q100 370 165 370 L175 370 Q240 370 240 300 L240 160 Z" fill="url(#gU1)" fill-rule="evenodd"/>
+  <rect x="100" y="160" width="50" height="140" rx="10" fill="url(#gU1)"/>
+  <rect x="190" y="160" width="50" height="140" rx="10" fill="url(#gU1)"/>
+  <rect x="100" y="290" width="140" height="50" rx="25" fill="url(#gU1)"/>
+  <!-- حرف U البرتقالي -->
+  <rect x="145" y="160" width="44" height="130" rx="8" fill="url(#gU2)"/>
+  <rect x="275" y="160" width="44" height="130" rx="8" fill="url(#gU2)"/>
+  <rect x="145" y="278" width="174" height="44" rx="22" fill="url(#gU2)"/>
+  <!-- حرف U الأخضر -->
+  <rect x="192" y="155" width="40" height="120" rx="7" fill="url(#gU3)"/>
+  <rect x="318" y="155" width="40" height="120" rx="7" fill="url(#gU3)"/>
+  <rect x="192" y="265" width="166" height="40" rx="20" fill="url(#gU3)"/>
+  <!-- حرف U الأزرق (يمين الأمام) -->
+  <rect x="232" y="148" width="36" height="112" rx="6" fill="url(#gU4)"/>
+  <rect x="352" y="148" width="36" height="112" rx="6" fill="url(#gU4)"/>
+  <rect x="232" y="250" width="156" height="36" rx="18" fill="url(#gU4)"/>
+  <!-- دبوس الموقع (pin) الأحمر -->
+  <circle cx="310" cy="128" r="36" fill="#E8333A"/>
+  <circle cx="310" cy="128" r="16" fill="#fff"/>
+  <path d="M310 164 L326 148 L310 192 L294 148 Z" fill="#E8333A"/>
 </svg>

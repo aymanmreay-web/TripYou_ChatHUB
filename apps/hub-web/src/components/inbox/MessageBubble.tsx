@@ -418,9 +418,29 @@ function MessageBubbleImpl({
                             </div>
                           )}
                           {msg.reply_to && (
-                            <div className="mb-2 p-2 rounded-xl bg-black/30 border-r-2 border-purple-400 text-xs">
-                              <div className="font-semibold text-purple-300 text-[11px]">{msg.reply_to.sender_name}</div>
-                              <div className="text-n-300 truncate text-[10px]">{msg.reply_to.body}</div>
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const targetId = msg.reply_to?.id;
+                                if (!targetId) return;
+                                const el = document.getElementById(`msg-${targetId}`) || document.getElementById(`msg-${targetId.replace(/^msg-/, '')}`);
+                                if (el) {
+                                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                  el.classList.add('ring-2', 'ring-purple-400', 'bg-purple-500/10', 'rounded-2xl', 'transition-all');
+                                  setTimeout(() => el.classList.remove('ring-2', 'ring-purple-400', 'bg-purple-500/10'), 1500);
+                                }
+                              }}
+                              className="mb-2 p-2 rounded-xl bg-black/30 hover:bg-black/45 border-r-2 border-purple-400 text-xs cursor-pointer transition-colors text-right select-none"
+                              dir="rtl"
+                              title="انقر للانتقال إلى الرسالة الأصلية"
+                            >
+                              <div className="font-semibold text-purple-300 text-[11px] flex items-center justify-between gap-1">
+                                <span>{msg.reply_to.sender_name}</span>
+                                <Reply className="w-3 h-3 text-purple-400 opacity-60" />
+                              </div>
+                              <div className="text-n-300 truncate text-[10px] mt-0.5">{msg.reply_to.body}</div>
                             </div>
                           )}
                           {!isOut && convIsGroup && showSenderName && (

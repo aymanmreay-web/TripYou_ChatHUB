@@ -4,24 +4,26 @@ import './globals.css';
 import { AppProvider } from '../context/AppContext';
 
 export const metadata: Metadata = {
-  title: 'TripYou_ChatHUB | منصة إدارة المحادثات',
-  description: 'TripYou_ChatHUB — منصة إدارة محادثات واتساب الموحدة لشركة سياحة وسفر - © م. أيمن مريعي — By Eng. Ayman Mreay. جميع الحقوق محفوظة',
+  title: 'TripYou ChatHUB | مركز إدارة المحادثات',
+  description: 'TripYou ChatHUB — منصة إدارة محادثات واتساب الموحدة لشركة سياحة وسفر | © م. أيمن مريعي',
   // PWA-1 (PWA-SPEC): المانيفست الموحّد — الأيقونات PNG تُولَّد من شعار
   // الشركة الحقيقي بسكربت scripts/generate-pwa-icons.mjs وقت بناء النشر،
   // وأيقونة SVG محفوظة في المستودع متاحة دائماً.
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon.svg', type: 'image/svg+xml' },
       { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-      { url: '/icons/icon.svg', type: 'image/svg+xml' },
     ],
+    shortcut: '/favicon.svg',
     apple: '/icons/apple-touch-icon-180.png',
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'تريب يو',
+    title: 'TripYou',
   },
   other: {
     'mobile-web-app-capable': 'yes',

@@ -1033,9 +1033,36 @@ export function NativeChatInbox() {
               </p>
             </div>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-n-500">
-              <User className="w-12 h-12 mb-3 text-purple-900/40" />
-              <p className="text-sm font-medium text-n-400">اختر محادثة من القائمة للمراسلة</p>
+            /* شاشة الترحيب — تظهر حين لا توجد محادثة محددة */
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-5" dir="rtl">
+              {/* شعار TripYou المتحرك */}
+              <picture>
+                <source srcSet="/icons/tripyou_master_loader_dark.svg" media="(prefers-color-scheme: dark)" />
+                <img
+                  src="/icons/tripyou_master_loader.svg"
+                  alt="TripYou ChatHUB"
+                  width={96}
+                  height={96}
+                  className="opacity-70 animate-pulse drop-shadow-lg"
+                />
+              </picture>
+              <div className="space-y-2 max-w-xs">
+                <p className="text-base font-bold text-[var(--text-main)] opacity-80">
+                  مرحباً بك في <bdi dir="ltr" className="text-purple-400">TripYou ChatHUB</bdi>
+                </p>
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                  اختر محادثة من القائمة للبدء، أو ابحث عن عميل بالاسم أو الرقم
+                </p>
+              </div>
+              {/* إحصاء سريع */}
+              <div className="flex items-center gap-4 text-xs text-[var(--text-muted)]">
+                <span className="flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                  النظام متصل
+                </span>
+                <span className="text-[var(--border-subtle)]">|</span>
+                <span>واتساب جاهز</span>
+              </div>
             </div>
           )}
         </div>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TripYou ChatHUB">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#180F31"/>
+      <stop offset="1" stop-color="#07040E"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="110" fill="url(#bg)"/>
+  <rect x="145" y="148" width="36" height="112" rx="6" fill="#4285F4"/>
+  <rect x="265" y="148" width="36" height="112" rx="6" fill="#4285F4"/>
+  <rect x="145" y="250" width="156" height="36" rx="18" fill="#4285F4"/>
+  <rect x="168" y="155" width="40" height="120" rx="7" fill="#34A853"/>
+  <rect x="278" y="155" width="40" height="120" rx="7" fill="#34A853"/>
+  <rect x="168" y="265" width="150" height="40" rx="20" fill="#34A853"/>
+  <rect x="195" y="160" width="44" height="130" rx="8" fill="#F5A623"/>
+  <rect x="295" y="160" width="44" height="130" rx="8" fill="#F5A623"/>
+  <rect x="195" y="278" width="144" height="44" rx="22" fill="#F5A623"/>
+  <rect x="225" y="165" width="48" height="135" rx="10" fill="#E8333A"/>
+  <rect x="315" y="165" width="48" height="135" rx="10" fill="#E8333A"/>
+  <rect x="225" y="288" width="138" height="48" rx="24" fill="#E8333A"/>
+  <circle cx="296" cy="132" r="34" fill="#E8333A"/>
+  <circle cx="296" cy="132" r="14" fill="#fff"/>
+  <path d="M296 166 L310 148 L296 190 L282 148 Z" fill="#E8333A"/>
+</svg>
