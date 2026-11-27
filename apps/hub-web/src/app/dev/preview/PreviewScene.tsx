@@ -44,6 +44,7 @@ import {
   fixtureLineDisplayTitle,
 } from './fixtures/conversations';
 import { FIXTURE_GROUP_MESSAGES, FIXTURE_DIRECT_MESSAGES } from './fixtures/messages';
+import { MATCH_CONVERSATION, MATCH_MESSAGES } from './fixtures/matchConversation';
 import { buildFixtureContextValue, FIXTURE_USER, FIXTURE_LINES } from './fixtures/context';
 import { lineKindBadgeColor } from '../../../lib/inbox/uiMaps';
 
@@ -405,6 +406,23 @@ export function PreviewScene({
       <AppContext.Provider value={contextValue}>
         <div data-preview-scene={scene} data-preview-ready="true">
           <MobilePreviewScene />
+          <Toaster />
+        </div>
+      </AppContext.Provider>
+    );
+  }
+
+  /* مطابقة الجوال W-02 — نافذة المحادثة الرئيسية مفتوحة مباشرة
+     على مرآة محادثة التصميم «test5» لقياس البوابة البصرية. */
+  if (scene === 'mobile-conversation') {
+    return (
+      <AppContext.Provider value={contextValue}>
+        <div data-preview-scene={scene} data-preview-ready="true">
+          <MobilePreviewScene
+            initialActiveId={FIXTURE_ACTIVE_GROUP_ID}
+            fixtureConversations={[MATCH_CONVERSATION]}
+            fixtureGroupMessages={MATCH_MESSAGES}
+          />
           <Toaster />
         </div>
       </AppContext.Provider>

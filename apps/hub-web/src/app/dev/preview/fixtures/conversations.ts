@@ -291,6 +291,7 @@ export const FIXTURE_LINE_TITLES: Record<string, string> = {
   'line-04': 'العروض والترويج',
   Master: 'الرئيسي',
   'Sales-1': 'المبيعات 1',
+  'Sells_2': 'المبيعات 2',
   'Support-1': 'الدعم الفني',
   'Promo-1': 'العروض والترويج',
 };

@@ -43,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ar" dir="rtl" className="dark theme-google" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className="light theme-purple" suppressHydrationWarning>
       <head>
         {/* منع الوميض FOUC Prevention Script في قمة الـ Head — مع ترحيل مفاتيح الثيمات القديمة (violet/ocean) إلى أسماء globals.css الحقيقية (purple/blue) */}
         <script
@@ -54,9 +54,9 @@ export default function RootLayout({
                   var map = { 'theme-violet': 'theme-purple', 'theme-ocean': 'theme-blue' };
                   var keys = ['theme-google','theme-purple','theme-blue','theme-emerald','theme-sunset','theme-graphite','theme-glow'];
                   var saved = localStorage.getItem('tripyou_theme');
-                  saved = saved ? (map[saved] || saved) : 'theme-google';
-                  if (keys.indexOf(saved) === -1) saved = 'theme-google';
-                  var savedMode = localStorage.getItem('tripyou_mode') || 'dark';
+                  saved = saved ? (map[saved] || saved) : 'theme-purple';
+                  if (keys.indexOf(saved) === -1) saved = 'theme-purple';
+                  var savedMode = localStorage.getItem('tripyou_mode') || 'light';
                   var root = document.documentElement;
                   root.classList.remove.apply(root.classList, keys.concat(['theme-violet','theme-ocean','dark','light']));
                   root.classList.add(saved, savedMode);

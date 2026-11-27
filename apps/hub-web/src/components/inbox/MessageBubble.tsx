@@ -119,6 +119,19 @@ interface MessageBubbleProps {
   /** PWA: طلب خارجي لفتح منتقي التفاعل لهذه الرسالة (من ورقة
       إجراءات الضغط المطوّل على الجوال) — يُفتح عند تغيّر الطلب. */
   reactionPickerRequest?: { id: string; at: number } | null;
+  /** مطابقة الجوال W-02 (2026-11-27): وضع تصميم نافذة المحادثة —
+      لا يمرّره سطح المكتب أبدًا فلا يتغيّر سلوكه. الهندسة/الألوان
+      تأتي من قواعد .mobile-conv في globals.css؛ هذا الخيار يضبط
+      فقط ما لا تصل إليه CSS: بيانات وصفية على كل فقاعة، اسم مرسل
+      بلونه وحجمه، وصورة مرسل بجانب آخر فقاعة في عنقوده مع حجز
+      عمودها لبقية العنقود (كما في التصميم المعتمد). */
+  mobileDesign?: {
+    metaAlways?: boolean;
+    senderNameColor?: string;
+    senderAvatarSrc?: string;
+    showSenderAvatar?: boolean;
+    reserveAvatarSpace?: boolean;
+  };
 }
 
 /** WP6: رموز التفاعل السريعة (محتوى واتساب نفسه — ليست أيقونات واجهة) */
@@ -145,7 +158,7 @@ function renderHighlightedBody(body: string, ranges: { start: number; end: numbe
 function MessageBubbleImpl({
   msg, convTitle, convLineId, convIsGroup, fallbackInstance, isFavorite, selectionMode, isSelected, actions,
   groupPosition = 'single',
-  isGroupFirst, highlightRanges, reactionPickerRequest,
+  isGroupFirst, highlightRanges, reactionPickerRequest, mobileDesign,
 }: MessageBubbleProps) {
   const {
     setReplyingToMessage, setForwardModalMsg, setPinModalMsg, setSenderMenu,
@@ -159,7 +172,7 @@ function MessageBubbleImpl({
   const sigParts = useMemo(() => parseSignatureLine(display.signature), [display.signature]);
   // داخل المجموعة: اسم المرسل على الأولى فقط، وسطر التعريف على الأخيرة فقط
   const showSenderName = groupPosition === 'single' || groupPosition === 'first';
-  const showMeta = groupPosition === 'single' || groupPosition === 'last';
+  const showMeta = groupPosition === 'single' || groupPosition === 'last' || !!mobileDesign?.metaAlways;
   const isImage = msg.media_type === 'image';
   const isDoc = msg.media_type === 'document';
   const isAudio = msg.media_type === 'audio';
@@ -349,10 +362,22 @@ function MessageBubbleImpl({
                           </div>
                         )}
 
-                        <div className={`flex items-end gap-2 ${isOut ? 'flex-row-reverse' : ''}`}>
-                          {/* WP6: صورة مرسل المجموعة عند أول رسالة في مجموعته — حرف أول احتياطياً
-                              (مصغّرات Storage تنتظر سياسة حاوية الصور المسجّلة) */}
-                          {convIsGroup && !isOut && isGroupFirst && (
+                        <div className={`msg-row flex items-end gap-2 ${isOut ? 'flex-row-reverse' : ''}`}>
+                          {/* W-02 (وضع التصميم): صورة المرسل 28px دائرية بجانب آخر
+                              فقاعة في عنقوده، وعمودها محجوز لبقية العنقود —
+                              كما في التصميم المعتمد حرفيًا */}
+                          {convIsGroup && !isOut && mobileDesign?.showSenderAvatar ? (
+                            <Avatar
+                              name={msg.sender_name || ''}
+                              seed={msg.key_participant || msg.sender_name || ''}
+                              size={28}
+                              shape="circle"
+                              src={mobileDesign.senderAvatarSrc}
+                              className="shrink-0"
+                            />
+                          ) : convIsGroup && !isOut && mobileDesign?.reserveAvatarSpace ? (
+                            <div className="h-7 w-7 shrink-0" aria-hidden="true" />
+                          ) : convIsGroup && !isOut && isGroupFirst && (
                             <div
                               className="w-8 h-8 rounded-full shrink-0 bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[11px] font-bold text-[var(--text-main)]"
                               title={msg.sender_name}
@@ -391,8 +416,14 @@ function MessageBubbleImpl({
                             </div>
                           )}
                           {!isOut && convIsGroup && showSenderName && (
-                            <div className="text-[11px] font-bold text-purple-300 mb-1">
-                              {/* طلب المالك: قائمة لكل مرسل — جهة اتصال / نسخ المعرف */}
+                            <div
+                              className={mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11px] font-bold text-purple-300 mb-1'}
+                              style={mobileDesign?.senderNameColor ? { color: mobileDesign.senderNameColor } : undefined}
+                            >
+                              {/* طلب المالك: قائمة لكل مرسل — جهة اتصال / نسخ المعرف.
+                                  في وضع تصميم الجوال يُلغى ارتفاع الزر الموحّد
+                                  (h-ctl ‏36px وقاعدة لمس 44px) بنمط مضمّن —
+                                  سطر اسم التصميم 19.8px كما هو مرسوم */}
                               <Button
                                 variant="ghost"
                                 onClick={(e) => {
@@ -407,11 +438,12 @@ function MessageBubbleImpl({
                                     y: rct.bottom
                                   });
                                 }}
-                                className="h-auto min-h-0 w-auto p-0 gap-1 justify-start text-[11px] font-bold text-inherit hover:bg-transparent hover:text-inherit hover:underline [@media(hover:none)]:min-h-0"
+                                className={`h-auto min-h-0 w-auto p-0 gap-1 justify-start font-bold text-inherit hover:bg-transparent hover:text-inherit hover:underline [@media(hover:none)]:min-h-0 ${mobileDesign ? 'text-[12px]' : 'text-[11px]'}`}
+                                style={mobileDesign ? { height: 'auto', minHeight: 0 } : undefined}
                                 title="خيارات المرسل"
                               >
                                 {msg.sender_name}
-                                <ChevronDown className="w-3 h-3 inline" />
+                                {!mobileDesign && <ChevronDown className="w-3 h-3 inline" />}
                               </Button>
                             </div>
                           )}
@@ -454,10 +486,10 @@ function MessageBubbleImpl({
                               ? (getProxiedUrl(undefined, effectiveInstance, msg.msg_key_id, msg.body || 'image.jpg') ?? null)
                               : (msg.media_url || null);
                             return (
-                              <div className="mb-1">
+                              <div className={mobileDesign ? 'mb-[5px]' : 'mb-1'}>
                                 {proxied ? (
                                   <div
-                                    className="rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:opacity-95 transition-opacity w-72 max-w-[68vw] h-48 bg-black/30"
+                                    className="msg-img-frame rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:opacity-95 transition-opacity w-72 max-w-[68vw] h-48 bg-black/30"
                                     onClick={() => setLightboxMedia({ type: 'image', src: proxied, caption: msg.body })}
                                     title="اضغط لتكبير الصورة بكامل دقتها"
                                   >
@@ -662,7 +694,7 @@ function MessageBubbleImpl({
 
                           {/* النص الفعلي للرسالة — يظهر فقط إذا كان هناك نص حقيقي ولم يكن تسجيلاً صوتياً أو تصويتاً أو ملصقاً مع دعم فتح الروابط */}
                           {display.body && !isDoc && !isAudio && msg.media_type !== 'poll' && msg.media_type !== 'sticker' && (
-                            <p dir="auto" className="whitespace-pre-wrap mt-1">
+                            <p dir="auto" className={`whitespace-pre-wrap ${mobileDesign ? '' : 'mt-1'}`}>
                               {highlightRanges && highlightRanges.length
                                 ? renderHighlightedBody(display.body, highlightRanges)
                                 : renderWhatsAppText(display.body)}
@@ -674,7 +706,7 @@ function MessageBubbleImpl({
                               في المجموعة فقط، وكاملاً للفقاعة المنفردة */}
                           {showMeta && (
                           <div
-                            className="flex items-center justify-end gap-1.5 text-[10px] mt-1.5 opacity-75 tabular-nums"
+                            className={`flex items-center justify-end gap-1.5 text-[10px] opacity-75 tabular-nums ${mobileDesign ? 'mt-[2px]' : 'mt-1.5'}`}
                           >
                             {sigParts && (
                               <span className="flex items-center gap-1.5 text-micro opacity-90 flex-1 min-w-0">

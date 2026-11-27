@@ -60,7 +60,7 @@ export function MobileSheet({
         className="absolute inset-0 h-full w-full cursor-default bg-black/45"
       />
       <div
-        className={`absolute inset-x-0 bottom-0 flex ${sheetHeightClass(variant)} flex-col rounded-t-[20px] border-t border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl`}
+        className={`absolute inset-x-0 bottom-0 flex ${sheetHeightClass(variant)} flex-col rounded-t-[26px] border-t border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl`}
         style={{
           transform: dragY ? `translateY(${dragY}px)` : undefined,
           paddingBottom: 'env(safe-area-inset-bottom)',
