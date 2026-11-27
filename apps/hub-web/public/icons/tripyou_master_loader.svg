@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="100%" height="100%" role="img" aria-label="TripYou Motion Loader">
+  <defs>
+    <!-- Sovereign Tech Gradients for subtle elite depth -->
+    <linearGradient id="loaderGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="loaderAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="loaderBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="loaderPin" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF4B72"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <filter id="glowDrop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#FF385C" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <style>
+    /* Keyframe Orchestration for Hypnotic Loop */
+    .loader-stage {
+      transform-origin: 160px 145px;
+      animation: stagePulse 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    /* Kinetic Segments Fly-in */
+    .k-seg {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      animation: segAssemble 3.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .k-seg-1 { animation-delay: 0.05s; --ox: -55px; --oy: -45px; --or: -35deg; }
+    .k-seg-2 { animation-delay: 0.18s; --ox: -40px; --oy: 50px;  --or: 25deg; }
+    .k-seg-3 { animation-delay: 0.30s; --ox: 45px;  --oy: 50px;  --or: -25deg; }
+    .k-seg-4 { animation-delay: 0.42s; --ox: 55px;  --oy: -45px; --or: 35deg; }
+
+    @keyframes segAssemble {
+      0% { opacity: 0; transform: translate(var(--ox), var(--oy)) rotate(var(--or)) scale(0.6); }
+      18% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+      82% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+      94% { opacity: 0; transform: scale(0.92); }
+      100% { opacity: 0; transform: translate(var(--ox), var(--oy)) rotate(var(--or)) scale(0.6); }
+    }
+
+    /* Hydraulic Gravity Pin Drop with Spring Bounce */
+    .k-pin {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      opacity: 0;
+      animation: pinGravityDrop 3.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+      animation-delay: 0.62s;
+    }
+
+    @keyframes pinGravityDrop {
+      0% { opacity: 0; transform: translateY(-130px) scale(0.7); }
+      14% { opacity: 1; transform: translateY(6px) scale(1.15, 0.88); } /* Impact squash */
+      22% { transform: translateY(-8px) scale(0.95, 1.06); } /* Rebound */
+      28% { transform: translateY(2px) scale(1.02, 0.98); }
+      34% { opacity: 1; transform: translateY(0) scale(1); } /* Settle */
+      78% { opacity: 1; transform: translateY(0) scale(1); }
+      88% { opacity: 0; transform: translateY(-40px) scale(0.85); }
+      100% { opacity: 0; transform: translateY(-130px) scale(0.7); }
+    }
+
+    /* Shockwave Ripple under Pin */
+    .k-shockwave {
+      transform-origin: 196px 172px;
+      opacity: 0;
+      animation: shockwavePulse 3.4s cubic-bezier(0.1, 0.8, 0.3, 1) infinite;
+      animation-delay: 0.72s;
+    }
+
+    @keyframes shockwavePulse {
+      0% { opacity: 0; transform: scale(0.15); stroke-width: 6; }
+      10% { opacity: 0.75; transform: scale(0.6); stroke-width: 4; }
+      28% { opacity: 0; transform: scale(1.6); stroke-width: 1; }
+      100% { opacity: 0; }
+    }
+
+    /* Wordmark Dynamic Reveal */
+    .k-wordmark {
+      opacity: 0;
+      animation: wordmarkReveal 3.4s ease-out infinite;
+      animation-delay: 1.05s;
+    }
+
+    @keyframes wordmarkReveal {
+      0% { opacity: 0; transform: translateY(10px); }
+      15% { opacity: 1; transform: translateY(0); }
+      78% { opacity: 1; transform: translateY(0); }
+      88% { opacity: 0; transform: translateY(-6px); }
+      100% { opacity: 0; }
+    }
+
+    @keyframes stagePulse {
+      0%, 100% { transform: scale(1); }
+      45% { transform: scale(1.025); }
+      55% { transform: scale(1.025); }
+    }
+  </style>
+
+  <!-- Main Animation Stage -->
+  <g class="loader-stage">
+    <!-- Shockwave Ring -->
+    <ellipse class="k-shockwave" cx="196" cy="172" rx="30" ry="10" fill="none" stroke="#FF385C" stroke-width="3" opacity="0.6"/>
+
+    <!-- The 4 Sovereign Segments of the U -->
+    <g id="uSegments">
+      <!-- 01: Top-Left Stem (Emerald Tech Green) -->
+      <path class="k-seg k-seg-1" d="M68,44 H120 V124 L68,142 Z" fill="url(#loaderGreen)"/>
+
+      <!-- 02: Bottom-Left Arc Bowl (Solar Amber) -->
+      <path class="k-seg k-seg-2" d="M68,158 L120,140 V156 A40,40 0 0 0 160,196 V248 A92,92 0 0 1 68,156 Z" fill="url(#loaderAmber)"/>
+
+      <!-- 03: Bottom-Right Curve + Cradling Route (Aero Azure Blue) -->
+      <path class="k-seg k-seg-3" d="M160,248 V196 A40,40 0 0 0 200,156 V132 L252,114 V156 A92,92 0 0 1 160,248 Z" fill="url(#loaderBlue)"/>
+
+      <!-- 04: Top-Right Stem with Ergonomic Pin Cradle (Digital Emerald) -->
+      <path class="k-seg k-seg-4" d="M200,44 H252 V98 L200,116 Z" fill="url(#loaderGreen)"/>
+    </g>
+
+    <!-- The Precision Red Destination Pin -->
+    <g class="k-pin" filter="url(#glowDrop)">
+      <path d="M196,82 C214,82 227,96 227,113 C227,133 196,168 196,168 C196,168 165,133 165,113 C165,96 178,82 196,82 Z" fill="url(#loaderPin)"/>
+      <circle cx="196" cy="112" r="10.5" fill="#FFFFFF"/>
+    </g>
+  </g>
+
+  <!-- Typography Brand Lockup -->
+  <g class="k-wordmark">
+    <text x="160" y="292" text-anchor="middle" font-family="'Alexandria', 'Inter', -apple-system, sans-serif" font-size="28" font-weight="800" fill="#0F172A" letter-spacing="-0.5px">
+      Trip<tspan fill="#2563EB">You</tspan>
+    </text>
+  </g>
+</svg>

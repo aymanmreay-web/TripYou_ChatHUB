@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 120" width="100%" height="100%" role="img" aria-label="TripYou Arabic Logo Official">
+  <defs>
+    <linearGradient id="logoGreenAr" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="logoAmberAr" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="logoBlueAr" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="logoPinAr" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF4B72"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Primary Arabic Wordmark (RTL Aligned) -->
+  <text x="320" y="78" text-anchor="end" font-family="'Alexandria', 'Cairo', sans-serif" font-size="54" font-weight="800" fill="#0F172A" letter-spacing="-0.5px">
+    تريب <tspan fill="#2563EB">يو</tspan>
+  </text>
+
+  <!-- The Monumental U Mark on the Right for Arabic Direction -->
+  <g transform="translate(345, 8) scale(0.38)">
+    <path d="M68,44 H120 V124 L68,142 Z" fill="url(#logoGreenAr)"/>
+    <path d="M68,158 L120,140 V156 A40,40 0 0 0 160,196 V248 A92,92 0 0 1 68,156 Z" fill="url(#logoAmberAr)"/>
+    <path d="M160,248 V196 A40,40 0 0 0 200,156 V132 L252,114 V156 A92,92 0 0 1 160,248 Z" fill="url(#logoBlueAr)"/>
+    <path d="M200,44 H252 V98 L200,116 Z" fill="url(#logoGreenAr)"/>
+    <path d="M196,82 C214,82 227,96 227,113 C227,133 196,168 196,168 C196,168 165,133 165,113 C165,96 178,82 196,82 Z" fill="url(#logoPinAr)"/>
+    <circle cx="196" cy="112" r="10.5" fill="#FFFFFF"/>
+  </g>
+</svg>

@@ -255,7 +255,7 @@ export function MobileTabBar() {
           </Link>
 
           {/* شبكة الوحدات المتاحة للمستخدم */}
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {moreModules.map((m) => {
               const Icon = MODULE_ICONS[m.key] || LayoutGrid;
               const href = moduleHref(m.key);

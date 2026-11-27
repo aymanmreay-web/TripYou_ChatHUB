@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TripYou — المنظومة البصرية والهندسية المتكاملة 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800;900&family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Alexandria', 'Cairo', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            brand: {
+              green: '#00B074',
+              amber: '#F59E0B',
+              blue: '#2563EB',
+              coral: '#FF385C',
+              navy: '#0F172A',
+              cardDark: '#0B1120',
+              borderDark: '#1E293B'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom Smooth Scroll & Glows */
+    body { font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .light .glass-card {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(0, 0, 0, 0.06);
+    }
+    .glow-coral {
+      box-shadow: 0 0 35px -5px rgba(255, 56, 92, 0.3);
+    }
+    .glow-blue {
+      box-shadow: 0 0 35px -5px rgba(37, 99, 235, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-[#060913] text-slate-100 min-h-screen transition-colors duration-300">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-50 glass-card border-b border-slate-800/80 px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-coral to-brand-blue flex items-center justify-center font-black text-white text-xl shadow-lg">
+        U
+      </div>
+      <div>
+        <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
+          <span>تريب يو</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-brand-blue/20 text-brand-blue border border-brand-blue/30 font-mono" dir="ltr">TripYou Global Design Suite</span>
+        </h1>
+        <p class="text-xs text-slate-400">نظام الهوية المعتمد — موشن لودر، الشعار ثنائي اللغة، وأصول الواجهة</p>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="flex items-center gap-3">
+      <button id="themeToggle" class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 text-xs font-medium flex items-center gap-1.5 transition">
+        <span id="themeIcon">☀️</span>
+        <span id="themeLabel">الوضع الفاتح</span>
+      </button>
+      <a href="#loaders" class="px-3.5 py-1.5 rounded-lg bg-brand-blue text-white text-xs font-semibold hover:bg-blue-600 transition shadow-md shadow-blue-500/20">
+        تجربة اللودر التفاعلي
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero Banner -->
+  <section class="max-w-7xl mx-auto px-6 py-10">
+    <div class="p-8 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950/40 to-slate-900 border border-slate-800/80 relative overflow-hidden">
+      <div class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-brand-blue/10 blur-3xl pointer-events-none"></div>
+      <div class="relative z-10 max-w-3xl">
+        <span class="text-xs font-bold text-brand-coral uppercase tracking-widest px-3 py-1 rounded-full bg-brand-coral/10 border border-brand-coral/20">
+          هندسة هوية الشركات الكبرى 2026
+        </span>
+        <h2 class="text-3xl sm:text-4xl font-extrabold mt-4 leading-tight">
+          لوغو وشعار <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-amber-400 to-sky-400">TripYou</span> المعتمد ومنظومة التحريك الثورية
+        </h2>
+        <p class="text-slate-400 text-sm sm:text-base mt-3 leading-relaxed">
+          تمت إعادة هندسة العلامة بأصول رياضية محكمة: زاوية قطع <bdi class="font-mono">45°</bdi> موحدة كمسار رحلة متوازي، ودبوس استقرار في نقطة الارتكاز الذهبية، ولوحة ألوان سيادية تفصل العلامة عن الطابع المستهلك وتضعها في مصاف عمالقة السياحة والتقنية عالمياً.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 1: The Interactive Motion Loader Suite -->
+  <section id="loaders" class="max-w-7xl mx-auto px-6 py-8">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h3 class="text-2xl font-bold flex items-center gap-2">
+          <span>🌀 اللودر التفاعلي الموشن غرافيكس (The Motion Loaders)</span>
+        </h3>
+        <p class="text-xs text-slate-400 mt-1">تصميم مبهر يحبس أنفاس المصممين ويجمع تراكب الأقسام وسقوط الدبوس الفيزيائي</p>
+      </div>
+      <!-- Controls -->
+      <div class="flex items-center gap-2">
+        <button id="btnReplay" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold hover:bg-emerald-500/30 transition flex items-center gap-1.5">
+          <span>🔄</span> إعادة التشغيل
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Option 1: The Master Kinetic Fusion (Featured) -->
+      <div class="glass-card rounded-3xl p-6 border border-brand-blue/30 lg:col-span-2 relative overflow-hidden">
+        <div class="flex items-center justify-between mb-4">
+          <span class="text-xs font-bold text-sky-400 bg-sky-950/60 px-3 py-1 rounded-full border border-sky-800">
+            الخيار الرئيسي المعتمد (The Master Kinetic Fusion)
+          </span>
+          <span class="text-xs text-slate-400 font-mono">Loop: 3.4s | 60 FPS</span>
+        </div>
+        
+        <!-- Live SVG Stage -->
+        <div class="w-full h-80 rounded-2xl bg-[#030712] border border-slate-800 flex items-center justify-center p-4 relative" id="loaderStageDark">
+          <img src="/icons/tripyou_master_loader_dark.svg" id="masterLoaderDarkImg" alt="TripYou Loader Dark" class="w-72 h-72 object-contain" />
+        </div>
+
+        <div class="mt-4 flex items-center justify-between text-xs text-slate-400">
+          <span>المراحل: تشتت القطع ➔ تلاقي هندسي بمحاذاة 45° ➔ سقوط فيزيائي للدبوس ➔ موجة صدمة ناعمة</span>
+          <a href="/icons/tripyou_master_loader_dark.svg" download class="text-brand-blue hover:underline font-mono">تحميل ملف الـ SVG</a>
+        </div>
+      </div>
+
+      <!-- Option 2: Light Mode Preview -->
+      <div class="glass-card rounded-3xl p-6 border border-slate-800">
+        <div class="flex items-center justify-between mb-4">
+          <span class="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1 rounded-full">
+            النسخة الفاتحة (Light Minimal)
+          </span>
+          <span class="text-xs text-slate-400 font-mono">Clean Surface</span>
+        </div>
+
+        <div class="w-full h-80 rounded-2xl bg-white border border-slate-200 flex items-center justify-center p-4">
+          <img src="/icons/tripyou_master_loader.svg" id="masterLoaderLightImg" alt="TripYou Loader Light" class="w-72 h-72 object-contain" />
+        </div>
+
+        <div class="mt-4 flex items-center justify-between text-xs text-slate-400">
+          <span>مخصصة لواجهات النهار والصفحات البيضاء</span>
+          <a href="/icons/tripyou_master_loader.svg" download class="text-brand-blue hover:underline font-mono">تحميل SVG</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Bilingual Logo Lockups -->
+  <section class="max-w-7xl mx-auto px-6 py-8">
+    <div class="mb-6">
+      <h3 class="text-2xl font-bold">✨ الشعار المعتمد ثنائي اللغة (Bilingual Master Logos)</h3>
+      <p class="text-xs text-slate-400 mt-1">توازن طباعي وهندسي دقيق بين النسخة الإنجليزية والنسخة العربية</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- English Primary -->
+      <div class="glass-card rounded-3xl p-6 border border-slate-800">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold text-slate-300">النسخة الإنجليزية الرسمية (Horizontal Primary)</span>
+          <span class="text-xs text-slate-500 font-mono">SVG Vector</span>
+        </div>
+        <div class="w-full h-36 rounded-2xl bg-white flex items-center justify-center p-4">
+          <img src="/icons/tripyou_logo.svg" alt="TripYou English Logo" class="max-h-20 w-auto" />
+        </div>
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-400">
+          <span>الخط: Alexandria / Inter مخصص وموزون مع انحناءات الشعار</span>
+          <a href="/icons/tripyou_logo.svg" download class="text-brand-blue hover:underline font-mono">تنزيل SVG</a>
+        </div>
+      </div>
+
+      <!-- Arabic Primary -->
+      <div class="glass-card rounded-3xl p-6 border border-slate-800">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold text-slate-300">النسخة العربية الرسمية (الاتجاه الصحيح RTL)</span>
+          <span class="text-xs text-slate-500 font-mono">SVG Vector</span>
+        </div>
+        <div class="w-full h-36 rounded-2xl bg-white flex items-center justify-center p-4">
+          <img src="/icons/tripyou_logo_ar.svg" alt="TripYou Arabic Logo" class="max-h-20 w-auto" />
+        </div>
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-400">
+          <span>الخط: Alexandria نيو-كوفي متوافق تماماً مع ثقل الحروف اللاتينية</span>
+          <a href="/icons/tripyou_logo_ar.svg" download class="text-brand-blue hover:underline font-mono">تنزيل SVG</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: Ecosystem Sub-brands -->
+  <section class="max-w-7xl mx-auto px-6 py-8">
+    <div class="mb-6">
+      <h3 class="text-2xl font-bold">🏢 منظومة المنتجات الفرعية وتوسعات الشركة (TripYou Product Ecosystem)</h3>
+      <p class="text-xs text-slate-400 mt-1">تطابق وتناغم علامات الـ HUBs لمشاريع الشركة القادمة</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <!-- ChatHUB (Current Star) -->
+      <div class="glass-card p-5 rounded-2xl border-2 border-brand-coral/40 relative">
+        <span class="absolute top-3 left-3 text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-coral/20 text-brand-coral">المشروع الحالي</span>
+        <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-coral to-pink-600 flex items-center justify-center text-white font-bold text-xs">💬</div>
+        </div>
+        <h4 class="font-extrabold text-base text-white">Chat<span class="text-brand-coral">HUB</span></h4>
+        <p class="text-xs text-slate-300 mt-0.5 font-bold">مركز المحادثات</p>
+        <p class="text-[11px] text-slate-400 mt-2">منصة إدارة المحادثات السياحية الموحدة بالذكاء الاصطناعي</p>
+      </div>
+
+      <!-- ReservationsHUB -->
+      <div class="glass-card p-5 rounded-2xl border border-slate-800">
+        <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-blue to-cyan-500 flex items-center justify-center text-white font-bold text-xs">📅</div>
+        </div>
+        <h4 class="font-extrabold text-base text-white">Reservations<span class="text-brand-blue">HUB</span></h4>
+        <p class="text-xs text-slate-300 mt-0.5 font-bold">مركز الحجوزات</p>
+        <p class="text-[11px] text-slate-400 mt-2">إدارة الحجوزات الشاملة للشركات والوكلاء</p>
+      </div>
+
+      <!-- BookingHUB -->
+      <div class="glass-card p-5 rounded-2xl border border-slate-800">
+        <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-amber to-yellow-500 flex items-center justify-center text-white font-bold text-xs">⚡</div>
+        </div>
+        <h4 class="font-extrabold text-base text-white">Booking<span class="text-brand-amber">HUB</span></h4>
+        <p class="text-xs text-slate-300 mt-0.5 font-bold">مركز الحجز السريع</p>
+        <p class="text-[11px] text-slate-400 mt-2">محرك الحجز الفوري B2C للمسافرين</p>
+      </div>
+
+      <!-- HotelsHUB -->
+      <div class="glass-card p-5 rounded-2xl border border-slate-800">
+        <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-brand-green to-emerald-500 flex items-center justify-center text-white font-bold text-xs">🏨</div>
+        </div>
+        <h4 class="font-extrabold text-base text-white">Hotels<span class="text-brand-green">HUB</span></h4>
+        <p class="text-xs text-slate-300 mt-0.5 font-bold">مركز الفنادق والضيافة</p>
+        <p class="text-[11px] text-slate-400 mt-2">بوابة الربط مع الفنادق العالمية والمحلية</p>
+      </div>
+
+      <!-- AirHUB -->
+      <div class="glass-card p-5 rounded-2xl border border-slate-800">
+        <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-3">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xs">✈️</div>
+        </div>
+        <h4 class="font-extrabold text-base text-white">Air<span class="text-sky-400">HUB</span></h4>
+        <p class="text-xs text-slate-300 mt-0.5 font-bold">مركز الطيران</p>
+        <p class="text-[11px] text-slate-400 mt-2">محرك حجز وإصدار التذاكر وشبكات الطيران</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Platform Assets (Avatars, Shimmers & Badges) -->
+  <section class="max-w-7xl mx-auto px-6 py-8">
+    <div class="mb-6">
+      <h3 class="text-2xl font-bold">🧩 ملحقات المنصة وأصول الواجهة (UI Platform Design System)</h3>
+      <p class="text-xs text-slate-400 mt-1">الأفاتارات الافتراضية، أشرطة التحميل Shimmer، وشارات الحالة المعتمدة لمنصة ChatHUB</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Default Avatars -->
+      <div class="glass-card rounded-3xl p-6 border border-slate-800">
+        <h4 class="font-bold text-sm text-slate-200 mb-4">الأفاتارات الافتراضية (Default Avatars)</h4>
+        <div class="flex items-center gap-4">
+          <!-- Geometric U Avatar -->
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-amber-500 to-sky-500 p-0.5 shadow-lg">
+            <div class="w-full h-full bg-[#0B1120] rounded-2xl flex items-center justify-center">
+              <span class="font-black text-white text-lg">U</span>
+            </div>
+          </div>
+          <!-- Admin / Agent Avatar -->
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-coral to-brand-blue flex items-center justify-center text-white font-bold text-lg shadow-lg">
+            أيمن
+          </div>
+          <!-- Customer Avatar -->
+          <div class="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 font-bold text-lg">
+            س
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 mt-4 leading-relaxed">
+          أفاتار بحواف منحوتة <bdi class="font-mono">rounded-2xl</bdi> محاط بإطار طيفي يعكس ألوان الشعار عند غياب صورة العميل.
+        </p>
+      </div>
+
+      <!-- Shimmer Progress Skeletons -->
+      <div class="glass-card rounded-3xl p-6 border border-slate-800">
+        <h4 class="font-bold text-sm text-slate-200 mb-4">أشرطة ومؤشرات التحميل (Shimmer Skeletons)</h4>
+        <div class="space-y-3">
+          <div class="h-3 w-3/4 rounded-full bg-slate-800 animate-pulse"></div>
+          <div class="h-3 w-full rounded-full bg-slate-800 animate-pulse"></div>
+          <div class="h-3 w-1/2 rounded-full bg-slate-800 animate-pulse"></div>
+          <!-- Slim Progress Bar -->
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mt-4">
+            <div class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-sky-400 w-3/4 animate-pulse"></div>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 mt-4 leading-relaxed">
+          أشرطة تحميل انسيابية تمنح المستخدم شعوراً بالسرعة الفائقة اللحظية داخل المحادثات.
+        </p>
+      </div>
+
+      <!-- Status Badges -->
+      <div class="glass-card rounded-3xl p-6 border border-slate-800">
+        <h4 class="font-bold text-sm text-slate-200 mb-4">شارات الحالة والقنوات (Channel & Status Badges)</h4>
+        <div class="flex flex-wrap gap-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> متصل الآن
+          </span>
+          <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-brand-blue/15 text-sky-400 border border-brand-blue/30">
+            واتساب متزامن
+          </span>
+          <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-brand-coral/15 text-rose-400 border border-brand-coral/30">
+            بانتظار العميل
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 mt-4 leading-relaxed">
+          شارات عالية التباين ومريحة للعين، متوافقة كلياً مع متطلبات الـ Dark Mode والفاتح.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Script -->
+  <script>
+    // Theme Switcher
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const themeLabel = document.getElementById('themeLabel');
+    const html = document.documentElement;
+
+    themeToggle.addEventListener('click', () => {
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        html.classList.add('light');
+        document.body.classList.remove('bg-[#060913]', 'text-slate-100');
+        document.body.classList.add('bg-slate-50', 'text-slate-900');
+        themeIcon.innerText = '🌙';
+        themeLabel.innerText = 'الوضع الداكن';
+      } else {
+        html.classList.remove('light');
+        html.classList.add('dark');
+        document.body.classList.remove('bg-slate-50', 'text-slate-900');
+        document.body.classList.add('bg-[#060913]', 'text-slate-100');
+        themeIcon.innerText = '☀️';
+        themeLabel.innerText = 'الوضع الفاتح';
+      }
+    });
+
+    // Replay Animation
+    document.getElementById('btnReplay').addEventListener('click', () => {
+      const darkImg = document.getElementById('masterLoaderDarkImg');
+      const lightImg = document.getElementById('masterLoaderLightImg');
+      const srcDark = darkImg.src;
+      const srcLight = lightImg.src;
+      darkImg.src = '';
+      lightImg.src = '';
+      setTimeout(() => {
+        darkImg.src = srcDark.split('?')[0] + '?t=' + Date.now();
+        lightImg.src = srcLight.split('?')[0] + '?t=' + Date.now();
+      }, 50);
+    });
+  </script>
+</body>
+</html>
