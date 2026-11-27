@@ -232,7 +232,10 @@ function AdminDashboardContent() {
 
       {loading && !kpis ? (
         <div className="py-20 flex flex-col items-center gap-3 text-[var(--text-muted)] text-sm">
-          <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
+          <picture>
+            <source srcSet="/icons/tripyou_master_loader_dark.svg" media="(prefers-color-scheme: dark)" />
+            <img src="/icons/tripyou_master_loader.svg" alt="" width={72} height={72} aria-hidden className="animate-pulse" />
+          </picture>
           جاري حساب المؤشرات من القاعدة...
         </div>
       ) : (

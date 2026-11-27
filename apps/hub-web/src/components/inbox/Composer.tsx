@@ -9,8 +9,8 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Ban, Check, ChevronDown, GraduationCap, Loader2, Mic, Moon, Paperclip, PhoneCall,
-  Reply, Send, ShieldAlert, Smile, Trash2, X, Zap,
+  Ban, Check, ChevronDown, Contact, FileText, GraduationCap, Image as ImageIcon, Loader2, Mic, Moon, Paperclip, PhoneCall,
+  Reply, Send, ShieldAlert, Smile, Trash2, Video, X, Zap,
 } from 'lucide-react';
 import { Button, IconButton } from '../ui';
 import { Menu } from '../overlay/Menu';
@@ -111,7 +111,17 @@ export function Composer({
   const [cannedPos, setCannedPos] = useState<PopPos>(null);
   const [emojiPos, setEmojiPos] = useState<PopPos>(null);
   const [sendLinePos, setSendLinePos] = useState<PopPos>(null);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [attachMenuPos, setAttachMenuPos] = useState<PopPos>(null);
+  const attachBtnRef = useRef<HTMLButtonElement | null>(null);
   const cannedBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const openFilePicker = (acceptTypes: string) => {
+    if (!fileInputRef.current) return;
+    fileInputRef.current.accept = acceptTypes;
+    fileInputRef.current.click();
+    setAttachMenuOpen(false);
+  };
   const posFromRect = (r: DOMRect): { right: number; bottom: number } => ({
     right: Math.max(8, window.innerWidth - r.right),
     bottom: window.innerHeight - r.top + 8,
@@ -480,19 +490,83 @@ export function Composer({
             </Menu>
           </div>
 
-          {/* زر المرفقات */}
+          {/* قائمة المرفقات الاحترافية */}
           {can('inbox.send_media') && (
-    <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => fileInputRef.current?.click()}
-            className="h-11 w-11 md:h-10 md:w-10 p-0 text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0"
-            title="إرفاق ملف، صورة أو مستند"
-          >
-            <Paperclip className="w-5 h-5" />
-          </Button>
-    )}
+            <div className="relative shrink-0">
+              <Button
+                ref={attachBtnRef}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={(e) => {
+                  if (!attachMenuOpen) setAttachMenuPos(posFromEvent(e));
+                  setAttachMenuOpen((prev) => !prev);
+                }}
+                className={`h-11 w-11 md:h-10 md:w-10 p-0 shrink-0 ${
+                  attachMenuOpen ? 'text-purple-400 bg-purple-500/10' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+                title="إرفاق ملف، صورة، مستند أو جهة اتصال"
+                aria-label="قائمة المرفقات"
+              >
+                <Paperclip className="w-5 h-5" />
+              </Button>
+
+              <Menu
+                open={attachMenuOpen}
+                onClose={() => setAttachMenuOpen(false)}
+                ariaLabel="قائمة المرفقات"
+                className="w-56 overflow-hidden p-1 space-y-0.5"
+                style={attachMenuPos ? { right: attachMenuPos.right, bottom: attachMenuPos.bottom } : undefined}
+              >
+                <Button
+                  variant="ghost"
+                  onClick={() => openFilePicker('image/*,video/*')}
+                  className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
+                >
+                  <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                    <ImageIcon className="w-4 h-4" />
+                  </span>
+                  <span>صور ومقاطع فيديو</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  onClick={() => openFilePicker('application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.rar')}
+                  className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
+                >
+                  <span className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+                    <FileText className="w-4 h-4" />
+                  </span>
+                  <span>مستند أو ملف</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  onClick={() => openFilePicker('audio/*')}
+                  className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
+                >
+                  <span className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                    <Mic className="w-4 h-4" />
+                  </span>
+                  <span>مقطع صوتي</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setAttachMenuOpen(false);
+                    setCannedOpen(true);
+                  }}
+                  className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
+                >
+                  <span className="w-7 h-7 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
+                    <Zap className="w-4 h-4" />
+                  </span>
+                  <span>ردود سريعة وقوالب</span>
+                </Button>
+              </Menu>
+            </div>
+          )}
 
           {/* زر الإيموجي */}
           <div className="relative shrink-0">

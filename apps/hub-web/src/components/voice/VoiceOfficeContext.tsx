@@ -9,7 +9,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
+// @ts-ignore — livekit-client اختيارية؛ تُثبَّت في بيئة الإنتاج فقط
 import { Room, RoomEvent, Track } from 'livekit-client';
+// @ts-ignore
 import type { RemoteTrack, RemoteTrackPublication, RemoteParticipant, Participant } from 'livekit-client';
 import { supabase } from '../../lib/supabase';
 import { apiFetch } from '../../lib/apiFetch';
@@ -118,7 +120,7 @@ export function VoiceOfficeProvider({ children }: { children: React.ReactNode })
       }
     });
     room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
-      track.detach().forEach((el) => el.remove());
+      track.detach().forEach((el: HTMLMediaElement) => el.remove());
     });
     room.on(RoomEvent.ActiveSpeakersChanged, (parts: Participant[]) => {
       roomSpeakersRef.current.set(

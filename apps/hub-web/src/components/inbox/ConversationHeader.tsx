@@ -348,20 +348,18 @@ export function ConversationHeader({
           <span>تحديد</span>
         </Button>
 
-        <Button
-          variant="ghost"
+        <IconButton
           onClick={() => setInfoPanelOpen((v) => !v)}
           aria-pressed={infoPanelOpen}
-          className={`h-auto px-3 py-1.5 min-h-[44px] md:min-h-0 rounded-xl border text-xs font-bold gap-2 shadow-sm ${
+          aria-label={infoPanelOpen ? 'إغلاق لوحة المعلومات' : 'فتح لوحة المعلومات'}
+          className={`h-11 w-11 md:h-8 md:w-8 min-h-0 rounded-xl border transition-colors ${
             infoPanelOpen
-              ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-transparent ring-2 ring-purple-400/40 shadow-purple-900/30'
-              : 'bg-gradient-to-r from-purple-950/40 to-indigo-950/40 hover:from-purple-900/50 hover:to-indigo-900/50 text-purple-200 border-purple-500/30 hover:border-purple-400/60'
-          }`}
-          title="لوحة التحكم بالمحادثة: الإسناد، الحالة، الوسوم، المفضلة، القفل، وتفاصيل جهة الاتصال"
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
-          <span>التحكم بالمحادثة</span>
-        </Button>
+              ? 'bg-purple-600/25 border-purple-400 text-purple-200 ring-1 ring-purple-400/50'
+              : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+          } [@media(hover:none)]:min-h-0`}
+          title="تفاصيل ومهام المحادثة"
+          icon={<SlidersHorizontal className="w-4 h-4" />}
+        />
       </div>
     </div>
     </>

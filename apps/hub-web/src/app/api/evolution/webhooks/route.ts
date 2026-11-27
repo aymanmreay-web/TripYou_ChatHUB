@@ -50,7 +50,8 @@ export async function POST(req: Request) {
   }
 
   try {
-    const eventName: string = event?.event || '';
+    const rawEventName: string = event?.event || '';
+    const eventName: string = rawEventName.toLowerCase().replace(/_/g, '.');
     const instance: string = event?.instance || '';
 
     webhookEvents.push({ ...event, receivedAt: new Date().toISOString() });

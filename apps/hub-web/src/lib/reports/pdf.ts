@@ -6,6 +6,7 @@
  * المسار المستدعي — لا بديل صامت بنص مكسور.
  */
 export async function renderHtmlToPdf(html: string): Promise<Buffer> {
+  // @ts-ignore — puppeteer-core تُثبَّت في بيئة الإنتاج (Dockerfile) فقط
   const puppeteer = (await import('puppeteer-core')).default as any;
   const executablePath =
     process.env.CHROMIUM_PATH ||

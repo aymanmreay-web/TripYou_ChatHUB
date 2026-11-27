@@ -92,10 +92,21 @@ export async function POST(req: Request, { params }: { params: { name: string } 
       }
     } catch { /* فشل فحص الاقتناص لا يعطّل الإرسال العادي */ }
 
-    // م8: الرد المقتبس — الحقل في أعلى جسم الإرسال (SendTextDto في Evolution v2)
+    // م8: الرد المقتبس — صياغة كائن الاقتباس الرسمي لـ Evolution API v2 وBaileys
     const payload: Record<string, any> = { number: to, text };
     if (quoted_message_id) {
       payload.quotedMessageId = quoted_message_id;
+      payload.quoted = {
+        key: {
+          id: quoted_message_id,
+          remoteJid: to,
+          fromMe: Boolean(body.quoted_from_me),
+          ...(body.quoted_participant ? { participant: body.quoted_participant } : {}),
+        },
+        message: {
+          conversation: body.quoted_body || '',
+        },
+      };
     }
 
     const res = await fetch(`${EVOLUTION_URL}/message/sendText/${name}`, {

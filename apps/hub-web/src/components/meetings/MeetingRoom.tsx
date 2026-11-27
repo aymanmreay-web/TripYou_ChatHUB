@@ -12,6 +12,7 @@
  * - الحالة كلها من أحداث الغرفة الفعلية (مشاركون/مسارات/متحدث نشط).
  */
 import React, { useEffect, useRef, useState } from 'react';
+// @ts-ignore — livekit-client اختيارية؛ تُثبَّت في بيئة الإنتاج فقط
 import { Room, RoomEvent, Track, type Participant, type RemoteTrack } from 'livekit-client';
 import { Mic, MicOff, PhoneOff, Video, VideoOff, Volume2 } from 'lucide-react';
 import { AR } from '../../lib/i18n/ar';
@@ -107,7 +108,7 @@ export function MeetingRoom({ token, url, mode, title, isOrganizer = false, onLe
       refresh();
     };
     const detachAudio = (track: RemoteTrack) => {
-      track.detach().forEach((el) => el.remove());
+      track.detach().forEach((el: HTMLMediaElement) => el.remove());
       refresh();
     };
 

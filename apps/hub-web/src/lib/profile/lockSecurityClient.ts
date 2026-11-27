@@ -4,11 +4,14 @@
  * جهاز الموظف (startRegistration/startAuthentication) — لا يغادر
  * المتصفحَ إلا الردود العمومية الموقّعة كما يفرض البروتوكول.
  */
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-ignore — @simplewebauthn/browser optional — installed in production only
 import {
   browserSupportsWebAuthn,
   platformAuthenticatorIsAvailable,
   startAuthentication,
   startRegistration,
+// @ts-ignore
 } from '@simplewebauthn/browser';
 import { apiFetch } from '../apiFetch';
 

@@ -57,7 +57,8 @@ import {
   PhoneCall,
   Plus,
   Ban,
-  Fingerprint
+  Fingerprint,
+  MessageSquare,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useRouter } from 'next/navigation';
@@ -963,6 +964,7 @@ export function NativeChatInbox() {
                 selectedMsgIds={selectedMsgIds}
                 bubbleActions={bubbleActions}
                 selectedInstanceName={selectedInstanceName}
+                customerTyping={customerTyping}
               />
 
               <Composer
@@ -1242,8 +1244,13 @@ export function NativeChatInbox() {
       >
         {senderMenu && (
           <>
-            <div className="px-3 py-2 text-[11px] font-bold text-purple-300 border-b border-[var(--border-subtle)] mb-1 truncate">
-              {senderMenu.name}
+            <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
+              <div className="text-xs font-bold text-purple-300 truncate">{senderMenu.name}</div>
+              {senderMenu.altJid && (
+                <div className="text-[10px] text-[var(--text-muted)] font-mono mt-0.5" dir="ltr">
+                  <bdi dir="ltr">{senderMenu.altJid.replace(/@.*$/, '')}</bdi>
+                </div>
+              )}
             </div>
             {(() => {
               // أولوية الرقم الحقيقي (participantAlt) أو المعرف الرقمي، مع استخلاص الرقم من أعضاء المجموعة إن كان LID
@@ -1254,6 +1261,25 @@ export function NativeChatInbox() {
 
               return (
                 <>
+                  {cleanPhoneJid && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setSenderMenu(null);
+                        const existing = conversations.find((c) => c.chat_jid === cleanPhoneJid);
+                        if (existing) {
+                          handleSelectConversation(existing.id);
+                        } else {
+                          // إرسال مباشر
+                          setNewChatOpen(true);
+                        }
+                      }}
+                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-emerald-300"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
+                      محادثة مباشرة مع المرسل
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     onClick={async () => {
@@ -1316,14 +1342,14 @@ export function NativeChatInbox() {
                   <Button
                     variant="ghost"
                     onClick={() => {
-                      navigator.clipboard.writeText(senderMenu.jid);
-                      toast({ title: 'تم نسخ المعرف', kind: 'success' });
+                      navigator.clipboard.writeText(senderMenu.altJid || senderMenu.jid);
+                      toast({ title: 'تم نسخ الرقم / المعرف', kind: 'success' });
                       setSenderMenu(null);
                     }}
                     className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
                   >
                     <Copy className="w-3.5 h-3.5" />
-                    نسخ معرف المرسل
+                    نسخ معرف / رقم المرسل
                   </Button>
                 </>
               );

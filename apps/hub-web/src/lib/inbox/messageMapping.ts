@@ -29,6 +29,16 @@ function extractIsForwarded(msgObj: any): boolean {
   return false;
 }
 
+/** استخراج contextInfo للاقتباس والرد */
+function extractContextInfo(msgObj: any): any {
+  if (!msgObj) return null;
+  for (const k of Object.keys(msgObj)) {
+    const v = (msgObj as any)[k];
+    if (v && typeof v === 'object' && v.contextInfo) return v.contextInfo;
+  }
+  return null;
+}
+
 /**
  * WP6: طيّ التفاعلات على رسائلها الهدف — تفاعل واحد لكل مشارك (الأحدث يلغي
  * السابق، والرمز الفارغ إزالة)، وتُجمَّع في رقاقات بحسب الرمز.
@@ -87,6 +97,7 @@ export function mapEvolutionMessages(
     const msgKeyId: string | undefined = m.key?.id || undefined;
     let docFileName: string | undefined = undefined;
     let isForwarded = false;
+    let replyTo: { id: string; sender_name: string; body: string } | undefined = undefined;
 
     if (m.message) {
       // م8: فتح أغلفة واتساب — الملصقات و"عرض لمرة واحدة" والرسائل المؤقتة مغلفة
@@ -118,6 +129,17 @@ export function mapEvolutionMessages(
         return null;
       }
       isForwarded = extractIsForwarded(msgObj);
+      const ctx = extractContextInfo(msgObj);
+      if (ctx?.quotedMessage) {
+        const qm = ctx.quotedMessage;
+        const qText = qm.conversation || qm.extendedTextMessage?.text || qm.imageMessage?.caption || qm.documentMessage?.fileName || (qm.imageMessage ? 'صورة' : qm.audioMessage ? 'رسالة صوتية' : qm.videoMessage ? 'فيديو' : 'رسالة مقتبسة');
+        const qSender = ctx.participant ? (ctx.participant.replace(/@.*$/, '')) : 'مشارك';
+        replyTo = {
+          id: ctx.stanzaId || '',
+          sender_name: qSender,
+          body: qText,
+        };
+      }
       if (msgObj.conversation) {
         text = msgObj.conversation;
       } else if (msgObj.extendedTextMessage?.text) {
@@ -178,6 +200,7 @@ export function mapEvolutionMessages(
       ts: m.messageTimestamp ? m.messageTimestamp * 1000 : undefined,
       // WP6: وسم «محوّلة» من سياق المحتوى
       is_forwarded: isForwarded || undefined,
+      reply_to: replyTo,
     } as ChatMessage;
   });
 

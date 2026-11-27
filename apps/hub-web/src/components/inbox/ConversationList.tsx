@@ -242,7 +242,10 @@ export function ConversationList({
       >
         {loadingChats && !hasAnyConversations ? (
           <div className="p-8 text-center text-n-400 flex flex-col items-center justify-center gap-2">
-            <Loader2 className="w-6 h-6 text-[var(--accent)] animate-spin" />
+            <picture>
+              <source srcSet="/icons/tripyou_master_loader_dark.svg" media="(prefers-color-scheme: dark)" />
+              <img src="/icons/tripyou_master_loader.svg" alt="" width={48} height={48} aria-hidden className="mx-auto animate-pulse" />
+            </picture>
             <span className="text-xs">جاري تحميل المحادثات الحقيقية من واتساب...</span>
           </div>
         ) : loadError && conversations.length === 0 ? (

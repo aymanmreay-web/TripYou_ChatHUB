@@ -44,6 +44,7 @@ export interface MessageListProps {
   selectedMsgIds: Set<string>;
   bubbleActions: MessageBubbleActions;
   selectedInstanceName: string;
+  customerTyping?: boolean;
 }
 
 export function MessageList({
@@ -55,6 +56,7 @@ export function MessageList({
   setRequestAccessReason, setRequestAccessType, setRequestAccessModalOpen,
   loadingMessages, messages, favoriteMsgIds, msgSelectionMode,
   selectedMsgIds, bubbleActions, selectedInstanceName, searchHighlights,
+  customerTyping,
 }: MessageListProps) {
   // WP5 (G14): التجميع البصري مفعّل بعد مقارنة البنية على بيانات حية.
   // الرسائل المحددة تُكسر من مجموعاتها (standaloneIds) فتظهر بكامل
@@ -190,7 +192,10 @@ export function MessageList({
         </div>
       ) : loadingMessages ? (
         <div className="flex flex-col items-center justify-center h-48 text-[var(--text-muted)] gap-2">
-          <Loader2 className="w-6 h-6 text-purple-400 animate-spin" />
+          <picture>
+            <source srcSet="/icons/tripyou_master_loader_dark.svg" media="(prefers-color-scheme: dark)" />
+            <img src="/icons/tripyou_master_loader.svg" alt="" width={56} height={56} aria-hidden className="mx-auto animate-pulse" />
+          </picture>
           <span className="text-xs">جاري تحميل سجل الرسائل الفعلي...</span>
         </div>
       ) : messages.length === 0 ? (
@@ -252,6 +257,18 @@ export function MessageList({
             />
           );
         })
+      )}
+      {customerTyping && (
+        <div className="flex items-center gap-2 my-2 mr-1">
+          <div className="bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-2xl px-3.5 py-1.5 flex items-center gap-2 shadow-sm text-xs text-[var(--text-muted)] animate-pulse" dir="rtl">
+            <span className="text-[11px] font-semibold text-[var(--text-main)]">العميل يكتب الآن…</span>
+            <span className="flex gap-1" aria-hidden>
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-bounce" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-bounce [animation-delay:150ms]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-bounce [animation-delay:300ms]" />
+            </span>
+          </div>
+        </div>
       )}
       <div ref={messagesEndRef} />
     </div>

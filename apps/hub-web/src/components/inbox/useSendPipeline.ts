@@ -200,8 +200,13 @@ export function useSendPipeline({
             ? { signature: resolvedSend.storedSignature, staff_id: user?.id }
             : {}),
           // م8: الرد المقتبس — الرسالة تُرسل كرد مباشر على الرسالة الأصلية في واتساب
-          ...(replyingToMessage?.id && !replyingToMessage.id.startsWith('msg-')
-            ? { quoted_message_id: replyingToMessage.id }
+          ...(replyingToMessage
+            ? {
+                quoted_message_id: replyingToMessage.msg_key_id || replyingToMessage.id,
+                quoted_body: replyingToMessage.body || '',
+                quoted_from_me: replyingToMessage.key_from_me || replyingToMessage.direction === 'out',
+                quoted_participant: replyingToMessage.key_participant,
+              }
             : {}),
         }),
       });
@@ -223,6 +228,13 @@ export function useSendPipeline({
           status: 'sent',
           line_id: effectiveLine,
           created_at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+          reply_to: replyingToMessage
+            ? {
+                id: replyingToMessage.msg_key_id || replyingToMessage.id,
+                sender_name: replyingToMessage.sender_name,
+                body: replyingToMessage.body || '',
+              }
+            : undefined,
         };
 
         setMessages((prev) => [...prev, newMsg]);

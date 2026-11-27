@@ -63,7 +63,20 @@ export default function LoginPage() {
           {brand.logo ? (
             <img src={brand.logo} alt="" className="w-16 h-16 object-contain mx-auto" />
           ) : (
-            <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 mx-auto" />
+            /* TripYou Motion Loader — يعمل دائماً حتى بدون brand.logo */
+            <picture>
+              <source
+                srcSet="/icons/tripyou_master_loader_dark.svg"
+                media="(prefers-color-scheme: dark)"
+              />
+              <img
+                src="/icons/tripyou_master_loader.svg"
+                alt="TripYou ChatHUB"
+                width={72}
+                height={72}
+                className="mx-auto drop-shadow-lg"
+              />
+            </picture>
           )}
           {brand.name && <h1 className="text-xl font-black tracking-tight">{brand.name}</h1>}
         </div>

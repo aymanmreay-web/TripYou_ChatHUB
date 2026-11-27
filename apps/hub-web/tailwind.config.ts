@@ -89,10 +89,10 @@ const config: Config = {
       // ── رموز التصميم v2 (WP1) — تقرأ متغيرات globals.css ──
       // text-base-ui / text-list / text-meta / text-micro
       fontSize: {
-        'base-ui': 'var(--fs-base)',
-        list: 'var(--fs-list)',
-        meta: 'var(--fs-meta)',
-        micro: 'var(--fs-micro)',
+        'base-ui': ['var(--fs-base)', { lineHeight: '1.5' }],
+        list: ['var(--fs-list)', { lineHeight: '1.4' }],
+        meta: ['var(--fs-meta)', { lineHeight: '1.6' }],
+        micro: ['var(--fs-micro)', { lineHeight: '1.4' }],
       },
       // h-row / h-ctl (+ min-h-row / min-h-ctl)
       height: {

@@ -1518,8 +1518,15 @@ export function useMobileInboxData() {
           to: conv.chat_jid,
           text: resolvedSend.textToSend,
           ...(resolvedSend.storedSignature ? { signature: resolvedSend.storedSignature, staff_id: user?.id } : {}),
-          // الرد المقتبس — بشرط سطح المكتب نفسه (معرّف حقيقي لا محلي)
-          ...(replyingTo?.id && !replyingTo.id.startsWith('msg-') ? { quoted_message_id: replyingTo.id } : {}),
+          // الرد المقتبس — مع كافة بيانات الاقتباس الرسمي لواتساب
+          ...(replyingTo
+            ? {
+                quoted_message_id: replyingTo.msg_key_id || replyingTo.id,
+                quoted_body: replyingTo.body || '',
+                quoted_from_me: replyingTo.key_from_me || replyingTo.direction === 'out',
+                quoted_participant: replyingTo.key_participant,
+              }
+            : {}),
         }),
       });
       if (res.ok) {
@@ -1536,6 +1543,13 @@ export function useMobileInboxData() {
           status: 'sent',
           line_id: effectiveLine,
           created_at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+          reply_to: replyingTo
+            ? {
+                id: replyingTo.msg_key_id || replyingTo.id,
+                sender_name: replyingTo.sender_name,
+                body: replyingTo.body || '',
+              }
+            : undefined,
         };
         setMessages((prev) => [...prev, newMsg]);
         setConversations((prev) =>

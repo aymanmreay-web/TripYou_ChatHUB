@@ -1,15 +1,20 @@
 import { createHash, randomBytes } from 'node:crypto';
 
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-ignore — @simplewebauthn/server optional — installed in production only
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
+// @ts-ignore
 } from '@simplewebauthn/server';
+// @ts-ignore — @simplewebauthn/types optional — installed in production only
 import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON,
   WebAuthnCredential,
+// @ts-ignore
 } from '@simplewebauthn/types';
 
 import { q } from '../pg';

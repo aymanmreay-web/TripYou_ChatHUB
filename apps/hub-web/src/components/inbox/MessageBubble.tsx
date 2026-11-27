@@ -166,6 +166,14 @@ function MessageBubbleImpl({
     onReact, onDeleteForMe, onDeleteForEveryone, onLongPressMessage,
   } = actions;
   const isOut = msg.direction === 'out';
+  // ضمان وجود معرّف واتساب الحقيقي حتى لو كان مخزناً في id
+  const targetMsg = useMemo(() => {
+    if (!msg.msg_key_id && msg.id && !msg.id.startsWith('msg-')) {
+      return { ...msg, msg_key_id: msg.id };
+    }
+    return msg;
+  }, [msg]);
+  const hasKeyId = Boolean(targetMsg.msg_key_id);
   // عرض فقط (القسم 8 + 17-د): فصل التوقيع من ذيل النص عند غياب الحقل — لا يمس المخزّن ولا msg الأصلي
   const display = useMemo(() => resolveDisplayMessage(msg), [msg.body, msg.signature]);
   // WP5: تفكيك التوقيع (اسم + نقطة لون + خط) لسطر التعريف أسفل الفقاعة
@@ -239,21 +247,21 @@ function MessageBubbleImpl({
                           } msg-actions hidden group-hover/msg:flex items-center gap-1 bg-[var(--card-bg)] border border-purple-500/40 rounded-xl px-2 py-0.5 shadow-lg z-30`}
                         >
                           <IconButton
-                            onClick={() => setReplyingToMessage(msg)}
+                            onClick={() => setReplyingToMessage(targetMsg)}
                             className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
                             title="رد باقتباس"
                             aria-label="رد باقتباس"
                             icon={<Reply className="w-3.5 h-3.5" />}
                           />
                           <IconButton
-                            onClick={() => setForwardModalMsg(msg)}
+                            onClick={() => setForwardModalMsg(targetMsg)}
                             className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
                             title="تحويل الرسالة إلى محادثة أخرى"
                             aria-label="تحويل الرسالة إلى محادثة أخرى"
                             icon={<Share2 className="w-3.5 h-3.5" />}
                           />
                           <IconButton
-                            onClick={() => setPinModalMsg(msg)}
+                            onClick={() => setPinModalMsg(targetMsg)}
                             className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-amber-600/30 text-n-300 hover:text-amber-300"
                             title="تثبيت الرسالة (حتى 5 رسائل)"
                             aria-label="تثبيت الرسالة"
@@ -263,14 +271,14 @@ function MessageBubbleImpl({
                             onClick={() =>
                               handleToggleFavorite(
                                 {
-                                  id: msg.id,
-                                  title: msg.body || msg.file_name || 'رسالة وسائط',
-                                  subtitle: `${msg.sender_name} • ${convTitle}`,
-                                  meta: { chat_jid: msg.chat_jid, instance_name: convLineId || fallbackInstance, mediaType: msg.media_type },
+                                  id: targetMsg.id,
+                                  title: targetMsg.body || targetMsg.file_name || 'رسالة وسائط',
+                                  subtitle: `${targetMsg.sender_name} • ${convTitle}`,
+                                  meta: { chat_jid: targetMsg.chat_jid, instance_name: convLineId || fallbackInstance, mediaType: targetMsg.media_type },
                                 },
-                                msg.media_type === 'image' || msg.media_type === 'video'
+                                targetMsg.media_type === 'image' || targetMsg.media_type === 'video'
                                   ? 'media'
-                                  : msg.media_type === 'document'
+                                  : targetMsg.media_type === 'document'
                                   ? 'file'
                                   : 'message'
                               )
@@ -290,7 +298,7 @@ function MessageBubbleImpl({
                           />
                           <IconButton
                             onClick={() => {
-                              navigator.clipboard.writeText(msg.body || '');
+                              navigator.clipboard.writeText(targetMsg.body || '');
                               toast({ title: 'تم نسخ النص إلى الحافظة بنجاح', kind: 'success' });
                             }}
                             className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
@@ -299,7 +307,7 @@ function MessageBubbleImpl({
                             icon={<Copy className="w-3.5 h-3.5" />}
                           />
                           {/* WP6: تفاعل + حذف */}
-                          {onReact && msg.msg_key_id && (
+                          {onReact && hasKeyId && (
                             <IconButton
                               onClick={() => { setDeleteMenuOpen(false); setPickerOpen((v) => !v); }}
                               className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
@@ -308,7 +316,7 @@ function MessageBubbleImpl({
                               icon={<SmilePlus className="w-3.5 h-3.5" />}
                             />
                           )}
-                          {(onDeleteForMe || onDeleteForEveryone) && msg.msg_key_id && (
+                          {(onDeleteForMe || onDeleteForEveryone) && hasKeyId && (
                             <IconButton
                               onClick={() => { setPickerOpen(false); setDeleteMenuOpen((v) => !v); }}
                               className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-rose-600/30 text-n-300 hover:text-rose-300"
@@ -326,7 +334,7 @@ function MessageBubbleImpl({
                               <Button
                                 key={e}
                                 variant="ghost"
-                                onClick={() => { setPickerOpen(false); onReact(msg, myEmoji === e ? '' : e); }}
+                                onClick={() => { setPickerOpen(false); onReact(targetMsg, myEmoji === e ? '' : e); }}
                                 className={`h-9 w-9 min-h-0 p-0 rounded-full text-lg leading-none hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0 ${myEmoji === e ? 'bg-[var(--accent-soft)]' : ''}`}
                                 aria-label={`${AR.chat.react} ${e}`}
                               >
@@ -342,17 +350,17 @@ function MessageBubbleImpl({
                             {onDeleteForMe && (
                               <Button
                                 variant="ghost"
-                                onClick={() => { setDeleteMenuOpen(false); onDeleteForMe(msg); }}
+                                onClick={() => { setDeleteMenuOpen(false); onDeleteForMe(targetMsg); }}
                                 className="h-10 min-h-0 justify-start px-3 text-xs rounded-lg hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 {AR.chat.deleteForMe}
                               </Button>
                             )}
-                            {onDeleteForEveryone && msg.key_from_me && (
+                            {onDeleteForEveryone && (targetMsg.key_from_me || isOut) && (
                               <Button
                                 variant="ghost"
-                                onClick={() => { setDeleteMenuOpen(false); onDeleteForEveryone(msg); }}
+                                onClick={() => { setDeleteMenuOpen(false); onDeleteForEveryone(targetMsg); }}
                                 className="h-10 min-h-0 justify-start px-3 text-xs rounded-lg text-rose-300 hover:bg-rose-600/20 [@media(hover:none)]:min-h-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />

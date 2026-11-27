@@ -9,13 +9,38 @@ import { MobileShellProvider } from '../mobile/MobileShellContext';
 import { PwaManager } from '../pwa/PwaManager';
 import { Toaster } from '../common/Toaster';
 import { OverlayProvider } from '../overlay/OverlayProvider';
-
 import { InboxAppearanceLoader } from '../settings/InboxAppearanceLoader';
-
 import { PresenceTracker } from '../attendance/PresenceTracker';
-
 import { VoiceOfficeProvider } from '../voice/VoiceOfficeContext';
 import { IncomingPageOverlay } from '../voice/IncomingPageOverlay';
+
+/** شاشة تحميل TripYou — تظهر أثناء التحقق من الجلسة قبل دخول التطبيق */
+function TripYouLoader() {
+  return (
+    <div
+      dir="rtl"
+      className="min-h-screen bg-[var(--bg-main)] flex flex-col items-center justify-center gap-6 select-none"
+    >
+      {/* الشعار المتحرك — مضمون SVG في public/icons */}
+      <picture>
+        <source
+          srcSet="/icons/tripyou_master_loader_dark.svg"
+          media="(prefers-color-scheme: dark)"
+        />
+        <img
+          src="/icons/tripyou_master_loader.svg"
+          alt="TripYou ChatHUB"
+          width={120}
+          height={120}
+          className="animate-pulse drop-shadow-lg"
+        />
+      </picture>
+      <p className="text-[var(--text-muted)] text-sm font-medium tracking-widest animate-pulse">
+        جاري التحميل…
+      </p>
+    </div>
+  );
+}
 
 
 /**
@@ -54,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (authStatus !== 'active') {
-    return <div className="min-h-screen bg-[var(--bg-main)]" />;
+    return <TripYouLoader />;
   }
 
   return (

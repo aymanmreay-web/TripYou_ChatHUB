@@ -157,10 +157,10 @@ function SlaCard({ conv }: { conv: ConversationItem }) {
           <div className="h-1.5 rounded-full bg-[var(--card-surface)] overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
             <div className={`h-full rounded-full transition-[width] duration-1000 ${levelClass}`} style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-2 text-meta leading-relaxed text-[var(--text-muted)]">{T.slaRule}</p>
+          <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]" style={{ lineHeight: '1.65' }}>{T.slaRule}</p>
         </>
       ) : (
-        <p className="text-meta leading-relaxed text-[var(--text-muted)]">{T.slaIdle}</p>
+        <p className="text-xs leading-relaxed text-[var(--text-muted)]" style={{ lineHeight: '1.65' }}>{T.slaIdle}</p>
       )}
     </SectionCard>
   );
