@@ -86,6 +86,9 @@ export interface ChatMessage {
   is_forwarded?: boolean;
   /** WP6: حُذفت للجميع (protocolMessage REVOKE) — تُعرض كشاهدة حذف لا كنص */
   is_deleted?: boolean;
+  /** صورة مرسل المجموعة إن وفّرتْها طبقة البيانات مباشرة (تجهيزات
+      المعاينة) — الإنتاج يحلّها عبر /api/avatars من key_participant */
+  sender_avatar_url?: string;
 }
 
 /** WP6: رقاقة تفاعل مجمّعة على فقاعة رسالة — تفاعل واحد لكل مشارك */

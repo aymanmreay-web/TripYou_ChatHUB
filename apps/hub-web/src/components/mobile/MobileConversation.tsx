@@ -2,10 +2,12 @@
 
 /**
  * شاشة محادثة الجوال (PWA-1 / W-04.2 + FOUNDATIONS §5):
- *  - ترويسة 56px: رجوع + الصورة الحقيقية (نفس مصدر الصفوف الموحّد) +
- *    اسم قابل للنقر يفتح بطاقة جهة الاتصال (WP7) + زر التفاصيل يفتح
- *    ورقة «تفاصيل | مهام». لا شريحة «مفتوحة» أبداً. عدد الأعضاء في
- *    الترويسة للمجموعات فقط (لا يظهر في صفوف القائمة).
+ *  - الترويسة بصيغة التصميم المعتمد W-02 (مطابقة 2026-11-27):
+ *    61px، رجوع 42px + صورة دائرية 40px + اسم 15px عريض وسطر
+ *    ثانٍ 11px، والنقر على الهوية يفتح ورقة «تفاصيل | مهام»
+ *    (سلوك التصميم)، وأزرار بحث + مكالمة صوتية + مكالمة مرئية.
+ *    لا شريحة «مفتوحة» أبداً. عدد الأعضاء لا يظهر في الترويسة —
+ *    سطر المجموعات يعرض أسماء الأعضاء كما في التصميم.
  *  - الفقاعات: MessageBubble نفسه بمجموعات lib/inbox/messageGroups —
  *    أقصى عرض 78% وحشوة 8×12 من مكوّن الفقاعة نفسه؛ فواصل أيام.
  *  - بوابات المحتوى بنفس دلالات سطح المكتب: shell (مسندة لزميل) وغير
@@ -22,11 +24,12 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import {
-  ChevronRight, Info, Paperclip, Smile, Send, X, Zap, Moon, Ban, PhoneCall,
+  ChevronRight, Paperclip, Smile, Send, X, Zap, Moon, Ban, PhoneCall,
   Lock, Unlock, Fingerprint,
   Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Copy, Reply, Star,
-  FileText, Image as ImageIcon, Video as VideoIcon, Music, ChevronDown, Search,
+  FileText, Image as ImageIcon, Video as VideoIcon, Music, ChevronDown, Search, Phone,
 } from 'lucide-react';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { AR } from '../../lib/i18n/ar';
@@ -42,8 +45,18 @@ import type { PanelMediaItem } from '../inbox/ConversationInfoPanel';
 import type { MobileInboxData } from './useMobileInboxData';
 import { findMatchesInMessages, findMatchesInText } from '../../lib/inbox/searchNormalize';
 import { lockApi } from '../../lib/profile/lockSecurityClient';
+import { apiFetch } from '../../lib/apiFetch';
+import { senderNameColor } from '../../lib/inbox/senderColor';
 import { MobileSheet } from './MobileSheet';
 import { MobileConversationDetails } from './MobileConversationDetails';
+
+/* غرفة الاجتماع تُحمَّل كسولاً (LiveKit ثقيل) — تُستخدم لزرَّي
+   المكالمة الصوتية/المرئية في الترويسة (W-02): اجتماع فوري عبر
+   نفس API الاجتماعات ثم الغرفة نفسها ملء الشاشة. */
+const MeetingRoom = dynamic(
+  () => import('../meetings/MeetingRoom').then((m) => m.MeetingRoom),
+  { ssr: false },
+);
 
 interface MobileConversationProps {
   data: MobileInboxData;
@@ -52,8 +65,6 @@ interface MobileConversationProps {
 }
 
 interface CannedQuick { id: string; title: string; body: string; shortcut: string | null; category: string | null }
-
-const EMOJI_GRID = ['😀', '😂', '🙂', '😍', '👍', '🙏', '❤️', '🔥', '✅', '⭐', '🎉', '🤝', '📍', '✈️', '🏨', '🚗', '💳', '📞', '⏰', '🌹'];
 
 function dayLabel(ts: number | undefined): string | null {
   if (!ts) return null;
@@ -79,13 +90,16 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   const [quietPendingText, setQuietPendingText] = useState<string | null>(null);
   const [lineSheetOpen, setLineSheetOpen] = useState(false);
   const [lineBlock, setLineBlock] = useState<{ line: string; reason: string } | null>(null);
-  const [emojiOpen, setEmojiOpen] = useState(false);
   const [cannedOpen, setCannedOpen] = useState(false);
   const [cannedList, setCannedList] = useState<CannedQuick[]>([]);
   const [cannedSearch, setCannedSearch] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [contactCardOpen, setContactCardOpen] = useState(false);
+  /* W-02: مكالمة فورية من زرَّي الترويسة (صوتية/مرئية) — اجتماع
+     فوري + رمز دخول + غرفة الاجتماعات نفسها ملء الشاشة */
+  const [callRoom, setCallRoom] = useState<{ meeting: any; token: string; url: string } | null>(null);
+  const [callBusy, setCallBusy] = useState(false);
   /* W-04.15 / LOCK-DB: ورقة قفل المحادثة (إعداد رمز شخصي / فكّ قفل) —
      نفس حالات نافذة سطح المكتب وحقولها عبر lockApi المشترك */
   const [pinSheetMode, setPinSheetMode] = useState<'setup' | 'unlock' | null>(null);
@@ -411,6 +425,60 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   const proxySrc = `/api/avatars/${encodeURIComponent(conv.chat_jid)}?instance=${encodeURIComponent(conv.line_id || 'Master')}`;
   const avatarSrc = conv.avatar_url || proxySrc;
   const groups = MESSAGE_GROUPING_ENABLED ? groupMessages(messages, selectedMsgIds) : [];
+  /* W-02: سطر الترويسة للمجموعات بصيغة التصميم «مجموعة · أسماء أول
+     ثلاثة مرسلين واردين» — تُشتق من الرسائل المحمّلة نفسها (بيانات
+     حقيقية)؛ عند غيابها يبقى اسم الخط كما كان */
+  const groupMemberNames = useMemo(() => {
+    if (!conv?.is_group) return '';
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const m of messages) {
+      const n = (m.sender_name || '').trim();
+      if (m.direction === 'in' && n && !seen.has(n)) {
+        seen.add(n);
+        names.push(n);
+        if (names.length === 3) break;
+      }
+    }
+    return names.join('، ');
+  }, [conv?.is_group, messages]);
+  /* W-02: بدء مكالمة فورية (نفس تدفق MobileMeetings الفوري):
+     إنشاء اجتماع فوري ثم رمز الدخول ثم فتح الغرفة ملء الشاشة.
+     صلاحية meetings.create تُفرض خادميًا — الخطأ يظهر كما هو. */
+  const startCall = async () => {
+    if (callBusy || callRoom) return;
+    setCallBusy(true);
+    try {
+      const now = Date.now();
+      const createRes = await apiFetch('/api/meetings', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: conv.title,
+          starts_at: new Date(now).toISOString(),
+          ends_at: new Date(now + 60 * 60000).toISOString(),
+          invitee_ids: [],
+          instant: true,
+        }),
+      });
+      const createJson: any = await createRes.json().catch(() => ({}));
+      if (!createRes.ok || !createJson?.meeting?.id) {
+        throw new Error(createJson?.error || 'تعذّر بدء المكالمة');
+      }
+      const tokenRes = await apiFetch(`/api/meetings/${createJson.meeting.id}/token`, {
+        method: 'POST',
+        body: '{}',
+      });
+      const tokenJson: any = await tokenRes.json().catch(() => ({}));
+      if (!tokenRes.ok || !tokenJson?.token || !tokenJson?.url) {
+        throw new Error(tokenJson?.error || 'تعذّر تجهيز المكالمة');
+      }
+      setCallRoom({ meeting: createJson.meeting, token: tokenJson.token, url: tokenJson.url });
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر بدء المكالمة', kind: 'error' });
+    } finally {
+      setCallBusy(false);
+    }
+  };
   const pinnedHere = pinnedMap[conv.id] || [];
   const canSend = contentAccess === 'full';
   /* LOCK-DB: بوابة القفل من حالة الخادم — مقفلة بقفلي وبلا منحة فكّ سارية */
@@ -573,39 +641,45 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   };
 
   return (
-    <div className="flex h-full flex-col bg-[var(--bg-main)]" dir="rtl">
-      {/* الترويسة 56px */}
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--card-bg)] px-2">
+    <div className="mobile-conv flex h-full flex-col bg-[var(--bg-main)]" dir="rtl">
+      {/* الترويسة — W-02 بصيغة التصميم المعتمد: 61px إجمالًا، صورة
+          دائرية 40px، اسم 15px عريض، سطر ثانٍ 11px، والنقر على
+          الهوية يفتح ورقة التفاصيل (سلوك التصميم: chatIdBtn →
+          detailsSheet). بطاقة جهة الاتصال تبقى مركّبة لمداخلها
+          الأخرى؛ مدخلها من الترويسة صار ورقة التفاصيل بقرار
+          المطابقة، وتفاصيلها الكاملة داخل الورقة نفسها. */}
+      <div className="flex h-[61px] shrink-0 items-center gap-[8px] border-b border-[var(--chat-line,var(--border-subtle))] bg-[var(--card-bg)] px-[10px]">
         <button
           type="button"
           onClick={onBack}
           aria-label={AR.mobile.chat.back}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-main)]"
+          className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[var(--text-main)]"
         >
-          <ChevronRight className="h-6 w-6" aria-hidden="true" />
+          <ChevronRight className="h-[22px] w-[22px]" aria-hidden="true" />
         </button>
         <button
           type="button"
-          onClick={() => setContactCardOpen(true)}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-right"
-          aria-label={AR.mobile.chat.contactCard}
+          onClick={() => setDetailsOpen(true)}
+          className="flex min-w-0 flex-1 items-center gap-2.5 py-[2px] text-right"
+          aria-label={AR.mobile.chat.details}
         >
           <Avatar
             name={conv.title}
             seed={conv.chat_jid}
             size={40}
+            shape="circle"
             src={avatarSrc}
             fallbackSrc={conv.avatar_url ? proxySrc : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-semibold leading-tight text-[var(--text-main)]">
+            <span className="block truncate text-[15px] font-bold leading-tight text-[var(--text-main)]">
               {conv.title}
             </span>
-            <span className="block truncate text-[12px] leading-tight text-[var(--text-muted)]">
+            <span className="block truncate text-[11px] leading-tight text-[var(--text-muted)]">
               {typingLabel ||
                 (conv.is_group
-                  ? conv.participant_count
-                    ? `${conv.participant_count} عضو · ${getLineDisplayTitle(conv.line_id)}`
+                  ? groupMemberNames
+                    ? `مجموعة · ${groupMemberNames}`
                     : getLineDisplayTitle(conv.line_id)
                   : `${conv.phone_or_jid} · ${getLineDisplayTitle(conv.line_id)}`)}
             </span>
@@ -616,60 +690,38 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             type="button"
             onClick={() => { setSearchText(''); setSearchTargetId(null); setSearchOpen(true); }}
             aria-label="بحث داخل المحادثة"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
+            className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[var(--text-main)]"
           >
             <Search className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
-        {!withheld && (contentAccess === 'full' || contentAccess === 'learning' || contentAccess === 'readonly') && (
-          isChatLocked && isUnlockedNow ? (
+        {/* W-02: ترويسة التصميم فيها بحث + مكالمة صوتية + مكالمة
+            مرئية فقط. زرا القفل/التفاصيل خرجا من الترويسة: القفل
+            وإعادة القفل يعيشان في ورقة التفاصيل (قسم التحكم الكامل
+            في ConversationInfoPanel) وحالة الحجب نفسها لم تتغيّر،
+            وزر التفاصيل صار النقر على الهوية نفسها كما في التصميم. */}
+        {!withheld && contentAccess !== 'shell' && contentAccess !== 'unassigned_locked' && (
+          <>
             <button
               type="button"
-              onClick={() => {
-                void data.relockConversation(conv)
-                  .then(() => notify({ title: 'أُعيد قفل المحادثة', kind: 'success' }))
-                  .catch((e: any) => notify({ title: e?.message || 'تعذّرت إعادة قفل المحادثة', kind: 'error' }));
-              }}
-              aria-label="إعادة قفل المحادثة"
-              title="المحادثة مفتوحة مؤقتاً — اضغط لإعادة القفل فوراً"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--warn)]"
+              onClick={() => void startCall()}
+              disabled={callBusy}
+              aria-label="مكالمة صوتية"
+              className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[var(--text-main)] disabled:opacity-40"
             >
-              <Unlock className="h-5 w-5" aria-hidden="true" />
+              <Phone className="h-5 w-5" aria-hidden="true" />
             </button>
-          ) : !isChatLocked ? (
             <button
               type="button"
-              onClick={() => {
-                if (!hasLockIdentity) {
-                  openPinSheet('setup');
-                  return;
-                }
-                void data.lockConversation(conv)
-                  .then(() => notify({ title: 'تم قفل المحادثة', kind: 'success' }))
-                  .catch((e: any) => {
-                    if (e?.code === 'LOCK_IDENTITY_REQUIRED') {
-                      openPinSheet('setup');
-                      return;
-                    }
-                    notify({ title: e?.message || 'تعذّر قفل المحادثة', kind: 'error' });
-                  });
-              }}
-              aria-label="قفل المحادثة"
-              title="قفل هذه المحادثة بقفلك الشخصي (رمز أو بصمة)"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
+              onClick={() => void startCall()}
+              disabled={callBusy}
+              aria-label="مكالمة مرئية"
+              className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[var(--text-main)] disabled:opacity-40"
             >
-              <Lock className="h-5 w-5" aria-hidden="true" />
+              <VideoIcon className="h-[21px] w-[21px]" aria-hidden="true" />
             </button>
-          ) : null
+          </>
         )}
-        <button
-          type="button"
-          onClick={() => setDetailsOpen(true)}
-          aria-label={AR.mobile.chat.details}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
-        >
-          <Info className="h-6 w-6" aria-hidden="true" />
-        </button>
       </div>
 
       {/* شارة وضع التعلم/القراءة فقط */}
@@ -731,7 +783,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             const el = e.currentTarget;
             stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
           }}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [--bubble-max:min(560px,78%)] [&_.msg-actions]:!hidden"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[12px] pb-[8px] pt-[12px] [--bubble-max:min(560px,78%)] [&_.msg-actions]:!hidden"
           id="mobile-chat-messages"
         >
           {loadingMessages && messages.length === 0 ? (
@@ -754,15 +806,15 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 return (
                   <React.Fragment key={group.id}>
                     {showDay && (
-                      <div className="my-2 flex justify-center">
-                        <span className="rounded-full bg-[var(--card-elevated)] px-3 py-1 text-[11.5px] font-medium text-[var(--text-muted)]">
+                      <div className={`flex justify-center ${gi === 0 ? 'mb-[10px] mt-[2px]' : 'mb-[10px] mt-[12px]'}`}>
+                        <span className="rounded-full bg-[var(--chat-sep-bg,var(--card-elevated))] px-[12px] py-[4px] text-[11px] font-semibold text-[var(--text-muted)]">
                           {label}
                         </span>
                       </div>
                     )}
-                    <div className={gi > 0 && !showDay ? 'mt-2.5' : ''}>
+                    <div className={gi > 0 && !showDay ? 'mt-[10px]' : ''}>
                       {group.messages.map((msg, mi) => (
-                        <div key={msg.id} id={`mmsg-${msg.id}`} className={mi > 0 ? 'mt-0.5' : ''}>
+                        <div key={msg.id} id={`mmsg-${msg.id}`} className={mi > 0 ? 'mt-[2px]' : ''}>
                           <MessageBubble
                             msg={msg}
                             highlightRanges={
@@ -789,6 +841,19 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                                     : 'middle'
                             }
                             isGroupFirst={!!conv.is_group && mi === 0}
+                            mobileDesign={{
+                              metaAlways: true,
+                              senderNameColor: senderNameColor(msg.key_participant || msg.sender_name),
+                              senderAvatarSrc:
+                                msg.sender_avatar_url ||
+                                (msg.key_participant
+                                  ? `/api/avatars/${encodeURIComponent(msg.key_participant)}?instance=${encodeURIComponent(msg.line_id || conv.line_id || '')}`
+                                  : undefined),
+                              showSenderAvatar:
+                                !!conv.is_group && msg.direction === 'in' && mi === group.messages.length - 1,
+                              reserveAvatarSpace:
+                                !!conv.is_group && msg.direction === 'in' && mi < group.messages.length - 1,
+                            }}
                           />
                         </div>
                       ))}
@@ -867,7 +932,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       {/* المؤلّف — ملتصق بالأسفل بلا فجوة */}
       {canSend && !withheld && (
         <div
-          className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--card-bg)]"
+          className="shrink-0 border-t border-[var(--chat-line,var(--border-subtle))] bg-[var(--card-bg)]"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           {replyingTo && (
@@ -889,13 +954,13 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             </div>
           )}
 
-          <div className="flex items-end gap-1.5 px-2 pb-2 pt-2">
+          <div className="flex items-end gap-[6px] px-[10px] pb-[10px] pt-[8px]">
             {/* منتقي خط الإرسال — حبة التصميم داخل صف المؤلّف نفسه
                 (42px، حدّ كامل، اسم الخط + شيفرون) */}
             <button
               type="button"
               onClick={() => setLineSheetOpen(true)}
-              className="flex h-[42px] max-w-[108px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--card-surface)] px-2.5 text-[11.5px] font-bold text-[var(--text-main)]"
+              className="flex h-[42px] max-w-[108px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--chat-field-bg,var(--card-surface))] px-[10px] text-[11.5px] font-bold text-[var(--text-main)]"
               aria-label={AR.mobile.chat.sendLine}
             >
               <span className="truncate">{getLineDisplayTitle(effectiveSendInstance || conv.line_id)}</span>
@@ -905,46 +970,35 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
               type="button"
               onClick={() => setAttachOpen(true)}
               aria-label={AR.mobile.chat.attach}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
+              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
             >
-              <Paperclip className="h-6 w-6" aria-hidden="true" />
+              <Paperclip className="h-[22px] w-[22px]" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={() => setCannedOpen(true)}
-              aria-label="الردود الجاهزة"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
-            >
-              <Zap className="h-6 w-6" aria-hidden="true" />
-            </button>
-            <div className="flex min-h-[44px] flex-1 items-end rounded-3xl bg-[var(--card-surface)] px-3 py-2">
+            {/* W-02: صف مؤلّف التصميم = خط + مرفق + حقل + إرسال فقط.
+                زر الردود الجاهزة انتقل إلى ورقة الإرفاق، وزر الإيموجي
+                داخل الحقل حُذف من هذه النافذة (التفاعلات تبقى من
+                الضغط المطوّل على الرسالة). */}
+            <div className="flex min-h-[44px] flex-1 items-center rounded-[22px] bg-[var(--chat-field-bg,var(--card-surface))] py-[9px] pe-3 ps-3.5">
               <textarea
                 value={composerText}
                 onChange={(e) => onComposerChange(e.target.value)}
                 placeholder={AR.mobile.chat.messagePlaceholder}
                 rows={1}
-                className="max-h-[120px] min-h-[24px] w-full resize-none bg-transparent text-[15px] leading-[1.55] text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]"
+                className="max-h-[120px] min-h-[24px] w-full resize-none bg-transparent text-[13.5px] leading-[1.55] text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]"
                 onInput={(e) => {
                   const el = e.currentTarget;
                   el.style.height = 'auto';
                   el.style.height = Math.min(el.scrollHeight, 120) + 'px';
                 }}
               />
-              <button
-                type="button"
-                onClick={() => setEmojiOpen(true)}
-                aria-label={AR.mobile.chat.emoji}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
-              >
-                <Smile className="h-6 w-6" aria-hidden="true" />
-              </button>
             </div>
             <button
               type="button"
               onClick={() => void onSendPress()}
               disabled={!composerText.trim() || data.isSending}
               aria-label={AR.mobile.chat.send}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white disabled:opacity-40"
+              style={{ backgroundColor: 'var(--primary)', backgroundImage: 'var(--bubble-user-bg)' }}
+              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40"
             >
               <Send className="h-5 w-5 -scale-x-100" aria-hidden="true" />
             </button>
@@ -1329,22 +1383,8 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
           <SheetRow icon={ImageIcon} label="صورة أو فيديو" onClick={() => { setAttachOpen(false); fileImageRef.current?.click(); }} />
           <SheetRow icon={FileText} label="مستند" onClick={() => { setAttachOpen(false); fileDocRef.current?.click(); }} />
           <SheetRow icon={Music} label="ملف صوتي" onClick={() => { setAttachOpen(false); fileAudioRef.current?.click(); }} />
-        </div>
-      </MobileSheet>
-
-      {/* ورقة الرموز التعبيرية */}
-      <MobileSheet open={emojiOpen} onClose={() => setEmojiOpen(false)} title={AR.mobile.chat.emoji} ariaLabel={AR.mobile.chat.emoji}>
-        <div className="grid grid-cols-5 gap-1 px-4 pb-6" dir="rtl">
-          {EMOJI_GRID.map((e) => (
-            <button
-              key={e}
-              type="button"
-              onClick={() => { setComposerText((t) => t + e); setEmojiOpen(false); }}
-              className="flex h-12 items-center justify-center rounded-xl text-2xl hover:bg-[var(--card-surface)]"
-            >
-              {e}
-            </button>
-          ))}
+          {/* W-02: الردود الجاهزة انتقلت من صف المؤلّف إلى هنا */}
+          <SheetRow icon={Zap} label="الردود الجاهزة" onClick={() => { setAttachOpen(false); setCannedOpen(true); }} />
         </div>
       </MobileSheet>
 
@@ -1820,6 +1860,21 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             // eslint-disable-next-line @next/next/no-img-element
             <img src={lightbox.src} alt="" className="max-h-full max-w-full rounded-xl object-contain" />
           )}
+        </div>
+      )}
+
+      {/* W-02: غرفة المكالمة الفورية ملء الشاشة (نفس MeetingRoom) */}
+      {callRoom && (
+        <div className="fixed inset-0 z-[80] bg-[var(--bg-main)] lg:hidden">
+          <MeetingRoom
+            token={callRoom.token}
+            url={callRoom.url}
+            mode={callRoom.meeting.mode === 'audio' ? 'audio' : 'video'}
+            title={callRoom.meeting.title}
+            isOrganizer
+            onLeave={() => setCallRoom(null)}
+            onEnd={() => setCallRoom(null)}
+          />
         </div>
       )}
     </div>

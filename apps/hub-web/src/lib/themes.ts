@@ -17,7 +17,10 @@ export const THEME_KEYS = [
 
 export type AppTheme = (typeof THEME_KEYS)[number];
 
-export const DEFAULT_THEME: AppTheme = 'theme-google';
+/** أمر المالك 2026-11-27 (مطابقة الجوال): الافتراضي لحالة جديدة/أول
+    تشغيل = الثيم الرئيسي في التصميم المعتمد (Purple) مع الوضع الفاتح.
+    القيم المخزّنة لدى المستخدمين الحاليين لا تتغيّر (تُقرأ أولاً). */
+export const DEFAULT_THEME: AppTheme = 'theme-purple';
 
 /** أسماء قديمة مخزّنة في localStorage لدى المستخدمين الحاليين → الاسم الحقيقي في globals.css. */
 export const LEGACY_THEME_MAP: Record<string, AppTheme> = {

@@ -56,12 +56,17 @@ function ShellStatePublisher({ inConversation }: { inConversation: boolean }) {
   return null;
 }
 
-export function MobilePreviewScene() {
-  const [conversations, setConversations] = useState<ConversationItem[]>(FIXTURE_CONVERSATIONS);
-  const [activeId, setActiveId] = useState<string | null>(null);
+export function MobilePreviewScene(props?: {
+  /** بوابة مطابقة W-02: فتح محادثة مباشرة عند التهيئة */
+  initialActiveId?: string | null;
+  fixtureConversations?: ConversationItem[];
+  fixtureGroupMessages?: ChatMessage[];
+}) {
+  const [conversations, setConversations] = useState<ConversationItem[]>(props?.fixtureConversations ?? FIXTURE_CONVERSATIONS);
+  const [activeId, setActiveId] = useState<string | null>(props?.initialActiveId ?? null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState<ConversationFilterTab>('all');
-  const [groupMessages, setGroupMessages] = useState<ChatMessage[]>(FIXTURE_GROUP_MESSAGES);
+  const [groupMessages, setGroupMessages] = useState<ChatMessage[]>(props?.fixtureGroupMessages ?? FIXTURE_GROUP_MESSAGES);
   const [directMessages, setDirectMessages] = useState<ChatMessage[]>(FIXTURE_DIRECT_MESSAGES);
   const [tagIds, setTagIds] = useState<string[]>(['fx-t1']);
   /* LOCK-DB: أول محادثة ثابتة مقفلة بقفل المشاهد وبلا منحة — لاختبار

@@ -70,7 +70,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
   const [selectedLineId, setSelectedLineId] = useState<string>('line-01');
   const [theme, setThemeState] = useState<AppTheme>(DEFAULT_THEME);
-  const [mode, setModeState] = useState<AppMode>('dark');
+  const [mode, setModeState] = useState<AppMode>('light');
   const [railPinned, setRailPinnedState] = useState<boolean>(false);
   const [dbLines, setDbLines] = useState<WhatsAppLine[]>([]);
 
@@ -109,7 +109,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedLine = localStorage.getItem('tripyou_hub_line_id');
       const savedTheme = migrateTheme(localStorage.getItem('tripyou_theme'));
-      const savedMode = (localStorage.getItem('tripyou_mode') as AppMode) || 'dark';
+      const savedMode = (localStorage.getItem('tripyou_mode') as AppMode) || 'light';
 
       if (savedLine) {
         setSelectedLineId(savedLine);
