@@ -44,8 +44,8 @@ export function InboxTopRow({
   tagFilter, setTagFilter, dbTags, tagCategories, can,
   setNewChatOpen, setResolutionQueueOpen, availableInstances, lineCounts, allLinesCount,
 }: InboxTopRowProps) {
-  const [lineMenuPos, setLineMenuPos] = useState<{ x: number; y: number } | null>(null);
-  const [tagMenuPos, setTagMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const [lineMenuPos, setLineMenuPos] = useState<{ right: number; top: number } | null>(null);
+  const [tagMenuPos, setTagMenuPos] = useState<{ right: number; top: number } | null>(null);
   return (
     <>
       <div
@@ -77,7 +77,10 @@ export function InboxTopRow({
   {/* اختيار الخط — قائمة تراكب: الخطوط المتصلة فقط (قرار
       المالك) وبنقطة حالة ثابتة بلا نبض (سقف الحركة WP2) */}
   <IconButton
-    onClick={(e) => setLineMenuPos({ x: e.clientX, y: e.clientY + 8 })}
+    onClick={(e) => {
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      setLineMenuPos({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 });
+    }}
     className={`relative w-9 h-9 rounded-xl border ${
       lineFilter !== 'all'
         ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
@@ -98,7 +101,10 @@ export function InboxTopRow({
   {/* فلتر الوسوم — قائمة تراكب */}
   {dbTags.length > 0 && (
     <IconButton
-      onClick={(e) => setTagMenuPos({ x: e.clientX, y: e.clientY + 8 })}
+      onClick={(e) => {
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        setTagMenuPos({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 });
+      }}
       className={`relative w-9 h-9 rounded-xl border ${
         tagFilter
           ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
@@ -152,8 +158,8 @@ export function InboxTopRow({
   style={
     lineMenuPos
       ? {
-          left: Math.max(8, Math.min(lineMenuPos.x, window.innerWidth - 248)),
-          top: Math.min(lineMenuPos.y, window.innerHeight - 280),
+          right: lineMenuPos.right,
+          top: Math.min(lineMenuPos.top, window.innerHeight - 280),
         }
       : undefined
   }
@@ -208,8 +214,8 @@ export function InboxTopRow({
   style={
     tagMenuPos
       ? {
-          left: Math.max(8, Math.min(tagMenuPos.x, window.innerWidth - 232)),
-          top: Math.min(tagMenuPos.y, window.innerHeight - 280),
+          right: tagMenuPos.right,
+          top: Math.min(tagMenuPos.top, window.innerHeight - 280),
         }
       : undefined
   }

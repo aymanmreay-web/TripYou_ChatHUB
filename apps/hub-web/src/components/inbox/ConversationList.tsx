@@ -115,11 +115,7 @@ export function ConversationList({
   );
 
   return (
-    <div
-      className={`w-full md:w-list flex flex-col flex-1 min-h-0 border-l border-[var(--border-subtle)] bg-[var(--card-bg)] shrink-0 ${
-        mobileChatOpen ? 'hidden md:flex' : 'flex'
-      }`}
-    >
+    <div className="w-full flex flex-col flex-1 min-h-0 bg-[var(--card-bg)]">
       {/* WP9: في وضع التحديد يحل شريط الإجراءات الجماعية محل البحث والتبويبات */}
       {selectMode ? (
         selectionBar

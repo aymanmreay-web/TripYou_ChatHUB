@@ -570,10 +570,14 @@ export function ConversationInfoPanel({
                         )}
                       </span>
                       <b className="block text-base-ui text-[var(--text-main)] leading-snug" style={{ fontFamily: 'var(--font-head)' }}>
-                        {displayName}
+                        {displayName && (displayName.startsWith('+') || /^\+?\d+$/.test(displayName.replace(/\s+/g, ''))) ? (
+                          <bdi dir="ltr" className="font-mono">{displayName}</bdi>
+                        ) : (
+                          displayName
+                        )}
                       </b>
                     </Button>
-                    {displayPhone ? (
+                    {displayPhone && displayPhone !== displayName ? (
                       <span className="flex items-center gap-1 text-list text-[var(--text-muted)]">
                         <bdi dir="ltr" className="font-mono">{displayPhone}</bdi>
                         <IconButton
@@ -583,9 +587,9 @@ export function ConversationInfoPanel({
                           icon={<Copy className="w-4 h-4" />}
                         />
                       </span>
-                    ) : (
+                    ) : !displayPhone && lid ? (
                       <span className="text-meta text-[var(--text-muted)]">{T.lidUnresolved}</span>
-                    )}
+                    ) : null}
                     <span className="flex items-center gap-2 flex-wrap justify-center">
                       <span
                         className={`text-meta px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}

@@ -144,7 +144,7 @@ export function ConversationHeader({
                 className="h-auto min-h-0 w-auto p-0 justify-start gap-1 font-bold text-sm text-[var(--text-main)] hover:text-purple-300 hover:bg-transparent [@media(hover:none)]:min-h-0"
                 title={AR.chat.cardFullOpen}
               >
-                {activeConversation.title}
+                <bdi dir="ltr" className="font-mono">{activeConversation.title}</bdi>
               </Button>
               <IconButton
                 onClick={(e) => toggleContactMenu(e)}
@@ -162,8 +162,8 @@ export function ConversationHeader({
                 style={
                   contactMenuPos
                     ? {
-                        left: Math.max(8, Math.min(contactMenuPos.right - 224, window.innerWidth - 232)),
-                        top: Math.min(contactMenuPos.bottom + 8, window.innerHeight - 300),
+                        right: Math.max(8, Math.min(window.innerWidth - contactMenuPos.right, window.innerWidth - 232)),
+                        top: Math.min(contactMenuPos.bottom + 6, window.innerHeight - 300),
                       }
                     : undefined
                 }

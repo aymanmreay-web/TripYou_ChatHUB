@@ -60,23 +60,32 @@ export function ForwardMessageDialog({
         />
       </div>
       <div className="max-h-60 overflow-y-auto space-y-1.5">
-        {conversations
-          .filter((c) => c.chat_jid !== forwardModalMsg.chat_jid) // استبعاد محادثة المصدر
-          .filter((c) => !forwardSearch || c.title.toLowerCase().includes(forwardSearch.toLowerCase()))
-          .map((conv) => (
-            <Button
-              variant="ghost"
-              key={conv.id}
-              onClick={() => handleForwardMessage(conv)}
-              className="w-full h-auto justify-between text-right p-2.5 bg-n-900/60 hover:bg-purple-900/40 border border-white/5 hover:border-purple-500/30 font-normal"
-            >
-              <div>
-                <div className="font-semibold text-[var(--text-main)] text-xs">{conv.title}</div>
-                <div className="text-[10px] text-n-400 font-mono">{conv.phone_or_jid}</div>
-              </div>
-              <span className="text-[11px] text-purple-400 font-bold">إرسال ↵</span>
-            </Button>
-          ))}
+        {(() => {
+          const seen = new Set<string>();
+          return conversations
+            .filter((c) => {
+              if (c.chat_jid === forwardModalMsg.chat_jid) return false;
+              if (seen.has(c.chat_jid)) return false;
+              seen.add(c.chat_jid);
+              if (!forwardSearch) return true;
+              const q = forwardSearch.toLowerCase();
+              return c.title.toLowerCase().includes(q) || (c.phone_or_jid && c.phone_or_jid.includes(q));
+            })
+            .map((conv) => (
+              <Button
+                variant="ghost"
+                key={conv.id}
+                onClick={() => handleForwardMessage(conv)}
+                className="w-full h-auto justify-between text-right p-2.5 bg-n-900/60 hover:bg-purple-900/40 border border-white/5 hover:border-purple-500/30 font-normal"
+              >
+                <div>
+                  <div className="font-semibold text-[var(--text-main)] text-xs">{conv.title}</div>
+                  <div className="text-[10px] text-n-400 font-mono" dir="ltr"><bdi dir="ltr">{conv.phone_or_jid}</bdi></div>
+                </div>
+                <span className="text-[11px] text-purple-400 font-bold">إرسال ↵</span>
+              </Button>
+            ));
+        })()}
       </div>
   </Dialog>
   );

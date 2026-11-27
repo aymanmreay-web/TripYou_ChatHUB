@@ -768,10 +768,9 @@ export function NativeChatInbox() {
 
       {/* Main Chat Workspace */}
       <div className="flex flex-1 min-h-0 overflow-hidden relative">
-        {/* عمود القائمة — WP2: صف علوي مدمج واحد (44px) فوق القائمة يضم
-            الصندوق والخط والوسوم وزر محادثة جديدة؛ لا شريط بعرض الشاشة */}
+        {/* عمود القائمة — WP2: 360px ثابت على سطح المكتب (لا يختفي إلا على شاشات الهواتف الأصغر من md) */}
         <div
-          className={`w-full md:w-list flex flex-col shrink-0 ${
+          className={`w-full md:w-[360px] md:min-w-[360px] md:max-w-[360px] flex flex-col shrink-0 border-l border-[var(--border-subtle)] bg-[var(--card-bg)] ${
             showMobileChat ? 'hidden md:flex' : 'flex'
           }`}
         >
@@ -1265,8 +1264,8 @@ export function NativeChatInbox() {
         ariaLabel="خيارات المرسل"
         className="w-56"
         style={{
-          left: Math.min(senderMenu?.x ?? 0, (typeof window !== 'undefined' ? window.innerWidth - 240 : 400)),
-          top: Math.min((senderMenu?.y ?? 0) + 6, (typeof window !== 'undefined' ? window.innerHeight - 160 : 600)),
+          left: Math.max(16, Math.min(senderMenu?.x ?? 20, (typeof window !== 'undefined' ? window.innerWidth - 240 : 300))),
+          top: Math.max(60, Math.min((senderMenu?.y ?? 100) + 6, (typeof window !== 'undefined' ? window.innerHeight - 200 : 500))),
         }}
       >
         {senderMenu && (

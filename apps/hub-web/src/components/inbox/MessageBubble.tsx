@@ -468,7 +468,7 @@ function MessageBubbleImpl({
                                 }}
                                 className={`h-auto min-h-0 w-auto p-0 gap-1 justify-start font-bold text-inherit hover:bg-transparent hover:text-inherit hover:underline [@media(hover:none)]:min-h-0 ${mobileDesign ? 'text-[12px]' : 'text-[11px]'}`}
                                 style={mobileDesign ? { height: 'auto', minHeight: 0 } : undefined}
-                                title="خيارات المرسل"
+                                aria-label="خيارات المرسل"
                               >
                                 {msg.sender_name}
                                 {!mobileDesign && <ChevronDown className="w-3 h-3 inline" />}

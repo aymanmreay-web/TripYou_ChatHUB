@@ -86,15 +86,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <OverlayProvider>
     <VoiceOfficeProvider>
     <MobileShellProvider>
-    <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
+    <div className="h-dvh max-h-dvh overflow-hidden bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
       <InboxAppearanceLoader />
       <Sidebar
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
       />
 
-      <div className={`flex-1 flex flex-col transition-[margin] duration-300 ${railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
-        <main className="flex-1 p-2 sm:p-5 pb-20 lg:pb-6 overflow-x-hidden">{children}</main>
+      <div className={`flex-1 min-h-0 flex flex-col transition-[margin] duration-300 ${railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
+        <main className="flex-1 min-h-0 p-2 sm:p-3 overflow-hidden flex flex-col">{children}</main>
       </div>
 
       {/* PWA-1: شريط تبويبات الجوال (FOUNDATIONS) يحل محل MobileNav —
