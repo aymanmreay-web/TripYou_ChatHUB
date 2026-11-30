@@ -71,16 +71,29 @@ export function foldReactions(messages: ChatMessage[], facts: ReactionFact[]): C
 export function mapEvolutionMessages(
   allRawList: any[],
   chatJid: string,
-  instanceName: string
+  instanceName: string,
+  ownPhoneDigits?: Set<string>
 ): ChatMessage[] {
-  // منع تكرار الرسائل بين الخطوط
-  const seenMsgKeys = new Set<string>();
+  // منع تكرار الرسائل بين الخطوط — مع الحفاظ على fromMe: true إذا وردت من خطنا المُرسل
+  const uniqueByKey = new Map<string, any>();
   const uniqueRawMsgs: any[] = [];
   for (const m of allRawList) {
     const k = m.key?.id || m.id;
-    if (k && seenMsgKeys.has(k)) continue;
-    if (k) seenMsgKeys.add(k);
-    uniqueRawMsgs.push(m);
+    if (k) {
+      const existing = uniqueByKey.get(k);
+      if (existing) {
+        if (m.key?.fromMe && !existing.key?.fromMe) {
+          existing.key = { ...(existing.key || {}), fromMe: true };
+          existing._originInstance = m._originInstance || existing._originInstance;
+        }
+        continue;
+      }
+      const copy = { ...m, key: m.key ? { ...m.key } : undefined };
+      uniqueByKey.set(k, copy);
+      uniqueRawMsgs.push(copy);
+    } else {
+      uniqueRawMsgs.push(m);
+    }
   }
 
   // ترتيب الرسائل زمنياً تصاعدياً
@@ -91,7 +104,13 @@ export function mapEvolutionMessages(
   const revokedTargetIds = new Set<string>();
 
   const mappedAll = uniqueRawMsgs.map((m: any, msgIdx: number) => {
-    const fromMe = m.key?.fromMe ?? false;
+    const participantDigits = String(
+      m.key?.participant || (m.key as any)?.participantAlt || m.participant || ''
+    )
+      .replace(/[:@].*$/, '')
+      .replace(/\D/g, '');
+    const isOwnLineParticipant = Boolean(participantDigits && ownPhoneDigits?.has(participantDigits));
+    const fromMe = Boolean(m.key?.fromMe || isOwnLineParticipant);
     let text = ``;
     let mediaType: any = `text`;
     const msgKeyId: string | undefined = m.key?.id || undefined;

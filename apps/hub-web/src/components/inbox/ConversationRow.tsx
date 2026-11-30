@@ -160,12 +160,18 @@ export function ConversationRow({
       onContextMenu={selectMode ? (e) => e.preventDefault() : undefined}
       aria-current={isSelected || undefined}
       aria-pressed={selectMode ? isChecked : undefined}
-      className={`h-[var(--row-h)] min-h-0 [@media(hover:none)]:min-h-0 w-full justify-start gap-2.5 overflow-hidden rounded-none px-3 py-0 text-right font-normal ${
+      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:min-h-0 w-full justify-start gap-2.5 overflow-hidden rounded-2xl border px-3 py-0 text-right font-normal transition-all duration-150 ${
         isSelected
-          ? 'bg-[var(--card-elevated)] shadow-[0_10px_28px_-16px_color-mix(in_srgb,var(--text-main)_45%,transparent)] ring-1 ring-[var(--border-glow)]'
-          : ''
-      } ${selectMode && isChecked ? 'bg-[var(--accent)]/10' : ''}`}
+          ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] shadow-[0_6px_20px_-10px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
+          : 'border-transparent hover:bg-[var(--card-elevated)]/70 hover:border-[var(--border-subtle)]'
+      } ${selectMode && isChecked ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40' : ''}`}
     >
+      {isSelected && (
+        <span
+          aria-hidden="true"
+          className="absolute right-0 top-1/2 -translate-y-1/2 h-8 w-1 rounded-l-full bg-[var(--primary)] shadow-[0_0_8px_var(--primary)]"
+        />
+      )}
       {selectMode && (
         <span
           aria-hidden="true"

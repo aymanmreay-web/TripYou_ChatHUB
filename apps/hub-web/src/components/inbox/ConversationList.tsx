@@ -234,7 +234,7 @@ export function ConversationList({
             onLoadMore();
           }
         }}
-        className="flex-1 overflow-y-auto divide-y divide-[var(--border-subtle)]"
+        className="flex-1 overflow-y-auto px-2 py-2 space-y-1.5"
       >
         {loadingChats && !hasAnyConversations ? (
           <div className="p-8 text-center text-n-400 flex flex-col items-center justify-center gap-2">

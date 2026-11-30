@@ -219,7 +219,7 @@ export function useConversationOps({
         let member = true;
         let reason = 'متاح — خط مصرح ومصرح لك به';
         if (groupMemberDigits && groupMemberDigits.size > 0) {
-          const ownerDigits = (instances.find((i) => i.name === name)?.ownerJid || '').replace(/@.*$/, '').replace(/\D/g, '');
+          const ownerDigits = (instances.find((i) => i.name === name)?.ownerJid || '').replace(/[:@].*$/, '').replace(/\D/g, '');
           // المجموعة تحتوي أرقام هواتف + معرفات LID للأعضاء — نطابق الاثنين
           member = !ownerDigits || groupMemberDigits.has(ownerDigits);
           if (!member) reason = 'الخط ليس عضوًا في هذه المجموعة';
@@ -1032,7 +1032,7 @@ export function useConversationOps({
         // وإن غابت كلياً نلغي الفحص الصارم (متساهل) حتى لا نعطّل خطوطاً أعضاء فعلاً
         const phones: string[] = json.phones || [];
         const fromPhones = new Set<string>(
-          phones.map((m: string) => m.replace(/@.*$/, '').replace(/\D/g, '')).filter(Boolean)
+          phones.map((m: string) => m.replace(/[:@].*$/, '').replace(/\D/g, '')).filter(Boolean)
         );
         if (fromPhones.size > 0) {
           if (alive) setGroupMemberDigits(fromPhones);
@@ -1173,12 +1173,29 @@ export function useConversationOps({
     const staffMember = availableStaff.find((s) => s.name === staffName);
     const prevName = activeConversation.assigned_staff_name;
     const prevId = activeConversation.assigned_staff_id;
+    const prevStatus = activeConversation.status;
+    const targetLine =
+      activeConversation.line_id ||
+      activeConversation.available_lines?.[0] ||
+      (selectedInstanceName && selectedInstanceName !== 'all' ? selectedInstanceName : '');
 
     setConversations((prev) =>
-      prev.map((c) => (c.id === activeConversation.id ? { ...c, assigned_staff_name: staffName, assigned_staff_id: staffMember?.id } : c))
+      prev.map((c) =>
+        c.id === activeConversation.id
+          ? {
+              ...c,
+              assigned_staff_name: staffName,
+              assigned_staff_id: staffMember?.id,
+              status:
+                staffMember?.id && (c.status === 'open' || c.status === 'resolved')
+                  ? 'in_progress'
+                  : c.status,
+            }
+          : c
+      )
     );
     // حفظ في القاعدة والتحقق من الاستجابة — الإسناد يولّد إشعاراً للموظف المختار
-    const ok = await patchConversationDb(activeConversation.chat_jid, activeConversation.line_id || selectedInstanceName, {
+    const ok = await patchConversationDb(activeConversation.chat_jid, targetLine, {
       staff_id: staffMember?.id || null,
     });
     if (ok) {
@@ -1188,10 +1205,14 @@ export function useConversationOps({
       });
     } else {
       setConversations((prev) =>
-        prev.map((c) => (c.id === activeConversation.id ? { ...c, assigned_staff_name: prevName, assigned_staff_id: prevId } : c))
+        prev.map((c) =>
+          c.id === activeConversation.id
+            ? { ...c, assigned_staff_name: prevName, assigned_staff_id: prevId, status: prevStatus }
+            : c
+        )
       );
       toast({
-        title: 'تعذر حفظ الإسناد على الخادم',
+        title: 'تعذر حفظ الإسناد على الخادم — تأكد من الصلاحية أو الخط',
         kind: 'error',
       });
     }

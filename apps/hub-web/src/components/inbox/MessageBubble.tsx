@@ -186,19 +186,29 @@ function MessageBubbleImpl({
   const isAudio = msg.media_type === 'audio';
   const isVideo = msg.media_type === 'video';
 
-  // WP6: منتقي التفاعل وقائمة الحذف (حالة محلية للفقاعة) + ضغط مطوّل باللمس
+  // WP6: قائمة سياق الرسالة (كليك يمين بالماوس أو ضغطة مطوّلة بالجوال) + منتقي التفاعل
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
+  const [contextMenuPos, setContextMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const contextMenuRef = useRef<HTMLDivElement | null>(null);
   const longPressRef = useRef<number | null>(null);
-  const startLongPress = () => {
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const startLongPress = (e: React.TouchEvent) => {
     /* PWA: على الجوال يفتح الضغط المطوّل ورقة إجراءات الرسالة
-       (النسخ عبرها حصراً) بدل منتقي التفاعل. */
+       (النسخ عبرها حصراً) بدل القائمة المنسدلة. */
     if (onLongPressMessage) {
       onLongPressMessage(msg);
       return;
     }
+    const touch = e.touches?.[0];
+    const x = touch ? touch.clientX : 160;
+    const y = touch ? touch.clientY : 240;
+    touchStartRef.current = { x, y };
     if (longPressRef.current) window.clearTimeout(longPressRef.current);
-    longPressRef.current = window.setTimeout(() => setPickerOpen(true), 550);
+    longPressRef.current = window.setTimeout(() => {
+      setPickerOpen(false);
+      setContextMenuPos({ x, y });
+    }, 500);
   };
   /* PWA: طلب خارجي من ورقة الإجراءات لفتح منتقي التفاعل. */
   useEffect(() => {
@@ -207,8 +217,42 @@ function MessageBubbleImpl({
   const cancelLongPress = () => {
     if (longPressRef.current) window.clearTimeout(longPressRef.current);
     longPressRef.current = null;
+    touchStartRef.current = null;
+  };
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchStartRef.current) return;
+    const touch = e.touches?.[0];
+    if (!touch) { cancelLongPress(); return; }
+    if (
+      Math.abs(touch.clientX - touchStartRef.current.x) > 10 ||
+      Math.abs(touch.clientY - touchStartRef.current.y) > 10
+    ) {
+      cancelLongPress();
+    }
   };
   useEffect(() => cancelLongPress, []);
+
+  // إغلاق قائمة سياق الرسالة عند النقر خارجها أو Escape أو التمرير
+  useEffect(() => {
+    if (!contextMenuPos) return;
+    const onDown = (ev: PointerEvent) => {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(ev.target as Node)) {
+        setContextMenuPos(null);
+      }
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setContextMenuPos(null);
+    };
+    const onScroll = () => setContextMenuPos(null);
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [contextMenuPos]);
 
   const myEmoji = useMemo(
     () => msg.reactions?.find((r) => r.mine)?.emoji,
@@ -234,100 +278,163 @@ function MessageBubbleImpl({
 
   return (
                       <div
-                                                id={`msg-${msg.id}`}
+                        id={`msg-${msg.id}`}
                         className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative`}
+                        onContextMenu={(e) => {
+                          if (onLongPressMessage) return;
+                          e.preventDefault();
+                          setPickerOpen(false);
+                          setContextMenuPos({ x: e.clientX, y: e.clientY });
+                        }}
                         onTouchStart={startLongPress}
                         onTouchEnd={cancelLongPress}
-                        onTouchMove={cancelLongPress}
+                        onTouchMove={handleTouchMove}
                       >
-                        {/* ⚡ شريط إجراءات الرسالة عند التمرير: تحويل - تثبيت - مفضلة - رد - نسخ */}
-                        <div
-                          className={`absolute -top-3 ${
-                            isOut ? 'left-2' : 'right-2'
-                          } msg-actions hidden group-hover/msg:flex items-center gap-1 bg-[var(--card-bg)] border border-purple-500/40 rounded-xl px-2 py-0.5 shadow-lg z-30`}
-                        >
-                          <IconButton
-                            onClick={() => setReplyingToMessage(targetMsg)}
-                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
-                            title="رد باقتباس"
-                            aria-label="رد باقتباس"
-                            icon={<Reply className="w-3.5 h-3.5" />}
-                          />
-                          <IconButton
-                            onClick={() => setForwardModalMsg(targetMsg)}
-                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
-                            title="تحويل الرسالة إلى محادثة أخرى"
-                            aria-label="تحويل الرسالة إلى محادثة أخرى"
-                            icon={<Share2 className="w-3.5 h-3.5" />}
-                          />
-                          <IconButton
-                            onClick={() => setPinModalMsg(targetMsg)}
-                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-amber-600/30 text-n-300 hover:text-amber-300"
-                            title="تثبيت الرسالة (حتى 5 رسائل)"
-                            aria-label="تثبيت الرسالة"
-                            icon={<Pin className="w-3.5 h-3.5" />}
-                          />
-                          <IconButton
-                            onClick={() =>
-                              handleToggleFavorite(
-                                {
-                                  id: targetMsg.id,
-                                  title: targetMsg.body || targetMsg.file_name || 'رسالة وسائط',
-                                  subtitle: `${targetMsg.sender_name} • ${convTitle}`,
-                                  meta: { chat_jid: targetMsg.chat_jid, instance_name: convLineId || fallbackInstance, mediaType: targetMsg.media_type },
-                                },
-                                targetMsg.media_type === 'image' || targetMsg.media_type === 'video'
-                                  ? 'media'
-                                  : targetMsg.media_type === 'document'
-                                  ? 'file'
-                                  : 'message'
-                              )
-                            }
-                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-amber-600/30 text-n-300 hover:text-amber-400"
-                            title="إضافة للمفضلة"
-                            aria-label="إضافة للمفضلة"
-                            icon={(
-                              <Star
-                                className={`w-3.5 h-3.5 ${
-                                  isFavorite
-                                    ? 'fill-amber-400 text-amber-400'
-                                    : ''
-                                }`}
-                              />
-                            )}
-                          />
-                          <IconButton
-                            onClick={() => {
-                              navigator.clipboard.writeText(targetMsg.body || '');
-                              toast({ title: 'تم نسخ النص إلى الحافظة بنجاح', kind: 'success' });
+                        {/* قائمة سياق الرسالة — تظهر فقط عند الكليك يمين أو الضغط المطوّل */}
+                        {contextMenuPos && (
+                          <div
+                            ref={contextMenuRef}
+                            role="menu"
+                            dir="rtl"
+                            style={{
+                              zIndex: 'var(--z-menu)',
+                              left:
+                                typeof window !== 'undefined'
+                                  ? Math.max(12, Math.min(contextMenuPos.x, window.innerWidth - 236))
+                                  : contextMenuPos.x,
+                              top:
+                                typeof window !== 'undefined'
+                                  ? Math.max(12, Math.min(contextMenuPos.y, window.innerHeight - 330))
+                                  : contextMenuPos.y,
                             }}
-                            className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
-                            title="نسخ النص"
-                            aria-label="نسخ النص"
-                            icon={<Copy className="w-3.5 h-3.5" />}
-                          />
-                          {/* WP6: تفاعل + حذف */}
-                          {onReact && hasKeyId && (
-                            <IconButton
-                              onClick={() => { setDeleteMenuOpen(false); setPickerOpen((v) => !v); }}
-                              className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-purple-600/30 text-n-300 hover:text-white"
-                              title={AR.chat.react}
-                              aria-label={AR.chat.react}
-                              icon={<SmilePlus className="w-3.5 h-3.5" />}
-                            />
-                          )}
-                          {(onDeleteForMe || onDeleteForEveryone) && hasKeyId && (
-                            <IconButton
-                              onClick={() => { setPickerOpen(false); setDeleteMenuOpen((v) => !v); }}
-                              className="h-auto w-auto min-h-0 p-1 rounded-lg [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 hover:bg-rose-600/30 text-n-300 hover:text-rose-300"
-                              title={AR.common.delete}
-                              aria-label={AR.common.delete}
-                              icon={<Trash2 className="w-3.5 h-3.5" />}
-                            />
-                          )}
-                        </div>
+                            className="overlay-dialog-in fixed w-56 rounded-2xl border border-[var(--border-glow)] bg-n-900 p-1.5 shadow-2xl"
+                          >
+                            {onReact && hasKeyId && (
+                              <div className="mb-1 flex items-center justify-between gap-0.5 border-b border-[var(--border-subtle)] px-1 pb-1.5">
+                                {REACTION_PRESETS.map((e) => (
+                                  <Button
+                                    key={e}
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setContextMenuPos(null);
+                                      onReact(targetMsg, myEmoji === e ? '' : e);
+                                    }}
+                                    className={`h-8 w-8 min-h-0 p-0 rounded-full text-base leading-none hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0 ${myEmoji === e ? 'bg-[var(--accent-soft)]' : ''}`}
+                                    aria-label={`${AR.chat.react} ${e}`}
+                                  >
+                                    {e}
+                                  </Button>
+                                ))}
+                              </div>
+                            )}
 
-                        {/* WP6: منتقي التفاعل السريع */}
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                setContextMenuPos(null);
+                                setReplyingToMessage(targetMsg);
+                              }}
+                              className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
+                            >
+                              <Reply className="w-4 h-4 text-purple-400 shrink-0" />
+                              <span>رد باقتباس</span>
+                            </Button>
+
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                setContextMenuPos(null);
+                                setForwardModalMsg(targetMsg);
+                              }}
+                              className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
+                            >
+                              <Share2 className="w-4 h-4 text-sky-400 shrink-0" />
+                              <span>تحويل لمحادثة أخرى</span>
+                            </Button>
+
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                setContextMenuPos(null);
+                                setPinModalMsg(targetMsg);
+                              }}
+                              className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
+                            >
+                              <Pin className="w-4 h-4 text-amber-400 shrink-0" />
+                              <span>تثبيت الرسالة</span>
+                            </Button>
+
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                setContextMenuPos(null);
+                                handleToggleFavorite(
+                                  {
+                                    id: targetMsg.id,
+                                    title: targetMsg.body || targetMsg.file_name || 'رسالة وسائط',
+                                    subtitle: `${targetMsg.sender_name} • ${convTitle}`,
+                                    meta: { chat_jid: targetMsg.chat_jid, instance_name: convLineId || fallbackInstance, mediaType: targetMsg.media_type },
+                                  },
+                                  targetMsg.media_type === 'image' || targetMsg.media_type === 'video'
+                                    ? 'media'
+                                    : targetMsg.media_type === 'document'
+                                    ? 'file'
+                                    : 'message'
+                                );
+                              }}
+                              className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
+                            >
+                              <Star className={`w-4 h-4 shrink-0 ${isFavorite ? 'fill-amber-400 text-amber-400' : 'text-amber-400'}`} />
+                              <span>{isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}</span>
+                            </Button>
+
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                setContextMenuPos(null);
+                                navigator.clipboard.writeText(targetMsg.body || '');
+                                toast({ title: 'تم نسخ النص إلى الحافظة بنجاح', kind: 'success' });
+                              }}
+                              className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
+                            >
+                              <Copy className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                              <span>نسخ النص</span>
+                            </Button>
+
+                            {(onDeleteForMe || (onDeleteForEveryone && (targetMsg.key_from_me || isOut))) && hasKeyId && (
+                              <div className="my-1 border-t border-[var(--border-subtle)] pt-1 space-y-0.5">
+                                {onDeleteForMe && (
+                                  <Button
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setContextMenuPos(null);
+                                      onDeleteForMe(targetMsg);
+                                    }}
+                                    className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl text-rose-300 hover:bg-rose-600/20"
+                                  >
+                                    <Trash2 className="w-4 h-4 shrink-0" />
+                                    <span>{AR.chat.deleteForMe}</span>
+                                  </Button>
+                                )}
+                                {onDeleteForEveryone && (targetMsg.key_from_me || isOut) && (
+                                  <Button
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setContextMenuPos(null);
+                                      onDeleteForEveryone(targetMsg);
+                                    }}
+                                    className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl text-rose-400 hover:bg-rose-600/25"
+                                  >
+                                    <Trash2 className="w-4 h-4 shrink-0" />
+                                    <span>{AR.chat.deleteForEveryone}</span>
+                                  </Button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* WP6: منتقي التفاعل السريع (للطلب الخارجي من الجوال) */}
                         {pickerOpen && onReact && (
                           <div className={`absolute -top-12 ${isOut ? 'left-2' : 'right-2'} z-40 flex items-center gap-0.5 bg-[var(--card-bg)] border border-[var(--border)] rounded-full px-1.5 py-1 shadow-xl`}>
                             {REACTION_PRESETS.map((e) => (
@@ -344,33 +451,25 @@ function MessageBubbleImpl({
                           </div>
                         )}
 
-                        {/* WP6: قائمة الحذف (عندي / للجميع) */}
-                        {deleteMenuOpen && (
-                          <div className={`absolute -top-3 ${isOut ? 'left-2' : 'right-2'} translate-y-[-100%] z-40 flex flex-col min-w-[170px] bg-[var(--card-bg)] border border-[var(--border)] rounded-xl p-1 shadow-xl`}>
-                            {onDeleteForMe && (
-                              <Button
-                                variant="ghost"
-                                onClick={() => { setDeleteMenuOpen(false); onDeleteForMe(targetMsg); }}
-                                className="h-10 min-h-0 justify-start px-3 text-xs rounded-lg hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                {AR.chat.deleteForMe}
-                              </Button>
-                            )}
-                            {onDeleteForEveryone && (targetMsg.key_from_me || isOut) && (
-                              <Button
-                                variant="ghost"
-                                onClick={() => { setDeleteMenuOpen(false); onDeleteForEveryone(targetMsg); }}
-                                className="h-10 min-h-0 justify-start px-3 text-xs rounded-lg text-rose-300 hover:bg-rose-600/20 [@media(hover:none)]:min-h-0"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                {AR.chat.deleteForEveryone}
-                              </Button>
-                            )}
-                          </div>
-                        )}
-
-                        <div className={`msg-row flex items-end gap-2 ${isOut ? 'flex-row-reverse' : ''}`}>
+                        <div
+                          onClick={selectionMode ? () => toggleMsgSelection(msg.id) : undefined}
+                          className={`msg-row w-full flex items-end gap-2 ${isOut ? 'flex-row-reverse' : ''} ${
+                            selectionMode ? 'cursor-pointer rounded-2xl px-1.5 py-0.5 transition-colors hover:bg-white/5' : ''
+                          } ${selectionMode && isSelected ? 'bg-[var(--accent-soft)]' : ''}`}
+                        >
+                          {selectionMode && (
+                            <IconButton
+                              onClick={(e) => { e.stopPropagation(); toggleMsgSelection(msg.id); }}
+                              className={`shrink-0 self-center w-6 h-6 min-h-0 p-0 rounded-lg border transition-colors [@media(hover:none)]:h-6 [@media(hover:none)]:w-6 [@media(hover:none)]:min-h-0 ${
+                                isSelected
+                                  ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm'
+                                  : 'bg-black/25 border-white/25 text-transparent hover:border-white/50'
+                              }`}
+                              title="تحديد الرسالة"
+                              aria-label="تحديد الرسالة"
+                              icon={<CheckSquare className="w-4 h-4" />}
+                            />
+                          )}
                           {/* W-02 (وضع التصميم): صورة المرسل 28px دائرية بجانب آخر
                               فقاعة في عنقوده، وعمودها محجوز لبقية العنقود —
                               كما في التصميم المعتمد حرفيًا */}
@@ -395,21 +494,13 @@ function MessageBubbleImpl({
                             </div>
                           )}
                         <div
-                          className={`max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
+                          onDoubleClick={() => setReplyingToMessage(targetMsg)}
+                          className={`min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
                             isOut
                               ? 'bubble-user'
                               : 'bubble-peer'
                           }`}
                         >
-                          {selectionMode && (
-                            <IconButton
-                              onClick={(e) => { e.stopPropagation(); toggleMsgSelection(msg.id); }}
-                              className={`absolute top-1 right-1 z-10 w-5 h-5 min-h-0 p-0 rounded-md border [@media(hover:none)]:h-5 [@media(hover:none)]:w-5 [@media(hover:none)]:min-h-0 ${isSelected ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]' : 'bg-black/30 border-white/20 text-transparent hover:text-white'}`}
-                              title="تحديد الرسالة"
-                              aria-label="تحديد الرسالة"
-                              icon={<CheckSquare className="w-3.5 h-3.5" />}
-                            />
-                          )}
                           {/* WP6: وسم «محوّلة» */}
                           {msg.is_forwarded && (
                             <div className="flex items-center gap-1 text-[10px] text-[var(--text-muted)] mb-1 italic">
@@ -517,7 +608,7 @@ function MessageBubbleImpl({
                               <div className={mobileDesign ? 'mb-[5px]' : 'mb-1'}>
                                 {proxied ? (
                                   <div
-                                    className="msg-img-frame rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:opacity-95 transition-opacity w-72 max-w-[68vw] h-48 bg-black/30"
+                                    className="msg-img-frame rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:opacity-95 transition-opacity w-[260px] max-w-full h-48 bg-black/30"
                                     onClick={() => setLightboxMedia({ type: 'image', src: proxied, caption: msg.body })}
                                     title="اضغط لتكبير الصورة بكامل دقتها"
                                   >
@@ -527,7 +618,12 @@ function MessageBubbleImpl({
                                       className="w-full h-full object-cover rounded-2xl"
                                       loading="lazy"
                                       onError={(e) => {
-                                        (e.target as HTMLImageElement).style.display = 'none';
+                                        const img = e.target as HTMLImageElement;
+                                        if (msg.media_url && img.src !== msg.media_url) {
+                                          img.src = msg.media_url;
+                                        } else {
+                                          img.style.display = 'none';
+                                        }
                                       }}
                                     />
                                   </div>

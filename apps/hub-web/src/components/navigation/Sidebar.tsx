@@ -300,6 +300,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         kind: decision === 'approved' ? 'success' : 'info',
       });
       setPendingRequests((prev) => prev.filter((r) => r.id !== requestId));
+      if (decision === 'approved' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('hub:conversations-refresh'));
+      }
       // الإشعار المرتبط بالطلب يُعلَّم مقروءاً محلياً كما في صفحة الإشعارات
       setNotifications((prev) =>
         prev.map((x) =>

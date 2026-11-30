@@ -349,14 +349,26 @@ export async function decideRequest(p: {
           const fromStaffId = prev.length === 1 ? prev[0].assigned_staff_id : null;
           // إعادة فتح المحلولة عند الإسناد (إصلاح 3): resolved → in_progress
           // وتصفير resolved_at — دون مساس بسجل CSAT/طلبات الحل إطلاقاً.
-          await cq(
+          const updatedConvs = await cq(
             `update hub.conversations
              set assigned_staff_id = $2,
                  status = case when status in ('open', 'resolved') then 'in_progress' else status end,
                  resolved_at = case when status = 'resolved' then null else resolved_at end
-             where chat_jid = $1`,
+             where chat_jid = $1
+             returning id`,
             [r.chat_jid, effectTo]
           );
+          if (updatedConvs.length === 0 && r.line_id) {
+            await cq(
+              `insert into hub.conversations (line_id, chat_jid, status, assigned_staff_id)
+               values ($1::uuid, $2, 'in_progress', $3::uuid)
+               on conflict (line_id, chat_jid) do update
+               set assigned_staff_id = excluded.assigned_staff_id,
+                   status = case when hub.conversations.status in ('open', 'resolved') then 'in_progress' else hub.conversations.status end,
+                   resolved_at = case when hub.conversations.status = 'resolved' then null else hub.conversations.resolved_at end`,
+              [r.line_id, r.chat_jid, effectTo]
+            );
+          }
           await writeAssignmentHistory(cq, {
             actorId: decidedBy,
             chatJid: r.chat_jid,

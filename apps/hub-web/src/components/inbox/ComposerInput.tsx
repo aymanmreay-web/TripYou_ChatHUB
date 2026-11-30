@@ -5,11 +5,12 @@
  * النص يُحفظ محلياً داخل هذا المكوّن، فلا يُعاد رسم قائمة الرسائل (الثقيلة) عند كل ضغطة مفتاح.
  * الأب يقرأ النص عبر المقبض (getValue) أو المرجع، ويُبلَّغ فقط عند تغيّر «هل يوجد نص؟».
  */
-import React, { forwardRef, memo, useCallback, useImperativeHandle, useState } from 'react';
+import React, { forwardRef, memo, useCallback, useImperativeHandle, useRef, useState } from 'react';
 
 export interface ComposerInputHandle {
   getValue: () => string;
   setValue: (v: string) => void;
+  focus: () => void;
 }
 
 interface ComposerInputProps {
@@ -27,6 +28,7 @@ export const ComposerInput = memo(
     ref
   ) {
     const [value, setValueState] = useState('');
+    const inputRef = useRef<HTMLInputElement>(null);
 
     const apply = useCallback(
       (v: string) => {
@@ -36,10 +38,19 @@ export const ComposerInput = memo(
       [onTextChange]
     );
 
-    useImperativeHandle(ref, () => ({ getValue: () => value, setValue: apply }), [value, apply]);
+    useImperativeHandle(
+      ref,
+      () => ({
+        getValue: () => value,
+        setValue: apply,
+        focus: () => inputRef.current?.focus(),
+      }),
+      [value, apply]
+    );
 
     return (
       <input
+        ref={inputRef}
         type="text"
         value={value}
         onChange={(e) => apply(e.target.value)}

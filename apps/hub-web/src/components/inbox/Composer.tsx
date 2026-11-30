@@ -103,18 +103,13 @@ export function Composer({
   composerRef, handleComposerTextChange, handleComposerKeyDown, isSending,
   isBreakerTripped, hasText, handleStartVoiceRecording, isQuietHoursActive,
 }: ComposerProps) {
-  // WP10: منتقيات المؤلّف الثلاثة (ردود جاهزة/إيموجي/خط الإرسال) عبر Menu
-  // الموحدة — المواضع تُحسب من مستطيل الزر الفاتح (تفتح فوقه بمحاذاة
-  // حافته)، والإغلاق بـEscape وبالنقر خارجها من الأساسيات بدل الخلفيات
-  // اليدوية الحاجبة. الفتح باختصار "/" بلا حدث نقر: يُقاس زر الردود.
-  type PopPos = { right: number; bottom: number } | null;
-  const [cannedPos, setCannedPos] = useState<PopPos>(null);
-  const [emojiPos, setEmojiPos] = useState<PopPos>(null);
-  const [sendLinePos, setSendLinePos] = useState<PopPos>(null);
+  // منتقيات المؤلّف الأربعة (ردود جاهزة/مرفقات/إيموجي/خط الإرسال) متموضعة موضعياً
+  // مباشرة فوق أزرارها داخل حاويات relative، فلا تنزاح إلى جانب الصفحة أبداً.
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
-  const [attachMenuPos, setAttachMenuPos] = useState<PopPos>(null);
   const attachBtnRef = useRef<HTMLButtonElement | null>(null);
   const cannedBtnRef = useRef<HTMLButtonElement | null>(null);
+  const emojiBtnRef = useRef<HTMLButtonElement | null>(null);
+  const sendLineBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const openFilePicker = (acceptTypes: string) => {
     if (!fileInputRef.current) return;
@@ -122,17 +117,12 @@ export function Composer({
     fileInputRef.current.click();
     setAttachMenuOpen(false);
   };
-  const posFromRect = (r: DOMRect): { right: number; bottom: number } => ({
-    right: Math.max(8, window.innerWidth - r.right),
-    bottom: window.innerHeight - r.top + 8,
-  });
-  const posFromEvent = (e: React.MouseEvent<HTMLElement>) => posFromRect(e.currentTarget.getBoundingClientRect());
+
   useEffect(() => {
-    if (cannedOpen && !cannedPos && cannedBtnRef.current) {
-      setCannedPos(posFromRect(cannedBtnRef.current.getBoundingClientRect()));
+    if (replyingToMessage) {
+      composerRef.current?.focus();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cannedOpen]);
+  }, [replyingToMessage, composerRef]);
 
   return (
     <>
@@ -430,7 +420,7 @@ export function Composer({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={(e) => { if (!cannedOpen) setCannedPos(posFromEvent(e)); setCannedOpen((v) => !v); }}
+              onClick={() => setCannedOpen((v) => !v)}
               className="h-11 w-11 md:h-10 md:w-10 p-0 text-amber-400 hover:text-amber-300 shrink-0"
               title="الردود الجاهزة — أو اكتب / في حقل الإرسال"
             >
@@ -442,8 +432,9 @@ export function Composer({
               onClose={() => { setCannedOpen(false); setCannedSearch(''); }}
               ariaLabel="الردود الجاهزة"
               flush
+              anchored
+              anchorRef={cannedBtnRef}
               className="w-80 overflow-hidden"
-              style={cannedPos ? { right: cannedPos.right, bottom: cannedPos.bottom } : undefined}
             >
                   <div className="p-2.5 border-b border-[var(--border-subtle)]">
                     <input
@@ -498,10 +489,7 @@ export function Composer({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={(e) => {
-                  if (!attachMenuOpen) setAttachMenuPos(posFromEvent(e));
-                  setAttachMenuOpen((prev) => !prev);
-                }}
+                onClick={() => setAttachMenuOpen((prev) => !prev)}
                 className={`h-11 w-11 md:h-10 md:w-10 p-0 shrink-0 ${
                   attachMenuOpen ? 'text-purple-400 bg-purple-500/10' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
@@ -515,8 +503,9 @@ export function Composer({
                 open={attachMenuOpen}
                 onClose={() => setAttachMenuOpen(false)}
                 ariaLabel="قائمة المرفقات"
+                anchored
+                anchorRef={attachBtnRef}
                 className="w-56 overflow-hidden p-1 space-y-0.5"
-                style={attachMenuPos ? { right: attachMenuPos.right, bottom: attachMenuPos.bottom } : undefined}
               >
                 <Button
                   variant="ghost"
@@ -571,10 +560,11 @@ export function Composer({
           {/* زر الإيموجي */}
           <div className="relative shrink-0">
             <Button
+              ref={emojiBtnRef}
               type="button"
               variant="ghost"
               size="sm"
-              onClick={(e) => { if (!showEmojiPicker) setEmojiPos(posFromEvent(e)); setShowEmojiPicker((prev) => !prev); }}
+              onClick={() => setShowEmojiPicker((prev) => !prev)}
               className="h-11 w-11 md:h-10 md:w-10 p-0 text-[var(--text-muted)] hover:text-amber-400 shrink-0"
               title="لوحة الرموز التعبيرية (الإيموجي)"
             >
@@ -586,8 +576,9 @@ export function Composer({
               onClose={() => setShowEmojiPicker(false)}
               ariaLabel="لوحة الرموز التعبيرية"
               flush
+              anchored
+              anchorRef={emojiBtnRef}
               className="w-72 p-3 grid grid-cols-8 gap-1.5 text-xl"
-              style={emojiPos ? { right: emojiPos.right, bottom: emojiPos.bottom } : undefined}
             >
                   {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
                     <Button
@@ -607,8 +598,9 @@ export function Composer({
           {/* خط الإرسال — زر مدمج صغير يفتح قائمة الخطوط (لا يأكل مساحة الكتابة) */}
           <div className="relative shrink-0">
             <Button
+              ref={sendLineBtnRef}
               variant="ghost"
-              onClick={(e) => { if (!sendLineMenuOpen) setSendLinePos(posFromEvent(e)); setSendLineMenuOpen((v) => !v); }}
+              onClick={() => setSendLineMenuOpen((v) => !v)}
               className={`h-10 px-2.5 rounded-xl border text-[11px] font-semibold gap-1.5 max-w-[150px] ${
                 sendLineStatus.get(effectiveSendInstance)?.allowed === false
                   ? 'bg-rose-950/60 border-rose-500/50 text-rose-200 hover:text-rose-200'
@@ -625,8 +617,9 @@ export function Composer({
               open={sendLineMenuOpen}
               onClose={() => setSendLineMenuOpen(false)}
               ariaLabel="خط الإرسال"
+              anchored
+              anchorRef={sendLineBtnRef}
               className="w-64"
-              style={sendLinePos ? { right: sendLinePos.right, bottom: sendLinePos.bottom } : undefined}
             >
                   <div className="px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
                     خط الإرسال — اختر الرقم الذي ستُرسل منه

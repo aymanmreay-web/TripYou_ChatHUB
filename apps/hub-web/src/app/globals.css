@@ -425,12 +425,17 @@ html.light .badge-glass {
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-/* Chat Bubbles — نظام v1 المعتمد: الصادرة بلون الهوية المسطّح، الواردة زجاجية بحد ناعم، وذيل لكل جهة */
+/* Chat Bubbles — نظام v1 المعتمد: الصادرة بلون الهوية، الواردة زجاجية بحد ناعم، وذيل لكل جهة */
 .bubble-user {
-  background: var(--primary);
+  background: var(--bubble-user-bg, var(--primary));
   color: var(--bubble-user-text, #FFFFFF);
   border-radius: 1.35rem 1.35rem 0.35rem 1.35rem;
   box-shadow: 0 4px 15px -3px var(--primary-glow);
+}
+
+.dark .bubble-user {
+  background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 78%, #ffffff) 100%);
+  box-shadow: 0 4px 20px -4px var(--primary-glow);
 }
 
 .bubble-peer {
@@ -438,6 +443,11 @@ html.light .badge-glass {
   color: var(--bubble-peer-text);
   border: 1px solid var(--bubble-peer-border);
   border-radius: 1.35rem 1.35rem 1.35rem 0.35rem;
+}
+
+.dark .bubble-peer {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(168, 85, 247, 0.25);
 }
 
 /* ═══════════════════════════════════════════════════════

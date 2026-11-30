@@ -142,7 +142,7 @@ export function NativeChatInbox() {
   const lastActiveConvIdRef = useRef<string>('');
   // Messages State (Real)
   // رسائل المحادثة المفتوحة وجلبها — خطاف مستخرج (المرحلة 8، القسم 14)
-  const { messages, setMessages, loadingMessages, fetchMessagesForChat, currentMsgChatRef, activeChatJidRef } = useMessages();
+  const { messages, setMessages, loadingMessages, fetchMessagesForChat, currentMsgChatRef, activeChatJidRef, ownPhoneDigitsRef } = useMessages();
   const { ask } = useOverlay();
   // WP6: جسر دوال (المسودات/الكتابة) — تُعرَّف الكتلة الكاملة بعد activeConversation
   const wp6FnsRef = useRef<{ scheduleDraftSave: (t: string) => void; announceTyping: () => void }>({
@@ -253,6 +253,16 @@ export function NativeChatInbox() {
     selectConvRef,
     personal: { pinsRef, archivesRef, mutesRef, unreadFlagsRef, locksRef, setLocksByJid, setLockIdentity },
   });
+
+  // قاعدة صارمة: أي رسالة مرسلة من أي خط من خطوطنا تظهر في جهة الصادر دائماً
+  useEffect(() => {
+    const digits = new Set<string>();
+    for (const inst of instances) {
+      const d = (inst.ownerJid || '').replace(/[:@].*$/, '').replace(/\D/g, '');
+      if (d) digits.add(d);
+    }
+    ownPhoneDigitsRef.current = digits;
+  }, [instances, ownPhoneDigitsRef]);
 
   // الصندوق الحالي المختار
   const currentInbox = useMemo(
@@ -565,6 +575,19 @@ export function NativeChatInbox() {
   });
   markReadRef.current = markAsReadLocallyAndInDb;
 
+  // تحديث فوري لحالات الإسناد والمنح عند اعتماد طلب من قائمة الإشعارات
+  useEffect(() => {
+    const onRefresh = () => {
+      refreshGrants();
+      if (conversationsRef.current.length > 0) {
+        void mergeDbTagsAndStatus(conversationsRef.current);
+      }
+    };
+    window.addEventListener('hub:conversations-refresh', onRefresh);
+    return () => window.removeEventListener('hub:conversations-refresh', onRefresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshGrants, mergeDbTagsAndStatus]);
+
   // WP10: خط الإرسال والمرفقات وإجراءات الرسائل — خطافات مستخرجة
   const {
     buildSignature, executeSendMessage, handleSendMessage, handleStartNewConversation,
@@ -679,6 +702,7 @@ export function NativeChatInbox() {
   const handleInsertEmoji = (emoji: string) => {
     setComposerText(inputTextRef.current + emoji);
     setShowEmojiPicker(false);
+    composerRef.current?.focus();
   };
 
   // WP5: بطاقة جهة الاتصال العائمة (G15) + تحديث المحادثة النشطة بعد الحفظ

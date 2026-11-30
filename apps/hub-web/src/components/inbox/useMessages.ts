@@ -20,6 +20,7 @@ export function useMessages() {
   // م8: التحديث الدوري لنفس المحادثة صامت بلا وميض لودر ولا قفزة سكرول
   const currentMsgChatRef = useRef<string>('');
   const activeChatJidRef = useRef<string>(''); // المحادثة المفتوحة حالياً — لتجاهل ردود الجلب المتأخرة لمحادثة سابقة
+  const ownPhoneDigitsRef = useRef<Set<string>>(new Set());
 
   const fetchMessagesForChat = useCallback(async (chatJid: string, instanceName: string, additionalLines?: string[]) => {
     if (!chatJid || !instanceName) return;
@@ -55,7 +56,12 @@ export function useMessages() {
         }
       });
 
-      const mapped: ChatMessage[] = mapEvolutionMessages(allRawList, chatJid, instanceName);
+      const mapped: ChatMessage[] = mapEvolutionMessages(
+        allRawList,
+        chatJid,
+        instanceName,
+        ownPhoneDigitsRef.current
+      );
 
       // رد متأخر لمحادثة لم تعد مفتوحة — تجاهله (يمنع ظهور رسائل محادثة في أخرى)
       if (activeChatJidRef.current && activeChatJidRef.current !== chatJid) return;
@@ -65,14 +71,26 @@ export function useMessages() {
       const sigOf = (m: ChatMessage) =>
         `${m.id}:${m.status}:${m.is_deleted ? 1 : 0}:${(m.reactions || []).map((r) => `${r.emoji}×${r.count}`).join(',')}`;
       setMessages((prev) => {
-        if (prev.length === mapped.length) {
+        // الإبقاء على الرسائل المرسلة محلياً للتوّ (أثناء الرفع أو قبل ظهورها في Evolution)
+        const now = Date.now();
+        const mappedKeys = new Set(mapped.flatMap((m) => [m.id, m.msg_key_id].filter(Boolean) as string[]));
+        const pendingLocal = prev.filter((m) => {
+          if (m.chat_jid !== chatJid || m.direction !== 'out') return false;
+          if (mappedKeys.has(m.id) || (m.msg_key_id && mappedKeys.has(m.msg_key_id))) return false;
+          const isOptimistic = m.status === 'sending' || m.id.startsWith('sent-batch-') || m.id.startsWith('media-') || m.id.startsWith('msg-');
+          const isRecent = typeof m.ts === 'number' && now - m.ts < 20000;
+          return isOptimistic || isRecent;
+        });
+
+        const nextList = pendingLocal.length > 0 ? [...mapped, ...pendingLocal] : mapped;
+        if (prev.length === nextList.length) {
           const prevSig = prev.map(sigOf).join('|');
-          const newSig = mapped.map(sigOf).join('|');
+          const newSig = nextList.map(sigOf).join('|');
           if (prevSig === newSig) return prev;
         }
         // أعد استخدام كائنات الرسائل غير المتغيرة — فلا تُعاد رسم فقاعاتها (React.memo)
         const prevById = new Map(prev.map((m) => [m.id, m]));
-        return mapped.map((m) => {
+        return nextList.map((m) => {
           const old = prevById.get(m.id);
           return old && sigOf(old) === sigOf(m) && old.body === m.body ? old : m;
         });
@@ -92,5 +110,6 @@ export function useMessages() {
     fetchMessagesForChat,
     currentMsgChatRef,
     activeChatJidRef,
+    ownPhoneDigitsRef,
   };
 }

@@ -72,12 +72,8 @@ export function ConversationHeader({
   // WP10: قائمة خيارات الجهة عبر Menu الموحدة — الموضع يُلتقط من مستطيل
   // الزر الفاتح (قائمة ثابتة الموضع بمحاذاة حافته)، والإغلاق بـEscape
   // وبالنقر خارجها من الأساسيات بدل الخلفية اليدوية الحاجبة.
-  const [contactMenuPos, setContactMenuPos] = useState<{ right: number; bottom: number } | null>(null);
-  const toggleContactMenu = (e: React.MouseEvent<HTMLElement>) => {
-    if (!contactMenuOpen) {
-      const r = e.currentTarget.getBoundingClientRect();
-      setContactMenuPos({ right: r.right, bottom: r.bottom });
-    }
+  const contactMenuBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const toggleContactMenu = () => {
     setContactMenuOpen((v) => !v);
   };
 
@@ -140,14 +136,15 @@ export function ConversationHeader({
             <div className="relative flex items-center gap-0.5">
               <Button
                 variant="ghost"
-                onClick={(e) => (onOpenContactCard ? onOpenContactCard() : toggleContactMenu(e))}
+                onClick={() => (onOpenContactCard ? onOpenContactCard() : toggleContactMenu())}
                 className="h-auto min-h-0 w-auto p-0 justify-start gap-1 font-bold text-sm text-[var(--text-main)] hover:text-purple-300 hover:bg-transparent [@media(hover:none)]:min-h-0"
                 title={AR.chat.cardFullOpen}
               >
                 <bdi dir="ltr" className="font-mono">{activeConversation.title}</bdi>
               </Button>
               <IconButton
-                onClick={(e) => toggleContactMenu(e)}
+                ref={contactMenuBtnRef}
+                onClick={toggleContactMenu}
                 className="h-6 w-6 min-h-0 p-0 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] [@media(hover:none)]:min-h-0"
                 title="خيارات هذه الجهة"
                 aria-label="خيارات هذه الجهة"
@@ -158,15 +155,9 @@ export function ConversationHeader({
                 open={contactMenuOpen}
                 onClose={() => setContactMenuOpen(false)}
                 ariaLabel="خيارات هذه الجهة"
+                anchored="bottom"
+                anchorRef={contactMenuBtnRef}
                 className="w-56"
-                style={
-                  contactMenuPos
-                    ? {
-                        right: Math.max(8, Math.min(window.innerWidth - contactMenuPos.right, window.innerWidth - 232)),
-                        top: Math.min(contactMenuPos.bottom + 6, window.innerHeight - 300),
-                      }
-                    : undefined
-                }
               >
                     {onOpenContactCard && (
                       <Button

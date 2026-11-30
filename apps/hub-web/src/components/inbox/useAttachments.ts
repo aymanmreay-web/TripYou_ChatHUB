@@ -141,6 +141,7 @@ export function useAttachments({
         const item = batchAttachments[idx];
         const captionToSend = idx === 0 ? batchCaption : '';
 
+        const sendLine = effectiveSendInstance || selectedInstanceName;
         // إضافة متفائلة فورية للمحادثة
         const optimisticMsg: ChatMessage = {
           id: `sent-batch-${Date.now()}-${idx}`,
@@ -154,13 +155,14 @@ export function useAttachments({
           file_size: item.sizeStr,
           sender_name: user.full_name,
           status: 'sending',
-          line_id: selectedInstanceName,
+          line_id: sendLine,
+          ts: Date.now(),
           created_at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
         };
 
         setMessages((prev) => [...prev, optimisticMsg]);
 
-        await fetch(`/api/evolution/instances/${selectedInstanceName}/media`, {
+        const res = await fetch(`/api/evolution/instances/${sendLine}/media`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -174,9 +176,34 @@ export function useAttachments({
           }),
         });
 
-        // تحديث الحالة إلى 'sent'
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          setMessages((prev) => prev.filter((m) => m.id !== optimisticMsg.id));
+          throw new Error(errData.error || `فشل إرسال ${item.fileName}`);
+        }
+
+        const sentData = await res.json().catch(() => null);
+        const sentKeyId: string | undefined = sentData?.key?.id || undefined;
+
+        // تحديث الحالة إلى 'sent' مع حفظ msg_key_id الحقيقي وبقاء media_url كاحتياطي
         setMessages((prev) =>
-          prev.map((m) => (m.id === optimisticMsg.id ? { ...m, status: 'sent' } : m))
+          prev.map((m) =>
+            m.id === optimisticMsg.id
+              ? { ...m, id: sentKeyId || m.id, msg_key_id: sentKeyId, status: 'sent' }
+              : m
+          )
+        );
+
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === activeConversation.id
+              ? {
+                  ...c,
+                  last_message_text: captionToSend || (item.mediaType === 'image' ? '📷 صورة' : `📄 ${item.fileName}`),
+                  last_message_at: 'الآن',
+                }
+              : c
+          )
         );
       }
 
@@ -259,7 +286,7 @@ export function useAttachments({
           file_name: selectedAttachment.fileName,
           sender_name: user.full_name,
           status: 'sent',
-          line_id: selectedInstanceName,
+          line_id: effectiveSendInstance || selectedInstanceName,
           created_at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
         };
 
