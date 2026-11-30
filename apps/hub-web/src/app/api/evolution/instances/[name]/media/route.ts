@@ -78,10 +78,10 @@ export async function POST(req: Request, { params }: { params: { name: string } 
     }
 
     // إرسال عبر sendMedia العام (صور، مقاطع فيديو، مستندات)
-    // ✅ Evolution API v2 يستخدم camelCase: mediaType وليس mediatype
+    // ✅ Evolution API v2.3.7 يستخدم mediatype (lowercase)
     const payload = {
       number: cleanNumber,
-      mediaType: mediaType || 'document',   // ← camelCase إلزامي في Evolution API v2
+      mediatype: mediaType || 'document',
       mimetype: mimeType || 'application/octet-stream',
       caption: caption || '',
       media: cleanMedia,
