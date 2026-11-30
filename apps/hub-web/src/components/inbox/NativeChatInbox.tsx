@@ -588,6 +588,17 @@ export function NativeChatInbox() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshGrants, mergeDbTagsAndStatus]);
 
+  // مزامنة فورية لحالة الإسناد والمنح عند فتح أي محادثة
+  useEffect(() => {
+    if (!activeConvId) return;
+    const conv = conversationsRef.current.find((c) => c.id === activeConvId);
+    if (conv) {
+      refreshGrants();
+      void mergeDbTagsAndStatus([conv]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeConvId]);
+
   // WP10: خط الإرسال والمرفقات وإجراءات الرسائل — خطافات مستخرجة
   const {
     buildSignature, executeSendMessage, handleSendMessage, handleStartNewConversation,

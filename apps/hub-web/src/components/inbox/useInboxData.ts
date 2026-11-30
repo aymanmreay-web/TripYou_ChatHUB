@@ -622,12 +622,12 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
     if (insts.length === 0) return;
     await loadPersonalLists();
     const { items, failedChunks } = await fetchConversationsBatch(jids, insts);
-    if (failedChunks > 0) {
+    if (failedChunks > 0 && items.length === 0) {
       if (!mergeFailureNotifiedRef.current) {
         mergeFailureNotifiedRef.current = true;
         notify({ title: AR.chat.mergeSyncFailed, kind: 'error', durationMs: 8000 });
       }
-    } else {
+    } else if (failedChunks === 0) {
       mergeFailureNotifiedRef.current = false;
     }
     if (items.length === 0) return;

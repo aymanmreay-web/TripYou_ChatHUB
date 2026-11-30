@@ -401,7 +401,7 @@ function MessageBubbleImpl({
                               <span>نسخ النص</span>
                             </Button>
 
-                            {(onDeleteForMe || (onDeleteForEveryone && (targetMsg.key_from_me || isOut))) && hasKeyId && (
+                            {(onDeleteForMe || (onDeleteForEveryone && (targetMsg.key_from_me || isOut) && hasKeyId)) && (
                               <div className="my-1 border-t border-[var(--border-subtle)] pt-1 space-y-0.5">
                                 {onDeleteForMe && (
                                   <Button
@@ -416,7 +416,7 @@ function MessageBubbleImpl({
                                     <span>{AR.chat.deleteForMe}</span>
                                   </Button>
                                 )}
-                                {onDeleteForEveryone && (targetMsg.key_from_me || isOut) && (
+                                {onDeleteForEveryone && (targetMsg.key_from_me || isOut) && hasKeyId && (
                                   <Button
                                     variant="ghost"
                                     onClick={() => {
@@ -484,15 +484,17 @@ function MessageBubbleImpl({
                             />
                           ) : convIsGroup && !isOut && mobileDesign?.reserveAvatarSpace ? (
                             <div className="h-7 w-7 shrink-0" aria-hidden="true" />
-                          ) : convIsGroup && !isOut && isGroupFirst && (
-                            <div
-                              className="w-8 h-8 rounded-full shrink-0 bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[11px] font-bold text-[var(--text-main)]"
-                              title={msg.sender_name}
-                              aria-label={msg.sender_name}
-                            >
-                              {initialsOrLetter(msg.sender_name, '؟')}
-                            </div>
-                          )}
+                          ) : convIsGroup && !isOut && isGroupFirst ? (
+                            <Avatar
+                              name={msg.sender_name || ''}
+                              seed={msg.key_participant || msg.sender_name || ''}
+                              size={32}
+                              shape="circle"
+                              className="shrink-0"
+                            />
+                          ) : convIsGroup && !isOut ? (
+                            <div className="h-8 w-8 shrink-0" aria-hidden="true" />
+                          ) : null}
                         <div
                           onDoubleClick={() => setReplyingToMessage(targetMsg)}
                           className={`min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${

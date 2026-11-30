@@ -141,7 +141,15 @@ export function useAttachments({
         const item = batchAttachments[idx];
         const captionToSend = idx === 0 ? batchCaption : '';
 
-        const sendLine = effectiveSendInstance || selectedInstanceName;
+        const sendLine =
+          (effectiveSendInstance && effectiveSendInstance !== 'all' ? effectiveSendInstance : '') ||
+          (selectedInstanceName && selectedInstanceName !== 'all' ? selectedInstanceName : '') ||
+          activeConversation.line_id ||
+          activeConversation.available_lines?.[0] ||
+          '';
+        if (!sendLine) {
+          throw new Error('لم يتم تحديد خط إرسال صالح');
+        }
         // إضافة متفائلة فورية للمحادثة
         const optimisticMsg: ChatMessage = {
           id: `sent-batch-${Date.now()}-${idx}`,
