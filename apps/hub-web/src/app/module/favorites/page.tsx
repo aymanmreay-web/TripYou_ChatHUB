@@ -154,7 +154,8 @@ function FavoritesPageContent() {
 
   return (
     <AppShell>
-      <div className="space-y-6 max-w-7xl mx-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" dir="rtl">
+        <div className="space-y-6 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-8">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-purple-900/30">
           <div>
@@ -343,6 +344,7 @@ function FavoritesPageContent() {
             })}
           </div>
         )}
+      </div>
       </div>
     </AppShell>
   );

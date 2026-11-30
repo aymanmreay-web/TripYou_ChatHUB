@@ -352,7 +352,8 @@ function LabelsPageContent() {
 
   return (
     <>
-      <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" dir="rtl">
+        <div className="px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-8 max-w-7xl w-full mx-auto space-y-6">
 
         {/* Header - نقي ومباشر بدون حشو */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
@@ -1195,6 +1196,7 @@ function LabelsPageContent() {
           </div>
         )}
 
+      </div>
       </div>
     </>
   );

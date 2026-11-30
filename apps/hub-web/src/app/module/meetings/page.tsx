@@ -26,6 +26,8 @@ function MeetingsPageContent() {
 
   return (
     <AppShell>
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" dir="rtl">
+        <div className="mx-auto max-w-7xl w-full px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-8">
       {!hasPermission ? (
         <div className="mx-auto max-w-xl px-4 py-16 text-center">
           <div className="rounded-2xl border border-n-800 bg-[var(--card-bg)] p-8">
@@ -59,6 +61,8 @@ function MeetingsPageContent() {
           <VoiceOfficePanel />
         </div>
       )}
+      </div>
+      </div>
     </AppShell>
   );
 }

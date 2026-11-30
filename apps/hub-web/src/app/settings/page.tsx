@@ -201,7 +201,8 @@ function SettingsCentrePageContent() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl space-y-4 p-2 sm:p-4">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" dir="rtl">
+        <div className="mx-auto max-w-7xl w-full space-y-6 px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-8">
         <header>
           <h1 className="text-xl font-bold sm:text-2xl">مركز الإعدادات</h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
@@ -389,6 +390,7 @@ function SettingsCentrePageContent() {
         onClose={() => setPurgeItem(null)}
         onPurged={() => loadTrash()}
       />
+      </div>
     </AppShell>
   );
 }

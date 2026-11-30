@@ -320,7 +320,7 @@ export function ConversationInfoPanel({
       <aside
         aria-label={T.panelTitle}
         aria-hidden={!open}
-        className={`absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-auto lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
+        className={`absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
       >
         {!conv ? (
           <div className="flex-1 flex items-center justify-center text-meta text-[var(--text-muted)] p-6 text-center">
@@ -365,7 +365,7 @@ export function ConversationInfoPanel({
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto px-3 pb-3 flex flex-col gap-3">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-6 space-y-3">
               {mode === 'tasks' ? (
                 tasksSection ?? (
                   <p className="text-meta leading-relaxed text-[var(--text-muted)] text-center px-2 py-4">

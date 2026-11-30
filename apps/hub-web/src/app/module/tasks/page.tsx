@@ -177,7 +177,8 @@ function TasksPageContent() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl px-4 py-6" dir="rtl">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" dir="rtl">
+        <div className="mx-auto max-w-7xl w-full px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-8">
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-bold" style={{ color: 'var(--text-main)' }}>المهام</h1>
           {canCreate && (
@@ -384,6 +385,7 @@ function TasksPageContent() {
             </button>
           </div>
         )}
+      </div>
       </div>
     </AppShell>
   );

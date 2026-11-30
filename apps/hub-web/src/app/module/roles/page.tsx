@@ -147,7 +147,8 @@ function RolesPageContent() {
   }
 
   return (
-    <div className="space-y-5 max-w-6xl mx-auto" dir="rtl">
+    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" dir="rtl">
+      <div className="space-y-6 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-8">
       {/* الرأس */}
       <div className="flex items-center gap-3">
         <div className="p-3 rounded-2xl bg-purple-500/15 border border-purple-500/30 text-purple-300">
@@ -302,6 +303,7 @@ function RolesPageContent() {
             <p className="col-span-full text-center text-xs text-[var(--text-muted)] py-4">لا أقسام معرفة بعد — تُدار من تبويب إدارة الشركة</p>
           )}
         </div>
+      </div>
       </div>
     </div>
   );
