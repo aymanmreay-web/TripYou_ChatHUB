@@ -33,22 +33,31 @@ export function mergeDisplayGroupCopies(
   copies: ConversationItem[],
   getLineDisplayTitle: (name: string) => string
 ): ConversationItem {
-  const sorted = [...copies].sort(
-    (a, b) => (b.last_customer_message_timestamp || 0) - (a.last_customer_message_timestamp || 0)
-  );
-  const primary = sorted[0];
   if (copies.length === 1) {
+    const primary = copies[0];
     return {
       ...primary,
       available_lines: Array.from(new Set([primary.line_id, ...(primary.available_lines || [])])),
     };
   }
+  // الأساس = الأحدث نشاطاً، وعند التعادل تفوز النسخة الأتية لاحقاً في
+  // القائمة (دلالة الدمج الشكلي القائمة قبل هذه الحزمة — مثبّتة في
+  // tests/inbox)، وترتيب الخطوط بترتيب أول ظهور لها في القائمة.
+  let primary = copies[0];
+  for (const c of copies.slice(1)) {
+    if ((c.last_customer_message_timestamp || 0) >= (primary.last_customer_message_timestamp || 0)) {
+      primary = c;
+    }
+  }
   const lines = Array.from(
-    new Set(sorted.flatMap((c) => [c.line_id, ...(c.available_lines || [])]).filter(Boolean))
+    new Set(copies.flatMap((c) => [c.line_id, ...(c.available_lines || [])]).filter(Boolean))
   ) as string[];
-  const withAssignee = sorted.find((c) => (c as any).assigned_staff_id || c.assigned_staff_name);
-  const withAvatar = sorted.find((c) => c.avatar_url);
-  const withRealTitle = sorted.find((c) => !isFallbackGroupTitle(c.title));
+  // تفضيلات العرض تُفحص من الأساس أولاً ثم بقية النسخ بترتيب القائمة
+  const prefOrder = [primary, ...copies.filter((c) => c !== primary)];
+  const withAssignee = prefOrder.find((c) => (c as any).assigned_staff_id || c.assigned_staff_name);
+  const withAvatar = prefOrder.find((c) => c.avatar_url);
+  const withRealTitle = prefOrder.find((c) => !isFallbackGroupTitle(c.title));
+  const sorted = prefOrder;
   const title =
     !isFallbackGroupTitle(primary.title) || !withRealTitle ? primary.title : withRealTitle.title;
   return {
