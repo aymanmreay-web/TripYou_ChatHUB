@@ -13,6 +13,12 @@ import { supabase } from '../../lib/supabase';
 import type { ConversationItem, ConversationStatus } from '../../types';
 import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../lib/inbox/personalLists';
+import { notify } from '../overlay/notify';
+import {
+  resolveChatDeepLink,
+  stripChatDeepLinkParam,
+  DEEP_LINK_OUT_OF_SCOPE_MESSAGE,
+} from '../../lib/inbox/deepLink';
 
 export interface EvolutionInstanceSummary {
   id: string;
@@ -91,6 +97,9 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
   const conversationsRef = useRef<ConversationItem[]>([]);
   conversationsRef.current = conversations;
   const [loadingChats, setLoadingChats] = useState<boolean>(false);
+  // P16: اكتمل تحميل القائمة مرة واحدة على الأقل (يضبطه fetchChats عند نجاحه) —
+  // مرجع حسم الرابط العميق: لا حكم «خارج النطاق» قبل أول تحميل مكتمل.
+  const chatsLoadCompletedRef = useRef(false);
   // WP4: حالة فشل تحميل المحادثات — تُعرض في القائمة مع زر إعادة المحاولة
   const [chatsLoadError, setChatsLoadError] = useState<boolean>(false);
 
@@ -516,6 +525,10 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
       // م3: دمج وسوم وحالات القاعدة في القائمة بعد جلبها
       mergeDbTagsAndStatus(allMerged);
       setChatsLoadError(false); // WP4: نجاح التحميل يمسح حالة الخطأ
+      // P16: تحميل مكتمل — نبّض مستهلك الرابط العميق إن كان هدف معلّقاً (قد لا
+      // تتغير القائمة مرجعياً إن تطابقت التوقيعات فيبقى الهدف بلا حسم)
+      chatsLoadCompletedRef.current = true;
+      if (pendingChatDeepLink.current) setDeepLinkTick((t) => t + 1);
       setActiveConvId((curr) => {
         // لا نفتح أول محادثة تلقائياً — نحتفظ فقط بالمحادثة إذا كان المستخدم قد اختارها يدوياً
         if (curr && allMerged.some((c) => c.id === curr || curr === `unified__${c.chat_jid}`)) return curr;
@@ -537,37 +550,32 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
     }
   }, [instances.length, fetchChats]);
 
-  // ─── استهلاك الرابط العميق ?chat=<jid> (من صفحة المفضلة أو إشعار) بعد اكتمال تحميل المحادثات ───
-  // ينتظر ظهور المحادثة المستهدفة في القائمة ثم يحددها تلقائياً ويحذف الباراميتر من الرابط
+  // ─── استهلاك الرابط العميق ?chat=<jid> (من صفحة المفضلة أو إشعار) ───
+  // P16: الحسم عبر عقد lib/inbox/deepLink الموحّد مع الجوال — الهدف المعلّق
+  // يبقى حياً حتى يكتمل تحميل القائمة مرة واحدة ثم يُحسم: فتح عند الوجود،
+  // أو رسالة خارج النطاق عند الغياب. (أُزيلت مهلة الخمس ثوانٍ في مراقب
+  // NativeChatInbox التي كانت تُسقط الهدف قبل وصول القائمة المتأخرة.)
   useEffect(() => {
     const wanted = pendingChatDeepLink.current;
-    if (!wanted || loadingChats || conversations.length === 0) return;
-
-    const norm = (s: string) => (s || '').trim().toLowerCase();
-    const w = norm(wanted);
-    const wantedDigits = wanted.replace(/\D/g, '');
-
-    // الترتيب: تطابق jid كامل → تطابق معرف موحّد → لاحقة المعرف → مطابقة رقم الهاتف
-    const target =
-      conversations.find((c) => norm(c.chat_jid) === w) ||
-      conversations.find((c) => norm(c.id) === w) ||
-      conversations.find((c) => norm(c.id).endsWith(`__${w}`)) ||
-      (wantedDigits.length >= 7
-        ? conversations.find((c) => (c.chat_jid || '').replace(/\D/g, '').includes(wantedDigits))
-        : undefined);
-
-    if (target) {
+    if (!wanted) return;
+    const res = resolveChatDeepLink({
+      wanted,
+      loadingChats,
+      listLoaded: chatsLoadCompletedRef.current,
+      conversations,
+    });
+    if (res.action === 'open') {
       pendingChatDeepLink.current = null; // استُهلك — لا يعيد الانتقاء مرة أخرى
       setDeepLinkTick((t) => t + 1); // إعادة مزامنة النبضة بعد الاستهلاك
-      selectConvRef.current(target.id);
-      // تنظيف الرابط دون إعادة تحميل الصفحة
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.delete('chat');
-        window.history.replaceState({}, '', url.toString());
-      } catch { /* صامت */ }
+      selectConvRef.current(res.target.id);
+      stripChatDeepLinkParam(); // تنظيف الرابط دون إعادة تحميل الصفحة
+    } else if (res.action === 'miss') {
+      pendingChatDeepLink.current = null;
+      setDeepLinkTick((t) => t + 1);
+      stripChatDeepLinkParam();
+      notify({ title: DEEP_LINK_OUT_OF_SCOPE_MESSAGE, kind: 'error' });
     }
-    // ملاحظة: إن لم تُوجد المحادثة بعد نبقي الرابط معلقاً — مهلة الفشل في المراقب تعرض رسالة واضحة
+    // wait: نبقي الرابط معلّقاً حتى يكتمل التحميل — يُعاد التقييم مع تغيّر القائمة/النبضة
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversations, loadingChats, deepLinkTick]);
 
@@ -743,7 +751,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
       .channel('conversations-realtime')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'conversations' },
+        { event: '*', schema: 'hub', table: 'conversations' },
         (payload) => {
           const updated = payload.new as any;
           if (!updated?.chat_jid) return;

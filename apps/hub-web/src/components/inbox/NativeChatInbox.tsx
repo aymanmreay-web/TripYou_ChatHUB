@@ -200,18 +200,10 @@ export function NativeChatInbox() {
       if (fromUrl && fromUrl !== pendingChatDeepLink.current) {
         pendingChatDeepLink.current = fromUrl;
         setDeepLinkTick((t) => t + 1);
-        // مهلة فشل: إن لم تُوجد المحادثة في نطاق الصندوق خلال 5 ثوانٍ — رسالة واضحة
-        setTimeout(() => {
-          if (pendingChatDeepLink.current === fromUrl) {
-            pendingChatDeepLink.current = null;
-            try {
-              const url = new URL(window.location.href);
-              url.searchParams.delete('chat');
-              window.history.replaceState({}, '', url.toString());
-            } catch {}
-            toast({ title: 'لم تُوجد المحادثة في نطاق صندوقك الحالي — افتح صندوقها أو خطها', kind: 'error' });
-          }
-        }, 5000);
+        // P16: لا مهلة قاتلة — الهدف المعلّق يبقى حياً حتى يكتمل تحميل القائمة
+        // ويحسمه المستهلك في useInboxData (فتح أو رسالة خارج النطاق). مهلة
+        // الخمس ثوانٍ القديمة كانت تُسقط الهدف إن تأخرت القائمة فلا تُفتح
+        // المحادثة أبداً رغم وصولها لاحقاً.
       }
     }, 600);
     return () => clearInterval(interval);

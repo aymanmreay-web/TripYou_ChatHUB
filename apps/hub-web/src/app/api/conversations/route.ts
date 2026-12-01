@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
                 ) as tags,
                 exists(
                   select 1 from hub.trash_registry tr
-                   where tr.entity_type = 'conversation' and tr.entity_id = c.id and tr.state = 'trashed'
+                   where tr.entity_type = 'conversation' and tr.entity_id = c.id::text and tr.state = 'trashed'
                 ) as trashed
          from hub.conversations c
          join hub.lines l on l.id = c.line_id

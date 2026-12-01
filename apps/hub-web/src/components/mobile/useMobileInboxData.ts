@@ -29,6 +29,12 @@ import { useOverlay } from '../overlay/OverlayProvider';
 import type { ChatMessage, ConversationItem, ConversationStatus } from '../../types';
 import { fetchTags } from '../../lib/hubDb';
 import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../lib/inbox/mergeBatch';
+import {
+  readChatDeepLinkParam,
+  resolveChatDeepLink,
+  stripChatDeepLinkParam,
+  DEEP_LINK_OUT_OF_SCOPE_MESSAGE,
+} from '../../lib/inbox/deepLink';
 import { isMuteActive } from '../../lib/inbox/personalLists';
 import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { isQuietHoursNow, ensureQuietHoursPolicy } from '../../lib/inbox/time';
@@ -94,6 +100,15 @@ export function useMobileInboxData() {
   const [loadingChats, setLoadingChats] = useState<boolean>(false);
   const [chatsLoadError, setChatsLoadError] = useState<boolean>(false);
   const [activeConvId, setActiveConvId] = useState<string>('');
+
+  /* ─── P16: الرابط العميق ?chat=<jid> (إشعار إسناد/مفضلة) — نفس عقد سطح
+     المكتب عبر lib/inbox/deepLink: التقاط عند الإقلاع + مراقبة حيّة للرابط
+     (router.push من الإشعارات لا يعيد تحميل المكوّن)، وحسم بعد اكتمال
+     تحميل القائمة — بلا مهلة قاتلة. كان غائباً كلياً عن طبقة الجوال فلا
+     تفتح المحادثة المسندة على الهاتف رغم وصول الإشعار. ─── */
+  const chatsLoadCompletedRef = useRef(false);
+  const pendingChatDeepLink = useRef<string | null>(readChatDeepLinkParam());
+  const [deepLinkTick, setDeepLinkTick] = useState(0);
 
   const instancesRef = useRef<EvolutionInstanceSummary[]>([]);
   instancesRef.current = instances;
@@ -729,6 +744,10 @@ export function useMobileInboxData() {
       });
       mergeDbTagsAndStatus(allMerged);
       setChatsLoadError(false);
+      // P16: تحميل مكتمل — نبّض مستهلك الرابط العميق إن كان هدف معلّقاً (قد لا
+      // تتغير القائمة مرجعياً إن تطابقت التوقيعات فيبقى الهدف بلا حسم)
+      chatsLoadCompletedRef.current = true;
+      if (pendingChatDeepLink.current) setDeepLinkTick((t) => t + 1);
       setActiveConvId((curr) => {
         if (curr && allMerged.some((c) => c.id === curr || curr === `unified__${c.chat_jid}`)) return curr;
         return '';
@@ -796,7 +815,7 @@ export function useMobileInboxData() {
       .channel('conversations-realtime-mobile')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'conversations' },
+        { event: '*', schema: 'hub', table: 'conversations' },
         (payload) => {
           const updated = payload.new as any;
           if (!updated?.chat_jid) return;
@@ -918,6 +937,49 @@ export function useMobileInboxData() {
   );
 
   const closeConversation = useCallback(() => setActiveConvId(''), []);
+
+  /* ─── P16: مراقبة حيّة لرابط العمق — router.push من أسطح الإشعارات (أنت
+     أصلاً في /inbox) لا يعيد تحميل المكوّن، فلا يُلتقط الباراميتر الجديد
+     بوسيلة الإقلاع. لا مهلة قاتلة: الحسم في المستهلك أدناه عند اكتمال
+     تحميل القائمة. ─── */
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const fromUrl = readChatDeepLinkParam();
+      if (fromUrl && fromUrl !== pendingChatDeepLink.current) {
+        pendingChatDeepLink.current = fromUrl;
+        setDeepLinkTick((t) => t + 1);
+      }
+    }, 600);
+    return () => clearInterval(interval);
+  }, []);
+
+  /* ─── P16: استهلاك الرابط العميق ?chat=<jid> — عقد سطح المكتب نفسه:
+     مطابقة (jid كامل → معرّف → لاحقة موحّدة → أرقام) ثم فتح عبر
+     selectConversation نفسها التي يستخدمها فتح القائمة، وحذف الباراميتر
+     من الرابط؛ وعند غياب الهدف بعد اكتمال التحميل: رسالة خارج النطاق
+     نفسها — لا صمت أبداً. ─── */
+  useEffect(() => {
+    const wanted = pendingChatDeepLink.current;
+    if (!wanted) return;
+    const res = resolveChatDeepLink({
+      wanted,
+      loadingChats,
+      listLoaded: chatsLoadCompletedRef.current,
+      conversations,
+    });
+    if (res.action === 'open') {
+      pendingChatDeepLink.current = null; // استُهلك — لا يعيد الانتقاء مرة أخرى
+      setDeepLinkTick((t) => t + 1);
+      selectConversation(res.target);
+      stripChatDeepLinkParam(); // تنظيف الرابط دون إعادة تحميل الصفحة
+    } else if (res.action === 'miss') {
+      pendingChatDeepLink.current = null;
+      setDeepLinkTick((t) => t + 1);
+      stripChatDeepLinkParam();
+      notify({ title: DEEP_LINK_OUT_OF_SCOPE_MESSAGE, kind: 'error' });
+    }
+    // wait: يبقى الهدف معلّقاً حتى يكتمل التحميل — يُعاد التقييم مع تغيّر القائمة/النبضة
+  }, [conversations, loadingChats, deepLinkTick, selectConversation]);
 
   // إعادة تعليم القراءة بعد 400ms إن بقي العداد (نفس سلوك سطح المكتب)
   useEffect(() => {
