@@ -378,7 +378,8 @@ export function useConversationOps({
     setMsgSelectionMode(false);
     setSelectedMsgIds(new Set());
   };
-  // مشاركة الرسائل المحددة خارج المنصة (مشاركة المتصفح أو نسخ)
+  // مشاركة الرسائل المحددة خارج المنصة عبر مشاركة النظام فقط — بلا أي نسخ
+  // إلى الحافظة (قاعدة المالك: لا قنوات نسخ لنصوص المحادثات)
   const handleBulkShare = async () => {
     const text = selectedMessages
       .map((m) => (m.body ? m.body : `[${m.media_type || 'وسائط'}]`))
@@ -388,8 +389,7 @@ export function useConversationOps({
         await navigator.share({ title: `${selectedMessages.length} رسالة من المحادثة`, text });
         toast({ title: 'تم فتح مشاركة النظام', kind: 'success' });
       } else {
-        await navigator.clipboard.writeText(text);
-        toast({ title: 'المشاركة غير مدعومة في متصفحك — تم نسخ الرسائل بدلاً منها', kind: 'info' });
+        toast({ title: 'المشاركة غير مدعومة في متصفحك', kind: 'info' });
       }
     } catch { /* ألغى المستخدم */ }
   };

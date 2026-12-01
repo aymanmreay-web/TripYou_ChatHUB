@@ -167,17 +167,6 @@ export function Composer({
         <div className="rounded-2xl border border-[var(--border-glow)] bg-[var(--accent-soft)] px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap" dir="rtl">
           <span className="text-xs font-bold text-[var(--primary)]">{selectedMsgIds.size} رسالة محددة</span>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                const text = selectedMessages.map((m) => m.body || `[${m.media_type}]`).join('\n---\n');
-                navigator.clipboard.writeText(text);
-                toast({ title: 'نُسخ نص الرسائل المحددة', kind: 'success' });
-              }}
-              className="h-auto px-3 py-1.5 text-[11px] font-bold hover:border-[var(--border-glow)]"
-            >
-              نسخ المحدد
-            </Button>
             {selectedMessages.length > 0 && (
               <Button
                 variant="secondary"

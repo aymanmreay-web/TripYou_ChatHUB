@@ -28,7 +28,7 @@ import dynamic from 'next/dynamic';
 import {
   ChevronRight, Paperclip, Smile, Send, X, Zap, Moon, Ban, PhoneCall,
   Lock, Unlock, Fingerprint,
-  Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Copy, Reply, Star,
+  Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Reply, Star,
   FileText, Image as ImageIcon, Video as VideoIcon, Music, ChevronDown, Search, Phone,
 } from 'lucide-react';
 import type { ChatMessage, ConversationItem } from '../../types';
@@ -1330,7 +1330,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
         </div>
       </MobileSheet>
 
-      {/* PWA — ورقة إجراءات الرسالة بالضغط المطوّل: النسخ عبرها حصراً */}
+      {/* PWA — ورقة إجراءات الرسالة بالضغط المطوّل (بلا نسخ — قاعدة المالك) */}
       <MobileSheet
         open={msgSheetMsg !== null}
         onClose={() => setMsgSheetMsg(null)}
@@ -1339,20 +1339,6 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       >
         {msgSheetMsg && (
           <div className="px-2 pb-5 pt-1" dir="rtl">
-            {msgSheetMsg.body && (
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(msgSheetMsg.body || '');
-                  toast({ title: 'تم نسخ النص إلى الحافظة بنجاح', kind: 'success' });
-                  setMsgSheetMsg(null);
-                }}
-                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
-              >
-                <Copy className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
-                نسخ النص
-              </button>
-            )}
             <button
               type="button"
               onClick={() => { setReplyingTo(msgSheetMsg); setMsgSheetMsg(null); }}
@@ -1842,15 +1828,6 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 } catch {
                   toast({ title: 'فشل الاتصال', kind: 'error' });
                 }
-                setSenderMenu(null);
-              }}
-            />
-            <SheetRow
-              icon={Copy}
-              label="نسخ المعرف"
-              onClick={() => {
-                navigator.clipboard.writeText(senderMenu.jid);
-                toast({ title: 'تم نسخ المعرف', kind: 'success' });
                 setSenderMenu(null);
               }}
             />

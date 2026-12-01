@@ -7,7 +7,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowRight, CheckCircle2, CheckSquare, ChevronDown, Contact, Copy, Search,
+  ArrowRight, CheckCircle2, CheckSquare, ChevronDown, Contact, Search,
   SlidersHorizontal, Star, Tags, UserPlus, Users, Video, Volume2,
 } from 'lucide-react';
 import type { ConversationItem } from '../../types';
@@ -46,6 +46,9 @@ export interface ConversationHeaderProps {
    * الإرسال نفسه الذي يستخدمه المؤلّف.
    */
   onClientMeeting?: (mode: 'video' | 'audio') => void;
+  /** P6: فتح درج إدارة المجموعة (الدرج نفسه من وحدة الإدارة) — اختياري؛
+      يمرّره الأب لمحادثات المجموعات فقط وبصلاحية groups.view */
+  onOpenGroupManage?: () => void;
 }
 
 export function ConversationHeader({
@@ -53,7 +56,7 @@ export function ConversationHeader({
   handleQuickSaveContact, handleToggleFavorite, selectedInstanceName,
   msgSelectionMode, setMsgSelectionMode, setSelectedMsgIds, infoPanelOpen,
   setInfoPanelOpen, setShowMobileChat, setTagMenuOpen, onOpenContactCard, typingLabel, onOpenSearch,
-  onClientMeeting,
+  onClientMeeting, onOpenGroupManage,
 }: ConversationHeaderProps) {
   // VO-2: قائمة نوع اجتماع العميل — Menu الموحدة وموضعها من مستطيل
   // الزر (نفس نمط قائمة خيارات الجهة في WP10).
@@ -208,18 +211,6 @@ export function ConversationHeader({
                       variant="ghost"
                       onClick={() => {
                         setContactMenuOpen(false);
-                        navigator.clipboard.writeText(activeConversation.phone_or_jid || activeConversation.chat_jid);
-                        toast({ title: 'تم نسخ الرقم/المعرف', kind: 'success' });
-                      }}
-                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      نسخ الرقم / المعرف
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setContactMenuOpen(false);
                         setTagMenuOpen(true);
                       }}
                       className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-cyan-300"
@@ -324,6 +315,17 @@ export function ConversationHeader({
             className="h-11 w-11 md:h-8 md:w-8 min-h-0 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] [@media(hover:none)]:min-h-0"
             icon={<Search className="w-4 h-4" />}
           />
+        )}
+        {onOpenGroupManage && (
+          <Button
+            variant="ghost"
+            onClick={onOpenGroupManage}
+            className="h-11 md:h-ctl px-2.5 rounded-xl border text-[11px] font-semibold gap-1.5 bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+            title="إدارة المجموعة — الاسم والصورة والأعضاء والإعدادات"
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>إدارة المجموعة</span>
+          </Button>
         )}
         <Button
           variant="ghost"
