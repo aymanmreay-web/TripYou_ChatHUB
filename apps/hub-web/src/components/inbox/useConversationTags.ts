@@ -26,6 +26,10 @@ export function useConversationTags({ activeConversation, selectedInstanceName, 
   // FIX-TAGS (العيب 3): تعريفات حالات المحادثة من القاعدة — تشمل الحالات المخصصة
   const [statusDefs, setStatusDefs] = useState<DynamicStatusDef[]>([]);
   const [activeConvTagIds, setActiveConvTagIds] = useState<string[]>([]);
+  // P11: تسميات واتساب الأصلية لهذه المحادثة (kind='whatsapp') — عرض فقط،
+  // لا تدخل محرّر الوسوم ولا أي كتابة؛ وسجلّها العام لقائمة مرشّحات القائمة.
+  const [activeWaTags, setActiveWaTags] = useState<{ id: string; name: string; color: string }[]>([]);
+  const [waTagRegistry, setWaTagRegistry] = useState<{ id: string; name: string; color: string }[]>([]);
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
   // TAGS-V3: مسودة وسوم المحادثة — لا تُحفَظ إلا بزر «حفظ»
   const [tagDraftIds, setTagDraftIds] = useState<string[]>([]);
@@ -69,7 +73,7 @@ export function useConversationTags({ activeConversation, selectedInstanceName, 
 
   // --- م3: جلب وسوم المحادثة النشطة من القاعدة عند تغييرها ---
   useEffect(() => {
-    if (!activeConversation?.chat_jid) { setActiveConvTagIds([]); return; }
+    if (!activeConversation?.chat_jid) { setActiveConvTagIds([]); setActiveWaTags([]); return; }
     let alive = true;
     (async () => {
       try {
@@ -81,11 +85,33 @@ export function useConversationTags({ activeConversation, selectedInstanceName, 
         const data = await res.json();
         if (!alive) return;
         setActiveConvTagIds((data.tags || []).map((t: any) => t.id));
+        // P11: فصل تسميات واتساب عن وسومنا — تُعرض للقراءة فقط في اللوحة
+        setActiveWaTags(
+          (data.tags || [])
+            .filter((t: any) => t.kind === 'whatsapp' && (t.name_ar || '').trim().length > 0)
+            .map((t: any) => ({ id: t.id, name: (t.name_ar || '').trim(), color: t.color }))
+        );
       } catch { /* صامت */ }
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversation?.chat_jid, activeConversation?.line_id]);
+
+  // P11: سجلّ تسميات واتساب العام (للعرض في قائمة المرشّحات كمجموعة مستقلة)
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/tags/whatsapp', { cache: 'no-store' });
+        if (!res.ok) return;
+        const j = await res.json();
+        setWaTagRegistry(
+          (j.labels || [])
+            .filter((l: any) => l.is_active !== false && (l.name_ar || '').trim().length > 0)
+            .map((l: any) => ({ id: l.id, name: (l.name_ar || '').trim(), color: l.color }))
+        );
+      } catch { /* صامت — غياب المجموعة لا يعطّل المرشّحات */ }
+    })();
+  }, []);
 
   // --- م3: إضافة/إزالة وسم على المحادثة النشطة (قاعدة حقيقية + تحديث محلي فوري) ---
   const handleToggleConversationTag = async (tagId: string) => {
@@ -124,6 +150,7 @@ export function useConversationTags({ activeConversation, selectedInstanceName, 
 
   return {
     dbTags, setDbTags, tagCategories, statusDefs, activeConvTagIds,
+    activeWaTags, waTagRegistry,
     tagMenuOpen, setTagMenuOpen, tagDraftIds, setTagDraftIds,
     tagSaving, setTagSaving, handleToggleConversationTag,
   };

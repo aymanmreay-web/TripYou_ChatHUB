@@ -297,6 +297,26 @@ async function main() {
     });
   });
 
+  await check('P11: تسميات واتساب تمرّ بـ kind وتُعرض للقراءة فقط', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    // حزمة fixtags تُبنى في /tmp — المسار يُحسم من جذر المستودع (cwd التشغيل)
+    const SRC = path.resolve(process.cwd(), 'apps/hub-web/src');
+    const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+    const route = read('app/api/conversations/route.ts');
+    assert.ok(route.includes("'kind', t.kind"), 'batch tags carry kind');
+    assert.ok(route.includes('t.name_ar, t.color, t.kind'), 'single GET/POST tag selects carry kind');
+    const panel = read('components/inbox/ConversationActions.tsx');
+    assert.ok(panel.includes('وسوم واتساب — من تطبيق واتساب، للعرض فقط'), 'panel renders the read-only WA section');
+    assert.ok(panel.includes('ourTagCount'), 'panel tag counter excludes WA labels');
+    const top = read('components/inbox/InboxTopRow.tsx');
+    assert.ok(top.includes('وسوم واتساب') && top.includes('waTags'), 'filter menu has the classified WA group');
+    const hubDb = read('lib/hubDb.ts');
+    assert.ok(hubDb.includes(".neq('kind', 'whatsapp')"), 'editable registry still excludes WA labels (no writes)');
+    const details = read('components/mobile/MobileConversationDetails.tsx');
+    assert.ok(details.includes('وسوم واتساب — من تطبيق واتساب، للعرض فقط'), 'mobile details mirror the read-only section');
+  });
+
   console.log(`\n${passed} checks passed${process.exitCode ? ' (with failures above)' : ''}`);
 }
 

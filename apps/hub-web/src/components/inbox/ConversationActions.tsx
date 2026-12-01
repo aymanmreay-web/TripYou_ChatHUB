@@ -39,6 +39,8 @@ export interface ConversationActionsProps {
   handleQuickSaveContact: () => Promise<void>;
   setIsContactSaved: React.Dispatch<React.SetStateAction<boolean>>;
   dbTags: ConvTag[];
+  /** P11: تسميات واتساب الأصلية للمحادثة — قسم عرض فقط، لا تُحرَّر ولا تُحفَظ */
+  waTags?: { id: string; name: string; color: string }[];
   tagCategories: TagCategoryDef[];
   activeConvTagIds: string[];
   tagDraftIds: string[];
@@ -67,13 +69,15 @@ export function ConversationActions({
   activeConversation, isManager, availableStaff, handleAssignStaff,
   statusDefs, handleUpdateStatus, statusSelectDisabled,
   isContactSaved, handleQuickSaveContact, setIsContactSaved,
-  dbTags, tagCategories, activeConvTagIds, tagDraftIds, setTagDraftIds,
+  dbTags, waTags, tagCategories, activeConvTagIds, tagDraftIds, setTagDraftIds,
   tagMenuOpen, setTagMenuOpen, tagSaving, setTagSaving,
   handleToggleConversationTag, refreshDbTags,
   favoritesList, handleToggleFavorite, setFavoritesDrawerOpen, selectedInstanceName,
   locksByJid, lockIdentity, setPinError, setPinInput,
   handleRelockConversation, openPinUnlock, openPinSetup, handleLockConversation,
 }: ConversationActionsProps) {
+  // P11: عدّاد «الوسوم» يخصّ وسومنا فقط — تسميات واتساب لها قسمها أدناه
+  const ourTagCount = Math.max(0, activeConvTagIds.length - (waTags?.length ?? 0));
   return (
     <>
                   <div className="flex items-center gap-1.5 text-xs bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-2 py-1">
@@ -185,14 +189,14 @@ export function ConversationActions({
                           refreshDbTags();
                         }}
                         className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold shadow-sm ${
-                          activeConvTagIds.length > 0
+                          ourTagCount > 0
                             ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
                             : 'bg-n-800/80 text-n-300 border-n-700 hover:bg-n-700/80'
                         }`}
                         title="وسوم هذه المحادثة — تُحفظ في قاعدة البيانات"
                       >
                         <Tags className="w-3.5 h-3.5" />
-                        <span>الوسوم{activeConvTagIds.length > 0 ? ` (${activeConvTagIds.length})` : ''}</span>
+                        <span>الوسوم{ourTagCount > 0 ? ` (${ourTagCount})` : ''}</span>
                       </Button>
 
                       {/* مهمة 10: المحرّر داخل اللوحة بعرضها وفي تدفّقها — كان
@@ -256,6 +260,27 @@ export function ConversationActions({
                             </div>
                       </div>
                       )}
+                    </div>
+                  )}
+
+                  {/* P11: تسميات واتساب الأصلية — عرض فقط (تُدار من واتساب نفسه،
+                      ولا يكتب عليها الصندوق أبداً) */}
+                  {activeConversation && (waTags?.length ?? 0) > 0 && (
+                    <div className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] px-3 py-2">
+                      <div className="text-[10px] font-bold text-[var(--text-muted)] mb-1.5">
+                        وسوم واتساب — من تطبيق واتساب، للعرض فقط
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(waTags ?? []).map((t) => (
+                          <span
+                            key={t.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-main)]"
+                          >
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: t.color || 'var(--primary)' }} />
+                            {t.name}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
 
