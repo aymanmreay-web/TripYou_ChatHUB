@@ -76,6 +76,10 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
   const [instances, setInstances] = useState<EvolutionInstanceSummary[]>([]);
 
   const [customLineTitles, setCustomLineTitles] = useState<Record<string, string>>({});
+  // أرقام خطوطنا من hub.lines (phone_e164) بصيغة أرقام فقط — مجموعة
+  // «خطوطنا» الحاكمة لجهة المُرسل في قاعدة مجموعة العرض (2026-12-01):
+  // أي رسالة مرسلها أي رقم منها صادرة، أيّاً كان خط وصولها/عرضها.
+  const [linePhoneDigits, setLinePhoneDigits] = useState<string[]>([]);
   const [selectedInstanceName, setSelectedInstanceName] = useState<string>('Master');
   const [sendingLineInstance, setSendingLineInstance] = useState<string>('');
   const [loadingInstances, setLoadingInstances] = useState<boolean>(true);
@@ -267,12 +271,16 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
         const linesData = await resLines.value.json();
         if (linesData.lines && Array.isArray(linesData.lines)) {
           const map: Record<string, string> = {};
+          const phones: string[] = [];
           linesData.lines.forEach((l: any) => {
             if (l.instance_name && l.title_ar) {
               map[l.instance_name] = l.title_ar;
             }
+            const d = String(l.phone_e164 || '').replace(/\D/g, '');
+            if (d) phones.push(d);
           });
           setCustomLineTitles(map);
+          if (phones.length > 0) setLinePhoneDigits(phones);
         }
       }
 
@@ -504,6 +512,24 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
         );
         localStorage.setItem(GROUP_NAMES_KEY, JSON.stringify(realNamesOnly));
       } catch { /* تجاوز حد التخزين — غير حرج */ }
+
+      // قاعدة مجموعة العرض: كل عنصر مجموعة يحمل خطوطه العضوة كلها
+      // (available_lines) حتى من منظور خط واحد — ففتح المجموعة يجلب
+      // خيطاً واحداً مدمجاً من كل نسخها أينما عُرضت، لا خيط خط العرض فقط.
+      {
+        const linesByJid = new Map<string, Set<string>>();
+        for (const c of allMerged) {
+          if (!c.is_group) continue;
+          const set = linesByJid.get(c.chat_jid) || new Set<string>();
+          if (c.line_id) set.add(c.line_id);
+          linesByJid.set(c.chat_jid, set);
+        }
+        allMerged = allMerged.map((c) => {
+          if (!c.is_group) return c;
+          const lines = Array.from(linesByJid.get(c.chat_jid) || []);
+          return lines.length > 0 ? { ...c, available_lines: lines } : c;
+        });
+      }
 
       // نحتفظ ببيانات كل خط كاملة ومستقلة دون أي حذف أو استقطاع لتكون عدادات كل خط دقيقة 100%
       allMerged.sort((a, b) => (b.last_customer_message_timestamp || 0) - (a.last_customer_message_timestamp || 0));
@@ -795,7 +821,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
 
 
   return {
-    availableStaff, instances, customLineTitles, setCustomLineTitles,
+    availableStaff, instances, customLineTitles, setCustomLineTitles, linePhoneDigits,
     selectedInstanceName, setSelectedInstanceName, sendingLineInstance, setSendingLineInstance,
     loadingInstances, inboxesList, selectedInboxId, setSelectedInboxId, lineFilter, setLineFilter,
     readChatsSet, knownGroupJids, setKnownGroupJids, savedContactJids, setSavedContactJids,

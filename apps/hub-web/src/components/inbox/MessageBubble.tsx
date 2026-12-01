@@ -121,6 +121,10 @@ interface MessageBubbleProps {
   /** PWA: طلب خارجي لفتح منتقي التفاعل لهذه الرسالة (من ورقة
       إجراءات الضغط المطوّل على الجوال) — يُفتح عند تغيّر الطلب. */
   reactionPickerRequest?: { id: string; at: number } | null;
+  /** مجموعة العرض (2026-12-01): اسم الخط الفعلي المُرسل لهذه الرسالة
+      (من msg.line_id) — يُعرض شارةً صغيرة على رسائلنا داخل المجموعات
+      حتى لا يضيع مصدر الإرسال الحقيقي في الخيط المدمج. */
+  ownLineLabel?: string;
   /** مطابقة الجوال W-02 (2026-11-27): وضع تصميم نافذة المحادثة —
       لا يمرّره سطح المكتب أبدًا فلا يتغيّر سلوكه. الهندسة/الألوان
       تأتي من قواعد .mobile-conv في globals.css؛ هذا الخيار يضبط
@@ -158,7 +162,7 @@ function renderHighlightedBody(body: string, ranges: { start: number; end: numbe
 }
 
 function MessageBubbleImpl({
-  msg, convTitle, convLineId, convIsGroup, fallbackInstance, isFavorite, selectionMode, isSelected, actions,
+  msg, convTitle, convLineId, convIsGroup, fallbackInstance, isFavorite, selectionMode, isSelected, actions, ownLineLabel,
   groupPosition = 'single',
   isGroupFirst, highlightRanges, reactionPickerRequest, mobileDesign,
 }: MessageBubbleProps) {
@@ -222,18 +226,20 @@ function MessageBubbleImpl({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const startLongPress = (e: React.TouchEvent) => {
-    /* PWA: على الجوال يفتح الضغط المطوّل ورقة إجراءات الرسالة
-       (النسخ عبرها حصراً) بدل القائمة المنسدلة. */
-    if (onLongPressMessage) {
-      onLongPressMessage(msg);
-      return;
-    }
+    /* قاعدة المالك الصارمة (2026-12-01): إجراءات الرسالة على الجوال
+       بالضغطة المستمرة حصراً — الضغطة الواحدة لا تفتح شيئاً. كان مسار
+       onLongPressMessage يُستدعى فوراً عند بدء اللمس (ضغطة واحدة فعلياً)
+       فصار هو أيضاً عبر مؤقّت الضغطة المستمرة نفسه (500ms بلا حركة). */
     const touch = e.touches?.[0];
     const x = touch ? touch.clientX : 160;
     const y = touch ? touch.clientY : 240;
     touchStartRef.current = { x, y };
     if (longPressRef.current) window.clearTimeout(longPressRef.current);
     longPressRef.current = window.setTimeout(() => {
+      if (onLongPressMessage) {
+        onLongPressMessage(msg);
+        return;
+      }
       setPickerOpen(false);
       setContextMenuPos({ x, y });
     }, 500);
@@ -578,7 +584,12 @@ function MessageBubbleImpl({
                             <div className="bubble-avatar h-8 w-8 shrink-0" aria-hidden="true" />
                           ) : null}
                         <div
-                          onDoubleClick={() => setReplyingToMessage(targetMsg)}
+                          onDoubleClick={() => {
+                            // الرد بالنقر المزدوج إيماءة فأرة لسطح المكتب فقط —
+                            // على اللمس لا يفتح أي إجراء إلا الضغطة المستمرة.
+                            if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+                            setReplyingToMessage(targetMsg);
+                          }}
                           className={`msg-body min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
                             isOut
                               ? 'bubble-user'
@@ -1021,6 +1032,13 @@ function MessageBubbleImpl({
                                 {sigParts.lineLabel && (
                                   <span className="truncate">{sigParts.lineLabel}</span>
                                 )}
+                              </span>
+                            )}
+                            {/* مجموعة العرض: شارة الخط الفعلي المُرسل لرسائلنا
+                                داخل المجموعات (حين لا يحمل التوقيع الخط نفسه) */}
+                            {isOut && convIsGroup && ownLineLabel && !sigParts?.lineLabel && (
+                              <span className="shrink-0 rounded-full bg-black/25 px-1.5 py-px text-[9.5px] font-semibold text-white/90">
+                                {ownLineLabel}
                               </span>
                             )}
                             <span>{msg.created_at}</span>
