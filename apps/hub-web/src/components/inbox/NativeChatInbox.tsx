@@ -109,6 +109,8 @@ import { ForwardMessageDialog } from './ForwardMessageDialog';
 import { FavoritesDrawer } from './FavoritesDrawer';
 import { LockPinDialog } from './LockPinDialog';
 import { RequestAccessDialog } from './RequestAccessDialog';
+import { GroupDetailsDrawer } from '../groups/GroupDetailsDrawer';
+import type { GroupItem } from '../groups/groupsApi';
 import { ConversationActions } from './ConversationActions';
 import { ChatSearchBar } from './ChatSearchBar';
 import { PinnedMessagesBar } from './PinnedMessagesBar';
@@ -123,7 +125,7 @@ import { useAttachments } from './useAttachments';
 import { useMessageActions } from './useMessageActions';
 import { InboxTopRow } from './InboxTopRow';
 import { Menu } from '../overlay/Menu';
-import { isQuietHoursNow } from '../../lib/inbox/time';
+import { isQuietHoursNow, ensureQuietHoursPolicy } from '../../lib/inbox/time';
 // FIX-TAGS: المنتقي المصنّف الموحّد + سجل الحالات الديناميكي
 import { TagPicker } from '../tags/TagPicker';
 import {
@@ -482,8 +484,15 @@ export function NativeChatInbox() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // حساب ساعات الهدوء بتوقيت مكة المكرمة (+3) — المنطق النقي في lib/inbox/time.ts
-  const isQuietHoursActive = useMemo(() => isQuietHoursNow(), []);
+  // P8: ساعات الهدوء بالسياسة الموحّدة — تُجلب المخزّنة عند الإقلاع
+  // (ensureQuietHoursPolicy) ويُعاد الحساب بوصولها؛ قبلها الافتراضي الآمن.
+  const [quietHoursTick, setQuietHoursTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void ensureQuietHoursPolicy().then(() => { if (alive) setQuietHoursTick((t) => t + 1); });
+    return () => { alive = false; };
+  }, []);
+  const isQuietHoursActive = useMemo(() => isQuietHoursNow(), [quietHoursTick]);
 
   // Esc يغلق عارض الوسائط فعلياً (كان مكتوباً في نص الواجهة دون ربط)
   useEffect(() => {
@@ -513,6 +522,7 @@ export function NativeChatInbox() {
   // WP10: وسوم/حالات المحادثة مستخرجة إلى useConversationTags
   const {
     dbTags, setDbTags, tagCategories, statusDefs, activeConvTagIds,
+    activeWaTags, waTagRegistry,
     tagMenuOpen, setTagMenuOpen, tagDraftIds, setTagDraftIds,
     tagSaving, setTagSaving, handleToggleConversationTag,
   } = useConversationTags({ activeConversation, selectedInstanceName, setConversations });
@@ -551,7 +561,7 @@ export function NativeChatInbox() {
     handleBulkMarkUnread, handleBulkAssign, handleBulkStatus, handleBulkTags, handleBulkTask,
     handleBulkLock, handleBulkTrash,
     lockInstanceOf, openPinSetup, openPinUnlock, closePinModal,
-    handleLockConversation, handleRelockConversation, handlePinSetupConfirm,
+    handleLockConversation, handleRelockConversation, handleAdminForceUnlock, handlePinSetupConfirm,
     handlePinSetupWithFingerprint, fpAvailable, openPinSetupForUnlock,
     handlePinUnlockConfirm, handleFingerprintUnlock, handleRemoveLockWithPin, handleRemoveLockWithFingerprint,
     requestResolution, handleUpdateStatus, handleAssignStaff, submitAccessRequest, waitForConversationItem,
@@ -706,6 +716,7 @@ export function NativeChatInbox() {
       handleQuickSaveContact={handleQuickSaveContact}
       setIsContactSaved={setIsContactSaved}
       dbTags={dbTags}
+      waTags={activeWaTags}
       tagCategories={tagCategories}
       activeConvTagIds={activeConvTagIds}
       tagDraftIds={tagDraftIds}
@@ -749,6 +760,25 @@ export function NativeChatInbox() {
 
   // WP5: بطاقة جهة الاتصال العائمة (G15) + تحديث المحادثة النشطة بعد الحفظ
   const [contactCardOpen, setContactCardOpen] = useState(false);
+  // P6: درج إدارة المجموعة يُفتح من ترويسة المحادثة (الدرج نفسه من وحدة الإدارة)
+  const [groupManageItem, setGroupManageItem] = useState<GroupItem | null>(null);
+  const openGroupManage = useCallback(async () => {
+    const conv = activeConversation;
+    if (!conv?.is_group) return;
+    try {
+      const res = await fetch(`/api/groups?jid=${encodeURIComponent(conv.chat_jid)}`, { cache: 'no-store' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'فشل جلب بيانات المجموعة');
+      const item = (json.groups || []).find((g: GroupItem) => g.group_jid === conv.chat_jid);
+      if (!item) {
+        notify({ title: 'بيانات هذه المجموعة غير متزامنة بعد — زامِن المجموعات من وحدة الإدارة أولاً', kind: 'error' });
+        return;
+      }
+      setGroupManageItem(item);
+    } catch (e: any) {
+      notify({ title: e?.message || 'فشل جلب بيانات المجموعة', kind: 'error' });
+    }
+  }, [activeConversation]);
   const activeConversationId = activeConversation?.id;
   const patchActiveConversation = useCallback(
     (patch: Partial<ConversationItem>) => {
@@ -853,6 +883,7 @@ export function NativeChatInbox() {
             tagFilter={tagFilter}
             setTagFilter={setTagFilter}
             dbTags={dbTags}
+            waTags={waTagRegistry}
             tagCategories={tagCategories}
             can={can}
             setNewChatOpen={setNewChatOpen}
@@ -980,6 +1011,9 @@ export function NativeChatInbox() {
                     ? handleClientMeeting
                     : undefined
                 }
+                onOpenGroupManage={
+                  activeConversation.is_group && can('groups.view') ? openGroupManage : undefined
+                }
               />
 
               {/* WP6: شريط البحث داخل المحادثة (عدّاد + أسهم + تظليل) */}
@@ -1018,6 +1052,12 @@ export function NativeChatInbox() {
                   !!activeConversation &&
                   !!locksByJid[activeConversation.chat_jid] &&
                   !locksByJid[activeConversation.chat_jid].unlocked
+                }
+                isSuperAdmin={isSuperAdmin}
+                onAdminForceUnlock={
+                  activeConversation
+                    ? () => { void handleAdminForceUnlock(activeConversation); }
+                    : undefined
                 }
                 contentAccess={contentAccess}
                 reqSentType={reqSentType}
@@ -1063,6 +1103,7 @@ export function NativeChatInbox() {
                 currentInbox={currentInbox}
                 sendLineStatus={sendLineStatus}
                 effectiveSendInstance={effectiveSendInstance}
+                lineHealth={Object.fromEntries(instances.map((i) => [i.name, i.connectionStatus]))}
                 lineIdMap={lineIdMap}
                 grantRequestState={grantRequestState}
                 setGrantRequestState={setGrantRequestState}
@@ -1595,6 +1636,14 @@ export function NativeChatInbox() {
           submitAccessRequest={submitAccessRequest}
         />
       )}
+
+      {/* P6: درج إدارة المجموعة من داخل المحادثة — الدرج نفسه بلا نسخة ثانية */}
+      <GroupDetailsDrawer
+        group={groupManageItem}
+        canManage={can('groups.manage')}
+        onClose={() => setGroupManageItem(null)}
+        onChanged={() => { void mergeDbTagsAndStatus(conversationsRef.current); }}
+      />
 
 {/* CSAT-1: لوحة طلبات اعتماد الحلّ (طابور المشرف + طلباتي) */}
 

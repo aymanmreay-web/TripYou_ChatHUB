@@ -231,11 +231,15 @@ export function ConversationHeader({
             {/* FIX-INBOX-2 (قرار المالك 2026-11-24): لا شارة حالة في
                 الترويسة — الحالة تُقرأ في لوحة المعلومات وتبويبات القائمة */}
 
-            {/* عداد SLA النبّاض المختصر في سطر العنوان */}
+            {/* عداد SLA النبّاض المختصر في سطر العنوان — P9: يصعّد عند الحرجة */}
             <SlaTimer
               since={activeConversation.last_customer_message_timestamp}
               status={activeConversation.status}
               isGroup={activeConversation.is_group}
+              escalate={{
+                chatJid: activeConversation.chat_jid,
+                instance: activeConversation.line_id || selectedInstanceName,
+              }}
             />
           </div>
           {/* WP6: مؤشر الكتابة (عميل يكتب / زميل يكتب) */}

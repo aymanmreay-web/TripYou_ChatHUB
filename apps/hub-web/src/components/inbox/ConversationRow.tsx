@@ -35,6 +35,7 @@ import {
 import { ConversationItem } from '../../types';
 import { AR } from '../../lib/i18n/ar';
 import { SlaTimer } from './SlaTimer';
+import { slaAppliesTo } from '../../lib/inbox/uiMaps';
 import { Avatar, Button } from '../ui';
 
 /** أيقونة نوع آخر رسالة بحسب حقل المعاينة (WP4) — بلا أيقونة للنص العادي */
@@ -138,7 +139,14 @@ export function ConversationRow({
   }
 
   // عدّاد SLA في الصف: فردية فقط، وآخر رسالة من العميل (لم نرد بعدها بعد)
-  const showSla = !conv.is_group && conv.last_message_from_me !== true;
+  // P6: خانة العدّاد (w-16) تُحجز فقط حين سيُرسم العدّاد فعلاً — بلا طابع
+  // عميل أو بحالة لا ينطبق عليها SLA كان SlaTimer يرجع null وتبقى الخانة
+  // فارغة محجوزة في كل صف.
+  const showSla =
+    !conv.is_group &&
+    conv.last_message_from_me !== true &&
+    !!conv.last_customer_message_timestamp &&
+    slaAppliesTo(conv.status);
 
   // FIX-INBOX-2: إشارة غير المقروء الجديدة (نقطة + خط عريض ملوّن)
   const unread = conv.unread_count > 0;

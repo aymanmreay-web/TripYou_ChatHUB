@@ -14,6 +14,9 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   const auth = await requirePermission(req, 'groups.view');
   if (auth instanceof NextResponse) return auth;
+  // P6: ?jid=<group_jid> يقصر النتيجة على مجموعة واحدة — لفتح درج الإدارة
+  // من داخل المحادثة دون سحب القائمة كلها. بلا المعامل السلوك كما كان.
+  const jid = new URL(req.url).searchParams.get('jid') || '';
   try {
     const groups = await q<any>(
       `select g.group_jid, g.subject, g.picture_url, g.description, g.announcement, g.restricted,
@@ -21,7 +24,9 @@ export async function GET(req: Request) {
               c.display_name, c.avatar_url
        from hub.whatsapp_groups g
        left join hub.contacts c on c.wa_jid = g.group_jid
-       order by coalesce(c.display_name, g.subject)`
+       where ($1 = '' or g.group_jid = $1)
+       order by coalesce(c.display_name, g.subject)`,
+      [jid]
     );
 
     // خطوطنا العضو — من سجل الأعضاء المطابق بأرقام الهواتف (يمنح شارة الأدمن)
@@ -33,7 +38,9 @@ export async function GET(req: Request) {
        join hub.lines l on l.instance_name = m.instance_name
          and l.phone_e164 is not null
          and m.phone_number = regexp_replace(l.phone_e164, '[^0-9]', '', 'g')
-       order by m.is_super_admin desc, m.is_admin desc`
+       where ($1 = '' or m.group_jid = $1)
+       order by m.is_super_admin desc, m.is_admin desc`,
+      [jid]
     );
 
     // fallback: عضوية من المحادثات (للخطوط التي لم يتوفر رقمها في سجل الأعضاء)
@@ -42,14 +49,17 @@ export async function GET(req: Request) {
               coalesce(l.title_ar, l.instance_name) as line_title, l.phone_e164, l.status
        from hub.conversations cv
        join hub.lines l on l.id = cv.line_id
-       where cv.is_group = true`
+       where cv.is_group = true and ($1 = '' or cv.chat_jid = $1)`,
+      [jid]
     );
 
     const pending = await q<any>(
       `select chat_jid, count(*)::int as cnt
        from hub.line_send_requests
        where type = 'group_join' and status = 'pending' and chat_jid is not null
-       group by chat_jid`
+         and ($1 = '' or chat_jid = $1)
+       group by chat_jid`,
+      [jid]
     );
 
     const pendingMap = new Map<string, number>(pending.map((p: any) => [p.chat_jid, p.cnt]));
