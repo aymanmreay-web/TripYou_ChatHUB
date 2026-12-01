@@ -21,6 +21,8 @@ import {
 } from '../../apps/hub-web/src/lib/campaigns/protection';
 import { loadProtection, loadQuietHours, saveQuietHours } from '../../apps/hub-web/src/lib/campaigns/server';
 import { inSendWindow } from '../../apps/hub-web/src/lib/campaigns/pacing';
+import { isQuietHoursNow, setQuietHoursPolicy, getQuietHoursPolicy } from '../../apps/hub-web/src/lib/inbox/time';
+import { quietHoursBlock, decideMembership, digitsOnly } from '../../apps/hub-web/src/lib/inbox/sendGuard';
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'apps', 'hub-web', 'src');
 const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
@@ -148,6 +150,44 @@ async function main() {
     assert.match(comp, /enabled: e\.target\.checked/);
     assert.match(comp, /fetch\('\/api\/settings\/quiet-hours'/);
     assert.ok(!/window\.(confirm|alert|prompt)/.test(comp), 'لا حوارات متصفح أصلية');
+  });
+
+  /* ── P8: العميل والحارس الخادمي على السياسة الموحّدة نفسها ── */
+  await check('P8: نافذة العميل هي الموحّدة (22–08 دمشق) لا المثبّتة على مكة', () => {
+    setQuietHoursPolicy(null); // الافتراضي الآمن
+    assert.deepEqual(getQuietHoursPolicy(), DEFAULT_QUIET_HOURS);
+    // 20:30Z = 23:30 دمشق: داخل الموحّدة، خارج نافذة مكة القديمة (01–07)
+    assert.equal(isQuietHoursNow(new Date('2026-12-01T20:30:00Z')), true);
+    // 10:00Z = 13:00 دمشق: خارج النافذتين
+    assert.equal(isQuietHoursNow(new Date('2026-12-01T10:00:00Z')), false);
+    // سياسة معدّلة من الإعدادات تُحترم حرفياً
+    assert.equal(isQuietHoursNow(new Date('2026-12-01T20:30:00Z'), { enabled: true, from_hour: 1, to_hour: 7, timezone: 'Asia/Damascus' }), false);
+    assert.equal(isQuietHoursNow(new Date('2026-12-01T20:30:00Z'), { enabled: false, from_hour: 22, to_hour: 8, timezone: 'Asia/Damascus' }), false);
+  });
+  await check('P8: قرار الحارس — الرفض داخل الهدوء والتجاوز الصريح وحده يمرّر', () => {
+    const inside = new Date('2026-12-01T20:30:00Z');
+    assert.equal(quietHoursBlock(DEFAULT_QUIET_HOURS, inside, false), true);
+    assert.equal(quietHoursBlock(DEFAULT_QUIET_HOURS, inside, true), false);
+    assert.equal(quietHoursBlock(DEFAULT_QUIET_HOURS, new Date('2026-12-01T10:00:00Z'), false), false);
+    assert.equal(quietHoursBlock({ ...DEFAULT_QUIET_HOURS, enabled: false }, inside, false), false);
+  });
+  await check('P8: حكم العضوية — ثبوت الغياب رفض، وتعذّر التحقق سماح', () => {
+    assert.equal(decideMembership({ rosterRowCount: 5, linePhoneDigits: '963111', memberPhoneDigits: ['963111', '963222'] }), 'member');
+    assert.equal(decideMembership({ rosterRowCount: 5, linePhoneDigits: '963999', memberPhoneDigits: ['963111'] }), 'not_member');
+    assert.equal(decideMembership({ rosterRowCount: 0, linePhoneDigits: '963999', memberPhoneDigits: [] }), 'unknown');
+    assert.equal(decideMembership({ rosterRowCount: 5, linePhoneDigits: null, memberPhoneDigits: [] }), 'unknown');
+    assert.equal(digitsOnly('+963 111-222'), '963111222');
+  });
+  await check('P8: مسار الإرسال يفرض الحارس خادمياً (مصدر)', () => {
+    const route = read('app/api/evolution/instances/[name]/messages/route.ts');
+    assert.match(route, /quietHoursBlock\(policy, new Date\(\), body\.override_quiet === true\)/);
+    assert.match(route, /code: 'quiet_hours'/);
+    assert.match(route, /code: 'not_group_member'/);
+    assert.match(route, /decideMembership/);
+    const time = read('lib/inbox/time.ts');
+    assert.ok(!/h >= 1 && h < 7/.test(time), 'النافذة المثبّتة أُزيلت من time.ts');
+    const readRoute = read('app/api/inbox/quiet-hours/route.ts');
+    assert.match(readRoute, /loadQuietHours/);
   });
 
   console.log(`\nQUIET-HOURS: ${passed} فحصاً ناجحاً${process.exitCode ? ' (مع إخفاقات أعلاه)' : ''}`);

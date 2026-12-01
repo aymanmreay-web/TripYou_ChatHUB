@@ -30,6 +30,8 @@ export interface NewChatStartPayload {
   contactName?: string;
   instance: string;
   text: string;
+  /** P8: المستخدم أكّد الإرسال أثناء الهدوء في هذا الحوار — تجاوز صريح للحارس الخادمي */
+  quietConfirmed?: boolean;
 }
 
 interface NewChatDialogProps {
@@ -208,6 +210,7 @@ export function NewChatDialog({
         contactName: target.name,
         instance: selectedLine.name,
         text: message.trim(),
+        quietConfirmed,
       });
       onClose();
     } catch (e: any) {

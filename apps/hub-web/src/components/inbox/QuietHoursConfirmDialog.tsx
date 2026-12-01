@@ -16,7 +16,7 @@ export interface QuietHoursConfirmDialogProps {
   setQuietConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>;
   pendingSendText: string;
   setPendingSendText: React.Dispatch<React.SetStateAction<string>>;
-  executeSendMessage: (textToSend: string) => void;
+  executeSendMessage: (textToSend: string, opts?: { quietOverride?: boolean }) => void;
 }
 
 export function QuietHoursConfirmDialog({
@@ -37,7 +37,7 @@ export function QuietHoursConfirmDialog({
         icon={<Moon className="h-5 w-5 animate-pulse" />}
         tone="warn"
         title="تحذير حارس المخاطر: ساعات الهدوء نشطة!"
-        subtitle="توقيت مكة المكرمة الآن بين 01:00 ص و 07:00 ص"
+        subtitle="ساعات الهدوء الموحّدة نشطة الآن وفق سياسة الإعدادات"
       />
     }
   >
@@ -62,7 +62,7 @@ export function QuietHoursConfirmDialog({
         </Button>
         <Button
           variant="primary"
-          onClick={() => executeSendMessage(pendingSendText)}
+          onClick={() => executeSendMessage(pendingSendText, { quietOverride: true })}
           className="h-auto px-4 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-950/50"
         >
           تأكيد الإرسال الاستثنائي الآن

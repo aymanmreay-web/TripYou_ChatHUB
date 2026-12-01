@@ -488,6 +488,8 @@ export function MobileInbox() {
       body: JSON.stringify({
         to: jid,
         text: resolvedSend.textToSend,
+        // P8: تأكيد الهدوء في حوار المحادثة الجديدة = تجاوز صريح للحارس الخادمي
+        ...(payload.quietConfirmed ? { override_quiet: true } : {}),
         ...(resolvedSend.storedSignature
           ? { signature: resolvedSend.storedSignature, staff_id: data.user?.id }
           : {}),

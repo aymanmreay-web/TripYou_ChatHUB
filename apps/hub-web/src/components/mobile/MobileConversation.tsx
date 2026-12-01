@@ -37,6 +37,7 @@ import { supabase } from '../../lib/supabase';
 import { jidKey } from '../../lib/inboxNudge';
 import { toast } from '../common/Toaster';
 import { notify } from '../overlay/notify';
+import { useOverlay } from '../overlay/OverlayProvider';
 import { Avatar } from '../ui';
 import { MessageBubble, type MessageBubbleActions } from '../inbox/MessageBubble';
 import { groupMessages, MESSAGE_GROUPING_ENABLED } from '../../lib/inbox/messageGroups';
@@ -47,6 +48,7 @@ import { findMatchesInMessages, findMatchesInText } from '../../lib/inbox/search
 import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { apiFetch } from '../../lib/apiFetch';
 import { senderNameColor } from '../../lib/inbox/senderColor';
+import { lineHealthMeta } from '../../lib/inbox/lineHealth';
 import { MobileSheet } from './MobileSheet';
 import { MobileConversationDetails } from './MobileConversationDetails';
 
@@ -164,6 +166,7 @@ function SwipeToReply({
 
 export function MobileConversation({ data, onBack, onConversationAction }: MobileConversationProps) {
   const router = useRouter();
+  const { ask } = useOverlay();
   const conv = data.activeConversation;
   const {
     user, can, isSuperAdmin, messages, loadingMessages, customerTyping, contentAccess,
@@ -589,6 +592,24 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
     setPinSheetPurpose('unlock');
     setPinSheetMode('setup');
   };
+  /* P12: فتح قسري بصلاحية المدير الأعلى — تأكيد موحّد عبر ask() ثم
+     مسار خادمي يرفض أي دور آخر أصلاً (403)؛ يزيل القفل نهائياً */
+  const handleAdminForceUnlock = async () => {
+    if (!conv || !data.isSuperAdmin) return;
+    const res = await ask({
+      title: 'فتح القفل — مدير أعلى',
+      body: 'سيُفتح قفل هذه المحادثة نهائياً بصلاحيتك كمدير أعلى، دون رمز صاحب القفل. يُسجَّل هذا الإجراء في سجل التدقيق باسمك وباسم من قفلها.',
+      confirmLabel: 'فتح القفل نهائياً',
+      danger: true,
+    });
+    if (!res?.confirmed) return;
+    try {
+      await data.forceUnlockConversation(conv);
+      notify({ title: 'فُتح قفل المحادثة نهائياً — صلاحية المدير الأعلى', kind: 'success' });
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر فتح قفل المحادثة', kind: 'error' });
+    }
+  };
   /* W-04.8: تطابقات البحث داخل المحادثة */
   const searchMatches = useMemo(
     () => (searchOpen && searchText.trim() ? findMatchesInMessages(messages, searchText) : []),
@@ -869,6 +890,21 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             <Unlock className="h-4 w-4" aria-hidden="true" />
             فكّ القفل
           </button>
+          {data.isSuperAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={() => { void handleAdminForceUnlock(); }}
+                className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--bad)]/40 bg-[var(--bad)]/10 px-5 text-sm font-bold text-[var(--bad)]"
+              >
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                فتح القفل — مدير أعلى
+              </button>
+              <p className="max-w-xs text-[11px] leading-relaxed text-[var(--text-muted)]">
+                بصفتك مديراً أعلى يمكنك فتح القفل نهائياً دون الرمز — يُسجَّل الإجراء في سجل التدقيق.
+              </p>
+            </>
+          )}
         </div>
       ) : contentAccess === 'shell' || contentAccess === 'unassigned_locked' ? (
         <div className="min-h-0 flex-1">{renderGate()}</div>
@@ -1065,6 +1101,11 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
               className="flex h-[42px] max-w-[108px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--chat-field-bg,var(--card-surface))] px-[10px] text-[11.5px] font-bold text-[var(--text-main)]"
               aria-label={AR.mobile.chat.sendLine}
             >
+              {/* P10: نقطة صحة خط الإرسال */}
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${lineHealthMeta(data.instances.find((i) => i.name === (effectiveSendInstance || conv.line_id))?.connectionStatus).dotClass}`}
+                title={lineHealthMeta(data.instances.find((i) => i.name === (effectiveSendInstance || conv.line_id))?.connectionStatus).label}
+              />
               <span className="truncate">{getLineDisplayTitle(effectiveSendInstance || conv.line_id)}</span>
               <ChevronDown className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
             </button>
@@ -1553,6 +1594,11 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 className="flex min-h-[56px] items-center gap-3 rounded-xl px-3 text-right"
                 aria-pressed={effectiveSendInstance === inst.name}
               >
+                {/* P10: نقطة صحة بجانب اسم الخط في ورقة الاختيار */}
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${lineHealthMeta(data.instances.find((i) => i.name === inst.name)?.connectionStatus).dotClass}`}
+                  title={lineHealthMeta(data.instances.find((i) => i.name === inst.name)?.connectionStatus).label}
+                />
                 <span className="flex-1">
                   <span className="block text-[15px] font-medium text-[var(--text-main)]">
                     {getLineDisplayTitle(inst.name)}
@@ -1701,7 +1747,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
               onClick={async () => {
                 const text = quietPendingText || '';
                 setQuietPendingText(null);
-                await data.executeSendMessage(text, replyingTo, handleSent);
+                await data.executeSendMessage(text, replyingTo, handleSent, { quietOverride: true });
               }}
               className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-[var(--warn)] px-3 text-[13px] font-bold text-white"
             >
