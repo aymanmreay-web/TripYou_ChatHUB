@@ -1092,7 +1092,15 @@ html {
   --fs-list: 13.5px;
   --fs-meta: 12px;
   --fs-micro: 11px;
-  --row-h: 64px;
+  /* ChatHUB v2 (مهمتا 7+8): افتراضيات رموز مظهر المحادثات هنا أيضاً حتى
+     لا تتعطل المستهلكات إن تأخر محمّل الإعدادات أو فشل جلبه — المحمّل
+     يكتب القيم المخزّنة فوقها inline فتتقدم دائماً. */
+  --fs-msg: 14px;
+  --msg-lh: 1.55;
+  --avatar-list: 44px;
+  /* مهمة 8: صفوف مريحة كمرجع المحاكاة المعتمد (كانت 64 فبدت محشوكة) —
+     المدمجة تبقى 56 أدناه فيبقى مفتاح الكثافة فارقاً حقيقياً. */
+  --row-h: 76px;
   --ctl-h: calc(36px * var(--d));
   --rail-w: 72px;
   /* WP2: عرض الشريط عند التمدد بالتحويم (يطفو فوق المحتوى — §5-WP2/G1) */
@@ -1108,6 +1116,73 @@ html {
 }
 html[data-density="compact"] {
   --row-h: 56px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ChatHUB v2 — مهمة 7: مستهلكو إعدادات المظهر (لا مفاتيح ميتة)
+   كل رمز/سمة ينشرها محركا المظهر (lib/appearance + إعدادات شاشة
+   المحادثات) له قاعدة حية هنا أو مستهلك مكوّنات موثّق في التسليم.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* شكل الصور الرمزية في شاشة المحادثات (avatarShape) — الافتراضي squircle */
+html[data-avatar-shape="circle"] .avatar-root,
+html[data-avatar-shape="circle"] .avatar-root > img,
+html[data-avatar-shape="circle"] .avatar-root > .avatar-initials {
+  border-radius: 9999px !important;
+}
+
+/* نمط صور المستخدمين في استوديو المظهر (avatar): حلقة ملوّنة حول الصورة */
+html[data-avatar="ring"] .avatar-root {
+  box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px var(--primary);
+}
+/* «الاسم فقط»: تُخفى الصورة فتظهر الأحرف الأولى (تُرسم دائماً تحتها) */
+html[data-avatar="name"] .avatar-root > img {
+  display: none !important;
+}
+
+/* خلفية منطقة المحادثة (chatBackground) + لونها (chatTint) */
+html[data-chat-bg="dots"] .chat-surface {
+  background-image: radial-gradient(circle, rgb(var(--n-400-rgb) / 0.16) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+}
+html[data-chat-bg="pattern"] .chat-surface {
+  background-image: repeating-linear-gradient(45deg, rgb(var(--n-400-rgb) / 0.05) 0 2px, transparent 2px 14px);
+}
+html[data-chat-tint="warm"] .chat-surface {
+  background-color: color-mix(in srgb, var(--bg-main) 93%, #f59e0b);
+}
+html[data-chat-tint="cool"] .chat-surface {
+  background-color: color-mix(in srgb, var(--bg-main) 93%, #38bdf8);
+}
+
+/* مفاتيح إظهار قائمة المحادثات ولوحة المعلومات */
+html[data-show-sla="0"] .row-sla { display: none !important; }
+html[data-show-row-time="0"] .row-time { display: none !important; }
+html[data-show-avatars="0"] .row-avatar,
+html[data-show-avatars="0"] .bubble-avatar { display: none !important; }
+html[data-show-info-panel="0"] .info-panel-aside { display: none !important; }
+html[data-show-status-chips="0"] .status-chip { display: none !important; }
+html[data-show-sender-name="0"] .bubble-sender-name { display: none !important; }
+
+/* أسطر معاينة آخر رسالة في الصف (previewLines): سطران بدل القصّ الأحادي */
+html[data-preview-lines="2"] .row-preview {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* حجم خط الرسائل وتباعد أسطرها (msgFontSize / msgLineHeight) */
+.msg-body {
+  font-size: var(--fs-msg);
+  line-height: var(--msg-lh);
+}
+
+/* حجم صورة صف القائمة (listAvatarSize) — يتقدم على الحجم المضمّن */
+.row-avatar .avatar-root {
+  width: var(--avatar-list) !important;
+  height: var(--avatar-list) !important;
 }
 
 /* ── السلم المحايد الموحّد (WP3 — تطهير الألوان، G8) ──

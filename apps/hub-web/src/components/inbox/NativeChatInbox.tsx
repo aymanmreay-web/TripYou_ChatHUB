@@ -835,7 +835,7 @@ export function NativeChatInbox() {
       <div className="flex flex-1 min-h-0 overflow-hidden relative">
         {/* عمود القائمة — WP2: 360px ثابت على سطح المكتب (لا يختفي إلا على شاشات الهواتف الأصغر من md) */}
         <div
-          className={`w-full md:w-[360px] md:min-w-[360px] md:max-w-[360px] flex flex-col shrink-0 border-l border-[var(--border-subtle)] bg-[var(--card-bg)] ${
+          className={`w-full md:w-list md:min-w-[var(--list-w)] md:max-w-[var(--list-w)] flex flex-col shrink-0 border-l border-[var(--border-subtle)] bg-[var(--card-bg)] ${
             showMobileChat ? 'hidden md:flex' : 'flex'
           }`}
         >
@@ -933,7 +933,7 @@ export function NativeChatInbox() {
 
         {/* Left/Center Pane: Active Chat */}
         <div
-          className={`relative flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-main)] ${
+          className={`chat-surface relative flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-main)] ${
             showMobileChat ? 'flex' : 'hidden md:flex'
           }`}
           onDragOver={handleChatDragOver}

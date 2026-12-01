@@ -558,24 +558,24 @@ function MessageBubbleImpl({
                               size={28}
                               shape="circle"
                               src={mobileDesign.senderAvatarSrc}
-                              className="shrink-0"
+                              className="bubble-avatar shrink-0"
                             />
                           ) : convIsGroup && !isOut && mobileDesign?.reserveAvatarSpace ? (
-                            <div className="h-7 w-7 shrink-0" aria-hidden="true" />
+                            <div className="bubble-avatar h-7 w-7 shrink-0" aria-hidden="true" />
                           ) : convIsGroup && !isOut && isGroupFirst ? (
                             <Avatar
                               name={msg.sender_name || ''}
                               seed={msg.key_participant || msg.sender_name || ''}
                               size={32}
                               shape="circle"
-                              className="shrink-0"
+                              className="bubble-avatar shrink-0"
                             />
                           ) : convIsGroup && !isOut ? (
-                            <div className="h-8 w-8 shrink-0" aria-hidden="true" />
+                            <div className="bubble-avatar h-8 w-8 shrink-0" aria-hidden="true" />
                           ) : null}
                         <div
                           onDoubleClick={() => setReplyingToMessage(targetMsg)}
-                          className={`min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
+                          className={`msg-body min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
                             isOut
                               ? 'bubble-user'
                               : 'bubble-peer'
@@ -616,7 +616,7 @@ function MessageBubbleImpl({
                           )}
                           {!isOut && convIsGroup && showSenderName && (
                             <div
-                              className={mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11px] font-bold text-purple-300 mb-1'}
+                              className={`bubble-sender-name ${mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11px] font-bold text-purple-300 mb-1'}`}
                               style={mobileDesign?.senderNameColor ? { color: mobileDesign.senderNameColor } : undefined}
                             >
                               {/* طلب المالك: قائمة لكل مرسل — جهة اتصال / نسخ المعرف.

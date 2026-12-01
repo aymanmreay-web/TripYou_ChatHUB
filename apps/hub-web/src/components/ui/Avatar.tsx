@@ -38,28 +38,30 @@ export function Avatar({ name, seed, size = 44, ring = false, presenceColor, sha
   return (
     <span
       dir="rtl"
-      className={`relative inline-grid shrink-0 place-items-center ${radius} ${ring ? `avatar-ring ${ringRadius} p-[2px]` : ''} ${className}`}
+      className={`avatar-root relative inline-grid shrink-0 place-items-center ${radius} ${ring ? `avatar-ring ${ringRadius} p-[2px]` : ''} ${className}`}
       style={{ width: size, height: size }}
       aria-label={name}
     >
-      {imgSrc ? (
+      {/* ChatHUB v2 (مهمة 7): الأحرف تُرسم دائماً كطبقة أساس والصورة فوقها —
+          حتى يعمل نمط «الاسم فقط» (data-avatar="name") بإخفاء الصورة CSS،
+          وشكل الدائرة (data-avatar-shape) يطال الطبقتين معاً. */}
+      <span
+        className={`avatar-initials grid h-full w-full place-items-center ${radius} font-semibold text-[var(--text-main)]`}
+        style={{
+          background: `color-mix(in srgb, ${c} 22%, var(--card-bg))`,
+          fontSize: size * 0.36,
+          fontFamily: 'var(--font-head)',
+        }}
+      >
+        {initials(name)}
+      </span>
+      {imgSrc && (
         <img
           src={imgSrc}
           onError={() => setImgStage((s) => s + 1)}
-          className={`h-full w-full object-cover ${radius}`}
+          className={`absolute object-cover ${radius} ${ring ? 'inset-[2px]' : 'inset-0 h-full w-full'}`}
           alt=""
         />
-      ) : (
-        <span
-          className={`grid h-full w-full place-items-center ${radius} font-semibold text-[var(--text-main)]`}
-          style={{
-            background: `color-mix(in srgb, ${c} 22%, var(--card-bg))`,
-            fontSize: size * 0.36,
-            fontFamily: 'var(--font-head)',
-          }}
-        >
-          {initials(name)}
-        </span>
       )}
       {presenceColor && (
         <i

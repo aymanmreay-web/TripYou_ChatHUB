@@ -394,7 +394,7 @@ export function ConversationInfoPanel({
       <aside
         aria-label={T.panelTitle}
         aria-hidden={!open}
-        className={`absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
+        className={`info-panel-aside absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
       >
         {!conv ? (
           <div className="flex-1 flex items-center justify-center text-meta text-[var(--text-muted)] p-6 text-center">
@@ -799,7 +799,7 @@ export function ConversationInfoPanel({
                     ) : null}
                     <span className="flex items-center gap-2 flex-wrap justify-center">
                       <span
-                        className={`text-meta px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
+                        className={`status-chip text-meta px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
                         style={statusBadgeStyle(conv.status)}
                       >
                         {statusLabel(conv.status)}

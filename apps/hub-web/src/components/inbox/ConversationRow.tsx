@@ -160,7 +160,7 @@ export function ConversationRow({
       onContextMenu={selectMode ? (e) => e.preventDefault() : undefined}
       aria-current={isSelected || undefined}
       aria-pressed={selectMode ? isChecked : undefined}
-      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:min-h-0 w-full justify-start gap-2.5 overflow-hidden rounded-2xl border px-3 py-0 text-right font-normal transition-all duration-150 ${
+      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:min-h-0 w-full justify-start gap-3 overflow-hidden rounded-2xl border px-3.5 py-0 text-right font-normal transition-all duration-150 ${
         isSelected
           ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] shadow-[0_6px_20px_-10px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
           : 'border-transparent hover:bg-[var(--card-elevated)]/70 hover:border-[var(--border-subtle)]'
@@ -184,7 +184,7 @@ export function ConversationRow({
           {isChecked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
         </span>
       )}
-      <span className="relative shrink-0" title={conv.line_title}>
+      <span className="row-avatar relative shrink-0" title={conv.line_title}>
         {/* FIX-INBOX-2 (بند 13، قرار المالك 2026-11-24): محادثة فردية غير
             مقروءة = حلقة غوغل المتحركة حول الصورة (عميل يتحدث/ينتظر الآن)؛
             تختفي فور القراءة، والمجموعات لا تأخذها (إشارتها النقطة + العريض).
@@ -213,13 +213,13 @@ export function ConversationRow({
         )}
       </span>
 
-      <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
         <span className="flex w-full min-w-0 items-center gap-1.5">
           <span data-row-name className="min-w-0 truncate font-semibold text-list text-[var(--text-main)]">
             {conv.title}
           </span>
           <span className="flex-1" />
-          <span className={`shrink-0 text-micro ${unread ? 'font-bold text-[var(--accent)]' : 'text-n-400'}`}>
+          <span className={`row-time shrink-0 text-micro ${unread ? 'font-bold text-[var(--accent)]' : 'text-n-400'}`}>
             <bdi>{conv.last_message_at}</bdi>
           </span>
         </span>
@@ -232,9 +232,9 @@ export function ConversationRow({
           {conv.is_locked && (
             <Lock className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-label="محادثة مقفلة بقفلك" />
           )}
-          <span className={`min-w-0 flex-1 truncate text-meta leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-n-300'}`}>{preview}</span>
+          <span className={`row-preview min-w-0 flex-1 truncate text-meta leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-n-300'}`}>{preview}</span>
           {showSla && (
-            <span className="flex w-16 shrink-0 items-center justify-end">
+            <span className="row-sla flex w-16 shrink-0 items-center justify-end">
               <SlaTimer since={conv.last_customer_message_timestamp} status={conv.status} isGroup={false} />
             </span>
           )}

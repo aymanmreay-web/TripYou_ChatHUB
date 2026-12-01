@@ -107,19 +107,19 @@ export function AlbumBubble({
             seed={first.key_participant || first.sender_name || ''}
             size={32}
             shape="circle"
-            className="shrink-0"
+            className="bubble-avatar shrink-0"
           />
         ) : convIsGroup && !isOut ? (
-          <div className="h-8 w-8 shrink-0" aria-hidden="true" />
+          <div className="bubble-avatar h-8 w-8 shrink-0" aria-hidden="true" />
         ) : null}
 
         <div
-          className={`min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
+          className={`msg-body min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
             isOut ? 'bubble-user' : 'bubble-peer'
           }`}
         >
           {!isOut && convIsGroup && showSenderName && (
-            <div className="text-[11px] font-bold text-purple-300 mb-1">{first.sender_name}</div>
+            <div className="bubble-sender-name text-[11px] font-bold text-purple-300 mb-1">{first.sender_name}</div>
           )}
 
           {/* شبكة الألبوم — حتى 4 خلايا مرئية والباقي بعدّاد +N */}

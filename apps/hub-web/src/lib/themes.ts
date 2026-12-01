@@ -28,6 +28,17 @@ export const LEGACY_THEME_MAP: Record<string, AppTheme> = {
   'theme-ocean': 'theme-blue',
 };
 
+/**
+ * ChatHUB v2 (مهمة 7): ترحيل الافتراضيات بإصدار — آلية مفاتيح localStorage
+ * الحالية بلا إصدار، فكانت حالة الجهاز القديمة (وضع داكن مخزّن مثلاً)
+ * تتغلب على الافتراضي المعتمد (فاتح + Purple) إلى الأبد. عند أول تشغيل
+ * بإصدار أحدث تُصفَّر مفاتيح الثيم/الوضع/الاستوديو مرة واحدة فيسري
+ * الافتراضي المعتمد، وبعدها تعود اختيارات المستخدم لتتقدم دائماً.
+ */
+export const APPEARANCE_DEFAULTS_VERSION = '2';
+export const APPEARANCE_VERSION_KEY = 'tripyou_defaults_v';
+export const APPEARANCE_OWNED_KEYS = ['tripyou_theme', 'tripyou_mode', 'tripyou_appearance'] as const;
+
 /** يرحّل أي قيمة مخزّنة إلى مفتاح ثيم صالح بأسماء globals.css، وغير المعروف يرجع للافتراضي. */
 export function migrateThemeKey(saved: string | null | undefined): AppTheme {
   if (!saved) return DEFAULT_THEME;

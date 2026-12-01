@@ -485,24 +485,31 @@ function MobileAppearanceSettings() {
 
   const fontSize: 'normal' | 'big' = cfg.size > DEFAULT_APPEARANCE.size ? 'big' : 'normal';
   const compact = cfg.density === 'compact';
+  // ChatHUB v2 (مهمة 7): سياسة staffCan من استوديو المظهر تُنفَّذ هنا —
+  // ما لا يسمح به المدير للموظف يُقفل في ملفه فلا يبقى مخزّناً بلا أثر.
+  const can = cfg.staffCan;
 
   return (
     <div>
       <div className="mb-3.5">
         <div className="mb-[7px] text-[12.5px] font-bold text-[var(--text-secondary)]">الوضع</div>
-        <ApSeg
-          ariaLabel="الوضع"
-          value={mode}
-          onChange={(m) => setMode(m)}
-          options={[
-            { value: 'dark', label: 'داكن' },
-            { value: 'light', label: 'فاتح' },
-          ]}
-        />
+        <fieldset disabled={!can.mode} className="m-0 border-0 p-0 min-w-0 disabled:opacity-50">
+          <ApSeg
+            ariaLabel="الوضع"
+            value={mode}
+            onChange={(m) => setMode(m)}
+            options={[
+              { value: 'dark', label: 'داكن' },
+              { value: 'light', label: 'فاتح' },
+            ]}
+          />
+        </fieldset>
+        {!can.mode && <div className="mt-1 text-[11px] text-[var(--text-muted)]">مقفل من إدارة المظهر</div>}
       </div>
 
       <div className="mb-3.5">
         <div className="mb-[7px] text-[12.5px] font-bold text-[var(--text-secondary)]">لون الثيم</div>
+        <fieldset disabled={!can.preset} className="m-0 border-0 p-0 min-w-0 disabled:opacity-50">
         <div className="flex gap-[9px]">
           {DESIGN_SWATCHES.map((s) => (
             <button
@@ -518,32 +525,40 @@ function MobileAppearanceSettings() {
             />
           ))}
         </div>
+        </fieldset>
+        {!can.preset && <div className="mt-1 text-[11px] text-[var(--text-muted)]">مقفل من إدارة المظهر</div>}
       </div>
 
       <div className="mb-3.5">
         <div className="mb-[7px] text-[12.5px] font-bold text-[var(--text-secondary)]">الكثافة</div>
-        <ApSeg
-          ariaLabel="الكثافة"
-          value={cfg.density}
-          onChange={(d) => patch({ density: d })}
-          options={[
-            { value: 'comfortable', label: 'مريحة' },
-            { value: 'compact', label: 'مدمجة' },
-          ]}
-        />
+        <fieldset disabled={!can.density} className="m-0 border-0 p-0 min-w-0 disabled:opacity-50">
+          <ApSeg
+            ariaLabel="الكثافة"
+            value={cfg.density}
+            onChange={(d) => patch({ density: d })}
+            options={[
+              { value: 'comfortable', label: 'مريحة' },
+              { value: 'compact', label: 'مدمجة' },
+            ]}
+          />
+        </fieldset>
+        {!can.density && <div className="mt-1 text-[11px] text-[var(--text-muted)]">مقفل من إدارة المظهر</div>}
       </div>
 
       <div className="mb-3.5">
         <div className="mb-[7px] text-[12.5px] font-bold text-[var(--text-secondary)]">حجم الخط</div>
-        <ApSeg
-          ariaLabel="حجم الخط"
-          value={fontSize}
-          onChange={(f) => patch({ size: f === 'big' ? DEFAULT_APPEARANCE.size + 3 : DEFAULT_APPEARANCE.size })}
-          options={[
-            { value: 'normal', label: 'عادي' },
-            { value: 'big', label: 'كبير' },
-          ]}
-        />
+        <fieldset disabled={!can.size} className="m-0 border-0 p-0 min-w-0 disabled:opacity-50">
+          <ApSeg
+            ariaLabel="حجم الخط"
+            value={fontSize}
+            onChange={(f) => patch({ size: f === 'big' ? DEFAULT_APPEARANCE.size + 3 : DEFAULT_APPEARANCE.size })}
+            options={[
+              { value: 'normal', label: 'عادي' },
+              { value: 'big', label: 'كبير' },
+            ]}
+          />
+        </fieldset>
+        {!can.size && <div className="mt-1 text-[11px] text-[var(--text-muted)]">مقفل من إدارة المظهر</div>}
       </div>
 
       {/* معاينة حية — شاشة المحادثات (بمتغيرات الثيم الجاري) */}
