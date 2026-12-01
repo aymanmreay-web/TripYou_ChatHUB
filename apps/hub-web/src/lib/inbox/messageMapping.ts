@@ -8,6 +8,7 @@
  * واتساب)، مرتبة زمنياً تصاعدياً، ومحوّلة إلى شكل العرض.
  */
 import type { ChatMessage, MessageReactionChip, MessageStatus } from '../../types';
+import { extractSignatureFromBody } from '../signatures/composeSignature';
 
 /**
  * P3: تحويل حالة Evolution الخام لرسالة صادرة إلى حالة العرض.
@@ -156,7 +157,13 @@ export function rawMessageContentSignature(m: any): string | null {
   const msgObj = unwrapRawMessage(m);
   if (!msgObj) return null;
   const text = msgObj.conversation || msgObj.extendedTextMessage?.text;
-  if (typeof text === 'string' && text) return `t:${text}`;
+  if (typeof text === 'string' && text) {
+    // التطبيع: التوقيع الملصوق بذيل إحدى النسختين لا يكسر تطابق التوأم —
+    // تُقارن الرسائل بنصّها بعد فصل التوقيع بنفس مستخرج العرض المعتمد
+    // (دليل المالك 19:06: توأم «m» بقي لأن نسخة حملت التوقيع وأخرى لا).
+    const ex = extractSignatureFromBody(text);
+    return `t:${ex ? ex.body : text}`;
+  }
   for (const kind of MEDIA_KINDS) {
     const media = msgObj[kind];
     if (!media) continue;
@@ -236,6 +243,20 @@ function shellSenderCompatible(shell: any, content: any, ownPhoneDigits?: Set<st
 }
 
 /**
+ * رمز مُرسل موحّد لمفاتيح إزالة التكرار: خطّنا = ‎'me'‎ دائماً. للمشارك
+ * ‎@lid‎ يُفضَّل رقم البديل الهاتفي على أرقام الـ lid نفسها — فنسخة تصل
+ * بهوية lid ونسخة تصل برقم الهاتف تحصّلان الرمز نفسه.
+ */
+export function rawDedupSenderToken(m: any, ownPhoneDigits?: Set<string>): string {
+  if (rawSenderIsOwnLine(m, ownPhoneDigits)) return 'me';
+  const participant = String(m?.key?.participant || '');
+  if (participant.includes('@lid')) {
+    return digitsOf((m?.key as any)?.participantAlt) || digitsOf(participant) || 'peer';
+  }
+  return digitsOf(participant) || digitsOf((m?.key as any)?.participantAlt) || 'peer';
+}
+
+/**
  * مفتاح إزالة التكرار الاحتياطي بين الخطوط: المرسل (مُسوّى: خطّنا = me)
  * + الطابع الزمني بالثانية + بصمة المحتوى القوية. null = لا مفتاح آمن.
  */
@@ -244,10 +265,47 @@ export function rawCrossLineDedupKey(m: any, ownPhoneDigits?: Set<string>): stri
   if (!ts) return null;
   const sig = rawMessageContentSignature(m);
   if (!sig) return null;
-  const sender = rawSenderIsOwnLine(m, ownPhoneDigits)
-    ? 'me'
-    : digitsOf(m?.key?.participant) || digitsOf((m?.key as any)?.participantAlt) || 'peer';
-  return `${sender}|${ts}|${sig}`;
+  return `${rawDedupSenderToken(m, ownPhoneDigits)}|${ts}|${sig}`;
+}
+
+/** نص الرسالة الخام الحرفي (محادثة أو نص ممتد) أو null */
+function rawPlainText(m: any): string | null {
+  const msgObj = unwrapRawMessage(m);
+  const t = msgObj?.conversation || msgObj?.extendedTextMessage?.text;
+  return typeof t === 'string' && t ? t : null;
+}
+
+/** نص الرسالة إن كان يحمل توقيعاً ملصوقاً بذيله، وإلا null */
+function rawTextCarryingSignature(m: any): string | null {
+  const t = rawPlainText(m);
+  if (!t) return null;
+  return extractSignatureFromBody(t) ? t : null;
+}
+
+/** استبدال نص رسالة خام (للحقول المباشرة فقط — المغلفات تُترك كما هي) */
+function withRawPlainText(m: any, newText: string): any {
+  const msg = m?.message;
+  if (!msg) return m;
+  if (typeof msg.conversation === 'string') {
+    return { ...m, message: { ...msg, conversation: newText } };
+  }
+  if (typeof msg.extendedTextMessage?.text === 'string') {
+    return { ...m, message: { ...msg, extendedTextMessage: { ...msg.extendedTextMessage, text: newText } } };
+  }
+  return m;
+}
+
+/**
+ * أغنى الحقول عند دمج توأمين: إن حملت النسخة المحذوفة التوقيع في نصّها
+ * ونصّ الناجية بلا توقيع، يرث الناجي نصّ المحذوفة كاملاً — فلا يضيع
+ * التوقيع من العرض لأن نسخة الفوز اختيرت لسبب آخر (fromMe/الأسبقية).
+ * دالة العرض نفسها سليمة: لا توقيع في body = لا ما يُستخرج.
+ */
+function enrichRawSignature(survivor: any, donor: any): any {
+  const donorText = rawTextCarryingSignature(donor);
+  if (!donorText) return survivor;
+  if (rawTextCarryingSignature(survivor)) return survivor;
+  return withRawPlainText(survivor, donorText);
 }
 
 export function mapEvolutionMessages(
@@ -298,7 +356,48 @@ export function mapEvolutionMessages(
     }
     const kept = dedupedRawMsgs[at];
     if (m.key?.fromMe && !kept.key?.fromMe) {
-      dedupedRawMsgs[at] = { ...m, key: m.key ? { ...m.key } : undefined };
+      dedupedRawMsgs[at] = enrichRawSignature({ ...m, key: m.key ? { ...m.key } : undefined }, kept);
+    } else {
+      dedupedRawMsgs[at] = enrichRawSignature(kept, m);
+    }
+  }
+
+  // فرصة ثانية لتوأم ‎@lid‎ (دليل المالك 19:06): نسخة تصل بهوية ‎@lid‎
+  // بلا بديل هاتفي لا يمكن إثبات خطّها، فرمز مرسلها لا يساوي ‎'me'‎ ولو
+  // كانت رسالة خطّنا فعلياً. إن تطابقت مع نسخة ‎'me'‎ في (الثانية +
+  // النص المُطبَّع) وكانتا نسختين فقط، تُدمج فيها — فالنص نفسه في
+  // الثانية نفسها من خطّنا ومن هوية مجهولة داخل مجموعة خطّنا عضو فيها
+  // هو التوأم لا رسالة أجنبية.
+  {
+    const byTextKey = new Map<string, number[]>();
+    dedupedRawMsgs.forEach((m, i) => {
+      const sig = rawMessageContentSignature(m);
+      if (!sig || !sig.startsWith('t:')) return;
+      const ts = Number(m?.messageTimestamp || 0);
+      if (!ts) return;
+      const k = `${ts}|${sig}`;
+      const arr = byTextKey.get(k) || [];
+      arr.push(i);
+      byTextKey.set(k, arr);
+    });
+    const dropIdx = new Set<number>();
+    byTextKey.forEach((idxs: number[]) => {
+      if (idxs.length !== 2) return;
+      const aMe = rawDedupSenderToken(dedupedRawMsgs[idxs[0]], ownPhoneDigits) === 'me';
+      const bMe = rawDedupSenderToken(dedupedRawMsgs[idxs[1]], ownPhoneDigits) === 'me';
+      if (aMe === bMe) return;
+      const meIdx = aMe ? idxs[0] : idxs[1];
+      const otherIdx = aMe ? idxs[1] : idxs[0];
+      const other = dedupedRawMsgs[otherIdx];
+      const participant = String(other?.key?.participant || '');
+      if (!participant.includes('@lid') || (other?.key as any)?.participantAlt) return;
+      dedupedRawMsgs[meIdx] = enrichRawSignature(dedupedRawMsgs[meIdx], other);
+      dropIdx.add(otherIdx);
+    });
+    if (dropIdx.size > 0) {
+      const afterLid = dedupedRawMsgs.filter((_, i) => !dropIdx.has(i));
+      dedupedRawMsgs.length = 0;
+      dedupedRawMsgs.push(...afterLid);
     }
   }
 

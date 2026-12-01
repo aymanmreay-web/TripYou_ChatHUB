@@ -457,9 +457,10 @@ export function ConversationInfoPanel({
                   )}
 
                   <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
-                    <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label={T.line}>
-                      <bdi dir="ltr">{getLineDisplayTitle(conv.line_id || 'Master')}</bdi>
-                    </InfoRow>
+                    {/* قاعدة المالك 2026-12-01: لا يُكتب الخط إطلاقاً في أسطح
+                        القراءة — الخط لاختيار الإرسال في المؤلّف فقط، ومنظور
+                        القراءة للصناديق. لذلك لا صفّ «الخط» هنا ولا صفّ خطوط
+                        مشتركة، لأي محادثة. */}
                     <InfoRow icon={<UserPlus className="w-3.5 h-3.5" />} label={T.assignedTo}>
                       {conv.assigned_staff_name || T.unassigned}
                     </InfoRow>
@@ -468,11 +469,6 @@ export function ConversationInfoPanel({
                         ? T.replySuggestOnly
                         : T.replyFull}
                     </InfoRow>
-                    {conv.available_lines && conv.available_lines.length > 1 && (
-                      <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label={T.sharedLines}>
-                        <bdi dir="ltr">{conv.available_lines.map((l) => getLineDisplayTitle(l)).join(' • ')}</bdi>
-                      </InfoRow>
-                    )}
                     <InfoRow
                       icon={<Star className={`w-3.5 h-3.5 ${isFavoriteChat ? 'fill-amber-400 text-amber-400' : ''}`} />}
                       label={T.favorite}

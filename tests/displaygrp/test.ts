@@ -11,9 +11,11 @@
  * 4) خطة حذف المحادثة: المجموعة تُحذف نسخها كلها، والفردية صف خطها فقط.
  * التشغيل من جذر المستودع: node tests/displaygrp/run.mjs
  */
+import fs from 'node:fs';
 import {
   mergeDisplayGroups,
   mergeDisplayGroupCopies,
+  mergeGroupMemberRows,
   planConversationDelete,
   ownLineDigitSet,
   isFallbackGroupTitle,
@@ -28,6 +30,7 @@ import {
   rawMediaState,
   rawSenderIsOwnLine,
 } from '../../apps/hub-web/src/lib/inbox/messageMapping';
+import { resolveDisplayMessage } from '../../apps/hub-web/src/lib/inbox/messageDisplay';
 import type { ConversationItem } from '../../apps/hub-web/src/types';
 
 let passed = 0;
@@ -257,6 +260,62 @@ function rawMsg(partial: any): any {
   eq(mapEvolutionMessages([peerShell, full], TEST5, 'Master', OWN).length, 2, 'قشرة مشارك آخر لا تُحذف بجانب صورتنا');
 }
 
+/* ── 3c) توأم النص: توقيع ملصوق بنسخة واحدة + ‎@lid‎ (دليل المالك 19:06) ── */
+{
+  const SIG = 'أيمن مريعي · ● · واتساب المبيعات 2';
+  // (a) نسخة الإرسال تحمل التوقيع ملصوقاً ونسخة الخط الآخر بلا توقيع → واحدة، والتوقيع يظهر
+  const sentSigned = rawMsg({
+    __id: 'KKK1', __fromMe: true,
+    rest: { message: { conversation: `m\n\n${SIG}` }, _originInstance: 'Sells_2' },
+  });
+  const recvPlain = rawMsg({
+    __id: 'KKK2', __participant: `${SELLS2}@s.whatsapp.net`,
+    rest: { message: { conversation: 'm' }, _originInstance: 'Master' },
+  });
+  const mergedA = mapEvolutionMessages([recvPlain, sentSigned], TEST5, 'Master', OWN);
+  eq(mergedA.length, 1, 'توأم النص بمعرّفين مختلفين وتوقيع بنسخة واحدة يظهر مرة واحدة');
+  eq(mergedA[0].direction, 'out', 'توأم النص في جهة المُرسل');
+  const dispA = resolveDisplayMessage(mergedA[0]);
+  eq(dispA.body, 'm', 'نص العرض بعد فصل التوقيع هو النص الأصلي');
+  eq(dispA.signature, SIG, 'التوقيع يظهر على الرسالة المدمجة');
+
+  // (a2) الفائز بلا توقيع والمحذوفة تحمل التوقيع → الناجي يرث النص الكامل
+  const sentPlain = rawMsg({
+    __id: 'KKK3', __fromMe: true,
+    rest: { message: { conversation: 's' }, _originInstance: 'Sells_2' },
+  });
+  const recvSigned = rawMsg({
+    __id: 'KKK4', __participant: `${SELLS2}@s.whatsapp.net`,
+    rest: { message: { conversation: `s\n\n${SIG}` }, _originInstance: 'Master' },
+  });
+  const mergedA2 = mapEvolutionMessages([sentPlain, recvSigned], TEST5, 'Master', OWN);
+  eq(mergedA2.length, 1, 'توأم النص (ترتيب معكوس) يظهر مرة واحدة');
+  eq(resolveDisplayMessage(mergedA2[0]).signature, SIG, 'الناجي بلا التوقيع يرث توقيع النسخة المحذوفة');
+
+  // (b) نصّان مختلفان فعلاً في الثانية نفسها من المرسل نفسه → يبقيان
+  const tS = rawMsg({ __id: 'LLL1', __fromMe: true, rest: { message: { conversation: 's' }, _originInstance: 'Sells_2' } });
+  const tM = rawMsg({ __id: 'LLL2', __fromMe: true, rest: { message: { conversation: 'm' }, _originInstance: 'Sells_2' } });
+  eq(mapEvolutionMessages([tS, tM], TEST5, 'Master', OWN).length, 2, 'نصّان مختلفان في الثانية نفسها يبقيان رسالتين');
+
+  // (c) تكرار متعمّد: النص نفسه مرتين في الثانية نفسها — لا يمكن تمييزه عن التوأم فيُدمج (مقايضة مقبولة وموثّقة)
+  const dup1 = rawMsg({ __id: 'MMM1', __fromMe: true, rest: { message: { conversation: 'ok' }, _originInstance: 'Sells_2' } });
+  const dup2 = rawMsg({ __id: 'MMM2', __fromMe: true, rest: { message: { conversation: 'ok' }, _originInstance: 'Sells_2' } });
+  eq(mapEvolutionMessages([dup1, dup2], TEST5, 'Master', OWN).length, 1, 'تكرار نفس النص بنفس الثانية يُدمج كالتوأم (مقايضة موثّقة)');
+
+  // (d) توأم ‎@lid‎ بلا بديل هاتفي بجانب نسخة ‎'me'‎ → يُدمج فيها
+  const lidTwin = rawMsg({
+    __id: 'NNN1', __participant: '123456789012@lid',
+    rest: { message: { conversation: 's' }, _originInstance: 'Master' },
+  });
+  const meCopy = rawMsg({
+    __id: 'NNN2', __fromMe: true,
+    rest: { message: { conversation: 's' }, _originInstance: 'Sells_2' },
+  });
+  const mergedD = mapEvolutionMessages([lidTwin, meCopy], TEST5, 'Master', OWN);
+  eq(mergedD.length, 1, 'توأم ‎@lid‎ بلا بديل يُدمج مع نسخة خطّنا');
+  eq(mergedD[0].direction, 'out', 'توأم ‎@lid‎ المدمج في جهة المُرسل');
+}
+
 /* ── 4) خطة الحذف ── */
 {
   const rows = [
@@ -269,6 +328,37 @@ function rawMsg(partial: any): any {
   eq(planConversationDelete(rows, '963999888777@s.whatsapp.net', 'Master').map((r) => r.id), ['r3'], 'حذف الفردية صف خطها فقط');
   ok(isFallbackGroupTitle('مجموعة (372052)'), 'العنوان المولّد احتياطي');
   ok(!isFallbackGroupTitle('test5'), 'الاسم الحقيقي ليس احتياطياً');
+}
+
+/* ── 5) أعضاء مجموعة العرض: لا ازدواج بالخط (دليل المالك 19:11) ── */
+{
+  const copyA = [
+    { participant_jid: '966548540410@s.whatsapp.net', phone_number: '966548540410', participant_name: 'Eng. Ayman Mreay II ResvBAR', is_admin: false, is_super_admin: false, is_our_line: true, our_line_title: 'المبيعات 2', instance_name: 'Sells_2', display_name: null, avatar_url: null },
+    { participant_jid: '963962128616@s.whatsapp.net', phone_number: '963962128616', participant_name: 'Ayman Mreay', is_admin: true, is_super_admin: true, is_our_line: false, our_line_title: null, instance_name: 'Sells_2', display_name: null, avatar_url: null },
+    { participant_jid: '966554125782@s.whatsapp.net', phone_number: '966554125782', participant_name: 'ResvBAR', is_admin: false, is_super_admin: false, is_our_line: true, our_line_title: 'المبيعات 2', instance_name: 'Sells_2', display_name: null, avatar_url: null },
+  ];
+  const copyB = [
+    { participant_jid: '966548540410@s.whatsapp.net', phone_number: '966548540410', participant_name: 'Eng. Ayman Mreay II ResvBAR', is_admin: true, is_super_admin: false, is_our_line: true, our_line_title: 'الرئيسي', instance_name: 'Master', display_name: null, avatar_url: null },
+    { participant_jid: '963962128616@s.whatsapp.net', phone_number: '963962128616', participant_name: 'Ayman Mreay', is_admin: false, is_super_admin: false, is_our_line: false, our_line_title: null, instance_name: 'Master', display_name: null, avatar_url: null },
+    { participant_jid: '966554125782@s.whatsapp.net', phone_number: '966554125782', participant_name: 'ResvBAR', is_admin: false, is_super_admin: false, is_our_line: false, our_line_title: null, instance_name: 'Master', display_name: null, avatar_url: null },
+  ];
+  const mergedMembers = mergeGroupMemberRows([...copyA, ...copyB]);
+  eq(mergedMembers.length, 3, 'أعضاء نسختَي الخطين (3+3) يظهرون 3 لا 6');
+  const eng = mergedMembers.find((m) => m.phone_number === '966548540410');
+  eq(eng?.is_admin, true, 'رتبة المشرف تُحفظ إن حملتها أي نسخة');
+  const ayman = mergedMembers.find((m) => m.phone_number === '963962128616');
+  eq(ayman?.is_super_admin, true, 'رتبة المشرف العام تُحفظ من نسختها');
+  eq(mergedMembers.filter((m) => m.phone_number === '966554125782').length, 1, 'رقم خطّنا يظهر صفاً واحداً لا صفّين بشارتين');
+}
+
+/* ── 6) لا خطّ في أسطح القراءة (تصحيح المالك 19:12) — عقود مصدرية ── */
+{
+  const panel = fs.readFileSync('apps/hub-web/src/components/inbox/ConversationInfoPanel.tsx', 'utf8');
+  ok(!panel.includes('label={T.line}'), 'لوحة التفاصيل بلا صفّ «الخط»');
+  ok(!panel.includes('label={T.sharedLines}'), 'لوحة التفاصيل بلا صفّ «خطوط مشتركة»');
+  const mobileChat = fs.readFileSync('apps/hub-web/src/components/mobile/MobileConversation.tsx', 'utf8');
+  ok(!mobileChat.includes('getLineDisplayTitle(conv.line_id)\n                  : `${conv.phone_or_jid}'), 'ترويسة المجموعة في الجوال لا تسقط لاسم خط');
+  ok(mobileChat.includes(": 'مجموعة'"), 'ترويسة المجموعة في الجوال تسقط إلى «مجموعة» فقط');
 }
 
 console.log(`\ndisplaygrp: ${passed} passed, ${failed} failed`);

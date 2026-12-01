@@ -797,7 +797,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 (conv.is_group
                   ? groupMemberNames
                     ? `مجموعة · ${groupMemberNames}`
-                    : getLineDisplayTitle(conv.line_id)
+                    : 'مجموعة'
                   : `${conv.phone_or_jid} · ${getLineDisplayTitle(conv.line_id)}`)}
             </span>
           </span>

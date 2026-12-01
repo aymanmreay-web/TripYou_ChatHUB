@@ -214,7 +214,9 @@ export function ConversationRow({
           {isChecked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
         </span>
       )}
-      <span className="row-avatar relative shrink-0" title={conv.line_title}>
+      {/* مجموعة عرض على خطين: لا شارة خط ولا تلميح باسم خط (قاعدة المالك:
+          لا خطّ في أسطح القراءة) — تُكتم نقطة اللون وتلميح الصورة معاً */}
+      <span className="row-avatar relative shrink-0" title={conv.available_lines && conv.available_lines.length > 1 ? undefined : conv.line_title}>
         {/* FIX-INBOX-2 (بند 13، قرار المالك 2026-11-24): محادثة فردية غير
             مقروءة = حلقة غوغل المتحركة حول الصورة (عميل يتحدث/ينتظر الآن)؛
             تختفي فور القراءة، والمجموعات لا تأخذها (إشارتها النقطة + العريض).
@@ -228,7 +230,7 @@ export function ConversationRow({
               size={44}
               src={avatarSrc}
               fallbackSrc={conv.avatar_url ? proxySrc : undefined}
-              presenceColor={lineBadgeColor}
+              presenceColor={conv.available_lines && conv.available_lines.length > 1 ? undefined : lineBadgeColor}
             />
           </span>
         ) : (
@@ -238,7 +240,7 @@ export function ConversationRow({
             size={44}
             src={avatarSrc}
             fallbackSrc={conv.avatar_url ? proxySrc : undefined}
-            presenceColor={lineBadgeColor}
+            presenceColor={conv.available_lines && conv.available_lines.length > 1 ? undefined : lineBadgeColor}
           />
         )}
       </span>
