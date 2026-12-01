@@ -24,6 +24,9 @@ export interface MessageListProps {
   activeConversation: ConversationItem | null;
   /** LOCK-DB: المحادثة النشطة مقفلة بقفل المشاهد الخادمي وبلا منحة فكّ سارية */
   lockGate: boolean;
+  /** P12: تجاوز المدير الأعلى — يُمرَّر فقط حين يكون المشاهد مديراً أعلى */
+  isSuperAdmin?: boolean;
+  onAdminForceUnlock?: () => void;
   contentAccess: string;
   reqSentType: string;
   submitPermissionRequest: (type: 'assignment' | 'read' | 'read_write' | 'line_reply' | 'group_join', lineName?: string) => any;
@@ -51,7 +54,7 @@ export interface MessageListProps {
 
 export function MessageList({
   messagesContainerRef, handleMessagesScroll, messagesEndRef,
-  activeConversation, lockGate,
+  activeConversation, lockGate, isSuperAdmin, onAdminForceUnlock,
   contentAccess, reqSentType, submitPermissionRequest,
   setPinError, setPinInput, setPinModalMode, setPinModalOpen,
   setRequestAccessSent, setRequestAccessSending, setRequestAccessError,
@@ -99,7 +102,22 @@ export function MessageList({
               <Unlock className="w-4 h-4" />
               <span>فكّ القفل</span>
             </Button>
+            {isSuperAdmin && onAdminForceUnlock && (
+              <Button
+                variant="danger"
+                onClick={onAdminForceUnlock}
+                className="h-auto px-4 py-2 text-xs font-semibold"
+              >
+                <ShieldAlert className="w-4 h-4" />
+                <span>فتح القفل — مدير أعلى</span>
+              </Button>
+            )}
           </div>
+          {isSuperAdmin && onAdminForceUnlock && (
+            <p className="max-w-md text-[11px] text-[var(--text-muted)]">
+              بصفتك مديراً أعلى يمكنك فتح القفل نهائياً دون الرمز — يُسجَّل الإجراء في سجل التدقيق.
+            </p>
+          )}
         </div>
       ) : activeConversation && contentAccess === 'unassigned_locked' ? (
         /* 🟢 بوابة الاقتناص — محادثة شاغرة بلا إسناد (للموظف العادي فقط) */
@@ -253,6 +271,7 @@ export function MessageList({
                     isSelected={selectedMsgIds.has(msg.id)}
                     actions={bubbleActions}
                     groupPosition={unitPosition}
+                    isGroupFirst={ui === 0}
                   />
                 );
               })}

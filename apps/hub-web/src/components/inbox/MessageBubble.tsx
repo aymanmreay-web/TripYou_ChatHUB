@@ -67,6 +67,7 @@ import {
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
 import { resolveDisplayMessage, parseSignatureLine } from '../../lib/inbox/messageDisplay';
 import { renderWhatsAppText } from '../../lib/inbox/whatsappText';
+import { senderAvatarSrc } from '../../lib/inbox/senderAvatar';
 import { AR } from '../../lib/i18n/ar';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
 import { EmojiPicker } from './EmojiPicker';
@@ -458,8 +459,10 @@ function MessageBubbleImpl({
                         )}
 
                         {/* WP6: منتقي التفاعل السريع (للطلب الخارجي من الجوال) */}
+                        {/* P6: داخل حافة الفقاعة العلوية جهة الطرف — كان -top-12
+                            فيطفو فوق أسفل الفقاعة السابقة (فجوة العنقود 2px) */}
                         {pickerOpen && onReact && (
-                          <div className={`absolute -top-12 ${isOut ? 'left-2' : 'right-2'} z-40 flex items-center gap-0.5 bg-[var(--card-bg)] border border-[var(--border)] rounded-full px-1.5 py-1 shadow-xl`}>
+                          <div className={`absolute top-1 ${isOut ? 'left-2' : 'right-2'} z-40 flex items-center gap-0.5 bg-[var(--card-bg)] border border-[var(--border)] rounded-full px-1.5 py-1 shadow-xl`}>
                             {REACTION_PRESETS.map((e) => (
                               <Button
                                 key={e}
@@ -568,6 +571,7 @@ function MessageBubbleImpl({
                               seed={msg.key_participant || msg.sender_name || ''}
                               size={32}
                               shape="circle"
+                              src={senderAvatarSrc(msg, convLineId, fallbackInstance)}
                               className="bubble-avatar shrink-0"
                             />
                           ) : convIsGroup && !isOut ? (

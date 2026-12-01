@@ -13,6 +13,7 @@ import { Image as ImageIcon } from 'lucide-react';
 import { getProxiedUrl } from '../../lib/inbox/messages';
 import { resolveDisplayMessage, parseSignatureLine } from '../../lib/inbox/messageDisplay';
 import { renderWhatsAppText } from '../../lib/inbox/whatsappText';
+import { senderAvatarSrc } from '../../lib/inbox/senderAvatar';
 import { MessageStatusTicks } from './MessageStatus';
 import { Avatar } from '../ui';
 import type { ChatMessage } from '../../types';
@@ -107,6 +108,7 @@ export function AlbumBubble({
             seed={first.key_participant || first.sender_name || ''}
             size={32}
             shape="circle"
+            src={senderAvatarSrc(first, convLineId, fallbackInstance)}
             className="bubble-avatar shrink-0"
           />
         ) : convIsGroup && !isOut ? (
