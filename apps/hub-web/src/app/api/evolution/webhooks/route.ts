@@ -12,6 +12,7 @@ import { handleAfterHours } from '../../../../lib/webhookHandlers/afterHours';
 import { tryCaptureCsatResponse } from '../../../../lib/csat/server';
 import { broadcastInboxNudge, broadcastCustomerTyping } from '../../../../lib/inboxNudge';
 import { recordMessageStatusEvent } from '../../../../lib/reports/messageStatusEvents';
+import { messageStatusRank } from '../../../../lib/inbox/messageMapping';
 import { recordLineConnectionEvent } from '../../../../lib/reports/lineEvents';
 
 export const dynamic = 'force-dynamic';
@@ -117,17 +118,36 @@ export async function POST(req: Request) {
         }
       } catch { /* غير حرج */ }
     } else if (eventName === 'messages.update' && instance && Array.isArray(event?.data)) {
-      // تحديث حالات التسليم (delivered/read/played)
+      // تحديث حالات التسليم — P3: قبول sent (SERVER_ACK) وdelivery_ack أيضاً،
+      // بترقية أحادية الاتجاه فقط: التحديث لا يُنزل حالة أحدث مسجّلة أبداً.
       for (const d of event.data) {
         const rawStatus = String(d?.status || d?.update?.status || '').toLowerCase();
-        const status = rawStatus === 'played' ? 'played' : rawStatus === 'read' ? 'read' : rawStatus === 'delivered' ? 'delivered' : '';
+        const status =
+          rawStatus === 'played' ? 'played'
+          : rawStatus === 'read' ? 'read'
+          : rawStatus === 'delivered' || rawStatus === 'delivery_ack' ? 'delivered'
+          : rawStatus === 'sent' || rawStatus === 'server_ack' ? 'sent'
+          : rawStatus === 'error' ? 'failed'
+          : '';
         const id = d?.key?.id;
         if (!id || !status) continue;
         try {
           const { q } = await import('../../../../lib/pg');
-          if (['delivered', 'read', 'played'].includes(status)) {
-            await q(`update hub.messages set status = $2 where chat_jid = $3 and wa_message_id = $1 and direction = 'out'`, [id, status, d.key.remoteJid || '']);
-            if (status !== 'played') {
+          if (['sent', 'delivered', 'read', 'played', 'failed'].includes(status)) {
+            // رتبة الحالة الجديدة: failed تُكتب فقط قبل أي تسليم محقّق (رتبة 99
+            // تمرّ من فحص الرتبة ثم يحرسها شرط عدم وجود تسليم سابق).
+            const newRank = status === 'failed' ? 99 : messageStatusRank(status);
+            await q(
+              `update hub.messages set status = $2
+                where chat_jid = $3 and wa_message_id = $1 and direction = 'out'
+                  and (case hub.messages.status
+                         when 'queued' then 0 when 'sending' then 0 when 'sent' then 1
+                         when 'delivered' then 2 when 'read' then 3 when 'played' then 4
+                         when 'failed' then 5 else -1 end) < $4
+                  and not ($2 = 'failed' and hub.messages.status in ('delivered', 'read', 'played'))`,
+              [id, status, d.key.remoteJid || '', newRank]
+            );
+            if (status === 'delivered' || status === 'read') {
               await recordMessageStatusEvent(q, {
                 waMessageId: id,
                 chatJid: d.key.remoteJid || '',

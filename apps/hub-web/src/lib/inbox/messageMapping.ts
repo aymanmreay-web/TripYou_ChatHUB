@@ -7,7 +7,44 @@
  * بـ _originInstance (الخط الذي جُلب منه). المخرج: رسائل مفرّدة (بمفتاح
  * واتساب)، مرتبة زمنياً تصاعدياً، ومحوّلة إلى شكل العرض.
  */
-import type { ChatMessage, MessageReactionChip } from '../../types';
+import type { ChatMessage, MessageReactionChip, MessageStatus } from '../../types';
+
+/**
+ * P3: تحويل حالة Evolution الخام لرسالة صادرة إلى حالة العرض.
+ * قبل P3 كان كل صادر غير READ/PLAYED ينهار إلى `delivered` — فحالة
+ * «أُرسلت ✓» (SENT/SERVER_ACK) لم تُنتَج أبداً رغم وجودها في النوع والعرض.
+ */
+export function mapEvolutionOutgoingStatus(raw: string | undefined | null): MessageStatus {
+  switch (String(raw || '').toUpperCase()) {
+    case 'PLAYED': return 'played';
+    case 'READ': return 'read';
+    case 'DELIVERY_ACK': return 'delivered';
+    case 'SENT':
+    case 'SERVER_ACK': return 'sent';
+    case 'PENDING': return 'sending';
+    case 'ERROR': return 'failed';
+    default: return 'delivered'; // تراجع قديم لأي قيمة غير معروفة
+  }
+}
+
+/** سلّم حالات التسليم — للترقية أحادية الاتجاه فقط (لا إنزال لحالة أحدث أبداً) */
+export const MESSAGE_STATUS_RANK: Record<string, number> = {
+  queued: 0, sending: 0, sent: 1, delivered: 2, read: 3, played: 4, failed: 5,
+};
+
+export function messageStatusRank(status: string | null | undefined): number {
+  return MESSAGE_STATUS_RANK[String(status || '').toLowerCase()] ?? -1;
+}
+
+/**
+ * دمج حالتين بلا إنزال: الأعلى رتبة يفوز؛ و`failed` لا تطغى على حالة تسليم
+ * محقّقة (delivered فأعلى) ولا تُرقّى هي نفسها بأي إقرار لاحق.
+ */
+export function monotonicMessageStatus(current: MessageStatus, next: MessageStatus): MessageStatus {
+  if (current === 'failed') return current;
+  if (next === 'failed') return messageStatusRank(current) >= 2 ? current : 'failed';
+  return messageStatusRank(next) > messageStatusRank(current) ? next : current;
+}
 
 /** WP6: حقيقة تفاعل واحدة مستخرجة من رسالة reactionMessage خام */
 interface ReactionFact {
@@ -250,7 +287,8 @@ export function mapEvolutionMessages(
       file_name: docFileName,
       sender_name: fromMe ? `أنا` : (m.pushName || `العميل`),
       // PLAYED = شُغّلت رسالة صوتية عند الطرف الآخر (WP5 — حالة الإيصال السادسة، عرض فقط)
-      status: fromMe ? (m.status === `PLAYED` ? `played` : m.status === `READ` ? `read` : `delivered`) : `delivered`,
+      // P3: التحويل الكامل في mapEvolutionOutgoingStatus (sent/delivered/read/played متميزة)
+      status: fromMe ? mapEvolutionOutgoingStatus(m.status) : `delivered`,
       line_id: m._originInstance || instanceName,
       created_at: timeStr || `الآن`,
       // طابع زمني رقمي (مللي ثانية) — إضافي اختياري لدالة التجميع groupMessages (القسم 8)
