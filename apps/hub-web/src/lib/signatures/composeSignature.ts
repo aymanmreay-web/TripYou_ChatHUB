@@ -9,6 +9,10 @@
  * مثال: سارة العمري · ● · واتساب Sales-1
  *
  * الدالة نقية تماماً: لا قاعدة بيانات، لا شبكة، لا حالة جانبية.
+ *
+ * P14: بوابة المجموعات (isGroup × policy.inGroups — افتراضياً مُطفأة)
+ * وقرار الإيقاف الذاتي عبر policyDecision.canStaffDisableSignature
+ * (allowStaffOptOut) — حوكمة المدير بإنفاذ خادمي عبر هذه الدالة نفسها.
  */
 import {
   SignaturePolicy,
@@ -18,6 +22,7 @@ import {
   DEFAULT_PREFS,
   DEFAULT_PERMS,
 } from './types';
+import { canStaffDisableSignature } from './policyDecision';
 
 export interface ComposeSignatureInput {
   /** اسم الموظف الحقيقي من سجله (يُشتق ولا يُخزَّن) */
@@ -26,6 +31,11 @@ export interface ComposeSignatureInput {
   roleKey?: string | null;
   /** اسم الخط المعروض (title) وقت الإرسال؛ null/غير مُمرَّر = بلا جزء خط */
   lineName?: string | null;
+  /**
+   * P14: المحادثة مجموعة؟ التوقيع فيها بقرار سياسة المدير
+   * (policy.inGroups — افتراضياً مُطفأ فيبقى حظر P1 قائماً).
+   */
+  isGroup?: boolean;
   policy?: Partial<SignaturePolicy>;
   prefs?: Partial<SignaturePrefs>;
   perms?: Partial<SignaturePerms>;
@@ -44,7 +54,7 @@ export interface ComposedSignature {
   text: string;
   parts: SignatureParts;
   /** سبب عدم الإلحاق عند applied = false (للسجل والتشخيص) */
-  reason?: 'policy_disabled' | 'exempt' | 'disabled_by_staff' | 'empty';
+  reason?: 'policy_disabled' | 'group' | 'exempt' | 'disabled_by_staff' | 'empty';
   /** ملاحظة: طلب الموظف الإيقاف لكن الإلزام منعه (يبقى applied = true) */
   note?: 'disable_not_permitted';
 }
@@ -63,6 +73,13 @@ export function composeSignature(input: ComposeSignatureInput): ComposedSignatur
     return { applied: false, text: '', parts: emptyParts, reason: 'policy_disabled' };
   }
 
+  // P14: بوابة المجموعات — خيار المدير (inGroups)، افتراضياً مُطفأ
+  // فيبقى حظر P1 («لا توقيع في المجموعات أبداً») هو السلوك القائم
+  // حتى يفعّله المدير صراحة من إعدادات سياسة التواقيع.
+  if (input.isGroup === true && !policy.inGroups) {
+    return { applied: false, text: '', parts: emptyParts, reason: 'group' };
+  }
+
   const roleMode =
     policy.enforcement === 'by_role' && input.roleKey
       ? policy.roleEnforcement[input.roleKey]
@@ -72,9 +89,11 @@ export function composeSignature(input: ComposeSignatureInput): ComposedSignatur
     return { applied: false, text: '', parts: emptyParts, reason: 'exempt' };
   }
 
-  const mustApply = policy.enforcement === 'required' || roleMode === 'required';
-  // الإيقاف مسموح إذا لم يكن التوقيع إلزامياً على هذا الموظف، أو منحت الإدارة استثناءً صريحاً
-  const canDisable = !mustApply || perms.canDisable === true;
+  // الإيقاف الذاتي بقرار policyDecision الموحّد (P14): استثناء الإدارة
+  // الفردي، أو وضع اختياري لهذا الموظف مع سماح السياسة العامة بالإيقاف
+  // الذاتي (allowStaffOptOut). بالافتراضات الحالية يعادل هذا حرفياً
+  // القاعدة السابقة: «غير إلزامي عليه، أو استثناء صريح من الإدارة».
+  const canDisable = canStaffDisableSignature(policy, perms, input.roleKey);
 
   let note: ComposedSignature['note'];
   if (prefs.enabled === false) {

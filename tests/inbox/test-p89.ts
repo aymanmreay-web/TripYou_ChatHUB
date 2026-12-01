@@ -271,7 +271,7 @@ function jsonResponse(payload: any, isOk = true): any {
     legacySignature: '\n\n*أحمد* — واتساب Master',
     fetchFn: fetchFn as any,
   });
-  eq(seenBody, { signature_mode: 'auto', line: 'Master', text: 'أهلاً' }, 'send: compose called with auto mode + line + raw text');
+  eq(seenBody, { signature_mode: 'auto', line: 'Master', text: 'أهلاً', is_group: false }, 'send: compose called with auto mode + line + raw text + is_group flag (P14)');
   eq(r.applied, false, 'send: flag off → not applied');
   eq(r.textToSend, 'أهلاً\n\n*أحمد* — واتساب Master', 'send: flag off → legacy text byte-identical');
   eq(r.localSignature, '*أحمد* — واتساب Master', 'send: flag off → local optimistic signature is legacy trimmed');
@@ -321,26 +321,61 @@ function jsonResponse(payload: any, isOk = true): any {
   eq(r.localSignature, undefined, 'send: empty legacy signature → no local signature');
 }
 {
-  // قاعدة المالك: المجموعات بلا توقيع أبداً — حتى لو مرّر المستدعي توقيعاً
-  // محلياً بالخطأ وحتى لو كان مفتاح الخادم مفعّلاً: لا يُستدعى التركيب أصلاً
-  let composeCalled = false;
-  const fetchFn = async () => {
-    composeCalled = true;
-    return jsonResponse({ applied: true, signature: 'أحمد · ● · واتساب Master', text: 'أهلاً\n\nأحمد · ● · واتساب Master' });
+  // P14 (تطوّر قاعدة P1 بقرار المالك): بوابة المجموعات عند الخادم —
+  // العميل يستدعي التركيب بـ is_group:true دائماً، والخادم بالسياسة
+  // الافتراضية (inGroups مُطفأ) يرد applied:false/reason:'group'
+  // فيخرج النص خاماً. المستدعون الحقيقيون يمرّرون legacySignature=''
+  // للمجموعات أصلاً (قاعدة buildSignature)، فلا ذيل محلياً أبداً.
+  let seenBody: any = null;
+  const fetchFn = async (_url: string, init: any) => {
+    seenBody = JSON.parse(init.body);
+    return jsonResponse({ applied: false, reason: 'group', signature: '', text: 'أهلاً' });
   };
   const r = await resolveSendText({
     text: 'أهلاً',
     line: 'Master',
     staffId: 'staff-1',
-    legacySignature: '\n\n*أحمد* — واتساب Master',
+    legacySignature: '',
     isGroup: true,
     fetchFn: fetchFn as any,
   });
-  eq(composeCalled, false, 'send: group → compose NEVER called');
-  eq(r.applied, false, 'send: group → not applied');
+  eq(seenBody?.is_group, true, 'send: group → compose called with is_group:true (P14 server gate)');
+  eq(r.applied, false, 'send: group → not applied under default policy');
   eq(r.textToSend, 'أهلاً', 'send: group → raw text byte-identical, no signature tail');
   eq(r.localSignature, undefined, 'send: group → no local signature');
   eq(r.storedSignature, undefined, 'send: group → no signature field');
+}
+{
+  // P14: المدير فعّل شمول المجموعات — الخادم يركّب ويُطبَّق نصه وحقله
+  const fetchFn = async () =>
+    jsonResponse({ applied: true, signature: 'أحمد · ● · واتساب Master', text: 'أهلاً\n\nأحمد · ● · واتساب Master' });
+  const r = await resolveSendText({
+    text: 'أهلاً',
+    line: 'Master',
+    staffId: 'staff-1',
+    legacySignature: '',
+    isGroup: true,
+    fetchFn: fetchFn as any,
+  });
+  eq(r.applied, true, 'send: group + manager inGroups on → applied');
+  eq(r.textToSend, 'أهلاً\n\nأحمد · ● · واتساب Master', 'send: group + inGroups on → server text verbatim');
+  eq(r.storedSignature, 'أحمد · ● · واتساب Master', 'send: group + inGroups on → signature field set');
+}
+{
+  // P14: فشل شبكة في مجموعة → التراجع المحلي بلا توقيع (legacySignature='')
+  const fetchFn = async () => {
+    throw new Error('network down');
+  };
+  const r = await resolveSendText({
+    text: 'أهلاً',
+    line: 'Master',
+    legacySignature: '',
+    isGroup: true,
+    fetchFn: fetchFn as any,
+  });
+  eq(r.applied, false, 'send: group network failure → not applied');
+  eq(r.textToSend, 'أهلاً', 'send: group network failure → raw text, no signature leak');
+  eq(r.storedSignature, undefined, 'send: group network failure → no signature field');
 }
 {
   // مفتاح الموظف مُطفأ: يحكم المسارين معاً — لا تركيب خادمي حتى لو كان

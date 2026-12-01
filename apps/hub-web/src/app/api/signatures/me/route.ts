@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabase';
 import { requireStaff } from '../../../../lib/serverAuth';
-import { resolveSignature, savePrefs, loadPerms } from '../../../../lib/signatures/server';
+import { resolveSignature, savePrefs, loadPerms, loadPolicy } from '../../../../lib/signatures/server';
 import { signatureErrorMessage } from '../../../../lib/signatures/errors';
 import { SignaturePrefs } from '../../../../lib/signatures/types';
+import { canStaffEditSignature, canStaffDisableSignature } from '../../../../lib/signatures/policyDecision';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -69,16 +70,25 @@ export async function GET(req: Request) {
 /**
  * POST /api/signatures/me
  * حفظ تفضيلات المستدعي نفسه فقط: { displayName, dotColor, showLine, enabled }.
- * يُرفض الحفظ كلياً إن منعت الإدارة التعديل (allow_custom_edit = false) —
- * الفحص في الخادم، والواجهة للإيضاح فقط.
+ * بوابتا حوكمة المدير (P14) — الفحص في الخادم، والواجهة للإيضاح فقط:
+ *   1. التعديل: يُرفض الحفظ كلياً إن منعته السياسة العامة
+ *      (allow_staff_edit = false) أو منعت الإدارة هذا الموظف فردياً
+ *      (allow_custom_edit = false) — قرار canStaffEditSignature.
+ *   2. الإيقاف: يُرفض طلب إيقاف التوقيع (enabled=false) ممن لا يحق له
+ *      الإيقاف الذاتي — الوضع الإلزامي له، أو منع السياسة العامة
+ *      للإيقاف الذاتي — قرار canStaffDisableSignature. استثناء الإدارة
+ *      الفردي (can_disable) يبيحه في الحالتين.
  */
 export async function POST(req: NextRequest) {
   const auth = await requireStaff(req);
   if (auth instanceof NextResponse) return auth;
   try {
     const supabase = getSupabaseAdmin();
-    const perms = await loadPerms(supabase, auth.staffId);
-    if (!perms.allowCustomEdit) {
+    const [perms, policyLoaded] = await Promise.all([
+      loadPerms(supabase, auth.staffId),
+      loadPolicy(supabase),
+    ]);
+    if (!canStaffEditSignature(policyLoaded.policy, perms)) {
       return NextResponse.json(
         { error: 'منعك المدير من تعديل توقيعك — الحقول للقراءة فقط' },
         { status: 403 }
@@ -96,6 +106,15 @@ export async function POST(req: NextRequest) {
       showLine: body.showLine === undefined ? null : body.showLine === null ? null : Boolean(body.showLine),
       enabled: body.enabled === undefined ? null : body.enabled === null ? null : Boolean(body.enabled),
     };
+    if (
+      prefs.enabled === false &&
+      !canStaffDisableSignature(policyLoaded.policy, perms, auth.roleKey)
+    ) {
+      return NextResponse.json(
+        { error: 'إيقاف التوقيع غير مسموح لك حسب سياسة المدير' },
+        { status: 403 }
+      );
+    }
     if (prefs.dotColor && !/^#[0-9a-fA-F]{6}$/.test(prefs.dotColor)) {
       return NextResponse.json({ error: 'لون النقطة غير صالح' }, { status: 400 });
     }

@@ -42,16 +42,22 @@ export async function resolveSendText(args: {
   staffId?: string | null;
   /** ناتج buildSignature المحلي الحالي: '' أو '\n\n…' — مسار التراجع الكامل */
   legacySignature: string;
-  /** محادثة مجموعة؟ قاعدة المالك المطلقة: لا توقيع في المجموعات أبداً */
+  /**
+   * محادثة مجموعة؟ بوابتها سياسة المدير (P14): تُمرَّر للخادم وهو
+   * الحاكم — افتراضياً مُطفأة فيبقى حظر P1، والتراجع المحلي للمجموعات
+   * بلا توقيع دائماً (buildSignature يعيد '' لها) فلا يتسلل توقيع
+   * لمجموعة عبر أي مسار تراجع.
+   */
   isGroup?: boolean;
   /** مفتاح التوقيع عند الموظف مُطفأ — يحكم المسارين المحلي والخادمي معاً */
   staffOptOut?: boolean;
   fetchFn?: FetchFn;
 }): Promise<SendTextResolution> {
-  // المجموعات وإطفاء الموظف: النص الخام حرفياً — لا تركيب محلي ولا خادمي،
-  // ولا يُستدعى مسار التركيب أصلاً. هذا هو الحسم الذي لا يتجاوزه أي مسار
-  // تراجع (فشل الشبكة/المفتاح المُطفأ كانا يعيدان التوقيع إلى المجموعات).
-  if (args.isGroup || args.staffOptOut) {
+  // إطفاء الموظف من المؤلّف: النص الخام حرفياً — لا تركيب محلي ولا
+  // خادمي، ولا يُستدعى مسار التركيب أصلاً (سلوك ما قبل P14 حرفياً).
+  // المجموعات لم تعد تُحسم هنا (كانت قاعدة P1 المطلقة): تُستدعى
+  // التركيبة الخادمية بـ is_group، وقرار policy.inGroups عند الخادم.
+  if (args.staffOptOut) {
     return {
       textToSend: args.text,
       localSignature: undefined,
@@ -81,6 +87,8 @@ export async function resolveSendText(args: {
         signature_mode: 'auto',
         line: args.line,
         text: args.text,
+        // P14: بوابة المجموعات عند الخادم (policy.inGroups)
+        is_group: args.isGroup === true,
       }),
       ...(controller ? { signal: controller.signal } : {}),
     });

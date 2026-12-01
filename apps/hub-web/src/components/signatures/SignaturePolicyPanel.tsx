@@ -112,7 +112,7 @@ export function SignaturePolicyPanel() {
       notify({
         title:
           json.pending?.length > 0
-            ? 'حُفظت السياسة جزئياً — إلزام الأدوار يُخزَّن بعد ترحيل القاعدة المقترح'
+            ? 'حُفظت السياسة جزئياً — بعض البنود تُخزَّن بعد ترحيل القاعدة المقترح'
             : 'تم حفظ سياسة التواقيع',
         kind: 'success',
       });
@@ -189,6 +189,26 @@ export function SignaturePolicyPanel() {
         )}
         {toggleRow('إظهار اسم الخط في التوقيع', 'القيمة الافتراضية — يستطيع الموظف تغييرها لنفسه', draft.showLineDefault, (v) =>
           setDraft({ ...draft, showLineDefault: v })
+        )}
+
+        {/* حوكمة المدير (P14) — إنفاذها خادمي، وهذه الواجهة ضبطها فقط */}
+        {toggleRow(
+          'السماح للموظف بتعديل توقيعه بنفسه',
+          'إيقافه يجعل حقول «توقيعي» للقراءة فقط عند جميع الموظفين — تعديل المدير يبقى متاحاً دائماً',
+          draft.allowStaffEdit,
+          (v) => setDraft({ ...draft, allowStaffEdit: v })
+        )}
+        {toggleRow(
+          'السماح للموظف بإيقاف توقيعه بنفسه',
+          'إيقافه يبقي التوقيع مطبقاً حتى في الوضع الاختياري — استثناءات الإدارة الفردية تبقى نافذة',
+          draft.allowStaffOptOut,
+          (v) => setDraft({ ...draft, allowStaffOptOut: v })
+        )}
+        {toggleRow(
+          'تضمين التوقيع في محادثات المجموعات',
+          'افتراضياً مُطفأ — لا توقيع في المجموعات (قاعدة P1) حتى تفعّله صراحة',
+          draft.inGroups,
+          (v) => setDraft({ ...draft, inGroups: v })
         )}
       </Card>
 

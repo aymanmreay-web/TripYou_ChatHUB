@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../lib/supabase';
 
 import { requireStaff, can, writeAudit } from '../../../lib/serverAuth';
-import { loadPerms, loadRoles, overlayNewPerms, savePerms } from '../../../lib/signatures/server';
+import { loadPerms, loadPolicy, loadRoles, overlayNewPerms, savePerms } from '../../../lib/signatures/server';
+import { canStaffEditSignature } from '../../../lib/signatures/policyDecision';
 import { signatureErrorMessage } from '../../../lib/signatures/errors';
 import { SignaturePerms } from '../../../lib/signatures/types';
 export const dynamic = 'force-dynamic';
@@ -149,7 +150,9 @@ export async function POST(req: NextRequest) {
       const mine = Array.isArray(staff) ? staff.find((s: any) => s?.id === auth.staffId) : null;
       if (!mine) return NextResponse.json({ error: 'لا تملك صلاحية تعديل توقيع غيرك' }, { status: 403 });
       const perms = await loadPerms(supabase, auth.staffId);
-      if (perms.allowCustomEdit === false) {
+      const { policy } = await loadPolicy(supabase);
+      // P14: قرار التعديل الموحّد — منع السياسة العامة أو المنع الفردي
+      if (!canStaffEditSignature(policy, perms)) {
         return NextResponse.json({ error: 'تعديل توقيعك الشخصي غير مسموح لك' }, { status: 403 });
       }
       const selfSave = await supabase
