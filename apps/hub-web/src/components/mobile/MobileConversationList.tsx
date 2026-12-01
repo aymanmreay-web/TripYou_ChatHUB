@@ -98,7 +98,7 @@ const MENU_FILTERS: { key: ChipKey; label: string; countKey?: keyof MobileInboxD
   { key: 'archived', label: AR.select.archivedTab, countKey: 'archived' },
 ];
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 
 /* هوية الشركة — نفس مصدر إعدادات «عام» وسطح المكتب (fetchCompany)،
    تُجلب مرة واحدة لكل جلسة صفحة وتُخزَّن في الذاكرة. */
@@ -183,6 +183,7 @@ export function MobileConversationList({
       onToggleSelect={() => onToggleSelect(conv.id)}
       onLongPress={() => setSheetItem(conv)}
       onSwipeAction={(a) => onRowAction(conv, a)}
+      canTrash={data.isSuperAdmin}
     />
   );
 
@@ -552,9 +553,9 @@ function SheetAction({
   );
 }
 
-/* ─── صف المحادثة 72px (W-01): سحب يكشف تثبيت/كتم (W-01.2)، ضغط مطوّل للورقة ─── */
+/* ─── صف المحادثة 96px: سحب لليسار يكشف تثبيت/حذف (للمدير العام)، ضغط مطوّل للورقة ─── */
 function MobileConversationRow({
-  conv, draft, selectMode, isChecked, onOpen, onToggleSelect, onLongPress, onSwipeAction,
+  conv, draft, selectMode, isChecked, onOpen, onToggleSelect, onLongPress, onSwipeAction, canTrash,
 }: {
   conv: ConversationItem;
   draft: string;
@@ -564,6 +565,7 @@ function MobileConversationRow({
   onToggleSelect: () => void;
   onLongPress: () => void;
   onSwipeAction: (a: MobileRowAction) => void;
+  canTrash?: boolean;
 }) {
   const unread = conv.unread_count > 0;
   const [swipeX, setSwipeX] = useState(0);
@@ -585,7 +587,9 @@ function MobileConversationRow({
   preview = stripWhatsAppFormatting(preview);
   const draftText = draft ? stripWhatsAppFormatting(draft) : '';
 
-  const actionsOpen = swipeX <= -48;
+  // منطقة السحب: للمدير العام تثبيت+حذف بعرض 128px، ولغيره تثبيت+كتم بعرض 96px كما كان
+  const zoneW = canTrash ? 128 : 96;
+  const actionsOpen = swipeX <= (canTrash ? -56 : -48);
 
   const clearTimers = () => {
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
@@ -612,13 +616,13 @@ function MobileConversationRow({
     // في RTL: السحب نحو اليسار (dx سالب) يكشف إجراءات الحافة البعيدة
     if (Math.abs(dx) > Math.abs(dy) && dx < 0) {
       setSwiping(true);
-      setSwipeX(Math.max(-104, dx));
+      setSwipeX(Math.max(-(zoneW + 8), dx));
     }
   };
   const endPointer = () => {
     clearTimers();
     if (swiping) {
-      setSwipeX(actionsOpen ? -96 : 0);
+      setSwipeX(actionsOpen ? -zoneW : 0);
       setSwiping(false);
     }
     startRef.current = null;
@@ -633,26 +637,38 @@ function MobileConversationRow({
 
   return (
     <div className="relative overflow-hidden border-b border-[var(--border-subtle)]" dir="rtl">
-      {/* إجراءات السحب المكشوفة — تثبيت/كتم (تصميم W-01.2، عرض 96px) */}
-      <div className="absolute inset-y-0 left-0 flex w-[96px]" aria-hidden={!actionsOpen}>
+      {/* إجراءات السحب المكشوفة — تثبيت/حذف للمدير العام (128px)، تثبيت/كتم لغيره (96px) */}
+      <div className={`absolute inset-y-0 left-0 flex ${canTrash ? 'w-[128px]' : 'w-[96px]'}`} aria-hidden={!actionsOpen}>
         <button
           type="button"
           tabIndex={actionsOpen ? 0 : -1}
           onClick={() => { setSwipeX(0); onSwipeAction(conv.is_pinned ? 'unpin' : 'pin'); }}
-          className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--accent-d)] text-[10.5px] font-semibold text-white"
+          className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--accent-d)] text-[11.5px] font-semibold text-white"
         >
-          {conv.is_pinned ? <PinOff className="h-[17px] w-[17px]" /> : <Pin className="h-[17px] w-[17px]" />}
+          {conv.is_pinned ? <PinOff className="h-[19px] w-[19px]" /> : <Pin className="h-[19px] w-[19px]" />}
           {conv.is_pinned ? 'إلغاء التثبيت' : 'تثبيت'}
         </button>
-        <button
-          type="button"
-          tabIndex={actionsOpen ? 0 : -1}
-          onClick={() => { setSwipeX(0); onSwipeAction(conv.is_muted ? 'unmute' : 'mute-always'); }}
-          className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--text-main)] text-[10.5px] font-semibold text-[var(--bg-main)]"
-        >
-          {conv.is_muted ? <Bell className="h-[17px] w-[17px]" /> : <BellOff className="h-[17px] w-[17px]" />}
-          {conv.is_muted ? 'إلغاء الكتم' : 'كتم'}
-        </button>
+        {canTrash ? (
+          <button
+            type="button"
+            tabIndex={actionsOpen ? 0 : -1}
+            onClick={() => { setSwipeX(0); onSwipeAction('trash'); }}
+            className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--bad)] text-[11.5px] font-semibold text-white"
+          >
+            <Trash2 className="h-[19px] w-[19px]" />
+            حذف
+          </button>
+        ) : (
+          <button
+            type="button"
+            tabIndex={actionsOpen ? 0 : -1}
+            onClick={() => { setSwipeX(0); onSwipeAction(conv.is_muted ? 'unmute' : 'mute-always'); }}
+            className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--text-main)] text-[11.5px] font-semibold text-[var(--bg-main)]"
+          >
+            {conv.is_muted ? <Bell className="h-[19px] w-[19px]" /> : <BellOff className="h-[19px] w-[19px]" />}
+            {conv.is_muted ? 'إلغاء الكتم' : 'كتم'}
+          </button>
+        )}
       </div>
 
       <div
@@ -668,7 +684,7 @@ function MobileConversationRow({
         onPointerCancel={endPointer}
         onPointerLeave={endPointer}
         onContextMenu={(e) => e.preventDefault()}
-        className={`relative flex h-[72px] w-full touch-pan-y items-center gap-[11px] px-3.5 text-right ${
+        className={`relative flex h-[96px] w-full touch-pan-y items-center gap-[13px] px-4 text-right ${
           selectMode && isChecked ? 'bg-[var(--accent-soft)]' : 'bg-[var(--bg-main)]'
         }`}
         style={{
@@ -689,14 +705,14 @@ function MobileConversationRow({
           </span>
         )}
 
-        {/* الصورة 48 — حلقة غوغل لغير المقروء الفردي فقط، بلا نقطة حضور */}
+        {/* الصورة 58 — حلقة غوغل لغير المقروء الفردي فقط، بلا نقطة حضور */}
         <span className="relative shrink-0" title={conv.line_title}>
           {unread && !conv.is_group ? (
             <span className="avatar-ring inline-flex shrink-0 rounded-full p-[2px]">
               <Avatar
                 name={conv.title}
                 seed={conv.chat_jid}
-                size={48}
+                size={58}
                 src={avatarSrc}
                 fallbackSrc={conv.avatar_url ? proxySrc : undefined}
               />
@@ -705,7 +721,7 @@ function MobileConversationRow({
             <Avatar
               name={conv.title}
               seed={conv.chat_jid}
-              size={48}
+              size={58}
               src={avatarSrc}
               fallbackSrc={conv.avatar_url ? proxySrc : undefined}
             />
@@ -714,17 +730,17 @@ function MobileConversationRow({
 
         <span className="flex min-w-0 flex-1 flex-col justify-center">
           <span className="flex w-full min-w-0 items-baseline gap-2">
-            <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold leading-snug text-[var(--text-main)]">
+            <span className="min-w-0 flex-1 truncate text-[18px] font-semibold leading-snug text-[var(--text-main)]">
               {conv.title}
             </span>
             {conv.is_pinned && (
               <Pin className="h-[13px] w-[13px] shrink-0 self-center text-[var(--text-muted)]" aria-label="محادثة مثبتة" />
             )}
-            <span className={`shrink-0 text-[11px] leading-snug ${unread ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}>
+            <span className={`shrink-0 text-[12.5px] leading-snug ${unread ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}>
               <bdi>{conv.last_message_at}</bdi>
             </span>
           </span>
-          <span className="mt-[3px] flex w-full min-w-0 items-center gap-1.5">
+          <span className="mt-[5px] flex w-full min-w-0 items-center gap-1.5">
             {conv.last_message_from_me && (
               <CheckCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-label="آخر رسالة صادرة منا" />
             )}
@@ -733,11 +749,11 @@ function MobileConversationRow({
               <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--bad)]" aria-label="محادثة مقفلة بقفلك" />
             )}
             {draftText ? (
-              <span className="min-w-0 flex-1 truncate text-[12.5px] leading-snug text-[var(--text-secondary)]">
+              <span className="min-w-0 flex-1 truncate text-[14px] leading-snug text-[var(--text-secondary)]">
                 <span className="font-bold text-[var(--warn)]">مسودة:</span> {draftText}
               </span>
             ) : (
-              <span className={`min-w-0 flex-1 truncate text-[12.5px] leading-snug ${unread ? 'font-semibold text-[var(--text-main)]' : 'text-[var(--text-secondary)]'}`}>
+              <span className={`min-w-0 flex-1 truncate text-[14px] leading-snug ${unread ? 'font-semibold text-[var(--text-main)]' : 'text-[var(--text-secondary)]'}`}>
                 {preview}
               </span>
             )}
