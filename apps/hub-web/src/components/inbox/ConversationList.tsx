@@ -11,14 +11,14 @@
  * وقسم «المثبتة» يتصدّر القائمة عند وجود محادثات مثبتة (بيانات WP8 —
  * لا يُرسم أبداً بلا مثبتات)، وحالات الفراغ/التحميل/الخطأ بنصوص AR.
  */
-import React from 'react';
-import { Search, Loader2, ShieldAlert, ChevronDown, CloudOff, Crosshair, ListChecks, Pin } from 'lucide-react';
+import React, { useState } from 'react';
+import { Search, ShieldAlert, ChevronDown, CloudOff, ListChecks, Pin, Check } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import type { ConversationFilterTab, ConversationCounts } from '../../lib/inbox/conversationList';
 import { AR } from '../../lib/i18n/ar';
 import { ConversationRow } from './ConversationRow';
-import { Button, FilterChip } from '../ui';
-import { useWheelScrollX } from '../../lib/pwa/useWheelScrollX';
+import { Button, TripYouLoader } from '../ui';
+import { Menu } from '../overlay/Menu';
 
 interface ConversationListProps {
   /** على الجوال: هل لوحة المحادثة مفتوحة (تُخفى القائمة)؟ */
@@ -85,8 +85,20 @@ export function ConversationList({
   onEnterSelectMode,
   selectionBar,
 }: ConversationListProps) {
-  // WP12 (ب-8): تمرير صف التبويبات بعجلة الفأرة
-  const tabRowRef = useWheelScrollX<HTMLDivElement>();
+  const [filterMenuPos, setFilterMenuPos] = useState<{ right: number; top: number } | null>(null);
+
+  const FILTER_OPTIONS: { key: ConversationFilterTab; label: string; count?: number }[] = [
+    { key: 'all', label: 'الكل', count: counts.all },
+    { key: 'unread', label: 'غير المقروءة', count: counts.unread },
+    { key: 'unassigned', label: 'غير المسندة', count: counts.unassigned },
+    { key: 'mine', label: 'مسندة إليّ', count: counts.mine },
+    { key: 'groups', label: 'المجموعات', count: counts.groups },
+    { key: 'direct', label: 'الفردية', count: counts.direct },
+    { key: 'pinned', label: 'المثبتة', count: counts.pinned },
+    { key: 'awaiting', label: 'بانتظار الرد', count: counts.awaiting },
+    { key: 'archived', label: AR.select.archivedTab, count: counts.archived },
+  ];
+  const currentFilterOpt = FILTER_OPTIONS.find((o) => o.key === filterTab) || FILTER_OPTIONS[0];
   // WP4: المثبتة أولاً (قسم مستقل بعنوان «المثبتة · n من 10») ثم الباقي،
   // والتقطيع التدريجي يعمل على القائمة المرتبة كلها كما كان.
   const pinned = conversations.filter((c) => c.is_pinned);
@@ -145,83 +157,66 @@ export function ConversationList({
           </Button>
         </div>
 
-        {/* Filter Tabs — WP4: رقائق FilterChip الموحّدة (WP3) بنفس العدّادات والدلالات.
-            WP12 (ب-8): تمرير بعجلة الفأرة أيضاً — الصفّ قابل للتمرير باللمس،
-            والخطاف يجعل التبويبات الأخيرة قابلة للبلوغ بالفأرة على سطح المكتب. */}
-        <div ref={tabRowRef} className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none snap-x" dir="rtl">
-          <FilterChip
-            selected={filterTab === 'all'}
-            count={counts.all}
-            onClick={() => onFilterTabChange('all')}
-            className="snap-start"
+        {/* منتقي التصفية المضغوط المنسدل (9 خيارات بعدّاداتها) — لا صف تبويبات مفرود */}
+        <div className="flex items-center gap-2" dir="rtl">
+          <button
+            type="button"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setFilterMenuPos({
+                right: Math.max(8, window.innerWidth - r.right),
+                top: r.bottom + 6,
+              });
+            }}
+            aria-expanded={!!filterMenuPos}
+            aria-haspopup="menu"
+            className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[var(--text-main)] text-[var(--card-bg)] text-xs font-bold shadow-sm hover:opacity-90 transition-opacity"
           >
-            الكل
-          </FilterChip>
-          <FilterChip
-            selected={filterTab === 'mine'}
-            onClick={() => onFilterTabChange('mine')}
-            className="snap-start"
-          >
-            المسندة لي
-          </FilterChip>
-          <FilterChip
-            selected={filterTab === 'unassigned'}
-            count={counts.unassigned}
-            onClick={() => onFilterTabChange('unassigned')}
-            className="snap-start"
-          >
-            غير مسندة
-          </FilterChip>
-          <FilterChip
-            selected={filterTab === 'unread'}
-            count={counts.unread}
-            onClick={() => onFilterTabChange('unread')}
-            className="snap-start"
-          >
-            غير مقروء
-          </FilterChip>
-          <FilterChip
-            selected={filterTab === 'rescue'}
-            onClick={() => onFilterTabChange('rescue')}
-            className="snap-start"
-            title="محادثات تأخر الرد عليها أكثر من 15 دقيقة تنتظر الإسعاف والاقتناص"
-          >
-            <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
-            رادار الاقتناص السريع
-          </FilterChip>
-          <FilterChip
-            selected={filterTab === 'direct'}
-            count={counts.direct}
-            onClick={() => onFilterTabChange('direct')}
-            className="snap-start"
-          >
-            العملاء
-          </FilterChip>
-          <FilterChip
-            selected={filterTab === 'groups'}
-            count={counts.groups}
-            onClick={() => onFilterTabChange('groups')}
-            className="snap-start"
-          >
-            المجموعات
-          </FilterChip>
-          <FilterChip
-            selected={filterTab === 'escalated'}
-            count={counts.escalated}
-            onClick={() => onFilterTabChange('escalated')}
-            className="snap-start"
-          >
-            المصعدة
-          </FilterChip>
-          <FilterChip
-            selected={filterTab === 'archived'}
-            count={counts.archived}
-            onClick={() => onFilterTabChange('archived')}
-            className="snap-start"
-          >
-            {AR.select.archivedTab}
-          </FilterChip>
+            <span>{currentFilterOpt.label}</span>
+            {typeof currentFilterOpt.count === 'number' && (
+              <span className="opacity-80 font-mono text-[11px]">({currentFilterOpt.count})</span>
+            )}
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${filterMenuPos ? 'rotate-180' : ''}`} />
+          </button>
         </div>
+
+        <Menu
+          open={!!filterMenuPos}
+          onClose={() => setFilterMenuPos(null)}
+          ariaLabel="قائمة تصفية المحادثات"
+          className="w-56"
+          style={
+            filterMenuPos
+              ? {
+                  right: filterMenuPos.right,
+                  top: Math.min(filterMenuPos.top, window.innerHeight - 360),
+                }
+              : undefined
+          }
+        >
+          {FILTER_OPTIONS.map((opt) => {
+            const active = opt.key === filterTab;
+            return (
+              <Button
+                key={opt.key}
+                variant="ghost"
+                onClick={() => {
+                  onFilterTabChange(opt.key);
+                  setFilterMenuPos(null);
+                }}
+                className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs hover:bg-[var(--card-elevated)] ${
+                  active ? 'bg-[var(--accent-soft)] font-bold text-[var(--primary)]' : 'text-[var(--text-main)] font-medium'
+                }`}
+              >
+                <span className="flex-1">{opt.label}</span>
+                {typeof opt.count === 'number' && (
+                  <span className="text-[11px] text-[var(--text-muted)] font-mono">{opt.count}</span>
+                )}
+                {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+              </Button>
+            );
+          })}
+        </Menu>
       </div>
       </>
       )}
@@ -237,12 +232,8 @@ export function ConversationList({
         className="flex-1 overflow-y-auto px-2 py-2 space-y-1.5"
       >
         {loadingChats && !hasAnyConversations ? (
-          <div className="p-8 text-center text-n-400 flex flex-col items-center justify-center gap-2">
-            <picture>
-              <source srcSet="/icons/tripyou_master_loader_dark.svg" media="(prefers-color-scheme: dark)" />
-              <img src="/icons/tripyou_master_loader.svg" alt="" width={48} height={48} aria-hidden className="mx-auto animate-pulse" />
-            </picture>
-            <span className="text-xs">جاري تحميل المحادثات الحقيقية من واتساب...</span>
+          <div className="p-8 text-center flex flex-col items-center justify-center gap-2">
+            <TripYouLoader variant="compact" />
           </div>
         ) : loadError && conversations.length === 0 ? (
           <div className="p-8 text-center text-xs flex flex-col items-center justify-center gap-2">

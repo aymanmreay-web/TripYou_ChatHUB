@@ -188,6 +188,50 @@ export function ConversationInfoPanel({
   const [side, setSide] = useState<'end' | 'start'>('end');
   const [mediaExpanded, setMediaExpanded] = useState(false);
   const [members, setMembers] = useState<GroupMember[] | null>(null);
+  const [internalNotes, setInternalNotes] = useState<{ id: string; body: string; created_at: string; author_name: string | null }[]>([]);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
+  const [participants, setParticipants] = useState<{ staff_id: string; full_name: string }[]>([]);
+
+  useEffect(() => {
+    if (!open || !conv?.chat_jid) return;
+    let cancelled = false;
+    const inst = conv.line_id || 'Master';
+    fetch(`/api/conversations/notes?chat_jid=${encodeURIComponent(conv.chat_jid)}&instance=${encodeURIComponent(inst)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled && Array.isArray(d?.notes)) setInternalNotes(d.notes); })
+      .catch(() => {});
+    fetch(`/api/conversations/participants?chat_jid=${encodeURIComponent(conv.chat_jid)}&instance=${encodeURIComponent(inst)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled && Array.isArray(d?.participants)) setParticipants(d.participants); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [open, conv?.chat_jid, conv?.line_id]);
+
+  const handleAddInternalNote = async () => {
+    const body = noteDraft.trim();
+    if (!body || !conv?.chat_jid || savingNote) return;
+    setSavingNote(true);
+    try {
+      const res = await fetch('/api/conversations/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_jid: conv.chat_jid,
+          instance: conv.line_id || 'Master',
+          body,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.note) setInternalNotes((prev) => [data.note, ...prev]);
+        setNoteDraft('');
+        notify({ title: 'أُضيفت الملاحظة الداخلية — لا تصل للعميل أبداً', kind: 'success' });
+      }
+    } finally {
+      setSavingNote(false);
+    }
+  };
   const [membersState, setMembersState] = useState<'idle' | 'loading' | 'error' | 'done'>('idle');
   const membersRequestedFor = React.useRef<string | null>(null);
   const [contactTags, setContactTags] = useState<{ id: string; name: string; color: string }[] | null>(null);
@@ -420,6 +464,66 @@ export function ConversationInfoPanel({
                       ) : (
                         <span className="text-meta text-[var(--text-muted)]">{T.noConvTags}</span>
                       )}
+                    </div>
+                  </SectionCard>
+
+                  {/* المشاركون في المحادثة (دون تغيير المسنَد إليه) */}
+                  <SectionCard icon={<Users className="w-4 h-4" />} title="المشاركون في المحادثة">
+                    {participants.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {participants.map((p) => (
+                          <span
+                            key={p.staff_id}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--card-surface)] border border-[var(--border-subtle)] text-[var(--text-main)]"
+                          >
+                            <span>🤝</span>
+                            <span>{p.full_name}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-meta text-[var(--text-muted)]">لا مشاركون بعد — المسنَد إليه فقط</span>
+                    )}
+                  </SectionCard>
+
+                  {/* الملاحظات الداخلية للمحادثة — لا تصل للعميل أبداً */}
+                  <SectionCard icon={<NotebookPen className="w-4 h-4" />} title="ملاحظات داخلية — لا تصل للعميل">
+                    <div className="space-y-2">
+                      {internalNotes.length > 0 ? (
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                          {internalNotes.map((n) => (
+                            <div
+                              key={n.id}
+                              className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-2.5 py-2 text-xs text-[var(--text-main)]"
+                            >
+                              <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] mb-0.5">
+                                <span className="font-bold">{n.author_name || 'موظف'}</span>
+                                <span>{new Date(n.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+                              </div>
+                              <p className="whitespace-pre-wrap leading-relaxed">{n.body}</p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-meta text-[var(--text-muted)]">لا ملاحظات داخلية بعد.</div>
+                      )}
+                      <textarea
+                        dir="rtl"
+                        rows={2}
+                        value={noteDraft}
+                        onChange={(e) => setNoteDraft(e.target.value)}
+                        placeholder="اكتب ملاحظة داخلية للفريق..."
+                        className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-2.5 py-1.5 text-xs text-right text-[var(--text-main)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--primary)]"
+                      />
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!noteDraft.trim() || savingNote}
+                        onClick={handleAddInternalNote}
+                        className="w-full"
+                      >
+                        {savingNote ? 'جاري الحفظ...' : 'إضافة ملاحظة داخلية'}
+                      </Button>
                     </div>
                   </SectionCard>
 

@@ -9,8 +9,8 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Ban, Check, ChevronDown, Contact, FileText, GraduationCap, Image as ImageIcon, Loader2, Mic, Moon, Paperclip, PhoneCall,
-  Reply, Send, ShieldAlert, Smile, Trash2, Video, X, Zap,
+  Ban, Check, ChevronDown, Contact, FileText, GraduationCap, Image as ImageIcon, Loader2, Lock, MapPin, Mic, Moon, Paperclip, PhoneCall,
+  Reply, Send, ShieldAlert, Smile, Trash2, Unlock, Video, X, Zap,
 } from 'lucide-react';
 import { Button, IconButton } from '../ui';
 import { Menu } from '../overlay/Menu';
@@ -85,6 +85,8 @@ export interface ComposerProps {
   handleStartVoiceRecording: () => any;
   /** WP5 (G24): ساعات الهدوء نشطة الآن — تُعرض رقاقتها في سطر حالة المؤلّف */
   isQuietHoursActive: boolean;
+  /** إرسال رسالة غنية (ملصق/موقع/جهة اتصال) عبر Evolution /rich */
+  onSendRich?: (kind: 'sticker' | 'location' | 'contact', payload: Record<string, any>) => void;
 }
 
 export function Composer({
@@ -102,7 +104,13 @@ export function Composer({
   allowedSendInstances, handleChooseSendLine, getLineDisplayTitle,
   composerRef, handleComposerTextChange, handleComposerKeyDown, isSending,
   isBreakerTripped, hasText, handleStartVoiceRecording, isQuietHoursActive,
+  onSendRich,
 }: ComposerProps) {
+  const [recordingLocked, setRecordingLocked] = useState(false);
+  const [pickerTab, setPickerTab] = useState<'emoji' | 'sticker'>('emoji');
+  const [richDialogKind, setRichDialogKind] = useState<'location' | 'contact' | null>(null);
+  const [locForm, setLocForm] = useState({ name: '', address: '', latitude: '33.5138', longitude: '36.2765' });
+  const [contactForm, setContactForm] = useState({ fullName: '', phoneNumber: '', organization: '' });
   // منتقيات المؤلّف الأربعة (ردود جاهزة/مرفقات/إيموجي/خط الإرسال) متموضعة موضعياً
   // مباشرة فوق أزرارها داخل حاويات relative، فلا تنزاح إلى جانب الصفحة أبداً.
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
@@ -376,25 +384,46 @@ export function Composer({
 
       {/* شريط الإدخال أو شريط تسجيل الصوت الحي — مخفي في وضعي التعلم والقراءة فقط */}
       {contentAccess === 'learning' || contentAccess === 'readonly' ? null : isRecordingVoice ? (
-        <div className="flex items-center justify-between gap-3 bg-rose-950/40 border border-rose-500/40 rounded-2xl p-2.5 text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="w-3.5 h-3.5 rounded-full bg-rose-500 animate-ping" />
-            <RecordingClock className="font-mono text-sm font-bold text-rose-300" />
-            <span className="text-xs text-rose-200/80 mr-2">جاري تسجيل البصمة الصوتية...</span>
+        <div className="flex items-center justify-between gap-2.5 bg-rose-950/40 border border-rose-500/40 rounded-2xl p-2.5 text-white">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0" />
+            <RecordingClock className="font-mono text-sm font-bold text-rose-300 shrink-0" />
+            {/* موجة حية متحركة */}
+            <div className="hidden sm:flex items-center gap-0.5 h-6 px-2" aria-hidden="true">
+              {[10, 18, 12, 22, 16, 24, 14, 20, 11, 19, 15, 22, 13, 17].map((h, idx) => (
+                <span
+                  key={idx}
+                  className="w-[3px] rounded-full bg-rose-400/80 animate-pulse"
+                  style={{ height: `${h}px`, animationDelay: `${idx * 70}ms` }}
+                />
+              ))}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setRecordingLocked((v) => !v)}
+              className={`h-9 px-2.5 rounded-xl text-[11px] font-bold gap-1 ${
+                recordingLocked ? 'bg-rose-500 text-white' : 'bg-n-800/80 text-rose-200 hover:bg-n-700'
+              }`}
+              title="تثبيت التسجيل للاستمرار بدون ضغط"
+            >
+              {recordingLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{recordingLocked ? 'مثبّت' : 'تثبيت'}</span>
+            </Button>
             <IconButton
-              onClick={handleCancelVoiceRecording}
-              className="p-2 min-h-[44px] min-w-[44px] rounded-xl bg-n-800 hover:bg-n-700 text-n-300"
+              onClick={() => { setRecordingLocked(false); handleCancelVoiceRecording(); }}
+              className="p-2 min-h-[40px] min-w-[40px] rounded-xl bg-n-800 hover:bg-n-700 text-n-300"
               title="إلغاء التسجيل"
               aria-label="إلغاء التسجيل"
               icon={<Trash2 className="w-4 h-4 text-rose-400" />}
             />
             <Button
               variant="primary"
-              onClick={handleStopAndSendVoiceRecording}
+              onClick={() => { setRecordingLocked(false); handleStopAndSendVoiceRecording(); }}
               disabled={isSendingMedia}
-              className="h-auto px-4 py-2 min-h-[44px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs gap-1.5 shadow-md"
+              className="h-auto px-4 py-2 min-h-[40px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs gap-1.5 shadow-md"
               title="إنهاء وإرسال التسجيل الصوتي عبر واتساب"
             >
               {isSendingMedia ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 rotate-180" />}
@@ -515,7 +544,7 @@ export function Composer({
                   <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
                     <ImageIcon className="w-4 h-4" />
                   </span>
-                  <span>صور ومقاطع فيديو</span>
+                  <span>ألبوم / صور ومقاطع فيديو</span>
                 </Button>
 
                 <Button
@@ -539,6 +568,37 @@ export function Composer({
                   </span>
                   <span>مقطع صوتي</span>
                 </Button>
+
+                {onSendRich && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setAttachMenuOpen(false);
+                        setRichDialogKind('location');
+                      }}
+                      className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
+                    >
+                      <span className="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+                        <MapPin className="w-4 h-4" />
+                      </span>
+                      <span>موقع جغرافي</span>
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setAttachMenuOpen(false);
+                        setRichDialogKind('contact');
+                      }}
+                      className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
+                    >
+                      <span className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
+                        <Contact className="w-4 h-4" />
+                      </span>
+                      <span>جهة اتصال</span>
+                    </Button>
+                  </>
+                )}
 
                 <Button
                   variant="ghost"
@@ -574,12 +634,30 @@ export function Composer({
             <Menu
               open={showEmojiPicker}
               onClose={() => setShowEmojiPicker(false)}
-              ariaLabel="لوحة الرموز التعبيرية"
+              ariaLabel="لوحة الرموز التعبيرية والملصقات"
               flush
               anchored
               anchorRef={emojiBtnRef}
-              className="w-72 p-3 grid grid-cols-8 gap-1.5 text-xl"
+              className="w-72 overflow-hidden"
             >
+              <div className="flex border-b border-[var(--border-subtle)] bg-[var(--card-elevated)] text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setPickerTab('emoji')}
+                  className={`flex-1 py-2 ${pickerTab === 'emoji' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-[var(--text-muted)]'}`}
+                >
+                  😊 وجوه تعبيرية
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerTab('sticker')}
+                  className={`flex-1 py-2 ${pickerTab === 'sticker' ? 'text-[var(--primary)] border-b-2 border-[var(--primary)]' : 'text-[var(--text-muted)]'}`}
+                >
+                  ✨ ملصقات سريعة
+                </button>
+              </div>
+              {pickerTab === 'emoji' ? (
+                <div className="p-3 grid grid-cols-8 gap-1.5 text-xl">
                   {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
                     <Button
                       variant="ghost"
@@ -592,6 +670,26 @@ export function Composer({
                       {em}
                     </Button>
                   ))}
+                </div>
+              ) : (
+                <div className="p-3 grid grid-cols-5 gap-2 text-2xl">
+                  {['🎉','🌟','✈️','🏨','🧳','🌍','🎁','🥳','🚀','💼','👋','🙏','😊','👍','💙'].map((st) => (
+                    <Button
+                      variant="ghost"
+                      key={st}
+                      onClick={() => {
+                        setShowEmojiPicker(false);
+                        if (onSendRich) onSendRich('sticker', { sticker: st });
+                        else handleInsertEmoji(st);
+                      }}
+                      className="h-10 w-10 min-h-0 p-0 rounded-xl hover:bg-purple-600/20 hover:scale-110"
+                      title="إرسال ملصق"
+                    >
+                      {st}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </Menu>
           </div>
 
@@ -686,6 +784,132 @@ export function Composer({
             </Button>
           )}
         </form>
+      )}
+
+      {/* نافذة إرسال موقع جغرافي أو جهة اتصال عبر Evolution */}
+      {richDialogKind && onSendRich && (
+        <div
+          dir="rtl"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setRichDialogKind(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-[var(--card-bg)] border border-[var(--border)] p-4 shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[var(--text-main)]">
+                {richDialogKind === 'location' ? '📍 مشاركة موقع جغرافي' : '👤 مشاركة جهة اتصال'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRichDialogKind(null)}
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {richDialogKind === 'location' ? (
+              <div className="space-y-2 text-xs">
+                <input
+                  dir="rtl"
+                  placeholder="اسم المكان (مثال: مكتب TripYou - المالكي)"
+                  value={locForm.name}
+                  onChange={(e) => setLocForm((p) => ({ ...p, name: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-right text-[var(--text-main)]"
+                />
+                <input
+                  dir="rtl"
+                  placeholder="العنوان التفصيلي"
+                  value={locForm.address}
+                  onChange={(e) => setLocForm((p) => ({ ...p, address: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-right text-[var(--text-main)]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    dir="ltr"
+                    placeholder="Latitude"
+                    value={locForm.latitude}
+                    onChange={(e) => setLocForm((p) => ({ ...p, latitude: e.target.value }))}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-[var(--text-main)] font-mono"
+                  />
+                  <input
+                    dir="ltr"
+                    placeholder="Longitude"
+                    value={locForm.longitude}
+                    onChange={(e) => setLocForm((p) => ({ ...p, longitude: e.target.value }))}
+                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-[var(--text-main)] font-mono"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button variant="ghost" size="sm" onClick={() => setRichDialogKind(null)}>إلغاء</Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      const lat = parseFloat(locForm.latitude);
+                      const lng = parseFloat(locForm.longitude);
+                      if (Number.isNaN(lat) || Number.isNaN(lng)) {
+                        toast({ title: 'إحداثيات غير صالحة', kind: 'error' });
+                        return;
+                      }
+                      onSendRich('location', {
+                        latitude: lat,
+                        longitude: lng,
+                        name: locForm.name || 'موقع مُشارك',
+                        address: locForm.address || '',
+                      });
+                      setRichDialogKind(null);
+                    }}
+                  >
+                    إرسال الموقع
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2 text-xs">
+                <input
+                  dir="rtl"
+                  placeholder="الاسم الكامل"
+                  value={contactForm.fullName}
+                  onChange={(e) => setContactForm((p) => ({ ...p, fullName: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-right text-[var(--text-main)]"
+                />
+                <input
+                  dir="ltr"
+                  placeholder="+9639..."
+                  value={contactForm.phoneNumber}
+                  onChange={(e) => setContactForm((p) => ({ ...p, phoneNumber: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-right text-[var(--text-main)] font-mono"
+                />
+                <input
+                  dir="rtl"
+                  placeholder="الشركة (اختياري)"
+                  value={contactForm.organization}
+                  onChange={(e) => setContactForm((p) => ({ ...p, organization: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-right text-[var(--text-main)]"
+                />
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button variant="ghost" size="sm" onClick={() => setRichDialogKind(null)}>إلغاء</Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      if (!contactForm.fullName.trim() || !contactForm.phoneNumber.trim()) {
+                        toast({ title: 'الاسم والرقم مطلوبان', kind: 'error' });
+                        return;
+                      }
+                      onSendRich('contact', contactForm);
+                      setRichDialogKind(null);
+                    }}
+                  >
+                    إرسال جهة الاتصال
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
     </>

@@ -1468,3 +1468,64 @@ html.theme-purple.light .mobile-conv {
     font-size: 13.5px !important;
   }
 }
+
+/* ===== اللودر المعتمد لشعار TripYou والحلقة الدوّارة لغير المقروء ===== */
+@keyframes tyAssemble {
+  from {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--rot, 0deg));
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+@keyframes tyPinDrop {
+  0% { opacity: 0; transform: translateY(-54px); }
+  55% { opacity: 1; transform: translateY(3px); }
+  78% { transform: translateY(-5px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes tyLetter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes tyRingSpin {
+  to { transform: rotate(360deg); }
+}
+.ty-seg {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tyAssemble 0.55s cubic-bezier(0.25, 1.35, 0.45, 1) both;
+}
+.ty-pin {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: tyPinDrop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation-delay: 0.5s;
+}
+.ty-letter {
+  opacity: 0;
+  animation: tyLetter 0.3s ease both;
+}
+.ty-unread-ring {
+  position: relative;
+}
+.ty-unread-ring::before {
+  content: "";
+  position: absolute;
+  inset: -3.5px;
+  border-radius: 9999px;
+  background: conic-gradient(#34a853 0 25%, #fbbc05 0 50%, #4285f4 0 75%, #ea4335 0 100%);
+  animation: tyRingSpin 2.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ty-seg, .ty-pin, .ty-letter, .ty-unread-ring::before {
+    animation: none !important;
+  }
+  .ty-pin, .ty-letter {
+    opacity: 1 !important;
+  }
+}
+

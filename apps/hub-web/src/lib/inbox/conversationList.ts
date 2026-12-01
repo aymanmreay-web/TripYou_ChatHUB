@@ -29,6 +29,8 @@ export type ConversationFilterTab =
   | 'rescue'
   | 'direct'
   | 'groups'
+  | 'pinned'
+  | 'awaiting'
   | 'escalated'
   | 'archived';
 
@@ -205,6 +207,11 @@ export function matchesFilterTab(
   }
   if (filterTab === 'direct') return !c.is_group;
   if (filterTab === 'groups') return c.is_group;
+  if (filterTab === 'pinned') return !!c.is_pinned;
+  if (filterTab === 'awaiting') {
+    if (c.status === 'resolved') return false;
+    return !c.last_message_from_me && !!(c.last_customer_message_timestamp || c.last_message_at);
+  }
   if (filterTab === 'escalated') return c.status === 'escalated';
   return true;
 }
@@ -234,6 +241,8 @@ export interface ConversationCounts {
   rescue: number;
   direct: number;
   groups: number;
+  pinned: number;
+  awaiting: number;
   escalated: number;
   archived: number;
 }
@@ -259,6 +268,8 @@ export function computeConversationCounts(
     rescue: 0,
     direct: 0,
     groups: 0,
+    pinned: 0,
+    awaiting: 0,
     escalated: 0,
     archived: 0,
   };
@@ -270,6 +281,8 @@ export function computeConversationCounts(
     if (matchesFilterTab(c, 'rescue', user, now)) counts.rescue++;
     if (matchesFilterTab(c, 'direct', user, now)) counts.direct++;
     if (matchesFilterTab(c, 'groups', user, now)) counts.groups++;
+    if (matchesFilterTab(c, 'pinned', user, now)) counts.pinned++;
+    if (matchesFilterTab(c, 'awaiting', user, now)) counts.awaiting++;
     if (matchesFilterTab(c, 'escalated', user, now)) counts.escalated++;
     if (matchesFilterTab(c, 'archived', user, now)) counts.archived++;
   }

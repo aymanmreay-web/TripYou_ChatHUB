@@ -117,6 +117,9 @@ export function mapEvolutionMessages(
     let docFileName: string | undefined = undefined;
     let isForwarded = false;
     let replyTo: { id: string; sender_name: string; body: string } | undefined = undefined;
+    let locationData: ChatMessage['location_data'] = undefined;
+    let contactData: ChatMessage['contact_data'] = undefined;
+    let linkPreview: ChatMessage['link_preview'] = undefined;
 
     if (m.message) {
       // م8: فتح أغلفة واتساب — الملصقات و"عرض لمرة واحدة" والرسائل المؤقتة مغلفة
@@ -163,6 +166,20 @@ export function mapEvolutionMessages(
         text = msgObj.conversation;
       } else if (msgObj.extendedTextMessage?.text) {
         text = msgObj.extendedTextMessage.text;
+        const ext = msgObj.extendedTextMessage;
+        if (ext.title || ext.description || ext.canonicalUrl || ext.matchedText) {
+          let dom = '';
+          try {
+            const rawUrl = ext.canonicalUrl || ext.matchedText || '';
+            if (rawUrl) dom = new URL(rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`).hostname;
+          } catch { /* ignore */ }
+          linkPreview = {
+            title: ext.title || undefined,
+            description: ext.description || undefined,
+            url: ext.canonicalUrl || ext.matchedText || undefined,
+            domain: dom || undefined,
+          };
+        }
       } else if (msgObj.imageMessage) {
         mediaType = `image`;
         text = msgObj.imageMessage.caption || ``;
@@ -179,6 +196,27 @@ export function mapEvolutionMessages(
       } else if (msgObj.stickerMessage) {
         mediaType = `sticker`;
         text = ``;
+      } else if (msgObj.locationMessage || msgObj.liveLocationMessage) {
+        mediaType = `location`;
+        const loc = msgObj.locationMessage || msgObj.liveLocationMessage;
+        locationData = {
+          latitude: Number(loc.degreesLatitude || 0),
+          longitude: Number(loc.degreesLongitude || 0),
+          name: loc.name || undefined,
+          address: loc.address || undefined,
+        };
+        text = loc.name || loc.address || `موقع مُشارك`;
+      } else if (msgObj.contactMessage || msgObj.contactsArrayMessage) {
+        mediaType = `contact`;
+        const cm = msgObj.contactMessage || msgObj.contactsArrayMessage?.contacts?.[0];
+        const vcard = cm?.vcard || '';
+        const telMatch = typeof vcard === 'string' ? vcard.match(/TEL[^:]*:([^\r\n]+)/i) : null;
+        contactData = {
+          displayName: cm?.displayName || `جهة اتصال`,
+          phone: telMatch ? telMatch[1].trim() : undefined,
+          vcard: vcard || undefined,
+        };
+        text = contactData.displayName;
       } else if (msgObj.pollCreationMessage || msgObj.pollCreationMessageV2 || msgObj.pollCreationMessageV3) {
         mediaType = `poll`;
         const pollObj = msgObj.pollCreationMessage || msgObj.pollCreationMessageV2 || msgObj.pollCreationMessageV3;
@@ -220,6 +258,9 @@ export function mapEvolutionMessages(
       // WP6: وسم «محوّلة» من سياق المحتوى
       is_forwarded: isForwarded || undefined,
       reply_to: replyTo,
+      location_data: locationData,
+      contact_data: contactData,
+      link_preview: linkPreview,
     } as ChatMessage;
   });
 

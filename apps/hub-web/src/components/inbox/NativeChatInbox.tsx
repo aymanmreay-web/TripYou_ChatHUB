@@ -1056,6 +1056,44 @@ export function NativeChatInbox() {
                 hasText={hasText}
                 isQuietHoursActive={isQuietHoursActive}
                 handleStartVoiceRecording={handleStartVoiceRecording}
+                onSendRich={async (kind, payload) => {
+                  if (!activeConversation) return;
+                  try {
+                    const res = await apiFetch(
+                      `/api/evolution/instances/${encodeURIComponent(effectiveSendInstance)}/rich`,
+                      {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          to: activeConversation.chat_jid,
+                          kind,
+                          ...payload,
+                        }),
+                      }
+                    );
+                    if (!res.ok) {
+                      const err = await res.json().catch(() => ({}));
+                      toast({ title: err.error || 'تعذر الإرسال عبر واتساب', kind: 'error' });
+                      return;
+                    }
+                    toast({
+                      title:
+                        kind === 'location'
+                          ? 'تم إرسال الموقع الجغرافي'
+                          : kind === 'contact'
+                            ? 'تم إرسال جهة الاتصال'
+                            : 'تم إرسال الملصق',
+                      kind: 'success',
+                    });
+                    fetchMessagesForChat(
+                      activeConversation.chat_jid,
+                      activeConversation.line_id || effectiveSendInstance,
+                      activeConversation.available_lines
+                    );
+                  } catch {
+                    toast({ title: 'فشل الاتصال بالخادم', kind: 'error' });
+                  }
+                }}
               />
             </>
           ) : isStaffWithoutInboxes ? (
@@ -1403,15 +1441,33 @@ export function NativeChatInbox() {
                   <Button
                     variant="ghost"
                     onClick={() => {
-                      navigator.clipboard.writeText(senderMenu.altJid || senderMenu.jid);
-                      toast({ title: 'تم نسخ الرقم / المعرف', kind: 'success' });
+                      const mention = `@${senderMenu.name} `;
+                      if (composerRef.current) {
+                        const prev = composerRef.current.getValue() || '';
+                        composerRef.current.setValue(prev ? `${prev}${prev.endsWith(' ') ? '' : ' '}${mention}` : mention);
+                        composerRef.current.focus();
+                      }
                       setSenderMenu(null);
                     }}
                     className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
                   >
-                    <Copy className="w-3.5 h-3.5" />
-                    نسخ معرف / رقم المرسل
+                    <span className="font-bold text-[var(--primary)]">@</span>
+                    إشارة في المؤلّف
                   </Button>
+                  {digits && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        const masked = digits.length > 5 ? `+${digits.slice(0, 4)} ••• ${digits.slice(-3)}` : `+${digits}`;
+                        toast({ title: `رقم ${senderMenu.name}: ${masked}`, kind: 'info' });
+                        setSenderMenu(null);
+                      }}
+                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      إظهار الرقم (بلا نسخ)
+                    </Button>
+                  )}
                 </>
               );
             })()}

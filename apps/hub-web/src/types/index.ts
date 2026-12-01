@@ -39,7 +39,7 @@ export interface WhatsAppLine {
 export type MessageDirection = 'in' | 'out';
 /** حالات الإيصال الست + الفشل (WP5 — G16): «played» لرسالة صوتية شُغّلت عند الطرف الآخر. */
 export type MessageStatus = 'queued' | 'sending' | 'sent' | 'delivered' | 'read' | 'played' | 'failed';
-export type MediaType = 'text' | 'image' | 'audio' | 'video' | 'document' | 'location' | 'sticker' | 'poll';
+export type MediaType = 'text' | 'image' | 'audio' | 'video' | 'document' | 'location' | 'sticker' | 'contact' | 'poll';
 
 export interface ChatMessage {
   id: string;
@@ -86,6 +86,28 @@ export interface ChatMessage {
   is_forwarded?: boolean;
   /** WP6: حُذفت للجميع (protocolMessage REVOKE) — تُعرض كشاهدة حذف لا كنص */
   is_deleted?: boolean;
+  /** معرف تجميع ألبوم الصور (للعرض كشبكة واحدة في الفقاعة) */
+  album_group_id?: string;
+  /** بيانات الموقع الجغرافي (locationMessage) */
+  location_data?: {
+    latitude: number;
+    longitude: number;
+    name?: string;
+    address?: string;
+  };
+  /** بيانات جهة الاتصال المُشاركة (contactMessage) */
+  contact_data?: {
+    displayName: string;
+    phone?: string;
+    vcard?: string;
+  };
+  /** معاينة الرابط داخل الرسالة النصية (extendedTextMessage) */
+  link_preview?: {
+    title?: string;
+    description?: string;
+    url?: string;
+    domain?: string;
+  };
   /** صورة مرسل المجموعة إن وفّرتْها طبقة البيانات مباشرة (تجهيزات
       المعاينة) — الإنتاج يحلّها عبر /api/avatars من key_participant */
   sender_avatar_url?: string;

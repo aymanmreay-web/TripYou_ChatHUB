@@ -50,7 +50,7 @@ import {
   Reply,
   ExternalLink,
   Share2,
-  Copy,
+  MapPin,
   FileSpreadsheet,
   Archive,
   Bookmark,
@@ -279,7 +279,7 @@ function MessageBubbleImpl({
   return (
                       <div
                         id={`msg-${msg.id}`}
-                        className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative`}
+                        className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative select-none`}
                         onContextMenu={(e) => {
                           if (onLongPressMessage) return;
                           e.preventDefault();
@@ -386,19 +386,6 @@ function MessageBubbleImpl({
                             >
                               <Star className={`w-4 h-4 shrink-0 ${isFavorite ? 'fill-amber-400 text-amber-400' : 'text-amber-400'}`} />
                               <span>{isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}</span>
-                            </Button>
-
-                            <Button
-                              variant="ghost"
-                              onClick={() => {
-                                setContextMenuPos(null);
-                                navigator.clipboard.writeText(targetMsg.body || '');
-                                toast({ title: 'تم نسخ النص إلى الحافظة بنجاح', kind: 'success' });
-                              }}
-                              className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
-                            >
-                              <Copy className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                              <span>نسخ النص</span>
                             </Button>
 
                             {(onDeleteForMe || (onDeleteForEveryone && (targetMsg.key_from_me || isOut) && hasKeyId)) && (
@@ -818,13 +805,110 @@ function MessageBubbleImpl({
                             );
                           })()}
 
+                          {/* بطاقة الموقع الجغرافي (Location) */}
+                          {msg.media_type === 'location' && (
+                            <a
+                              href={
+                                msg.location_data?.latitude && msg.location_data?.longitude
+                                  ? `https://maps.google.com/?q=${msg.location_data.latitude},${msg.location_data.longitude}`
+                                  : '#'
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`flex items-center gap-2.5 rounded-xl p-2.5 mb-1.5 border transition-colors ${
+                                isOut
+                                  ? 'bg-white/15 border-white/25 text-white hover:bg-white/20'
+                                  : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--primary)]'
+                              }`}
+                            >
+                              <span className="w-10 h-10 rounded-full bg-rose-600 text-white grid place-items-center shrink-0">
+                                <MapPin className="w-5 h-5" />
+                              </span>
+                              <span className="min-w-0 flex-1 text-right">
+                                <b className="block text-xs truncate">
+                                  {msg.location_data?.name || 'موقع مُشارك'}
+                                </b>
+                                <span className="block text-[11px] opacity-80 truncate">
+                                  {msg.location_data?.address || msg.body || 'اضغط لفتح الخريطة'}
+                                </span>
+                              </span>
+                            </a>
+                          )}
+
+                          {/* بطاقة جهة اتصال مُشاركة (Contact) */}
+                          {msg.media_type === 'contact' && (
+                            <div
+                              className={`flex items-center gap-2.5 rounded-xl p-2.5 mb-1.5 border ${
+                                isOut
+                                  ? 'bg-white/15 border-white/25 text-white'
+                                  : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-main)]'
+                              }`}
+                            >
+                              <span className="w-10 h-10 rounded-full bg-[var(--primary)] text-white grid place-items-center shrink-0">
+                                <User className="w-5 h-5" />
+                              </span>
+                              <span className="min-w-0 flex-1 text-right">
+                                <b className="block text-xs truncate">
+                                  {msg.contact_data?.displayName || msg.body || 'جهة اتصال مُشاركة'}
+                                </b>
+                                {msg.contact_data?.phone && (
+                                  <span dir="ltr" className="block text-[11px] opacity-80 font-mono truncate text-right">
+                                    {msg.contact_data.phone}
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                          )}
+
+                          {/* بطاقة معاينة الرابط (Link Preview) */}
+                          {msg.link_preview && (msg.link_preview.title || msg.link_preview.url) && (
+                            <a
+                              href={msg.link_preview.url || '#'}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`flex items-stretch rounded-xl overflow-hidden mb-1.5 border ${
+                                isOut
+                                  ? 'bg-white/15 border-white/25 text-white'
+                                  : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-main)]'
+                              }`}
+                            >
+                              <span className="w-1.5 bg-[var(--primary)] shrink-0" />
+                              <span className="p-2 min-w-0 flex-1 text-right">
+                                {msg.link_preview.title && (
+                                  <b className="block text-xs leading-snug line-clamp-1">{msg.link_preview.title}</b>
+                                )}
+                                {msg.link_preview.description && (
+                                  <span className="block text-[11px] opacity-80 line-clamp-2 mt-0.5">{msg.link_preview.description}</span>
+                                )}
+                                {msg.link_preview.domain && (
+                                  <span dir="ltr" className="block text-[10px] opacity-65 mt-1 text-left font-mono">
+                                    {msg.link_preview.domain}
+                                  </span>
+                                )}
+                              </span>
+                            </a>
+                          )}
+
                           {/* النص الفعلي للرسالة — يظهر فقط إذا كان هناك نص حقيقي ولم يكن تسجيلاً صوتياً أو تصويتاً أو ملصقاً مع دعم فتح الروابط */}
-                          {display.body && !isDoc && !isAudio && msg.media_type !== 'poll' && msg.media_type !== 'sticker' && (
+                          {display.body && !isDoc && !isAudio && msg.media_type !== 'poll' && msg.media_type !== 'sticker' && msg.media_type !== 'location' && msg.media_type !== 'contact' && (
                             <p dir="auto" className={`whitespace-pre-wrap ${mobileDesign ? '' : 'mt-1'}`}>
                               {highlightRanges && highlightRanges.length
                                 ? renderHighlightedBody(display.body, highlightRanges)
                                 : renderWhatsAppText(display.body)}
                             </p>
+                          )}
+
+                          {/* التوقيع المنفصل ككتلة مستقلة في المحادثات الفردية الصادرة فقط */}
+                          {!convIsGroup && isOut && sigParts && (
+                            <div className="mt-2 px-2.5 py-2 rounded-xl bg-white/15 border-t border-dashed border-white/40 text-[11.5px] leading-snug text-right">
+                              <div className="flex items-center gap-1.5 font-bold text-white">
+                                <span>✓</span>
+                                <span>{sigParts.name}</span>
+                              </div>
+                              {sigParts.lineLabel && (
+                                <div className="text-[11px] opacity-90 mt-0.5">{sigParts.lineLabel}</div>
+                              )}
+                            </div>
                           )}
 
                           {/* WP5: سطر التعريف — أفاتار مصغّر واسم ونقطة لون وخط (من التوقيع

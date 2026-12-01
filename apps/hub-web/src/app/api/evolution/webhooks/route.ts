@@ -117,22 +117,23 @@ export async function POST(req: Request) {
         }
       } catch { /* غير حرج */ }
     } else if (eventName === 'messages.update' && instance && Array.isArray(event?.data)) {
-      // تحديث حالات التسليم (delivered/read) — تحسين بسيط لدقة المؤشرات
+      // تحديث حالات التسليم (delivered/read/played)
       for (const d of event.data) {
-        const status = d?.status;
+        const rawStatus = String(d?.status || d?.update?.status || '').toLowerCase();
+        const status = rawStatus === 'played' ? 'played' : rawStatus === 'read' ? 'read' : rawStatus === 'delivered' ? 'delivered' : '';
         const id = d?.key?.id;
         if (!id || !status) continue;
         try {
           const { q } = await import('../../../../lib/pg');
-          if (['delivered', 'read'].includes(status)) {
+          if (['delivered', 'read', 'played'].includes(status)) {
             await q(`update hub.messages set status = $2 where chat_jid = $3 and wa_message_id = $1 and direction = 'out'`, [id, status, d.key.remoteJid || '']);
-            // R-0/G-1: سجل حدث الانتقال + اختصارا delivered_at/read_at
-            // (محروس: لا يكتب قبل تطبيق مقترح Q-025 ولا يُفشل التحديث أبداً)
-            await recordMessageStatusEvent(q, {
-              waMessageId: id,
-              chatJid: d.key.remoteJid || '',
-              status,
-            });
+            if (status !== 'played') {
+              await recordMessageStatusEvent(q, {
+                waMessageId: id,
+                chatJid: d.key.remoteJid || '',
+                status: status as 'delivered' | 'read',
+              });
+            }
             if (d.key.remoteJid) void broadcastInboxNudge(d.key.remoteJid);
           }
         } catch (e: any) {
@@ -162,6 +163,20 @@ export async function POST(req: Request) {
 
 /** معالجة رسالة واردة واحدة: تخزين + إشعار + إسناد + رد خارج الدوام */
 async function processOneInbound(instance: string, msg: InboundMessage, originalEvent: any) {
+  // معالجة بروتوكول حذف الرسالة للجميع (REVOKE = 0): إبقاء أثر الرسالة في القاعدة دون إرسال إشعار
+  const proto = msg.raw?.message?.protocolMessage;
+  if (proto && Number(proto.type) === 0 && proto.key?.id) {
+    try {
+      const { q } = await import('../../../../lib/pg');
+      await q(
+        `update hub.messages set is_revoked = true, revoked_at = now(), body = '' where chat_jid = $1 and wa_message_id = $2`,
+        [msg.chatJid, proto.key.id]
+      );
+      void broadcastInboxNudge(msg.chatJid);
+    } catch { /* غير حرج */ }
+    return;
+  }
+
   const stored = await storeMessageRecord(msg);
   // تنبيه لحظي للواجهات المفتوحة على هذه المحادثة (بلا انتظار — الفشل غير حرج)
   void broadcastInboxNudge(msg.chatJid);

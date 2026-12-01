@@ -11,3 +11,4 @@ export { TagChip, type TagChipProps } from './TagChip';
 export { FavoriteStar, type FavoriteStarProps } from './FavoriteStar';
 export { PinLockBadge, type PinLockBadgeProps } from './PinLockBadge';
 export { ListRow, type ListRowProps } from './ListRow';
+export { TripYouLoader, type TripYouLoaderProps } from './TripYouLoader';

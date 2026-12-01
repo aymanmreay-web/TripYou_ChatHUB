@@ -66,6 +66,13 @@ export function mapMediaType(messageType: string | undefined): string {
       return 'location';
     case 'stickerMessage':
       return 'sticker';
+    case 'contactMessage':
+    case 'contactsArrayMessage':
+      return 'contact';
+    case 'pollCreationMessage':
+    case 'pollCreationMessageV2':
+    case 'pollCreationMessageV3':
+      return 'poll';
     default:
       return 'other';
   }
@@ -81,6 +88,12 @@ export function extractBody(message: any): string {
     message.videoMessage?.caption ||
     message.documentMessage?.caption ||
     message.documentWithCaptionMessage?.caption ||
+    message.locationMessage?.name ||
+    message.locationMessage?.address ||
+    message.contactMessage?.displayName ||
+    message.pollCreationMessage?.name ||
+    message.pollCreationMessageV2?.name ||
+    message.pollCreationMessageV3?.name ||
     ''
   );
 }
