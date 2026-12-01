@@ -52,6 +52,8 @@ interface ConversationListProps {
   onToggleSelect?: (id: string) => void;
   /** WP9: ضغطة مطوّلة على صف — دخول وضع التحديد مع تحديد الصف */
   onLongPressRow?: (id: string) => void;
+  /** 2026-12-01: قائمة إجراءات الصف (تثبيت/أرشفة/تحديد/حذف) — ضغطة مستمرة أو نقر أيمن */
+  onRowActionMenu?: (conv: ConversationItem, pos: { x: number; y: number }) => void;
   /** WP9: دخول وضع التحديد من زر «تحديد» بجانب البحث */
   onEnterSelectMode?: () => void;
   /** WP9: شريط إجراءات التحديد الجماعي (يُبنى في الأب: BulkActionBar) */
@@ -82,6 +84,7 @@ export function ConversationList({
   selectedIds,
   onToggleSelect,
   onLongPressRow,
+  onRowActionMenu,
   onEnterSelectMode,
   selectionBar,
 }: ConversationListProps) {
@@ -123,6 +126,7 @@ export function ConversationList({
       isChecked={selectedIds ? selectedIds.has(conv.id) : false}
       onToggleSelect={onToggleSelect}
       onLongPress={onLongPressRow}
+      onLongPressMenu={onRowActionMenu}
     />
   );
 

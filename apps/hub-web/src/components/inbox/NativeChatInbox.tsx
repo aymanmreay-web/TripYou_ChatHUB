@@ -40,6 +40,7 @@ import {
   StopCircle,
   Pin,
   PinOff,
+  ListChecks,
   Star,
   Tags,
   Reply,
@@ -229,7 +230,7 @@ export function NativeChatInbox() {
 
   // WP10: طبقة البيانات مستخرجة إلى useInboxData — الحالة والدوال هناك
   const {
-    availableStaff, instances, customLineTitles, setCustomLineTitles,
+    availableStaff, instances, customLineTitles, setCustomLineTitles, linePhoneDigits,
     selectedInstanceName, setSelectedInstanceName, sendingLineInstance, setSendingLineInstance,
     loadingInstances, inboxesList, selectedInboxId, setSelectedInboxId, lineFilter, setLineFilter,
     readChatsSet, knownGroupJids, setKnownGroupJids, savedContactJids, setSavedContactJids,
@@ -248,15 +249,17 @@ export function NativeChatInbox() {
     personal: { pinsRef, archivesRef, mutesRef, unreadFlagsRef, locksRef, setLocksByJid, setLockIdentity },
   });
 
-  // قاعدة صارمة: أي رسالة مرسلة من أي خط من خطوطنا تظهر في جهة الصادر دائماً
+  // قاعدة صارمة: أي رسالة مرسلة من أي خط من خطوطنا تظهر في جهة الصادر دائماً.
+  // مجموعة «خطوطنا» = أرقام hub.lines (phone_e164) + أرقام مالكي نسخ
+  // Evolution المتصلة — بمفتاح القاعدة في DISPLAY-GROUP (2026-12-01).
   useEffect(() => {
-    const digits = new Set<string>();
+    const digits = new Set<string>(linePhoneDigits);
     for (const inst of instances) {
       const d = (inst.ownerJid || '').replace(/[:@].*$/, '').replace(/\D/g, '');
       if (d) digits.add(d);
     }
     ownPhoneDigitsRef.current = digits;
-  }, [instances, ownPhoneDigitsRef]);
+  }, [instances, linePhoneDigits, ownPhoneDigitsRef]);
 
   // الصندوق الحالي المختار
   const currentInbox = useMemo(
@@ -423,11 +426,13 @@ export function NativeChatInbox() {
   // WP2 — قوائم الصف العلوي المدمج (اختيار الخط / فلتر الوسوم)
 
   // ─── تحسين أداء وسرعة النظام: عرض المحادثات التدريجي لمنع ثقل المتصفح ───
-  const [visibleCount, setVisibleCount] = useState<number>(50);
+  // قاعدة المالك 2026-12-01: عرض القائمة 10 محادثات في المرة — أسطر
+  // كبيرة واضحة، و«عرض المزيد» للعشر التالية (كانت 50 مضغوطة).
+  const [visibleCount, setVisibleCount] = useState<number>(10);
 
   // إعادة ضبط عداد العرض التدريجي عند تغيير الفلاتر أو البحث
   useEffect(() => {
-    setVisibleCount(50);
+    setVisibleCount(10);
   }, [filterTab, lineFilter, searchQuery, selectedInboxId]);
 
   // ─── الخطوط المسموح للموظف الإرسال منها وفق ما تم ربطه به في قائمة تحكم الموظفين ───
@@ -693,6 +698,104 @@ export function NativeChatInbox() {
 
   selectConvRef.current = handleSelectConversation;
 
+  // ─── قائمة إجراءات صف المحادثة (قاعدة 2026-12-01) ───
+  // تفتح بالضغطة المستمرة على الجوال أو النقر الأيمن على سطح المكتب:
+  // تثبيت/إلغاء تثبيت (مسارات WP8، حدّ 10 خادمي)، أرشفة، تحديد متعدد
+  // (WP9)، وحذف نهائي من ChatHUB بتأكيد ask() الموحّد.
+  const [rowMenu, setRowMenu] = useState<{ conv: ConversationItem; x: number; y: number } | null>(null);
+
+  const rowTargetOf = (conv: ConversationItem): bulk.BulkTarget => ({
+    id: conv.id,
+    chat_jid: conv.chat_jid,
+    instance: conv.line_id || selectedInstanceName,
+    title: conv.title,
+    db_id: conv.db_id,
+    is_group: !!conv.is_group,
+    is_pinned: !!conv.is_pinned,
+    is_archived: !!conv.is_archived,
+  });
+
+  const patchConvFlagByJid = (jid: string, patch: Partial<ConversationItem>) => {
+    setConversations((prev) => prev.map((c) => (c.chat_jid === jid ? { ...c, ...patch } : c)));
+  };
+
+  const handleRowPinToggle = async (conv: ConversationItem) => {
+    const target = rowTargetOf(conv);
+    try {
+      if (conv.is_pinned) {
+        await bulk.unpinAction(fetch)(target);
+        pinsRef.current.delete(conv.chat_jid);
+        patchConvFlagByJid(conv.chat_jid, { is_pinned: false });
+        notify({ title: 'أُلغي تثبيت المحادثة', kind: 'success' });
+      } else {
+        await bulk.pinAction(fetch)(target);
+        pinsRef.current.add(conv.chat_jid);
+        patchConvFlagByJid(conv.chat_jid, { is_pinned: true });
+        notify({ title: 'ثُبّتت المحادثة أعلى القائمة', kind: 'success' });
+      }
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر تغيير تثبيت المحادثة', kind: 'error' });
+    }
+  };
+
+  const handleRowArchiveToggle = async (conv: ConversationItem) => {
+    const target = rowTargetOf(conv);
+    try {
+      if (conv.is_archived) {
+        await bulk.unarchiveAction(fetch)(target);
+        archivesRef.current.delete(conv.chat_jid);
+        patchConvFlagByJid(conv.chat_jid, { is_archived: false });
+        notify({ title: 'أُخرجت المحادثة من الأرشيف', kind: 'success' });
+      } else {
+        await bulk.archiveAction(fetch)(target);
+        archivesRef.current.add(conv.chat_jid);
+        patchConvFlagByJid(conv.chat_jid, { is_archived: true });
+        notify({ title: 'أُرشفت المحادثة', kind: 'success' });
+      }
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر تغيير أرشفة المحادثة', kind: 'error' });
+    }
+  };
+
+  const handleRowDelete = async (conv: ConversationItem) => {
+    const res = await ask({
+      title: 'حذف المحادثة نهائياً؟',
+      body: conv.is_group
+        ? `ستُحذف «${conv.title}» من ChatHUB نهائياً بكل نسخها على خطوطنا ورسائلها المحلية. مجموعة واتساب نفسها على الهواتف لن تُمسّ. لا يمكن التراجع.`
+        : `ستُحذف محادثة «${conv.title}» من ChatHUB نهائياً مع رسائلها المحلية على هذا الخط. واتساب نفسه لن يُمسّ. لا يمكن التراجع.`,
+      confirmLabel: 'حذف نهائي',
+      cancelLabel: 'إلغاء',
+      danger: true,
+    });
+    if (!res.confirmed) return;
+    try {
+      const r = await fetch('/api/conversations/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_jid: conv.chat_jid,
+          instance: conv.line_id || selectedInstanceName,
+          title: conv.title,
+        }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(typeof data?.error === 'string' && data.error ? data.error : 'تعذّر حذف المحادثة');
+      // إزالة فورية من الواجهة: كل عناصر هذا الـjid (نسخ الخطوط) +
+      // علم السلة محلياً حتى لا تعود مع دورة الدمج التالية
+      setConversations((prev) =>
+        prev.map((c) => (c.chat_jid === conv.chat_jid ? { ...c, is_trashed: true } : c))
+      );
+      if (activeConversation?.chat_jid === conv.chat_jid) {
+        setActiveConvId('');
+        setShowMobileChat(false);
+      }
+      notify({ title: 'حُذفت المحادثة من ChatHUB', kind: 'success' });
+      void fetchChats();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر حذف المحادثة', kind: 'error' });
+    }
+  };
+
 
   // أدوات المحادثة الكاملة — تعيش داخل سلايد التفاصيل (واجهة ترويسة نظيفة)
   const convActions = activeConversation ? (
@@ -898,7 +1001,7 @@ export function NativeChatInbox() {
           isStaffWithoutInboxes={isStaffWithoutInboxes}
           conversations={filteredConversations}
           visibleCount={visibleCount}
-          onLoadMore={() => setVisibleCount((prev) => Math.min(prev + 50, filteredConversations.length))}
+          onLoadMore={() => setVisibleCount((prev) => Math.min(prev + 10, filteredConversations.length))}
           activeConvId={activeConvId}
           onSelect={handleSelectConversation}
           getLineDisplayTitle={getLineDisplayTitle}
@@ -910,6 +1013,7 @@ export function NativeChatInbox() {
           selectedIds={selectedIds}
           onToggleSelect={toggleSelectId}
           onLongPressRow={enterSelectModeWith}
+          onRowActionMenu={(conv, pos) => setRowMenu({ conv, x: pos.x, y: pos.y })}
           onEnterSelectMode={() => {
             setSelectMode(true);
             setSelectedIds(new Set());
@@ -953,6 +1057,75 @@ export function NativeChatInbox() {
             />
           )}
         />
+
+        {/* قائمة إجراءات صف المحادثة — ضغطة مستمرة/نقر أيمن (2026-12-01) */}
+        <Menu
+          open={!!rowMenu}
+          onClose={() => setRowMenu(null)}
+          ariaLabel="إجراءات المحادثة"
+          className="w-60"
+          style={
+            rowMenu
+              ? {
+                  right: Math.max(8, window.innerWidth - rowMenu.x - 8),
+                  top: Math.min(rowMenu.y, window.innerHeight - 300),
+                }
+              : undefined
+          }
+        >
+          {rowMenu && (
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  const c = rowMenu.conv;
+                  setRowMenu(null);
+                  void handleRowPinToggle(c);
+                }}
+                className="w-full h-auto justify-start gap-2 px-3 py-2.5 text-right text-sm text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+              >
+                {rowMenu.conv.is_pinned ? <PinOff className="h-4 w-4 shrink-0" /> : <Pin className="h-4 w-4 shrink-0" />}
+                <span className="flex-1">{rowMenu.conv.is_pinned ? 'إلغاء تثبيت المحادثة' : 'تثبيت المحادثة أعلى القائمة'}</span>
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  const c = rowMenu.conv;
+                  setRowMenu(null);
+                  void handleRowArchiveToggle(c);
+                }}
+                className="w-full h-auto justify-start gap-2 px-3 py-2.5 text-right text-sm text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+              >
+                <Archive className="h-4 w-4 shrink-0" />
+                <span className="flex-1">{rowMenu.conv.is_archived ? 'إخراج من الأرشيف' : 'أرشفة المحادثة'}</span>
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  const c = rowMenu.conv;
+                  setRowMenu(null);
+                  enterSelectModeWith(c.id);
+                }}
+                className="w-full h-auto justify-start gap-2 px-3 py-2.5 text-right text-sm text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+              >
+                <ListChecks className="h-4 w-4 shrink-0" />
+                <span className="flex-1">تحديد متعدد</span>
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  const c = rowMenu.conv;
+                  setRowMenu(null);
+                  void handleRowDelete(c);
+                }}
+                className="w-full h-auto justify-start gap-2 px-3 py-2.5 text-right text-sm text-[var(--bad,#e5484d)] hover:bg-[var(--card-elevated)]"
+              >
+                <Trash2 className="h-4 w-4 shrink-0" />
+                <span className="flex-1">حذف المحادثة نهائياً</span>
+              </Button>
+            </>
+          )}
+        </Menu>
         </div>
 
         {/* Left/Center Pane: Active Chat */}
@@ -1073,6 +1246,7 @@ export function NativeChatInbox() {
                 bubbleActions={bubbleActions}
                 selectedInstanceName={selectedInstanceName}
                 customerTyping={customerTyping}
+                lineLabels={Object.fromEntries(instances.map((i) => [i.name, getLineDisplayTitle(i.name)]))}
               />
 
               <Composer

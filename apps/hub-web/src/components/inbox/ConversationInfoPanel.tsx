@@ -98,7 +98,7 @@ interface ConversationInfoPanelProps {
 
 function InfoRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 border-t border-[var(--border-subtle)] first:border-t-0">
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 [@media(hover:none)]:py-3.5 border-t border-[var(--border-subtle)] first:border-t-0">
       <span className="flex items-center gap-2 text-meta font-semibold text-[var(--text-muted)] shrink-0">
         {icon}
         {label}

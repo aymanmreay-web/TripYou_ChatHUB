@@ -50,6 +50,8 @@ export interface MessageListProps {
   bubbleActions: MessageBubbleActions;
   selectedInstanceName: string;
   customerTyping?: boolean;
+  /** مجموعة العرض (2026-12-01): أسماء عرض الخطوط بمفتاح instance — لشارة الخط الفعلي على رسائلنا */
+  lineLabels?: Record<string, string>;
 }
 
 export function MessageList({
@@ -61,7 +63,7 @@ export function MessageList({
   setRequestAccessReason, setRequestAccessType, setRequestAccessModalOpen,
   loadingMessages, messages, favoriteMsgIds, msgSelectionMode,
   selectedMsgIds, bubbleActions, selectedInstanceName, searchHighlights,
-  customerTyping,
+  customerTyping, lineLabels,
 }: MessageListProps) {
   // WP5 (G14): التجميع البصري مفعّل بعد مقارنة البنية على بيانات حية.
   // الرسائل المحددة تُكسر من مجموعاتها (standaloneIds) فتظهر بكامل
@@ -270,6 +272,7 @@ export function MessageList({
                     selectionMode={msgSelectionMode}
                     isSelected={selectedMsgIds.has(msg.id)}
                     actions={bubbleActions}
+                    ownLineLabel={msg.line_id ? lineLabels?.[msg.line_id] : undefined}
                     groupPosition={unitPosition}
                     isGroupFirst={ui === 0}
                   />
@@ -323,6 +326,7 @@ export function MessageList({
               selectionMode={msgSelectionMode}
               isSelected={selectedMsgIds.has(msg.id)}
               actions={bubbleActions}
+              ownLineLabel={msg.line_id ? lineLabels?.[msg.line_id] : undefined}
               isGroupFirst={isGroupFirst}
               highlightRanges={searchHighlights?.get(msg.id)}
             />
