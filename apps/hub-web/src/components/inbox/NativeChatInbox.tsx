@@ -759,11 +759,11 @@ export function NativeChatInbox() {
 
   const handleRowDelete = async (conv: ConversationItem) => {
     const res = await ask({
-      title: 'حذف المحادثة نهائياً؟',
+      title: 'نقل المحادثة إلى سلة المحذوفات؟',
       body: conv.is_group
-        ? `ستُحذف «${conv.title}» من ChatHUB نهائياً بكل نسخها على خطوطنا ورسائلها المحلية. مجموعة واتساب نفسها على الهواتف لن تُمسّ. لا يمكن التراجع.`
-        : `ستُحذف محادثة «${conv.title}» من ChatHUB نهائياً مع رسائلها المحلية على هذا الخط. واتساب نفسه لن يُمسّ. لا يمكن التراجع.`,
-      confirmLabel: 'حذف نهائي',
+        ? `ستُنقل «${conv.title}» بكل نسخها على خطوطنا إلى سلة المحذوفات وتختفي من الصناديق. يمكن استعادتها في أي وقت من قسم السلة في الإعدادات. مجموعة واتساب نفسها على الهواتف لن تُمسّ.`
+        : `ستُنقل محادثة «${conv.title}» إلى سلة المحذوفات وتختفي من الصناديق. يمكن استعادتها في أي وقت من قسم السلة في الإعدادات. واتساب نفسه لن يُمسّ.`,
+      confirmLabel: 'نقل إلى السلة',
       cancelLabel: 'إلغاء',
       danger: true,
     });
@@ -789,7 +789,7 @@ export function NativeChatInbox() {
         setActiveConvId('');
         setShowMobileChat(false);
       }
-      notify({ title: 'حُذفت المحادثة من ChatHUB', kind: 'success' });
+      notify({ title: 'نُقلت المحادثة إلى سلة المحذوفات', kind: 'success' });
       void fetchChats();
     } catch (e: any) {
       notify({ title: e?.message || 'تعذّر حذف المحادثة', kind: 'error' });
@@ -1024,6 +1024,7 @@ export function NativeChatInbox() {
               busy={bulkBusy}
               isManager={isManager}
               isSuperAdmin={isSuperAdmin}
+              canTrash={can('inbox.delete')}
               allPinned={bulkAllPinned}
               allArchived={bulkAllArchived}
               statusOptions={bulkStatusOptions}
@@ -1111,6 +1112,7 @@ export function NativeChatInbox() {
                 <ListChecks className="h-4 w-4 shrink-0" />
                 <span className="flex-1">تحديد متعدد</span>
               </Button>
+              {can('inbox.delete') && (
               <Button
                 variant="ghost"
                 onClick={() => {
@@ -1121,8 +1123,9 @@ export function NativeChatInbox() {
                 className="w-full h-auto justify-start gap-2 px-3 py-2.5 text-right text-sm text-[var(--bad,#e5484d)] hover:bg-[var(--card-elevated)]"
               >
                 <Trash2 className="h-4 w-4 shrink-0" />
-                <span className="flex-1">حذف المحادثة نهائياً</span>
+                <span className="flex-1">نقل المحادثة إلى سلة المحذوفات</span>
               </Button>
+              )}
             </>
           )}
         </Menu>

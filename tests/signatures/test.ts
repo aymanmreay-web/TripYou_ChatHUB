@@ -355,18 +355,20 @@ import { fileURLToPath } from 'url';
   eq(optBanned.applied, true, 'p14 matrix: optional + opt-out ban still applies');
   eq(optBanned.note, 'disable_not_permitted', 'p14 matrix: optional + opt-out ban note');
   // optional مجموعة
-  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'optional' } }).reason, 'group', 'p14 matrix: group default off (P1 ban)');
+  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'optional' } }).applied, true, 'p14 matrix: group default ON (owner 2026-12-01 19:15 delivered default)');
+  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'optional', inGroups: false } }).reason, 'group', 'p14 matrix: group blocked when manager turns the toggle off');
   eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'optional', inGroups: true } }).applied, true, 'p14 matrix: group allowed by manager applies');
   eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'optional', inGroups: true }, prefs: { enabled: false } }).reason, 'disabled_by_staff', 'p14 matrix: group allowed + opt-out honored');
   // forced فردي ومجموعة
   const forcedOut = composeSignature({ ...base, policy: { enforcement: 'required' }, prefs: { enabled: false } });
   eq(forcedOut.applied, true, 'p14 matrix: forced 1:1 ignores opt-out');
   eq(forcedOut.note, 'disable_not_permitted', 'p14 matrix: forced 1:1 note');
-  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'required' } }).reason, 'group', 'p14 matrix: forced group still gated off by default');
+  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'required' } }).applied, true, 'p14 matrix: forced group applies under delivered default ON (owner 19:15)');
+  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'required', inGroups: false } }).reason, 'group', 'p14 matrix: forced group gated when manager turns groups off');
   const forcedGroup = composeSignature({ ...base, isGroup: true, policy: { enforcement: 'required', inGroups: true }, prefs: { enabled: false } });
   eq(forcedGroup.applied, true, 'p14 matrix: forced group allowed applies despite opt-out');
   // حفظ السلوك القديم: بلا أي حقول P14 تبقى المجموعات بلا توقيع (P1)
-  eq(composeSignature({ ...base, isGroup: true }).reason, 'group', 'p14 legacy: no policy fields = group ban preserved');
+  eq(composeSignature({ ...base, isGroup: true }).applied, true, 'p14 legacy: no policy fields = delivered default ON (owner 19:15)');
   eq(composeSignature({ ...base }).applied, true, 'p14 legacy: 1:1 default still applies');
 }
 
@@ -404,6 +406,49 @@ import { fileURLToPath } from 'url';
     migration.includes('in_groups') && migration.includes('allow_staff_edit') && migration.includes('allow_staff_optout'),
     'p14 contract: migration carries the three governance columns'
   );
+}
+
+import { loadPolicy, savePolicy } from '../../apps/hub-web/src/lib/signatures/server';
+import { DEFAULT_POLICY } from '../../apps/hub-web/src/lib/signatures/types';
+
+{
+  // التوقيع في المجموعات — قرار المالك 2026-12-01 19:15: الافتراضي عند
+  // التسليم مُفعَّل، وDTO السياسة يحمل inGroups ذهاباً وإياباً.
+  const policySb = (row: any, capture?: { row?: any }) =>
+    ({
+      from: (_table: string) => {
+        const b: any = {
+          select() { return b; },
+          eq() { return b; },
+          maybeSingle() { return Promise.resolve({ data: row, error: null }); },
+          upsert(r: any) { if (capture) capture.row = r; return Promise.resolve({ error: null }); },
+        };
+        return b;
+      },
+    } as any);
+
+  const baseRow = {
+    enabled: true, enforcement: 'optional', allow_name_edit: true,
+    allow_color_change: true, show_line_default: true, role_enforcement: {},
+    allow_staff_edit: true, allow_staff_optout: true,
+  };
+  eq((await loadPolicy(policySb({ ...baseRow, in_groups: false }))).policy.inGroups, false, 'sig inGroups: stored false loads as false (owner can turn it off)');
+  eq((await loadPolicy(policySb({ ...baseRow, in_groups: true }))).policy.inGroups, true, 'sig inGroups: stored true loads as true');
+  eq((await loadPolicy(policySb({ ...baseRow }))).policy.inGroups, true, 'sig inGroups: missing value defaults to ENABLED (delivered default)');
+  eq(DEFAULT_POLICY.inGroups, true, 'sig inGroups: DEFAULT_POLICY ships enabled (owner 19:15)');
+
+  const capOff: { row?: any } = {};
+  await savePolicy(policySb(null, capOff), { ...DEFAULT_POLICY, inGroups: false });
+  eq(capOff.row?.in_groups, false, 'sig inGroups: save writes in_groups=false');
+  const capOn: { row?: any } = {};
+  await savePolicy(policySb(null, capOn), { ...DEFAULT_POLICY, inGroups: true });
+  eq(capOn.row?.in_groups, true, 'sig inGroups: save writes in_groups=true');
+
+  // بوابة الإرسال للمجموعات عبر composeSignature بالسياسة المحمّلة:
+  // true تُركّب التوقيع في المجموعة، وfalse تحجبه.
+  const sigBase = { staffName: 'أيمن مريعي', lineName: 'المبيعات 2' };
+  eq(composeSignature({ ...sigBase, isGroup: true, policy: { ...DEFAULT_POLICY, inGroups: true } }).applied, true, 'sig inGroups: group send composes when policy on');
+  eq(composeSignature({ ...sigBase, isGroup: true, policy: { ...DEFAULT_POLICY, inGroups: false } }).applied, false, 'sig inGroups: group send omits when policy off');
 }
 
 console.log(`signatures tests: ${passed} passed, ${failed} failed`);

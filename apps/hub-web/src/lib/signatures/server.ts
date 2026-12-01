@@ -126,9 +126,9 @@ export async function loadPolicy(sb: SupabaseLike): Promise<LoadedPolicy> {
         allowColorChange: data.allow_color_change ?? true,
         showLineDefault: data.show_line_default ?? true,
         roleEnforcement: (data.role_enforcement as SignaturePolicy['roleEnforcement']) || {},
-        // P14: غياب الأعمدة قبل ترحيل 0020 = الافتراضات حافظة السلوك
-        // (المجموعات مُطفأة كما في P1، التعديل والإيقاف الذاتيان مسموحان)
-        inGroups: data.in_groups ?? false,
+        // غياب القيمة = افتراضي التسليم المُفعَّل للمجموعات (قرار
+        // المالك 2026-12-01 19:15)؛ التعديل والإيقاف الذاتيان مسموحان
+        inGroups: data.in_groups ?? true,
         allowStaffEdit: data.allow_staff_edit ?? true,
         allowStaffOptOut: data.allow_staff_optout ?? true,
       },

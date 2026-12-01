@@ -42,7 +42,7 @@ export const MOCK_USERS: Record<string, StaffMe> = {
     default_line_id: 'line-01',
     working_hours: '09:00 ص - 06:00 م',
     permissions: [
-      'inbox.view', 'inbox.reply', 'inbox.assign', 'inbox.view_all', 'inbox.send_as',
+      'inbox.view', 'inbox.reply', 'inbox.assign', 'inbox.view_all', 'inbox.send_as', 'inbox.delete',
       'groups.view', 'groups.send', 'groups.manage', 'groups.policy',
       'contacts.view', 'contacts.manage', 'contacts.import', 'contacts.export',
       'lines.view', 'lines.create', 'lines.manage', 'lines.delete',

@@ -1,22 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { q } from '../../../../lib/pg';
-import { writeAudit } from '../../../../lib/serverAuth';
-import { requireSuper, trashDbError } from '../../../../lib/trash/server';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
+import { trashDbError } from '../../../../lib/trash/server';
 import { findConversationId, validateChatInstanceInput } from '../../../../lib/inbox/pinsArchives';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * WP9 (G27): نقل محادثات محددة إلى سلة المحذوفات — للمدير الأعلى فقط
- * (requireSuper خادمياً في كل طلب، ونفس حارس وحدة السلة HUB-103).
+ * WP9 (G27): نقل محادثات محددة إلى سلة المحذوفات.
+ * التصريح (أمر المالك 2026-12-01 19:16): صلاحية الدور «inbox.delete»
+ * عبر requirePermission — افتراضياً للمدير الأعلى فقط (super_only في
+ * كتالوج الصلاحيات)، وقابلة للمنح لأي دور من إعدادات الأدوار دون
+ * تغيير كود. إدارة السلة نفسها (العرض/الاستعادة/التفريغ النهائي)
+ * تبقى للمدير الأعلى عبر requireSuper في وحدة السلة.
  * النقل تسجيل في hub.trash_registry (entity_type='conversation') بلا أي
  * حذف فعلي: لا يُمسّ صف المحادثة ولا رسائلها إطلاقاً، والاستعادة من
  * وحدة السلة القائمة تعيد المحادثة إلى القائمة (يختفي علم trashed من
  * دفعة القائمة). النتيجة لكل عنصر على حدة — لا نجاح مدّعى جماعياً.
  */
 export async function POST(req: NextRequest) {
-  const auth = await requireSuper(req);
+  const auth = await requirePermission(req, 'inbox.delete');
   if (auth instanceof NextResponse) return auth;
 
   let body: any;

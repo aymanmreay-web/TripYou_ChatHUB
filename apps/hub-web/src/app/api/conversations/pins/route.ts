@@ -5,7 +5,6 @@ import { requireStaff } from '../../../../lib/serverAuth';
 import {
   PIN_LIMIT,
   PIN_LIMIT_MESSAGE,
-  findConversationId,
   isPinLimitError,
   resolveConversationId,
   validateChatInstanceInput,
@@ -99,14 +98,19 @@ export async function DELETE(req: NextRequest) {
   const valid = validateChatInstanceInput(body);
   if (!valid.ok) return NextResponse.json({ error: valid.error }, { status: 400 });
   try {
-    const convId = await findConversationId(valid.value.chatJid, valid.value.instance);
-    if (convId) {
-      await q(
-        `delete from hub.conversation_pins
-          where staff_id = $1 and conversation_id = $2`,
-        [auth.staffId, convId]
-      );
-    }
+    // إلغاء التثبيت يمسح تثبيت هذا الموظف عن كل نسخ المحادثة على كل
+    // الخطوط (مجموعة العرض): التثبيت قد يكون مسجلاً على نسخة خطّ آخر
+    // غير نسخة الطلب، وحذف نسخة واحدة كان يترك التثبيت حياً فيعود
+    // الصف مثبّتاً بعد التحديث (شكوى المالك 2026-12-01 19:26).
+    // الهوية هي chat_jid — كما تُقرأ المثبتات وتُعلَّم الصفوف أصلاً.
+    await q(
+      `delete from hub.conversation_pins
+        where staff_id = $1
+          and conversation_id in (
+            select id from hub.conversations where chat_jid = $2
+          )`,
+      [auth.staffId, valid.value.chatJid]
+    );
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[conversation pins DELETE]', err?.message);

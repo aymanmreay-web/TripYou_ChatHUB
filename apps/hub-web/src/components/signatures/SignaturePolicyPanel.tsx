@@ -181,6 +181,12 @@ export function SignaturePolicyPanel() {
         {toggleRow('تفعيل التوقيع على مستوى الشركة', 'إيقافه يلغي التوقيع عن جميع الموظفين', draft.enabled, (v) =>
           setDraft({ ...draft, enabled: v })
         )}
+        {toggleRow(
+          'التوقيع في المجموعات',
+          'مُفعَّل عند التسليم (قرار المالك 2026-12-01) — عند إيقافه لا يُرفق التوقيع برسائل المجموعات ويبقى للمحادثات الفردية فقط',
+          draft.inGroups,
+          (v) => setDraft({ ...draft, inGroups: v })
+        )}
         {toggleRow('السماح للموظف بتعديل الاسم المعروض', undefined, draft.allowNameEdit, (v) =>
           setDraft({ ...draft, allowNameEdit: v })
         )}
@@ -203,12 +209,6 @@ export function SignaturePolicyPanel() {
           'إيقافه يبقي التوقيع مطبقاً حتى في الوضع الاختياري — استثناءات الإدارة الفردية تبقى نافذة',
           draft.allowStaffOptOut,
           (v) => setDraft({ ...draft, allowStaffOptOut: v })
-        )}
-        {toggleRow(
-          'تضمين التوقيع في محادثات المجموعات',
-          'افتراضياً مُطفأ — لا توقيع في المجموعات (قاعدة P1) حتى تفعّله صراحة',
-          draft.inGroups,
-          (v) => setDraft({ ...draft, inGroups: v })
         )}
       </Card>
 

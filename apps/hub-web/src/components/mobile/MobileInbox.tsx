@@ -557,6 +557,7 @@ export function MobileInbox() {
                 busy={bulkBusy}
                 isManager={data.isManager}
                 isSuperAdmin={data.isSuperAdmin}
+                canTrash={data.can('inbox.delete')}
                 allPinned={bulkAllPinned}
                 allArchived={bulkAllArchived}
                 statusOptions={bulkStatusOptions}

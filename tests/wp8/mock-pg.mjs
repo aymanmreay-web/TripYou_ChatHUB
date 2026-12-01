@@ -63,6 +63,15 @@ async function dispatch(sql, p = []) {
     return [];
   }
   if (s.includes('delete from hub.conversation_pins')) {
+    // شكل الإلغاء الجديد (مجموعة العرض): الحذف بهوية chat_jid عبر كل
+    // نسخ المحادثة — p[1] هو الـjid لا معرّف نسخة واحدة.
+    if (s.includes('select id from hub.conversations where chat_jid')) {
+      const jidConvIds = new Set(
+        db.conversations.filter((c) => c.chat_jid === p[1]).map((c) => c.id)
+      );
+      db.pins = db.pins.filter((x) => !(x.staff_id === p[0] && jidConvIds.has(x.conversation_id)));
+      return [];
+    }
     db.pins = db.pins.filter((x) => !(x.staff_id === p[0] && x.conversation_id === p[1]));
     return [];
   }

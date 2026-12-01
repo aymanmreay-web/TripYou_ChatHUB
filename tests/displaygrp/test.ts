@@ -361,5 +361,86 @@ function rawMsg(partial: any): any {
   ok(mobileChat.includes(": 'مجموعة'"), 'ترويسة المجموعة في الجوال تسقط إلى «مجموعة» فقط');
 }
 
+/* ── 7) أحكام المالك 19:15–19:16: توقيع المجموعات بزرّ، والحذف سلةً فقط بصلاحية دور، والتثبيت شخصي ── */
+{
+  // الحذف = سلة فقط: مسار /delete لا يحمل أي حذف فعلي من الجداول
+  const delRoute = fs.readFileSync('apps/hub-web/src/app/api/conversations/delete/route.ts', 'utf8');
+  ok(!/delete\s+from\s+hub\./i.test(delRoute), 'مسار الحذف لا يحذف أي صف فعلياً (سلة فقط)');
+  ok(delRoute.includes('trash_registry'), 'مسار الحذف يكتب إدخالات السلة لكل النسخ');
+  ok(delRoute.includes("requirePermission(req, 'inbox.delete')"), 'مسار الحذف محكوم بصلاحية inbox.delete');
+
+  // مسار السلة الجماعي محكوم بنفس الصلاحية (قابلة للمنح من إعدادات الأدوار)
+  const trashRoute = fs.readFileSync('apps/hub-web/src/app/api/conversations/trash/route.ts', 'utf8');
+  ok(trashRoute.includes("requirePermission(req, 'inbox.delete')"), 'مسار السلة محكوم بصلاحية inbox.delete');
+  ok(!/delete\s+from\s+hub\./i.test(trashRoute), 'مسار السلة لا يحذف أي صف فعلياً');
+
+  // الكتالوج: الصلاحية موجودة وحسّاسة وافتراضياً للمدير الأعلى فقط
+  const perms = JSON.parse(fs.readFileSync('packages/contracts/permissions.json', 'utf8'));
+  const del = (perms.permissions as any[]).find((p) => p.key === 'inbox.delete');
+  ok(!!del, 'كتالوج الصلاحيات يحمل inbox.delete');
+  eq(del?.super_only, true, 'inbox.delete افتراضياً للمدير الأعلى فقط (super_only)');
+  eq(del?.group, 'inbox', 'inbox.delete ضمن مجموعة المحادثات');
+  const roles = JSON.parse(fs.readFileSync('packages/contracts/roles.json', 'utf8'));
+  const grantedElsewhere = (roles.roles as any[]).some(
+    (r) => r.key !== 'super_admin' && Array.isArray(r.perms) && r.perms.includes('inbox.delete')
+  );
+  eq(grantedElsewhere, false, 'لا دور غير المدير الأعلى يملك inbox.delete افتراضياً');
+  const labels = fs.readFileSync('apps/hub-web/src/lib/permissionLabels.ts', 'utf8');
+  ok(labels.includes("'inbox.delete'"), 'inbox.delete ضمن الصلاحيات الحسّاسة (تأكيد عند المنح)');
+
+  // واجهات الحذف محكومة بالصلاحية لا بلقب ثابت
+  const mobileList = fs.readFileSync('apps/hub-web/src/components/mobile/MobileConversationList.tsx', 'utf8');
+  ok(mobileList.includes("canTrash={can('inbox.delete')}"), 'سحب الجوال: زر الحذف بصلاحية inbox.delete');
+  ok(mobileList.includes("{can('inbox.delete') && ("), 'قائمة الجوال المطوّلة: الحذف بصلاحية inbox.delete');
+  const desktop = fs.readFileSync('apps/hub-web/src/components/inbox/NativeChatInbox.tsx', 'utf8');
+  ok(desktop.includes("{can('inbox.delete') && ("), 'قائمة سطح المكتب: الحذف بصلاحية inbox.delete');
+  ok(!desktop.includes('حذف المحادثة نهائياً'), 'لا وعود بحذف نهائي في الواجهة');
+  ok(desktop.includes('نقل المحادثة إلى سلة المحذوفات'), 'صياغة الواجهة: نقل إلى السلة');
+
+  // التثبيت شخصي: قراءة وكتابة مفلترة بموظف الجلسة نفسه
+  const pinsRoute = fs.readFileSync('apps/hub-web/src/app/api/conversations/pins/route.ts', 'utf8');
+  ok(pinsRoute.includes('where p.staff_id = $1'), 'المثبتات تُقرأ لصاحب الجلسة فقط');
+  ok(pinsRoute.includes('insert into hub.conversation_pins (staff_id, conversation_id)'), 'التثبيت يُكتب برقم الموظف نفسه');
+  // إلغاء التثبيت يمسح كل نسخ المحادثة (هوية jid) — لا نسخة واحدة
+  ok(pinsRoute.includes('select id from hub.conversations where chat_jid = $2'), 'إلغاء التثبيت يشمل كل نسخ الخطوط');
+
+  // توقيع المجموعات: زرّ في اللوحة وبوابة تركيب محكومة بالسياسة
+  const panel = fs.readFileSync('apps/hub-web/src/components/signatures/SignaturePolicyPanel.tsx', 'utf8');
+  ok(panel.includes("'التوقيع في المجموعات'"), 'لوحة التواقيع تحمل زر «التوقيع في المجموعات»');
+  const composeSig = fs.readFileSync('apps/hub-web/src/lib/signatures/composeSignature.ts', 'utf8');
+  ok(composeSig.includes('!policy.inGroups'), 'بوابة تركيب التوقيع للمجموعات تقرأ سياسة inGroups');
+  const sigTypes = fs.readFileSync('apps/hub-web/src/lib/signatures/types.ts', 'utf8');
+  ok(sigTypes.includes('inGroups: true'), 'السياسة الافتراضية عند التسليم: التوقيع في المجموعات مُفعَّل');
+
+  // حجم قائمة الجوال المعتمد (تصحيح المالك 19:24): صف 72px كما في الحيّ
+  ok(mobileList.includes('h-[72px]'), 'صف قائمة الجوال بالحجم الحي 72px — لا تكبير');
+  ok(!mobileList.includes('h-[96px]'), 'لا أثر لتكبير 96px الملغى');
+  ok(mobileList.includes('const PAGE_SIZE = 10'), 'قائمة الجوال: 10 محادثات في العرض');
+  ok(mobileList.includes('overflow-hidden'), 'صف الجوال يقصّ المعاينة داخل الصف');
+}
+
+/* ── 8) إلغاء التثبيت يصمد بعد التحديث + عدّاد «الكل» من القائمة المدمجة ── */
+{
+  // محاكاة مسار التثبيت: التثبيت مسجّل على نسخة الخط الثاني فقط،
+  // والصف المدمج يظهر مثبّتاً (اتحاد النسخ) — ثم إلغاء التثبيت بهوية
+  // الـjid يمسح كل النسخ فيبقى الصف غير مثبّت بعد «إعادة التحميل».
+  const mkRow = (id: string, line: string, pinned: boolean): any => ({
+    id, chat_jid: '120363040123456789@g.us', line_id: line, is_group: true,
+    title: 'Abrj Almotamiza & ResvBAR', is_pinned: pinned,
+    last_customer_message_timestamp: 100, unread_count: 0, tags: [],
+  });
+  const copies = [mkRow('c-main', 'line-main', false), mkRow('c-sales2', 'line-sales2', true)];
+  const mergedPinned = mergeDisplayGroups(copies, (n: string) => n);
+  eq(mergedPinned.length, 1, 'unpin: النسختان صفّ مدمج واحد');
+  eq(mergedPinned[0].is_pinned, true, 'unpin: التثبيت على أي نسخة يُظهر الصف مثبّتاً');
+  const afterUnpin = copies.map((c) => ({ ...c, is_pinned: false }));
+  const mergedAfter = mergeDisplayGroups(afterUnpin, (n: string) => n);
+  eq(mergedAfter[0].is_pinned, false, 'unpin: بعد مسح كل النسخ يبقى الصف غير مثبّت بعد إعادة التحميل');
+
+  // عدّاد «الكل» من القائمة المدمجة: مُثبت أصلاً في القسم 2 أعلاه على
+  // نفس بيانات الحجم الحقيقي (counts.all = 556 وcounts.groups = 400
+  // عبر buildSourceList + computeConversationCounts — مسار الشريحة نفسه).
+}
+
 console.log(`\ndisplaygrp: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
