@@ -306,6 +306,49 @@ function jsonResponse(payload: any, isOk = true): any {
   eq(r.textToSend, 'أهلاً', 'send: empty legacy signature → bare text');
   eq(r.localSignature, undefined, 'send: empty legacy signature → no local signature');
 }
+{
+  // قاعدة المالك: المجموعات بلا توقيع أبداً — حتى لو مرّر المستدعي توقيعاً
+  // محلياً بالخطأ وحتى لو كان مفتاح الخادم مفعّلاً: لا يُستدعى التركيب أصلاً
+  let composeCalled = false;
+  const fetchFn = async () => {
+    composeCalled = true;
+    return jsonResponse({ applied: true, signature: 'أحمد · ● · واتساب Master', text: 'أهلاً\n\nأحمد · ● · واتساب Master' });
+  };
+  const r = await resolveSendText({
+    text: 'أهلاً',
+    line: 'Master',
+    staffId: 'staff-1',
+    legacySignature: '\n\n*أحمد* — واتساب Master',
+    isGroup: true,
+    fetchFn: fetchFn as any,
+  });
+  eq(composeCalled, false, 'send: group → compose NEVER called');
+  eq(r.applied, false, 'send: group → not applied');
+  eq(r.textToSend, 'أهلاً', 'send: group → raw text byte-identical, no signature tail');
+  eq(r.localSignature, undefined, 'send: group → no local signature');
+  eq(r.storedSignature, undefined, 'send: group → no signature field');
+}
+{
+  // مفتاح الموظف مُطفأ: يحكم المسارين معاً — لا تركيب خادمي حتى لو كان
+  // مفتاح SIGNATURE_AUTO_COMPOSE مفعّلاً، والنص يخرج خاماً بلا توقيع محلي
+  let composeCalled = false;
+  const fetchFn = async () => {
+    composeCalled = true;
+    return jsonResponse({ applied: true, signature: 'أحمد · ● · واتساب Master', text: 'أهلاً\n\nأحمد · ● · واتساب Master' });
+  };
+  const r = await resolveSendText({
+    text: 'أهلاً',
+    line: 'Master',
+    staffId: 'staff-1',
+    legacySignature: '',
+    staffOptOut: true,
+    fetchFn: fetchFn as any,
+  });
+  eq(composeCalled, false, 'send: staff opt-out → compose NEVER called');
+  eq(r.applied, false, 'send: staff opt-out → not applied');
+  eq(r.textToSend, 'أهلاً', 'send: staff opt-out → raw text');
+  eq(r.storedSignature, undefined, 'send: staff opt-out → no signature field');
+}
 
 /* ═══════════════ 5) WP5: حالات الإيصال الست + تفكيك التوقيع ═══════════════ */
 

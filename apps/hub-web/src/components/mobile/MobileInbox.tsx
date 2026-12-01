@@ -473,12 +473,14 @@ export function MobileInbox() {
       return;
     }
 
-    const legacySignature = data.buildSignature(payload.instance);
+    const legacySignature = data.buildSignature(payload.instance, jid.endsWith('@g.us'));
     const resolvedSend = await resolveSendText({
       text: payload.text,
       line: payload.instance,
       staffId: data.user?.id,
       legacySignature,
+      isGroup: jid.endsWith('@g.us'),
+      staffOptOut: !data.includeSignature,
     });
     const sendRes = await fetch(`/api/evolution/instances/${payload.instance}/messages`, {
       method: 'POST',

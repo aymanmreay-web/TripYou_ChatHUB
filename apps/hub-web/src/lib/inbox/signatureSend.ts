@@ -42,8 +42,23 @@ export async function resolveSendText(args: {
   staffId?: string | null;
   /** ناتج buildSignature المحلي الحالي: '' أو '\n\n…' — مسار التراجع الكامل */
   legacySignature: string;
+  /** محادثة مجموعة؟ قاعدة المالك المطلقة: لا توقيع في المجموعات أبداً */
+  isGroup?: boolean;
+  /** مفتاح التوقيع عند الموظف مُطفأ — يحكم المسارين المحلي والخادمي معاً */
+  staffOptOut?: boolean;
   fetchFn?: FetchFn;
 }): Promise<SendTextResolution> {
+  // المجموعات وإطفاء الموظف: النص الخام حرفياً — لا تركيب محلي ولا خادمي،
+  // ولا يُستدعى مسار التركيب أصلاً. هذا هو الحسم الذي لا يتجاوزه أي مسار
+  // تراجع (فشل الشبكة/المفتاح المُطفأ كانا يعيدان التوقيع إلى المجموعات).
+  if (args.isGroup || args.staffOptOut) {
+    return {
+      textToSend: args.text,
+      localSignature: undefined,
+      storedSignature: undefined,
+      applied: false,
+    };
+  }
   const legacy: SendTextResolution = {
     textToSend: `${args.text}${args.legacySignature}`,
     localSignature: args.legacySignature.trim() || undefined,

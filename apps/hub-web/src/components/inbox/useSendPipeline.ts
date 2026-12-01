@@ -89,12 +89,14 @@ export function useSendPipeline({
       return;
     }
 
-    const legacySignature = buildSignature(payload.instance);
+    const legacySignature = buildSignature(payload.instance, jid.endsWith('@g.us'));
     const resolvedSend = await resolveSendText({
       text: payload.text,
       line: payload.instance,
       staffId: user?.id,
       legacySignature,
+      isGroup: jid.endsWith('@g.us'),
+      staffOptOut: !includeSignature,
     });
     const sendRes = await fetch(`/api/evolution/instances/${payload.instance}/messages`, {
       method: 'POST',
@@ -124,7 +126,9 @@ export function useSendPipeline({
   // --- CSAT-1: طلب حلّ المحادثة — «محلولة» لا تُنفَّذ مباشرة (قرار
   // المالك): تُرسل طلباً إلى المشرف، وعند اعتماده فقط تُحلّ المحادثة
   // ويُرسل نموذج رضا العميل. الحالة المحلية لا تتغير قبل الاعتماد. ---
-  const buildSignature = useCallback((lineName: string): string => {
+  const buildSignature = useCallback((lineName: string, isGroup = false): string => {
+    // قاعدة المالك المطلقة: لا توقيع في المجموعات أبداً
+    if (isGroup) return '';
     if (!includeSignature) return '';
     if (signatureConfig && signatureConfig.send_mode !== 'disabled') {
       const parts: string[] = [];
@@ -177,12 +181,15 @@ export function useSendPipeline({
     // التوقيع الموحد: تركيب الخادم أولاً (HUB-102) — عند تفعيل مفتاح
     // SIGNATURE_AUTO_COMPOSE يركّب الخادم وحده؛ عند إطفائه (أو أي فشل)
     // يعود الحسم إلى buildSignature المحلي حرفياً كما كان قبل الربط.
-    const legacySignature = buildSignature(effectiveLine);
+    const isGroup = !!activeConversation?.is_group;
+    const legacySignature = buildSignature(effectiveLine, isGroup);
     const resolvedSend = await resolveSendText({
       text: textToSend,
       line: effectiveLine,
       staffId: user?.id,
       legacySignature,
+      isGroup,
+      staffOptOut: !includeSignature,
     });
 
     const fullMessage = resolvedSend.textToSend;

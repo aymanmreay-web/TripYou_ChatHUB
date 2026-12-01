@@ -1170,7 +1170,9 @@ export function useMobileInboxData() {
   }, [activeConversation, isSuperAdmin, isManagerInCurrentInbox, user, convGrants]);
 
   /* ─── التوقيع (نفس buildSignature) ─── */
-  const buildSignature = useCallback((lineName: string): string => {
+  const buildSignature = useCallback((lineName: string, isGroup = false): string => {
+    // قاعدة المالك المطلقة: لا توقيع في المجموعات أبداً
+    if (isGroup) return '';
     if (!includeSignature) return '';
     if (signatureConfig && signatureConfig.send_mode !== 'disabled') {
       const parts: string[] = [];
@@ -1504,12 +1506,15 @@ export function useMobileInboxData() {
     setIsSending(true);
     try {
       // التوقيع الموحد: تركيب الخادم أولاً، وتراجع صامت للمحلي (lib/inbox/signatureSend)
-      const legacySignature = buildSignature(effectiveLine);
+      const isGroup = !!conv.is_group;
+      const legacySignature = buildSignature(effectiveLine, isGroup);
       const resolvedSend = await resolveSendText({
         text,
         line: effectiveLine,
         staffId: user?.id,
         legacySignature,
+        isGroup,
+        staffOptOut: !includeSignature,
       });
       const res = await fetch(`/api/evolution/instances/${effectiveLine}/messages`, {
         method: 'POST',

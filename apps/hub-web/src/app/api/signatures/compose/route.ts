@@ -36,6 +36,10 @@ export async function POST(req: NextRequest) {
     if (body.signature_mode !== 'auto') {
       return NextResponse.json({ applied: false, reason: 'mode_not_auto', signature: '', text });
     }
+    // قاعدة المالك المطلقة: المجموعات بلا توقيع أبداً — حتى مع تفعيل المفتاح
+    if (body.is_group === true) {
+      return NextResponse.json({ applied: false, reason: 'group', signature: '', text });
+    }
     const supabase = getSupabaseAdmin();
     if (!(await isAutoComposeEnabled(supabase))) {
       return NextResponse.json({ applied: false, reason: 'flag_disabled', signature: '', text });
