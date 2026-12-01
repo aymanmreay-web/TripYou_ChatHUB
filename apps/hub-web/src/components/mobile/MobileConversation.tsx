@@ -77,6 +77,91 @@ function dayLabel(ts: number | undefined): string | null {
   return d.toLocaleDateString('ar-SA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/**
+ * ChatHUB v2 بند 5: السحب على الفقاعة للرد باقتباس جاهز.
+ * إيماءة أفقية (أي اتجاه) لا تتعارض مع التمرير العمودي: لا تنشط إلا
+ * حين يغلب الأفقي بوضوح، وتُترجم الفقاعة مع الإصبع حتى 72px، وعند
+ * تجاوز 64px عند الإفلات يُضبط الرد على الرسالة + اهتزاز خفيف.
+ */
+function SwipeToReply({
+  id, className, disabled, onSwipeReply, children,
+}: {
+  id?: string;
+  className?: string;
+  disabled?: boolean;
+  onSwipeReply: () => void;
+  children: React.ReactNode;
+}) {
+  const [dx, setDx] = useState(0);
+  const [animating, setAnimating] = useState(false);
+  const startRef = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
+
+  const endGesture = (fire: boolean) => {
+    startRef.current = null;
+    setAnimating(true);
+    setDx(0);
+    if (fire) {
+      try { navigator.vibrate?.(10); } catch { /* لا اهتزاز متاح */ }
+      onSwipeReply();
+    }
+  };
+
+  return (
+    <div
+      id={id}
+      className={`relative ${className || ''}`}
+      style={{ touchAction: 'pan-y' }}
+      onTouchStart={(e) => {
+        if (disabled || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        startRef.current = { x: t.clientX, y: t.clientY, horizontal: null };
+        setAnimating(false);
+      }}
+      onTouchMove={(e) => {
+        const st = startRef.current;
+        if (!st || disabled) return;
+        const t = e.touches[0];
+        const moveX = t.clientX - st.x;
+        const moveY = t.clientY - st.y;
+        if (st.horizontal === null && (Math.abs(moveX) > 8 || Math.abs(moveY) > 8)) {
+          st.horizontal = Math.abs(moveX) > Math.abs(moveY);
+        }
+        if (st.horizontal) {
+          setDx(Math.max(-72, Math.min(72, moveX)));
+        }
+      }}
+      onTouchEnd={() => {
+        if (!startRef.current) return;
+        endGesture(Math.abs(dx) >= 64);
+      }}
+      onTouchCancel={() => {
+        if (startRef.current) endGesture(false);
+      }}
+    >
+      {dx !== 0 && (
+        <span
+          aria-hidden
+          className={`absolute top-1/2 -translate-y-1/2 z-0 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--primary)] ${
+            dx > 0 ? 'right-1' : 'left-1'
+          }`}
+          style={{ opacity: Math.min(1, Math.abs(dx) / 64) }}
+        >
+          <Reply className="h-4.5 w-4.5" />
+        </span>
+      )}
+      <div
+        className="relative z-10"
+        style={{
+          transform: dx !== 0 ? `translateX(${dx}px)` : undefined,
+          transition: animating ? 'transform 180ms ease-out' : 'none',
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function MobileConversation({ data, onBack, onConversationAction }: MobileConversationProps) {
   const router = useRouter();
   const conv = data.activeConversation;
@@ -814,7 +899,13 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                     )}
                     <div className={gi > 0 && !showDay ? 'mt-[10px]' : ''}>
                       {group.messages.map((msg, mi) => (
-                        <div key={msg.id} id={`mmsg-${msg.id}`} className={mi > 0 ? 'mt-[2px]' : ''}>
+                        <SwipeToReply
+                          key={msg.id}
+                          id={`mmsg-${msg.id}`}
+                          className={mi > 0 ? 'mt-[2px]' : ''}
+                          disabled={msgSelectionMode}
+                          onSwipeReply={() => setReplyingTo(msg)}
+                        >
                           <MessageBubble
                             msg={msg}
                             highlightRanges={
@@ -855,7 +946,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                                 !!conv.is_group && msg.direction === 'in' && mi < group.messages.length - 1,
                             }}
                           />
-                        </div>
+                        </SwipeToReply>
                       ))}
                     </div>
                   </React.Fragment>

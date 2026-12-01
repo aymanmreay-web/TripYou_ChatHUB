@@ -11,8 +11,10 @@ import {
   CheckCircle2, Loader2, Lock, ShieldAlert, Unlock, UserPlus,
 } from 'lucide-react';
 import type { ChatMessage, ConversationItem } from '../../types';
-import { MessageBubble, MessageBubbleActions } from './MessageBubble';
+import { MessageBubble, MessageBubbleActions, MessageGroupPosition } from './MessageBubble';
+import { AlbumBubble } from './AlbumBubble';
 import { groupMessages, MESSAGE_GROUPING_ENABLED } from '../../lib/inbox/messageGroups';
+import { buildAlbumUnits, type AlbumUnit } from '../../lib/inbox/albumGroups';
 import { Button } from '../ui';
 
 export interface MessageListProps {
@@ -204,42 +206,92 @@ export function MessageList({
         </div>
       ) : MESSAGE_GROUPING_ENABLED ? (
         /* WP5: مجموعات بصرية — فجوة ٢px داخل المجموعة و١٠px بين المجموعات.
-           كل غلاف رسالة يبقى [id^="msg-"] نفسه فلا تتغير قياسات اللوحة. */
-        groups.map((g) => (
-          <div key={g.id} className="mb-[10px] flex flex-col gap-[2px]">
-            {g.messages.map((msg, i) => (
-              <MessageBubble
-                key={msg.id}
-                msg={msg}
-                convTitle={activeConversation?.title}
+           كل غلاف رسالة يبقى [id^="msg-"] نفسه فلا تتغير قياسات اللوحة.
+           ChatHUB v2 (بند 1): داخل كل مجموعة تُطوى سلاسل صور الألبوم
+           (albumGroups) إلى فقاعة شبكة واحدة — وفي وضع التحديد تُعرض
+           الصور مفردة حتى يبقى تحديد كل رسالة ممكناً. */
+        groups.map((g) => {
+          const units: AlbumUnit[] = msgSelectionMode
+            ? g.messages.map((msg) => ({ kind: 'single' as const, id: msg.id, msg }))
+            : buildAlbumUnits(g.messages);
+          return (
+            <div key={g.id} className="mb-[10px] flex flex-col gap-[2px]">
+              {units.map((u, ui) => {
+                const unitPosition: MessageGroupPosition =
+                  units.length === 1
+                    ? 'single'
+                    : ui === 0
+                      ? 'first'
+                      : ui === units.length - 1
+                        ? 'last'
+                        : 'middle';
+                if (u.kind === 'album') {
+                  return (
+                    <AlbumBubble
+                      key={u.id}
+                      messages={u.messages}
+                      convLineId={activeConversation?.line_id}
+                      convIsGroup={!!activeConversation?.is_group}
+                      fallbackInstance={selectedInstanceName}
+                      actions={bubbleActions}
+                      groupPosition={unitPosition}
+                      isGroupFirst={ui === 0}
+                    />
+                  );
+                }
+                const msg = u.msg;
+                return (
+                  <MessageBubble
+                    key={msg.id}
+                    msg={msg}
+                    convTitle={activeConversation?.title}
+                    convLineId={activeConversation?.line_id}
+                    convIsGroup={!!activeConversation?.is_group}
+                    fallbackInstance={selectedInstanceName}
+                    isFavorite={favoriteMsgIds.has(msg.id)}
+                    selectionMode={msgSelectionMode}
+                    isSelected={selectedMsgIds.has(msg.id)}
+                    actions={bubbleActions}
+                    groupPosition={unitPosition}
+                  />
+                );
+              })}
+            </div>
+          );
+        })
+      ) : (
+        (msgSelectionMode
+          ? messages.map((msg): AlbumUnit => ({ kind: 'single' as const, id: msg.id, msg }))
+          : buildAlbumUnits(messages)
+        ).map((u, ui, units) => {
+          // WP6: أول وحدة في سلسلة مرسل واحد (لصورة المرسل في المجموعات)
+          const prevUnit = ui > 0 ? units[ui - 1] : null;
+          const prevLast =
+            prevUnit == null
+              ? null
+              : prevUnit.kind === 'album'
+                ? prevUnit.messages[prevUnit.messages.length - 1]
+                : prevUnit.msg;
+          const firstOfUnit = u.kind === 'album' ? u.messages[0] : u.msg;
+          const isGroupFirst =
+            !prevLast ||
+            prevLast.direction !== firstOfUnit.direction ||
+            (prevLast.key_participant || prevLast.sender_name) !==
+              (firstOfUnit.key_participant || firstOfUnit.sender_name);
+          if (u.kind === 'album') {
+            return (
+              <AlbumBubble
+                key={u.id}
+                messages={u.messages}
                 convLineId={activeConversation?.line_id}
                 convIsGroup={!!activeConversation?.is_group}
                 fallbackInstance={selectedInstanceName}
-                isFavorite={favoriteMsgIds.has(msg.id)}
-                selectionMode={msgSelectionMode}
-                isSelected={selectedMsgIds.has(msg.id)}
                 actions={bubbleActions}
-                groupPosition={
-                  g.messages.length === 1
-                    ? 'single'
-                    : i === 0
-                      ? 'first'
-                      : i === g.messages.length - 1
-                        ? 'last'
-                        : 'middle'
-                }
+                isGroupFirst={isGroupFirst}
               />
-            ))}
-          </div>
-        ))
-      ) : (
-        messages.map((msg, idx) => {
-          // WP6: أول رسالة في سلسلة مرسل واحد (لصورة المرسل في المجموعات)
-          const prev = idx > 0 ? messages[idx - 1] : null;
-          const isGroupFirst =
-            !prev ||
-            prev.direction !== msg.direction ||
-            (prev.key_participant || prev.sender_name) !== (msg.key_participant || msg.sender_name);
+            );
+          }
+          const msg = u.msg;
           return (
             <MessageBubble
               key={msg.id}

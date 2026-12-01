@@ -18,6 +18,7 @@ import { AR } from '../../lib/i18n/ar';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { toast } from '../common/Toaster';
 import { ComposerInput, ComposerInputHandle } from './ComposerInput';
+import { EmojiPicker } from './EmojiPicker';
 import { RecordingClock } from './RecordingClock';
 
 /** شكل عنصر الرد الجاهز كما في حالة الأب (CannedQuick) */
@@ -638,7 +639,7 @@ export function Composer({
               flush
               anchored
               anchorRef={emojiBtnRef}
-              className="w-72 overflow-hidden"
+              className="w-[340px] max-w-[92vw] overflow-hidden"
             >
               <div className="flex border-b border-[var(--border-subtle)] bg-[var(--card-elevated)] text-xs font-bold">
                 <button
@@ -657,20 +658,25 @@ export function Composer({
                 </button>
               </div>
               {pickerTab === 'emoji' ? (
-                <div className="p-3 grid grid-cols-8 gap-1.5 text-xl">
-                  {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
-                    <Button
-                      variant="ghost"
-                      key={em}
-                      onClick={() => {
-                        handleInsertEmoji(em);
-                      }}
-                      className="h-auto w-auto min-h-0 p-1 rounded-lg text-xl hover:bg-purple-600/30 hover:scale-125 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0"
-                    >
-                      {em}
-                    </Button>
-                  ))}
-                </div>
+                <EmojiPicker
+                  onPick={(em) => handleInsertEmoji(em)}
+                  fallback={
+                    <div className="p-3 grid grid-cols-8 gap-1.5 text-xl">
+                      {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
+                        <Button
+                          variant="ghost"
+                          key={em}
+                          onClick={() => {
+                            handleInsertEmoji(em);
+                          }}
+                          className="h-auto w-auto min-h-0 p-1 rounded-lg text-xl hover:bg-purple-600/30 hover:scale-125 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0"
+                        >
+                          {em}
+                        </Button>
+                      ))}
+                    </div>
+                  }
+                />
               ) : (
                 <div className="p-3 grid grid-cols-5 gap-2 text-2xl">
                   {['🎉','🌟','✈️','🏨','🧳','🌍','🎁','🥳','🚀','💼','👋','🙏','😊','👍','💙'].map((st) => (

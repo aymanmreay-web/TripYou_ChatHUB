@@ -221,7 +221,10 @@ export function ConversationActions({
                               }
                               scope="conversation"
                             />
-                            <div className="flex items-center gap-2 pt-2 mt-1 border-t border-[var(--border-subtle)]">
+                            {/* ChatHUB v2 بند 4ج: شريط حفظ/إلغاء لاصق أسفل
+                                قائمة الوسوم — يبقى ظاهراً مهما طالت القائمة،
+                                وبعرض القائمة نفسها دون أي تجاوز */}
+                            <div className="sticky bottom-0 z-10 -mx-1 px-1 pb-1 flex items-center gap-2 pt-2 mt-1 border-t border-[var(--border-subtle)] bg-[var(--card-bg)]">
                               <Button
                                 variant="ghost"
                                 disabled={tagSaving}

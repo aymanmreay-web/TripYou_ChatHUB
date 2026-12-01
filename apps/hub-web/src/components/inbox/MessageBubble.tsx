@@ -69,6 +69,7 @@ import { resolveDisplayMessage, parseSignatureLine } from '../../lib/inbox/messa
 import { renderWhatsAppText } from '../../lib/inbox/whatsappText';
 import { AR } from '../../lib/i18n/ar';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
+import { EmojiPicker } from './EmojiPicker';
 import { MessageStatusTicks } from './MessageStatus';
 import { ChatMessage } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
@@ -188,6 +189,32 @@ function MessageBubbleImpl({
 
   // WP6: قائمة سياق الرسالة (كليك يمين بالماوس أو ضغطة مطوّلة بالجوال) + منتقي التفاعل
   const [pickerOpen, setPickerOpen] = useState(false);
+  // ChatHUB v2 بند 3: منتقي التفاعلات الكامل (emoji-picker-element)
+  const [fullPickerPos, setFullPickerPos] = useState<{ x: number; y: number } | null>(null);
+  const fullPickerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!fullPickerPos) return;
+    const onDown = (ev: PointerEvent) => {
+      if (fullPickerRef.current && !fullPickerRef.current.contains(ev.target as Node)) {
+        setFullPickerPos(null);
+      }
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setFullPickerPos(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [fullPickerPos]);
+  const openFullPicker = (e: React.MouseEvent) => {
+    const rct = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setPickerOpen(false);
+    setContextMenuPos(null);
+    setFullPickerPos({ x: rct.left, y: rct.bottom });
+  };
   const [contextMenuPos, setContextMenuPos] = useState<{ x: number; y: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
   const longPressRef = useRef<number | null>(null);
@@ -325,6 +352,15 @@ function MessageBubbleImpl({
                                     {e}
                                   </Button>
                                 ))}
+                                <Button
+                                  variant="ghost"
+                                  onClick={openFullPicker}
+                                  className="h-8 w-8 min-h-0 p-0 rounded-full leading-none text-[var(--text-muted)] hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
+                                  aria-label="كل التفاعلات"
+                                  title="كل التفاعلات"
+                                >
+                                  <SmilePlus className="w-4.5 h-4.5" />
+                                </Button>
                               </div>
                             )}
 
@@ -435,6 +471,61 @@ function MessageBubbleImpl({
                                 {e}
                               </Button>
                             ))}
+                            <Button
+                              variant="ghost"
+                              onClick={openFullPicker}
+                              className="h-9 w-9 min-h-0 p-0 rounded-full leading-none text-[var(--text-muted)] hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
+                              aria-label="كل التفاعلات"
+                              title="كل التفاعلات"
+                            >
+                              <SmilePlus className="w-5 h-5" />
+                            </Button>
+                          </div>
+                        )}
+
+                        {/* منتقي التفاعلات الكامل — لوحة ثابتة قرب موضع الفتح */}
+                        {fullPickerPos && onReact && (
+                          <div
+                            ref={fullPickerRef}
+                            dir="rtl"
+                            style={{
+                              zIndex: 'var(--z-menu)',
+                              left:
+                                typeof window !== 'undefined'
+                                  ? Math.max(12, Math.min(fullPickerPos.x, window.innerWidth - 336))
+                                  : fullPickerPos.x,
+                              top:
+                                typeof window !== 'undefined'
+                                  ? Math.max(12, Math.min(fullPickerPos.y, window.innerHeight - 380))
+                                  : fullPickerPos.y,
+                            }}
+                            className="overlay-dialog-in fixed w-[320px] max-w-[92vw] rounded-2xl border border-[var(--border-glow)] bg-[var(--card-bg)] shadow-2xl overflow-hidden"
+                          >
+                            <EmojiPicker
+                              height={300}
+                              onPick={(em) => {
+                                setFullPickerPos(null);
+                                onReact(targetMsg, myEmoji === em ? '' : em);
+                              }}
+                              fallback={
+                                <div className="p-3 grid grid-cols-6 gap-1.5 text-xl">
+                                  {REACTION_PRESETS.map((e) => (
+                                    <Button
+                                      key={e}
+                                      variant="ghost"
+                                      onClick={() => {
+                                        setFullPickerPos(null);
+                                        onReact(targetMsg, myEmoji === e ? '' : e);
+                                      }}
+                                      className="h-9 w-9 min-h-0 p-0 rounded-full text-lg leading-none hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
+                                      aria-label={`${AR.chat.react} ${e}`}
+                                    >
+                                      {e}
+                                    </Button>
+                                  ))}
+                                </div>
+                              }
+                            />
                           </div>
                         )}
 

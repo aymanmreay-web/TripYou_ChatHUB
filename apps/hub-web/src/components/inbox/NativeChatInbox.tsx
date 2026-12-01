@@ -460,6 +460,9 @@ export function NativeChatInbox() {
     type: 'image' | 'video';
     src: string;
     caption?: string;
+    /** ألبوم: القائمة الكاملة + الموضع — يفعّلان تنقّل العارض */
+    items?: { type: 'image' | 'video'; src: string; caption?: string }[];
+    index?: number;
   } | null>(null);
 
   // ─── لوحة الإيموجي (Emoji Picker) ───
@@ -623,11 +626,38 @@ export function NativeChatInbox() {
     batchAttachments, setBatchAttachments, multiSendModalOpen, setMultiSendModalOpen,
     isHdQuality, setIsHdQuality, batchCaption, setBatchCaption,
     handleMultiFileInputChange, handleSendBatchAttachments,
+    handleAppendBatchFiles, handleExternalFiles,
     handleStartVoiceRecording, handleCancelVoiceRecording, handleStopAndSendVoiceRecording,
   } = useAttachments({
     activeConversation, selectedInstanceName, effectiveSendInstance,
     isBreakerTripped, setMessages, setConversations, setConsecutiveErrors, user,
   });
+  // ─── سحب وإفلات + لصق الملفات (ChatHUB v2 بند 2): أي ملف خارجي يفتح
+  // معاينة الإرسال الإلزامية (مفرد/دفعة) قبل أي إرسال — لا إرسال مباشر.
+  const [dragActive, setDragActive] = useState<boolean>(false);
+  const handleChatDragOver = (e: React.DragEvent) => {
+    if (!activeConversation) return;
+    if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
+      e.preventDefault();
+      setDragActive(true);
+    }
+  };
+  const handleChatDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragActive(false);
+    if (!activeConversation) return;
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) void handleExternalFiles(files);
+  };
+  const handleChatPaste = (e: React.ClipboardEvent) => {
+    if (!activeConversation) return;
+    const files = e.clipboardData?.files;
+    if (files && files.length > 0) {
+      e.preventDefault();
+      void handleExternalFiles(files);
+    }
+  };
+
   const {
     pinnedIndex, setPinnedIndex, pinModalMsg, setPinModalMsg,
     persistPins, handlePinMessage, handleUnpinMessage,
@@ -903,10 +933,21 @@ export function NativeChatInbox() {
 
         {/* Left/Center Pane: Active Chat */}
         <div
-          className={`flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-main)] ${
+          className={`relative flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-main)] ${
             showMobileChat ? 'flex' : 'hidden md:flex'
           }`}
+          onDragOver={handleChatDragOver}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={handleChatDrop}
+          onPaste={handleChatPaste}
         >
+          {dragActive && activeConversation && (
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-purple-950/70 border-2 border-dashed border-purple-400 rounded-none pointer-events-none text-center">
+              <FileUp className="w-10 h-10 text-purple-300" />
+              <p className="text-sm font-bold text-white">أفلت الملفات لإرفاقها بهذه المحادثة</p>
+              <p className="text-[11px] text-purple-200">ستظهر معاينة للترتيب والتعليق قبل أي إرسال</p>
+            </div>
+          )}
           {activeConversation ? (
             <>
               <ConversationHeader
@@ -1184,6 +1225,14 @@ export function NativeChatInbox() {
             );
             if (change.resolvedPhone) setResolvedPhone(change.resolvedPhone);
           }}
+          onRequestTransfer={() => {
+            setRequestAccessType('transfer');
+            setRequestAccessModalOpen(true);
+          }}
+          onRequestParticipate={() => {
+            setRequestAccessType('participate');
+            setRequestAccessModalOpen(true);
+          }}
           pinnedCount={(activeConversation && pinnedMessagesMap[activeConversation.id]?.length) || 0}
           getLineDisplayTitle={getLineDisplayTitle}
           currentUserName={user?.full_name || ''}
@@ -1301,6 +1350,7 @@ export function NativeChatInbox() {
           setBatchCaption={setBatchCaption}
           isSendingMedia={isSendingMedia}
           handleSendBatchAttachments={handleSendBatchAttachments}
+          onAddMoreFiles={handleAppendBatchFiles}
         />
       )}
 
