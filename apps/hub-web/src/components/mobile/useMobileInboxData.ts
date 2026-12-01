@@ -126,7 +126,6 @@ export function useMobileInboxData() {
   const archivesRef = useRef<Set<string>>(new Set());
   const mutesRef = useRef<Map<string, string>>(new Map());
   const unreadFlagsRef = useRef<Set<string>>(new Set());
-  const mergeFailureNotifiedRef = useRef(false);
 
   /* ─── LOCK-DB (Q-029): قفل المحادثات الخادمي — الحالة من الخادم حصراً
      عبر lockApi نفسه الذي يستخدمه سطح المكتب. لا localStorage ولا رموز
@@ -442,14 +441,9 @@ export function useMobileInboxData() {
     if (insts.length === 0) return;
     await loadPersonalLists();
     const { items, failedChunks } = await fetchConversationsBatch(jids, insts);
-    if (failedChunks > 0) {
-      if (!mergeFailureNotifiedRef.current) {
-        mergeFailureNotifiedRef.current = true;
-        notify({ title: AR.chat.mergeSyncFailed, kind: 'error', durationMs: 8000 });
-      }
-    } else {
-      mergeFailureNotifiedRef.current = false;
-    }
+    // أمر المالك 2026-12-01: فشل دمج الحالات صامت نهائيًا — لا يُعرض أي إشعار
+    // للمستخدم إطلاقًا؛ الدمج يكتمل تلقائيًا مع دورة الجلب/اللحظي التالية.
+    void failedChunks;
     if (items.length === 0) return;
     const trashedJids = new Set(items.filter((x) => x.trashed).map((x) => x.chat_jid));
     setConversations((prev) => {

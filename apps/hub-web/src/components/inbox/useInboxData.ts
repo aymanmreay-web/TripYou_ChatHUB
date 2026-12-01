@@ -11,8 +11,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { ConversationItem, ConversationStatus } from '../../types';
-import { notify } from '../overlay/notify';
-import { AR } from '../../lib/i18n/ar';
 import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../lib/inbox/personalLists';
 
@@ -614,7 +612,6 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
     }
   }, []);
 
-  const mergeFailureNotifiedRef = useRef(false);
   const mergeDbTagsAndStatus = useCallback(async (list: ConversationItem[]) => {
     if (list.length === 0) return;
     const jids = Array.from(new Set(list.map((c) => c.chat_jid)));
@@ -622,14 +619,9 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
     if (insts.length === 0) return;
     await loadPersonalLists();
     const { items, failedChunks } = await fetchConversationsBatch(jids, insts);
-    if (failedChunks > 0 && items.length === 0) {
-      if (!mergeFailureNotifiedRef.current) {
-        mergeFailureNotifiedRef.current = true;
-        notify({ title: AR.chat.mergeSyncFailed, kind: 'error', durationMs: 8000 });
-      }
-    } else if (failedChunks === 0) {
-      mergeFailureNotifiedRef.current = false;
-    }
+    // أمر المالك 2026-12-01: فشل دمج الحالات صامت نهائيًا — لا يُعرض أي إشعار
+    // للمستخدم إطلاقًا؛ الدمج يكتمل تلقائيًا مع دورة الجلب/اللحظي التالية.
+    void failedChunks;
     if (items.length === 0) return;
     // WP9: أي صف قاعدة مهمل (سلة) لأي خط من خطوط المحادثة يُهمل العنصر كله
     const trashedJids = new Set(items.filter((x) => x.trashed).map((x) => x.chat_jid));
