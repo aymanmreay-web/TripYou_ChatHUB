@@ -20,6 +20,7 @@
  * الخطوط» طول قائمة المصدر المدمجة نفسها، وعدّادات التبويبات منها أيضاً.
  */
 import { ConversationItem } from '../../types';
+import { mergeDisplayGroups } from './displayGroups';
 
 export type ConversationFilterTab =
   | 'all'
@@ -132,39 +133,10 @@ export function buildSourceList(
     return scoped.filter((c) => c.line_id === lineFilter);
   }
 
-  // قرار المالك: المجموعات فقط تُدمج — الفردية تبقى منفصلة لكل خط وتُرد من خطها الوارد
-  const groupedMap = new Map<string, ConversationItem>();
-  for (const item of scoped) {
-    if (!item.is_group) {
-      groupedMap.set(`${item.id}`, item);
-      continue;
-    }
-    const key = item.chat_jid;
-    const existing = groupedMap.get(key);
-    if (!existing) {
-      groupedMap.set(key, {
-        ...item,
-        available_lines: [item.line_id],
-      });
-    } else {
-      const mergedLines = Array.from(
-        new Set([...(existing.available_lines || [existing.line_id]), item.line_id])
-      );
-      const existingTs = existing.last_customer_message_timestamp || 0;
-      const newTs = item.last_customer_message_timestamp || 0;
-      const mostRecent = newTs >= existingTs ? item : existing;
-
-      groupedMap.set(key, {
-        ...mostRecent,
-        id: `unified__${key}`,
-        unread_count: (existing.unread_count || 0) + (item.unread_count || 0),
-        available_lines: mergedLines,
-        line_id: mostRecent.line_id,
-        line_title: mergedLines.map((l) => getLineDisplayTitle(l)).join(' • '),
-      });
-    }
-  }
-  const sourceList = Array.from(groupedMap.values());
+  // قرار المالك: المجموعات فقط تُدمج — الفردية تبقى منفصلة لكل خط وتُرد من خطها الوارد.
+  // قاعدة مجموعة العرض الصارمة (2026-12-01): الدمج عبر lib/inbox/displayGroups —
+  // الإسناد لا يختفي من أي نسخة، والصورة/الاسم الحقيقيان يغلبان، والأعلام باتحاد.
+  const sourceList = mergeDisplayGroups(scoped, getLineDisplayTitle);
   sourceList.sort((a, b) => (b.last_customer_message_timestamp || 0) - (a.last_customer_message_timestamp || 0));
   return sourceList;
 }
