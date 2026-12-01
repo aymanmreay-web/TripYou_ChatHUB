@@ -129,6 +129,21 @@ export function rawSenderIsOwnLine(m: any, ownPhoneDigits?: Set<string>): boolea
   return candidates.some((d) => d && ownPhoneDigits.has(d));
 }
 
+/** فكّ أغلفة واتساب (عرض لمرة واحدة/مؤقتة/مستند بتعليق) عن رسالة خام */
+export function unwrapRawMessage(m: any): any {
+  return (
+    m?.message?.viewOnceMessageV2?.message ||
+    m?.message?.viewOnceMessageV2Extension?.message ||
+    m?.message?.viewOnceMessage?.message ||
+    m?.message?.ephemeralMessage?.message ||
+    m?.message?.documentWithCaptionMessage?.message ||
+    m?.message ||
+    null
+  );
+}
+
+const MEDIA_KINDS = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'] as const;
+
 /**
  * بصمة محتوى قوية لرسالة خام — لإزالة تكرار نفس الرسالة الواصلة عبر
  * خطين بمعرّفات واتساب مختلفة (دليل المالك 2026-12-01: صورة ResvBAR
@@ -138,18 +153,11 @@ export function rawSenderIsOwnLine(m: any, ownPhoneDigits?: Set<string>): boolea
  * لرسالتين مختلفتين في الثانية نفسها.
  */
 export function rawMessageContentSignature(m: any): string | null {
-  const msgObj =
-    m?.message?.viewOnceMessageV2?.message ||
-    m?.message?.viewOnceMessageV2Extension?.message ||
-    m?.message?.viewOnceMessage?.message ||
-    m?.message?.ephemeralMessage?.message ||
-    m?.message?.documentWithCaptionMessage?.message ||
-    m?.message;
+  const msgObj = unwrapRawMessage(m);
   if (!msgObj) return null;
   const text = msgObj.conversation || msgObj.extendedTextMessage?.text;
   if (typeof text === 'string' && text) return `t:${text}`;
-  const mediaKinds = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'] as const;
-  for (const kind of mediaKinds) {
+  for (const kind of MEDIA_KINDS) {
     const media = msgObj[kind];
     if (!media) continue;
     const strong = media.mediaKey || media.fileSha256 || media.fileEncSha256;
@@ -161,6 +169,70 @@ export function rawMessageContentSignature(m: any): string | null {
     return null;
   }
   return null;
+}
+
+/** نوع الوسائط في رسالة خام (أول نوع حاضر)، أو null إن لم تكن وسائط */
+export function rawMediaKind(m: any): string | null {
+  const msgObj = unwrapRawMessage(m);
+  if (!msgObj) return null;
+  for (const kind of MEDIA_KINDS) {
+    if (msgObj[kind]) return kind;
+  }
+  return null;
+}
+
+/**
+ * حالة وسائط رسالة خام: ‎'content'‎ إن حملت ما يُعرَض فعلاً (رابط أو مفتاح
+ * وسائط أو بصمة ملف أو تعليق أو اسم مستند)، و‎'shell'‎ إن كان كائن الوسائط
+ * حاضراً بلا أيٍّ من ذلك — قشرة فارغة تصل أحياناً عبر الخط الثاني فتُرسم
+ * فقاعة بيضاء خالية (شبح صورة 02:18). ‎null‎ لغير الوسائط.
+ */
+export function rawMediaState(m: any): 'content' | 'shell' | null {
+  const msgObj = unwrapRawMessage(m);
+  if (!msgObj) return null;
+  for (const kind of MEDIA_KINDS) {
+    const media = msgObj[kind];
+    if (!media) continue;
+    const hasContent =
+      media.url ||
+      media.directPath ||
+      media.mediaKey ||
+      media.fileSha256 ||
+      media.fileEncSha256 ||
+      (typeof media.caption === 'string' && media.caption) ||
+      (kind === 'documentMessage' && media.fileName);
+    return hasContent ? 'content' : 'shell';
+  }
+  return null;
+}
+
+/**
+ * مفتاح تجميع «التوأم القشري»: الثانية + نوع الوسائط داخل الخيط المدمج
+ * نفسه. يُستخدم فقط مع قاعدة صارمة (نسخة محتوى واحدة بالضبط وباقي
+ * المجموعة قشرات متوافقة المُرسل) — انظر تمريرة القشرة في
+ * mapEvolutionMessages.
+ */
+export function rawShellTwinKey(m: any): string | null {
+  const ts = Number(m?.messageTimestamp || 0);
+  if (!ts) return null;
+  const kind = rawMediaKind(m);
+  if (!kind) return null;
+  return `${ts}|${kind}`;
+}
+
+/**
+ * توافق مُرسل القشرة مع مُرسل نسخة المحتوى: نفس الرقم، أو القشرة نفسها
+ * من خطّ من خطوطنا (توأمها نسخة المحتوى الصادرة/الواصلة عبر خطّنا
+ * الآخر)، أو هوية ‎@lid‎ غير قابلة للحسم. قشرة مشارك أجنبي بجانب وسائط
+ * غيره في الثانية نفسها لا تتوافق — فلا تُحذف.
+ */
+function shellSenderCompatible(shell: any, content: any, ownPhoneDigits?: Set<string>): boolean {
+  const sDigits = digitsOf(shell?.key?.participant) || digitsOf((shell?.key as any)?.participantAlt);
+  const cDigits = digitsOf(content?.key?.participant) || digitsOf((content?.key as any)?.participantAlt);
+  if (sDigits && cDigits && sDigits === cDigits) return true;
+  if (rawSenderIsOwnLine(shell, ownPhoneDigits)) return true;
+  if (String(shell?.key?.participant || '').includes('@lid')) return true;
+  return false;
 }
 
 /**
@@ -227,6 +299,54 @@ export function mapEvolutionMessages(
     const kept = dedupedRawMsgs[at];
     if (m.key?.fromMe && !kept.key?.fromMe) {
       dedupedRawMsgs[at] = { ...m, key: m.key ? { ...m.key } : undefined };
+    }
+  }
+
+  // تمريرة «التوأم القشري» (دليل المالك 2026-12-01 19:03): نسخة الخط
+  // الثاني من وسائط قد تصل قشرةً فارغة — بلا رابط ولا mediaKey ولا بصمة —
+  // فتعجز البصمة القوية عن دمجها وتبقى فقاعة شبحية فارغة بجانب النسخة
+  // الكاملة. القاعدة الصارمة: داخل (ثانية + نوع وسائط) واحدة، إن وُجدت
+  // نسخة محتوى واحدة بالضبط وبقية المجموعة قشرات فارغة متوافقة المُرسل،
+  // تُحذف القشرات وتبقى نسخة المحتوى. نسختا محتوى مختلفتان لا تُدمجان
+  // أبداً هنا، وقشرة بلا توأم محتوى تبقى كما هي (قد تكون وسائط فشل
+  // تحميلها فعلاً ولا دليل على ازدواجها).
+  {
+    const twinGroups = new Map<string, number[]>();
+    dedupedRawMsgs.forEach((m, i) => {
+      const k = rawShellTwinKey(m);
+      if (!k) return;
+      const arr = twinGroups.get(k) || [];
+      arr.push(i);
+      twinGroups.set(k, arr);
+    });
+    const dropIdx = new Set<number>();
+    twinGroups.forEach((idxs: number[]) => {
+      if (idxs.length < 2) return;
+      const contentIdxs = idxs.filter((i: number) => rawMediaState(dedupedRawMsgs[i]) === 'content');
+      if (contentIdxs.length !== 1) return;
+      const keepIdx = contentIdxs[0];
+      const shellIdxs = idxs.filter((i: number) => i !== keepIdx && rawMediaState(dedupedRawMsgs[i]) === 'shell');
+      if (shellIdxs.length !== idxs.length - 1) return;
+      const keptMsg = dedupedRawMsgs[keepIdx];
+      if (!shellIdxs.every((i: number) => shellSenderCompatible(dedupedRawMsgs[i], keptMsg, ownPhoneDigits))) return;
+      // ملكية العمليات: إن حملت قشرةٌ محذوفة fromMe والنسخة المحفوظة لا
+      // تحمله، يُنقل إليها (خطّ القشرة هو المالك الفعلي للرسالة).
+      for (const i of shellIdxs) {
+        const shell = dedupedRawMsgs[i];
+        if (shell.key?.fromMe && !keptMsg.key?.fromMe) {
+          dedupedRawMsgs[keepIdx] = {
+            ...keptMsg,
+            key: keptMsg.key ? { ...keptMsg.key, fromMe: true } : keptMsg.key,
+            _originInstance: shell._originInstance || keptMsg._originInstance,
+          };
+        }
+        dropIdx.add(i);
+      }
+    });
+    if (dropIdx.size > 0) {
+      const afterShell = dedupedRawMsgs.filter((_, i) => !dropIdx.has(i));
+      dedupedRawMsgs.length = 0;
+      dedupedRawMsgs.push(...afterShell);
     }
   }
   uniqueRawMsgs.length = 0;

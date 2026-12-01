@@ -25,6 +25,7 @@ import {
 import {
   mapEvolutionMessages,
   rawCrossLineDedupKey,
+  rawMediaState,
   rawSenderIsOwnLine,
 } from '../../apps/hub-web/src/lib/inbox/messageMapping';
 import type { ConversationItem } from '../../apps/hub-web/src/types';
@@ -200,6 +201,60 @@ function rawMsg(partial: any): any {
   // بلا بصمة قوية (صورة بلا mediaKey ولا تعليق) لا مفتاح احتياطي — لا دمج محفوف
   const noKey = rawMsg({ __id: 'GGG', __participant: `${PEER}@s.whatsapp.net`, rest: { message: { imageMessage: { mimetype: 'image/jpeg' } } } });
   eq(rawCrossLineDedupKey(noKey, OWN), null, 'بلا مميِّز قوي لا بصمة احتياطية');
+}
+
+/* ── 3b) التوأم القشري: قشرة فارغة بجانب نسخة المحتوى (شبح 02:18 — 19:03) ── */
+{
+  // (a) صورة كاملة من خطّنا + قشرة فارغة عبر الخط الثاني (نفس المرسل/الثانية/النوع) → واحدة
+  const full = rawMsg({
+    __id: 'HHH1', __fromMe: true,
+    rest: { message: { imageMessage: { url: 'https://mmg.whatsapp.net/full.jpg', mimetype: 'image/jpeg' } }, _originInstance: 'Sells_2' },
+  });
+  const shell = rawMsg({
+    __id: 'HHH2', __participant: `${SELLS2}@s.whatsapp.net`,
+    rest: { message: { imageMessage: { mimetype: 'image/jpeg' } }, _originInstance: 'Master' },
+  });
+  eq(rawMediaState(full), 'content', 'النسخة الكاملة محتوى');
+  eq(rawMediaState(shell), 'shell', 'نسخة الخط الثاني قشرة فارغة');
+  eq(rawCrossLineDedupKey(shell, OWN), null, 'القشرة بلا بصمة قوية — البصمة وحدها لا تلتقطها');
+  const merged = mapEvolutionMessages([shell, full], TEST5, 'Master', OWN);
+  eq(merged.length, 1, 'الصورة وتوأمها القشري تظهران مرة واحدة');
+  eq(merged[0].direction, 'out', 'المحفوظة هي نسخة المحتوى في جهة المُرسل');
+  eq(merged[0].line_id, 'Sells_2', 'الخط المالك من نسخة المحتوى');
+
+  // (a2) القشرة بهوية ‎@lid‎ بلا بديل هاتفي — تبقى توأماً لنسخة المحتوى الصادرة
+  const shellLid = rawMsg({
+    __id: 'HHH3', __participant: '9988776655@lid',
+    rest: { message: { imageMessage: { mimetype: 'image/jpeg' } }, _originInstance: 'Master' },
+  });
+  eq(mapEvolutionMessages([shellLid, full], TEST5, 'Master', OWN).length, 1, 'قشرة ‎@lid‎ تُدمج مع نسخة المحتوى');
+
+  // (b) صورتان حقيقيتان مختلفتان في الثانية نفسها ومن المرسل نفسه → لا دمج
+  const imgA = rawMsg({
+    __id: 'III1', __participant: `${PEER}@s.whatsapp.net`,
+    rest: { message: { imageMessage: { url: 'https://mmg.whatsapp.net/a.jpg', mimetype: 'image/jpeg' } }, _originInstance: 'Master' },
+  });
+  const imgB = rawMsg({
+    __id: 'III2', __participant: `${PEER}@s.whatsapp.net`,
+    rest: { message: { imageMessage: { url: 'https://mmg.whatsapp.net/b.jpg', mimetype: 'image/jpeg' } }, _originInstance: 'Sells_2' },
+  });
+  eq(mapEvolutionMessages([imgA, imgB], TEST5, 'Master', OWN).length, 2, 'صورتان بمحتوى مختلف لا تُدمجان');
+
+  // (c) قشرة وحيدة بلا توأم محتوى → تبقى ظاهرة ولا تُخفى
+  const loneShell = rawMsg({
+    __id: 'JJJ1', __participant: `${PEER}@s.whatsapp.net`,
+    rest: { message: { imageMessage: { mimetype: 'image/jpeg' } }, _originInstance: 'Master' },
+  });
+  const loneMapped = mapEvolutionMessages([loneShell], TEST5, 'Master', OWN);
+  eq(loneMapped.length, 1, 'قشرة بلا توأم محتوى تبقى');
+  eq(loneMapped[0].direction, 'in', 'القشرة الوحيدة تحتفظ بجهتها');
+
+  // (c2) قشرة من مشارك آخر في ثانية صورة حقيقية — مُرسل غير متوافق فلا حذف
+  const peerShell = rawMsg({
+    __id: 'JJJ2', __participant: `${PEER}@s.whatsapp.net`,
+    rest: { message: { imageMessage: { mimetype: 'image/jpeg' } }, _originInstance: 'Master' },
+  });
+  eq(mapEvolutionMessages([peerShell, full], TEST5, 'Master', OWN).length, 2, 'قشرة مشارك آخر لا تُحذف بجانب صورتنا');
 }
 
 /* ── 4) خطة الحذف ── */
