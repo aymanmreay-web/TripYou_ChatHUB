@@ -86,7 +86,7 @@ export function useMobileInboxData() {
   const [inboxesList, setInboxesList] = useState<{ id: string; name_ar: string; color_hex: string; filter_type: string; line_ids: string[] }[]>([]);
   const [selectedInboxId, setSelectedInboxId] = useState<string>('all');
   const [lineFilter, setLineFilter] = useState<string>('all');
-  const [tagFilter] = useState<string>('');
+  const [tagFilter, setTagFilter] = useState<string>('');
 
   const readChatsSet = useRef<Set<string>>(new Set());
   const lastReadAtRef = useRef<Map<string, number>>(new Map());
@@ -2039,6 +2039,7 @@ export function useMobileInboxData() {
     instances, loadingInstances, selectedInstanceName, getLineDisplayTitle, lineKindMap, lineIdMap,
     inboxesList, selectedInboxId, setSelectedInboxId, currentInbox,
     lineFilter, setLineFilter,
+    tagFilter, setTagFilter,
     conversations, setConversations, loadingChats, chatsLoadError, fetchChats,
     searchQuery, setSearchQuery, filterTab, setFilterTab,
     filteredConversations, counts, lineCounts, sourceList,

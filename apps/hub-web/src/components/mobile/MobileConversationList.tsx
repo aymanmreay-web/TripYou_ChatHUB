@@ -118,6 +118,7 @@ export function MobileConversationList({
     searchQuery, setSearchQuery, filterTab, setFilterTab, filteredConversations, counts,
     inboxesList, selectedInboxId, setSelectedInboxId, isManager,
     instances, lineFilter, setLineFilter, lineCounts, getLineDisplayTitle, can, getDraft,
+    tagFilter, setTagFilter, dbTags,
   } = data;
 
   // WP12 (ب-8): تمرير صفوف الرقائق بعجلة الفأرة (تابلت بفأرة/سطح مكتب ضيق)
@@ -311,9 +312,12 @@ export function MobileConversationList({
           aria-label="المزيد من الفلاتر"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border border-[var(--border-subtle)] bg-[var(--card-bg)] text-[var(--text-secondary)]"
+          className="relative grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border border-[var(--border-subtle)] bg-[var(--card-bg)] text-[var(--text-secondary)]"
         >
           <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
+          {(tagFilter || lineFilter !== 'all') && (
+            <span className="absolute end-1 top-1 h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+          )}
         </button>
 
         {menuOpen && (
@@ -355,6 +359,45 @@ export function MobileConversationList({
                   </button>
                 );
               })}
+              {dbTags.length > 0 && (
+                <>
+                  <div className="mx-2 my-1.5 border-t border-[var(--border-subtle)]" aria-hidden="true" />
+                  <div className="px-2.5 pb-1 pt-0.5 text-[11px] font-bold text-[var(--text-muted)]">الوسوم</div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setTagFilter(''); setMenuOpen(false); }}
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 text-[13px] ${
+                      !tagFilter ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-main)]'
+                    }`}
+                  >
+                    <span>كل الوسوم</span>
+                  </button>
+                  {dbTags.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { setTagFilter(t.name); setMenuOpen(false); }}
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 text-[13px] ${
+                        tagFilter === t.name ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-main)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: t.hex_color || 'var(--text-muted)' }}
+                          aria-hidden="true"
+                        />
+                        {t.name}
+                      </span>
+                      {typeof t.count === 'number' && t.count > 0 && (
+                        <span className="tabular-nums text-[var(--text-muted)]"><bdi>{t.count}</bdi></span>
+                      )}
+                    </button>
+                  ))}
+                </>
+              )}
               {instances.length > 1 && (
                 <>
                   <div className="mx-2 my-1.5 border-t border-[var(--border-subtle)]" aria-hidden="true" />

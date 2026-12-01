@@ -23,6 +23,7 @@ import {
 import {
   buildSourceList,
   computeConversationCounts,
+  scopeConversations,
 } from '../../apps/hub-web/src/lib/inbox/conversationList';
 import {
   mapEvolutionMessages,
@@ -440,6 +441,39 @@ function rawMsg(partial: any): any {
   // عدّاد «الكل» من القائمة المدمجة: مُثبت أصلاً في القسم 2 أعلاه على
   // نفس بيانات الحجم الحقيقي (counts.all = 556 وcounts.groups = 400
   // عبر buildSourceList + computeConversationCounts — مسار الشريحة نفسه).
+}
+
+/* ── 9) فلتر الوسوم (طلب المالك 19:43): القائمة تُصفّى بوسم، والمجموعة المدمجة تطابق إن حمله أيٌّ من نسخها ── */
+{
+  const JID = '120363999888777@g.us';
+  const rows: ConversationItem[] = [
+    conv({ chat_jid: JID, is_group: true, line_id: 'Master', tags: [] }),
+    conv({ chat_jid: JID, is_group: true, line_id: 'Sells_2', tags: ['VIP'] }),
+    conv({ chat_jid: '963911111111@s.whatsapp.net', tags: ['VIP'] }),
+    conv({ chat_jid: '963922222222@s.whatsapp.net', tags: [] }),
+    conv({ chat_jid: '963933333333@s.whatsapp.net', tags: ['متابعة'] }),
+  ];
+  const scopeOpts = {
+    currentInbox: null, inboxesList: [], selectedInboxId: 'all',
+    user: { id: 'u1', full_name: 'أنا' }, isManager: true, isStaffWithoutInboxes: false,
+  };
+  const scoped = scopeConversations(rows, { ...scopeOpts, tagFilter: 'VIP' });
+  eq(scoped.length, 2, 'وسوم: النطاق بوسم VIP يبقي حامليه فقط (نسخة المجموعة + الفردية)');
+  const merged = buildSourceList(scoped, 'all', lineTitle);
+  eq(merged.filter((c) => c.chat_jid === JID).length, 1, 'وسوم: المجموعة المدمجة تظهر مرة واحدة رغم أن نسخة واحدة تحمل الوسم');
+  eq((merged.find((c) => c.chat_jid === JID)?.tags || []).includes('VIP'), true, 'وسوم: الصف المدمج يحمل الوسم');
+  eq(merged.length, 2, 'وسوم: القائمة المصفاة = المجموعة + الفردية الحاملة فقط');
+  const unscoped = scopeConversations(rows, { ...scopeOpts, tagFilter: '' });
+  eq(unscoped.length, 5, 'وسوم: مسح الفلتر يعيد القائمة كاملة');
+
+  // عقود الواجهة: الجوال يملك المحدّد الآن (كان tagFilter ثابتاً فارغاً)
+  const mobileList = fs.readFileSync('apps/hub-web/src/components/mobile/MobileConversationList.tsx', 'utf8');
+  const mobileHook = fs.readFileSync('apps/hub-web/src/components/mobile/useMobileInboxData.ts', 'utf8');
+  ok(mobileHook.includes('const [tagFilter, setTagFilter] = useState'), 'وسوم الجوال: حالة فلتر قابلة للضبط');
+  ok(mobileHook.includes('tagFilter, setTagFilter,'), 'وسوم الجوال: الفلتر ومضبّطه معروضان للقائمة');
+  ok(mobileList.includes('>الوسوم</div>'), 'وسوم الجوال: قسم الوسوم داخل قائمة الفلاتر القائمة');
+  ok(mobileList.includes('setTagFilter(t.name)'), 'وسوم الجوال: اختيار وسم يضبط الفلتر باسمه');
+  ok(mobileList.includes("setTagFilter('')"), 'وسوم الجوال: «كل الوسوم» يمسح الفلتر');
 }
 
 console.log(`\ndisplaygrp: ${passed} passed, ${failed} failed`);
