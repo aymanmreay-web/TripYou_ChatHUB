@@ -35,6 +35,7 @@ export const KIND_ICON: Record<string, React.ReactNode> = {
   // جاهزة لأي توسع مستقبلي:
   task_assigned: <CheckSquare className="w-4 h-4 text-emerald-400" />,
   sla_warning: <CalendarClock className="w-4 h-4 text-orange-400" />,
+  sla_breach: <CalendarClock className="w-4 h-4 text-rose-400" />,
   booking_created: <Star className="w-4 h-4 text-yellow-400" />,
   payment_received: <Receipt className="w-4 h-4 text-teal-400" />,
   line_offline: <WifiOff className="w-4 h-4 text-red-400" />,
@@ -64,6 +65,7 @@ export const KIND_LABEL: Record<string, string> = {
   system: 'نظام',
   task_assigned: 'مهمة جديدة',
   sla_warning: 'تحذير SLA',
+  sla_breach: 'تجاوز SLA',
   booking_created: 'حجز جديد',
   payment_received: 'دفعة واردة',
   line_offline: 'انقطاع خط',
