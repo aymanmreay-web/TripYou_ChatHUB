@@ -399,7 +399,7 @@ import { fileURLToPath } from 'url';
   eq(sendLib.includes('args.isGroup || args.staffOptOut'), false, 'p14 contract: groups no longer short-circuited client-side');
 
   const migration = fs.readFileSync(path.join(ROOT, 'db', 'migrations', '0020_signature_policy_governance.sql'), 'utf8');
-  ok(migration.includes('hub.signature_policy'), 'p14 contract: migration targets hub.signature_policy');
+  ok(migration.includes('public.signature_policy'), 'p14 contract: migration targets public.signature_policy (live schema — policy tables verified in public 2026-12-01)');
   ok(
     migration.includes('in_groups') && migration.includes('allow_staff_edit') && migration.includes('allow_staff_optout'),
     'p14 contract: migration carries the three governance columns'

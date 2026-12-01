@@ -105,11 +105,14 @@ export function ConversationActions({
                       المخصصة التي يعرّفها المدير تظهر هنا وتُحفظ وتُعرض في كل الأسطح.
                       عند فشل الجلب تبقى الخيارات الخمس الافتراضية كما كانت. */}
                   <select
-                    value={activeConversation.status || 'open'}
+                    value={activeConversation.status || ''}
                     onChange={(e) => handleUpdateStatus(e.target.value as ConversationStatus)}
                     disabled={statusSelectDisabled}
                     className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-3 py-1.5 outline-none font-medium cursor-pointer"
                   >
+                    <option value="" disabled className="bg-[var(--card-bg)] text-[var(--text-main)]">
+                      بلا حالة
+                    </option>
                     {statusDefs.length > 0 ? (
                       statusDefs.map((d) => (
                         <option key={d.key} value={d.key} className="bg-[var(--card-bg)] text-[var(--text-main)]">

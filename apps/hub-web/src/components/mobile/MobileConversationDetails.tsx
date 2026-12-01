@@ -264,7 +264,7 @@ function MobileConversationActions({
         onClick={() => setStatusOpen(true)}
       >
         <RefreshCw className="h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-        <span className="flex-1 truncate text-right">الحالة: {statusLabel(conv.status)}</span>
+        <span className="flex-1 truncate text-right">الحالة: {statusLabel(conv.status) || 'بلا حالة'}</span>
         <ChevronLeft className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
       </button>
 

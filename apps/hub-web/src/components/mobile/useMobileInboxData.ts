@@ -469,7 +469,8 @@ export function useMobileInboxData() {
         if (!db) return c;
         const dbTagNames = unionDbTagNames(items, c.chat_jid);
         const mergedTags = Array.from(new Set([...(c.tags || []), ...dbTagNames]));
-        const newStatus = (db.status as ConversationStatus) || c.status;
+        // Q-016: حالة القاعدة هي الحقيقة ولو كانت null (بلا حالة) — لا بديل «open» احتياطياً
+        const newStatus = (db.status ?? undefined) as ConversationStatus;
         const newAssignee = db.assigned_staff_name || c.assigned_staff_name;
         const newAssigneeId = db.assigned_staff_id || (c as any).assigned_staff_id;
         const newServerAccess = db.access_level || (c as any).server_access;

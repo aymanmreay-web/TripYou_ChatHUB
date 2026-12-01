@@ -798,12 +798,14 @@ export function ConversationInfoPanel({
                       <span className="text-meta text-[var(--text-muted)]">{T.lidUnresolved}</span>
                     ) : null}
                     <span className="flex items-center gap-2 flex-wrap justify-center">
-                      <span
-                        className={`status-chip text-meta px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
-                        style={statusBadgeStyle(conv.status)}
-                      >
-                        {statusLabel(conv.status)}
-                      </span>
+                      {statusLabel(conv.status) && (
+                        <span
+                          className={`status-chip text-meta px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
+                          style={statusBadgeStyle(conv.status)}
+                        >
+                          {statusLabel(conv.status)}
+                        </span>
+                      )}
                       <Badge tone={effSaved ? 'ok' : 'warn'}>{effSaved ? T.savedYes : T.savedNo}</Badge>
                       {lid && resolvedPhone && <Badge tone="neutral">{T.resolvedViaMembers}</Badge>}
                     </span>

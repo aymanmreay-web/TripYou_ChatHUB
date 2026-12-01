@@ -1,6 +1,6 @@
 -- 0020 — حوكمة سياسة التوقيع للمدير (P14، قرار المالك 2026-12-01)
 --
--- ثلاثة أعمدة على hub.signature_policy (سياسة النظام الواحدة، scope='system'):
+-- ثلاثة أعمدة على public.signature_policy (سياسة النظام الواحدة، scope='system'):
 --   in_groups          — شمول المجموعات: خيار المدير. الافتراضي false
 --                        فيبقى حظر P1 («لا توقيع في المجموعات أبداً»)
 --                        هو السلوك القائم حتى يفعّله المدير صراحة.
@@ -39,16 +39,16 @@
 --      and column_name in ('in_groups','allow_staff_edit','allow_staff_optout');
 --   -- 3 صفوف boolean، الافتراضات false/true/true
 --   select in_groups, allow_staff_edit, allow_staff_optout
---     from hub.signature_policy where scope = 'system';  -- false/true/true عند التطبيق
+--     from public.signature_policy where scope = 'system';  -- false/true/true عند التطبيق
 
-alter table hub.signature_policy
+alter table public.signature_policy
   add column if not exists in_groups boolean not null default false,
   add column if not exists allow_staff_edit boolean not null default true,
   add column if not exists allow_staff_optout boolean not null default true;
 
-comment on column hub.signature_policy.in_groups is
+comment on column public.signature_policy.in_groups is
   'P14: شمول محادثات المجموعات بالتوقيع — خيار المدير، افتراضياً مُطفأ (حظر P1 قائم)';
-comment on column hub.signature_policy.allow_staff_edit is
+comment on column public.signature_policy.allow_staff_edit is
   'P14: سماح الموظف بتعديل توقيعه بنفسه — يُرفض الحفظ خادمياً عند المنع';
-comment on column hub.signature_policy.allow_staff_optout is
+comment on column public.signature_policy.allow_staff_optout is
   'P14: سماح الموظف بإيقاف توقيعه بنفسه في الوضع الاختياري — يُتجاهل/يُرفض الإيقاف عند المنع';
