@@ -344,6 +344,52 @@ export async function removeLock(staffId: string, conversationId: string): Promi
   );
 }
 
+/* ───────────────── تجاوز المدير الأعلى (P12) ───────────────── */
+
+export interface ConversationLockOwner {
+  staff_id: string;
+  full_name: string | null;
+  locked_at: string;
+}
+
+/** أصحاب أقفال محادثة واحدة (أي موظف قفلها) — لتدقيق التجاوز وتسميته */
+export async function listConversationLockOwners(
+  conversationId: string
+): Promise<ConversationLockOwner[]> {
+  return q<ConversationLockOwner>(
+    `select l.staff_id, s.full_name, l.locked_at
+       from hub.conversation_locks l
+       left join hub.staff s on s.id = l.staff_id
+      where l.conversation_id = $1
+      order by l.locked_at asc`,
+    [conversationId]
+  );
+}
+
+/**
+ * P12 — الفتح القسري بصلاحية المدير الأعلى: يزيل قفل هذه المحادثة
+ * بعينها (صفوف كل من قفلها + منحهم) ويعيد أصحاب الأقفال ليُدقَّق كل
+ * تجاوز باسم صاحبه الأصلي. لا يمسّ hub.staff_lock_pins إطلاقاً —
+ * رمز كل موظف يبقى سارياً لمحادثاته الأخرى، وهذه المحادثة نفسها
+ * يمكن قفلها مجدداً بعد الفتح. البوابة (super_admin فقط) تُفرض في
+ * المسار قبل الاستدعاء، لا هنا.
+ */
+export async function forceUnlockConversation(
+  conversationId: string
+): Promise<ConversationLockOwner[]> {
+  const owners = await listConversationLockOwners(conversationId);
+  if (owners.length === 0) return owners;
+  await q(
+    `delete from hub.conversation_unlock_grants where conversation_id = $1`,
+    [conversationId]
+  );
+  await q(
+    `delete from hub.conversation_locks where conversation_id = $1`,
+    [conversationId]
+  );
+  return owners;
+}
+
 /* ───────────────────────── لقطة الواجهة ───────────────────────── */
 
 export interface MyLockEntry {

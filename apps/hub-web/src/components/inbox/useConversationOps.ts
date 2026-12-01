@@ -843,6 +843,29 @@ export function useConversationOps({
     }
   };
 
+  // P12: فتح قسري بصلاحية المدير الأعلى (قرار المالك 2026-12-01) —
+  // تأكيد موحّد عبر ask() ثم مسار خادمي يرفض أي دور آخر أصلاً (403).
+  // النجاح يزيل القفل نهائياً (لا منحة 30 دقيقة) فتُعاد جلب الرسائل
+  // فوراً؛ رمز صاحب القفل لا يُمسّ ويمكنه القفل مجدداً بعدها.
+  const handleAdminForceUnlock = async (conv: ConversationItem) => {
+    if (!isSuperAdmin) return;
+    const res = await ask({
+      title: 'فتح القفل — مدير أعلى',
+      body: 'سيُفتح قفل هذه المحادثة نهائياً بصلاحيتك كمدير أعلى، دون رمز صاحب القفل. يُسجَّل هذا الإجراء في سجل التدقيق باسمك وباسم من قفلها.',
+      confirmLabel: 'فتح القفل نهائياً',
+      danger: true,
+    });
+    if (!res?.confirmed) return;
+    try {
+      await lockApi.forceUnlock(conv.chat_jid, lockInstanceOf(conv));
+      await loadPersonalLists();
+      void fetchMessagesForChat(conv.chat_jid, lockInstanceOf(conv), conv.available_lines);
+      notify({ title: 'فُتح قفل المحادثة نهائياً — صلاحية المدير الأعلى', kind: 'success' });
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر فتح قفل المحادثة', kind: 'error' });
+    }
+  };
+
   // قفل جماعي (المدير الأعلى فقط في الواجهة): كل محددة عبر مسار القفل
   // الخادمي الفردي نفسه (منفّذ WP9) — بلا هوية قفل تُفتح نافذة إعداد
   // الرمز الشخصي أولاً ثم يُنفَّذ القفل الجماعي عند تأكيدها.
@@ -1334,7 +1357,7 @@ export function useConversationOps({
     handleBulkMarkUnread, handleBulkAssign, handleBulkStatus, handleBulkTags, handleBulkTask,
     handleBulkLock, handleBulkTrash,
     lockInstanceOf, openPinSetup, openPinUnlock, closePinModal,
-    handleLockConversation, handleRelockConversation, handlePinSetupConfirm,
+    handleLockConversation, handleRelockConversation, handleAdminForceUnlock, handlePinSetupConfirm,
     handlePinUnlockConfirm, handleFingerprintUnlock, handleRemoveLockWithPin, handleRemoveLockWithFingerprint,
     requestResolution, handleUpdateStatus, handleAssignStaff, submitAccessRequest, waitForConversationItem,
     setPinModalMode, setPinModalOpen, setRequestAccessSent, setRequestAccessSending, setRequestAccessError, setGrantRequestState, handleResetCircuitBreaker,
