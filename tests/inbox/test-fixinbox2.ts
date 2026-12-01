@@ -17,6 +17,9 @@
 import {
   fetchConversationsBatch,
   pickDbId,
+  pickDbRow,
+  unionDbTagNames,
+  realtimeUpdateAppliesTo,
   MERGE_CHUNK_SIZE,
   type DbConversationBatchItem,
 } from '../../apps/hub-web/src/lib/inbox/mergeBatch';
@@ -131,6 +134,40 @@ async function main() {
   eq(pickDbId(rows, 'g@g.us'), 'uuid-master', 'pickDbId: no line → first row');
   eq(pickDbId(rows, 'absent@g.us', 'Master'), undefined, 'pickDbId: unknown jid → undefined');
   eq(pickDbId([{ chat_jid: 'g@g.us', instance_name: 'Master' }], 'g@g.us', 'Master'), undefined, 'pickDbId: row without db_id → undefined');
+
+  // ── 8) P5 pickDbRow: اختيار حتمي — خطّ العنصر، ثم المُسند، ثم الأحدث ──
+  const multi: DbConversationBatchItem[] = [
+    { chat_jid: 'm@g.us', instance_name: 'Master', db_id: 'r-master', updated_at: '2026-12-01T01:00:00Z' },
+    { chat_jid: 'm@g.us', instance_name: 'Sells_2', db_id: 'r-sells', assigned_staff_id: 'staff-9', assigned_staff_name: 'دينيس', updated_at: '2026-11-30T01:00:00Z' },
+  ];
+  eq(pickDbRow(multi, 'm@g.us', 'Master')?.db_id, 'r-master', 'pickDbRow: own-line row wins over assigned/newer logic');
+  eq(pickDbRow(multi, 'm@g.us', 'Sells_2')?.db_id, 'r-sells', 'pickDbRow: sells row for sells item');
+  eq(pickDbRow(multi, 'm@g.us', 'OtherLine')?.db_id, 'r-sells', 'pickDbRow: unknown line → assigned row wins (يظهر مسنداً)');
+  eq(pickDbRow(multi, 'm@g.us')?.assigned_staff_id, 'staff-9', 'pickDbRow: no line → assigned row (لا «غير مسندة» كاذبة)');
+  const unassigned: DbConversationBatchItem[] = [
+    { chat_jid: 'u@g.us', instance_name: 'Master', db_id: 'r-old', updated_at: '2026-11-01T00:00:00Z' },
+    { chat_jid: 'u@g.us', instance_name: 'Sells_2', db_id: 'r-new', updated_at: '2026-12-01T00:00:00Z' },
+  ];
+  eq(pickDbRow(unassigned, 'u@g.us')?.db_id, 'r-new', 'pickDbRow: all unassigned → newest updated_at wins');
+  eq(pickDbRow([...unassigned].reverse(), 'u@g.us')?.db_id, 'r-new', 'pickDbRow: deterministic regardless of arrival order');
+  eq(pickDbRow(multi, 'absent@g.us', 'Master'), undefined, 'pickDbRow: unknown jid → undefined');
+
+  // ── 9) P5 unionDbTagNames: وسوم كل الصفوف ──
+  const tagged: DbConversationBatchItem[] = [
+    { chat_jid: 't@g.us', instance_name: 'Master', tags: [{ id: '1', name: 'طيران', color: '' }] },
+    { chat_jid: 't@g.us', instance_name: 'Sells_2', tags: [{ id: '2', name: 'عاجل', color: '' }, { id: '1', name: 'طيران', color: '' }] },
+    { chat_jid: 'z@g.us', instance_name: 'Master', tags: [{ id: '3', name: 'أخرى', color: '' }] },
+  ];
+  eq(unionDbTagNames(tagged, 't@g.us').sort(), ['طيران', 'عاجل'], 'unionDbTagNames: tags from all rows of the jid, deduped');
+  eq(unionDbTagNames(tagged, 'absent@g.us'), [], 'unionDbTagNames: unknown jid → empty');
+
+  // ── 10) P5 realtimeUpdateAppliesTo: مطابقة صفّية متى توفّر معرّف الصف ──
+  const known = new Set(['row-a', 'row-b']);
+  ok(realtimeUpdateAppliesTo({ id: 'row-b', chat_jid: 'm@g.us' }, known, { chat_jid: 'm@g.us', db_id: 'row-b' }), 'realtime: own row applies');
+  eq(realtimeUpdateAppliesTo({ id: 'row-b', chat_jid: 'm@g.us' }, known, { chat_jid: 'm@g.us', db_id: 'row-a' }), false, 'realtime: other line row does NOT apply');
+  ok(realtimeUpdateAppliesTo({ chat_jid: 'm@g.us' }, known, { chat_jid: 'm@g.us', db_id: 'row-a' }), 'realtime: no row id in payload → jid match (legacy)');
+  ok(realtimeUpdateAppliesTo({ id: 'row-b', chat_jid: 'm@g.us' }, new Set(), { chat_jid: 'm@g.us' }), 'realtime: list knows no row ids yet → jid match');
+  eq(realtimeUpdateAppliesTo({ id: 'row-b', chat_jid: 'm@g.us' }, known, { chat_jid: 'other@g.us', db_id: 'row-b' }), false, 'realtime: different jid never applies');
 
   console.log(`tests/inbox (fixinbox2): ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);

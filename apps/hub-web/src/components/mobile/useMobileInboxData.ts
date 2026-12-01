@@ -28,10 +28,11 @@ import { toast } from '../common/Toaster';
 import { useOverlay } from '../overlay/OverlayProvider';
 import type { ChatMessage, ConversationItem, ConversationStatus } from '../../types';
 import { fetchTags } from '../../lib/hubDb';
-import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from '../../lib/inbox/mergeBatch';
+import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../lib/inbox/personalLists';
 import { lockApi } from '../../lib/profile/lockSecurityClient';
-import { isQuietHoursNow } from '../../lib/inbox/time';
+import { isQuietHoursNow, ensureQuietHoursPolicy } from '../../lib/inbox/time';
+import { attemptTextSend, MemorySendQueue } from '../../lib/inbox/sendQueue';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
 import { setDynamicStatuses, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
 import type { TagCategoryDef } from '../../lib/tags/grouping';
@@ -450,14 +451,14 @@ export function useMobileInboxData() {
       mergeFailureNotifiedRef.current = false;
     }
     if (items.length === 0) return;
-    const byJid = new Map<string, DbConversationBatchItem>(items.map((x) => [x.chat_jid, x]));
     const trashedJids = new Set(items.filter((x) => x.trashed).map((x) => x.chat_jid));
     setConversations((prev) => {
       let changed = false;
       const next = prev.map((c) => {
-        const db = byJid.get(c.chat_jid);
+        // P5: صف حاكم حتمي لكل عنصر (خطّه أولاً) بدل فائز اعتباطي بمفتاح jid
+        const db = pickDbRow(items, c.chat_jid, c.line_id);
         if (!db) return c;
-        const dbTagNames = (db.tags || []).map((t) => t.name);
+        const dbTagNames = unionDbTagNames(items, c.chat_jid);
         const mergedTags = Array.from(new Set([...(c.tags || []), ...dbTagNames]));
         const newStatus = (db.status as ConversationStatus) || c.status;
         const newAssignee = db.assigned_staff_name || c.assigned_staff_name;
@@ -806,16 +807,21 @@ export function useMobileInboxData() {
           const updated = payload.new as any;
           if (!updated?.chat_jid) return;
           setConversations((prev) => {
+            // P5: مطابقة صفّية بمعرّف الصف متى توفّر (كما في سطح المكتب)
+            const knownDbIds = new Set(
+              prev.filter((c) => c.chat_jid === updated.chat_jid && c.db_id).map((c) => c.db_id as string)
+            );
+            const applies = (c: (typeof prev)[number]) => realtimeUpdateAppliesTo(updated, knownDbIds, c);
             const changed = prev.some(
               (c) =>
-                c.chat_jid === updated.chat_jid &&
+                applies(c) &&
                 (c.status !== (updated.status ?? c.status) ||
                   c.assigned_staff_name !== (updated.assigned_staff_name ?? c.assigned_staff_name) ||
                   c.assigned_staff_id !== (updated.assigned_staff_id ?? c.assigned_staff_id))
             );
             if (!changed) return prev;
             return prev.map((c) => {
-              if (c.chat_jid === updated.chat_jid) {
+              if (applies(c)) {
                 return {
                   ...c,
                   status: updated.status ?? c.status,
@@ -1264,8 +1270,10 @@ export function useMobileInboxData() {
   }, [activeConversation, isManager, availableStaff, selectedInstanceName, patchConversationDb]);
 
   const [activeConvTagIds, setActiveConvTagIds] = useState<string[]>([]);
+  // P11: تسميات واتساب الأصلية للمحادثة — عرض فقط كما في سطح المكتب
+  const [activeWaTags, setActiveWaTags] = useState<{ id: string; name: string; color: string }[]>([]);
   useEffect(() => {
-    if (!activeConversation?.chat_jid) { setActiveConvTagIds([]); return; }
+    if (!activeConversation?.chat_jid) { setActiveConvTagIds([]); setActiveWaTags([]); return; }
     let alive = true;
     (async () => {
       try {
@@ -1277,6 +1285,11 @@ export function useMobileInboxData() {
         const data = await res.json();
         if (!alive) return;
         setActiveConvTagIds((data.tags || []).map((t: any) => t.id));
+        setActiveWaTags(
+          (data.tags || [])
+            .filter((t: any) => t.kind === 'whatsapp' && (t.name_ar || '').trim().length > 0)
+            .map((t: any) => ({ id: t.id, name: (t.name_ar || '').trim(), color: t.color }))
+        );
       } catch { /* صامت */ }
     })();
     return () => { alive = false; };
@@ -1458,7 +1471,14 @@ export function useMobileInboxData() {
   const getDraft = useCallback((jid: string) => draftsRef.current[jid] || '', []);
 
   /* ─── الإرسال (نفس بوابات NativeChatInbox وترتيبها) ─── */
-  const isQuietHoursActive = useMemo(() => isQuietHoursNow(), []);
+  // P8: السياسة الموحّدة تُجلب عند الإقلاع ويُعاد الحساب بوصولها
+  const [quietHoursTick, setQuietHoursTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void ensureQuietHoursPolicy().then(() => { if (alive) setQuietHoursTick((t) => t + 1); });
+    return () => { alive = false; };
+  }, []);
+  const isQuietHoursActive = useMemo(() => isQuietHoursNow(), [quietHoursTick]);
   const [isSending, setIsSending] = useState(false);
 
   const resetBreaker = useCallback(() => {
@@ -1477,10 +1497,47 @@ export function useMobileInboxData() {
   }, [sendLineStatus, isSuperAdmin, getLineDisplayTitle]);
 
   /** التنفيذ الفعلي — يُستدعى بعد بوابة ساعات الهدوء (أو تأكيدها) */
+  // ─── P10: طابور الإرسال الذاكري (كما في سطح المكتب) ───
+  const sendQueueRef = useRef(new MemorySendQueue());
+  const flushingRef = useRef(false);
+  const flushSendQueue = useCallback(async () => {
+    if (flushingRef.current) return;
+    flushingRef.current = true;
+    try {
+      for (const item of sendQueueRef.current.list()) {
+        const attempt = await attemptTextSend(fetch as any, item.url, item.body);
+        if (attempt.kind === 'ok') {
+          sendQueueRef.current.remove(item.id);
+          setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'sent' as const } : m)));
+        } else if (attempt.kind === 'rejected') {
+          sendQueueRef.current.remove(item.id);
+          setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'failed' as const } : m)));
+        } else {
+          break;
+        }
+      }
+    } finally {
+      flushingRef.current = false;
+    }
+  }, [setMessages]);
+
+  useEffect(() => {
+    const onOnline = () => { void flushSendQueue(); };
+    window.addEventListener('online', onOnline);
+    const iv = setInterval(() => {
+      if (sendQueueRef.current.size > 0) void flushSendQueue();
+    }, 20000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      clearInterval(iv);
+    };
+  }, [flushSendQueue]);
+
   const executeSendMessage = useCallback(async (
     textToSendRaw: string,
     replyingTo: ChatMessage | null,
-    onSent: () => void
+    onSent: () => void,
+    opts?: { quietOverride?: boolean }
   ): Promise<boolean> => {
     const conv = activeConvRef.current;
     if (!conv || isSending) return false;
@@ -1516,25 +1573,71 @@ export function useMobileInboxData() {
         isGroup,
         staffOptOut: !includeSignature,
       });
-      const res = await fetch(`/api/evolution/instances/${effectiveLine}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: conv.chat_jid,
-          text: resolvedSend.textToSend,
-          ...(resolvedSend.storedSignature ? { signature: resolvedSend.storedSignature, staff_id: user?.id } : {}),
-          // الرد المقتبس — مع كافة بيانات الاقتباس الرسمي لواتساب
-          ...(replyingTo
+      // P10: الجسم يُبنى مرة واحدة — إعادة غسل الطابور ترسله حرفياً كما هو
+      const sendUrl = `/api/evolution/instances/${effectiveLine}/messages`;
+      const sendBody: Record<string, any> = {
+        to: conv.chat_jid,
+        text: resolvedSend.textToSend,
+        // P8: التجاوز الصريح بعد ورقة تأكيد الهدوء — الحارس الخادمي يرفض بدونه
+        ...(opts?.quietOverride ? { override_quiet: true } : {}),
+        ...(resolvedSend.storedSignature ? { signature: resolvedSend.storedSignature, staff_id: user?.id } : {}),
+        // الرد المقتبس — مع كافة بيانات الاقتباس الرسمي لواتساب
+        ...(replyingTo
+          ? {
+              quoted_message_id: replyingTo.msg_key_id || replyingTo.id,
+              quoted_body: replyingTo.body || '',
+              quoted_from_me: replyingTo.key_from_me || replyingTo.direction === 'out',
+              quoted_participant: replyingTo.key_participant,
+            }
+          : {}),
+      };
+      const attempt =
+        typeof navigator !== 'undefined' && navigator.onLine === false
+          ? ({ kind: 'offline' } as const)
+          : await attemptTextSend(fetch as any, sendUrl, sendBody);
+      if (attempt.kind === 'offline') {
+        // P10: انقطاع شبكة — متفائلة queued في الطابور، تُغسل عند عودة الاتصال
+        const queuedMsg: ChatMessage = {
+          id: `queued-${Date.now()}`,
+          conversation_id: conv.id,
+          chat_jid: conv.chat_jid,
+          direction: 'out',
+          body: text,
+          signature: resolvedSend.localSignature,
+          media_type: 'text',
+          sender_name: user?.full_name || 'أنت',
+          status: 'queued',
+          line_id: effectiveLine,
+          created_at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+          reply_to: replyingTo
             ? {
-                quoted_message_id: replyingTo.msg_key_id || replyingTo.id,
-                quoted_body: replyingTo.body || '',
-                quoted_from_me: replyingTo.key_from_me || replyingTo.direction === 'out',
-                quoted_participant: replyingTo.key_participant,
+                id: replyingTo.msg_key_id || replyingTo.id,
+                sender_name: replyingTo.sender_name,
+                body: replyingTo.body || '',
               }
-            : {}),
-        }),
-      });
-      if (res.ok) {
+            : undefined,
+        };
+        sendQueueRef.current.add({ id: queuedMsg.id, url: sendUrl, body: sendBody });
+        setMessages((prev) => [...prev, queuedMsg]);
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === conv.id
+              ? {
+                  ...c,
+                  last_message_text: text,
+                  last_message_at: 'الآن',
+                  status: c.status === 'open' ? ('in_progress' as ConversationStatus) : c.status,
+                }
+              : c
+          )
+        );
+        delete draftsRef.current[conv.chat_jid];
+        persistDraft(conv.chat_jid, '');
+        toast({ title: 'لا اتصال بالشبكة — حُفظت الرسالة في طابور الإرسال وستُرسل تلقائياً عند عودة الاتصال', kind: 'info', durationMs: 6000 });
+        onSent();
+        return true;
+      }
+      if (attempt.kind === 'ok') {
         setConsecutiveErrors(0);
         const newMsg: ChatMessage = {
           id: `msg-${Date.now()}`,
@@ -1575,14 +1678,13 @@ export function useMobileInboxData() {
         onSent();
         return true;
       }
-      const errData = await res.json().catch(() => ({}));
       const newErrCount = consecutiveErrors + 1;
       setConsecutiveErrors(newErrCount);
       if (newErrCount >= 3) {
         setIsBreakerTripped(true);
         toast({ title: '⚡ تحذير قاطع الدائرة (Circuit Breaker): تم إيقاف الإرسال بعد 3 أخطاء متتالية لحماية خط واتساب من الحظر!', kind: 'error', durationMs: 8000 });
       } else {
-        toast({ title: `فشل الإرسال عبر واتساب (محاولة ${newErrCount}/3): ${errData.error || res.statusText}`, kind: 'error' });
+        toast({ title: `فشل الإرسال عبر واتساب (محاولة ${newErrCount}/3): ${attempt.kind === 'rejected' ? attempt.error || `HTTP ${attempt.status}` : ''}`, kind: 'error' });
       }
       return false;
     } catch (err: any) {
@@ -1863,6 +1965,16 @@ export function useMobileInboxData() {
     },
     [lockInstanceOf, loadPersonalLists]
   );
+  /* P12: فتح قسري بصلاحية المدير الأعلى — الخادم يرفض أي دور آخر (403)؛
+     النجاح يزيل القفل نهائياً فتُعاد جلب الرسائل فوراً */
+  const forceUnlockConversation = useCallback(
+    async (conv: ConversationItem) => {
+      await lockApi.forceUnlock(conv.chat_jid, lockInstanceOf(conv));
+      await loadPersonalLists();
+      fetchMessagesForChat(conv.chat_jid, lockInstanceOf(conv), conv.available_lines);
+    },
+    [lockInstanceOf, loadPersonalLists, fetchMessagesForChat]
+  );
   const refreshLocks = loadPersonalLists;
 
   return {
@@ -1882,13 +1994,13 @@ export function useMobileInboxData() {
     requestSendMessage, executeSendMessage, sendMediaFile, isSending,
     handleReactToMessage, handleDeleteForMe, handleDeleteForEveryone, handleVotePoll,
     handleToggleFavorite, favoritesList,
-    dbTags, tagCategories, statusDefs, activeConvTagIds, toggleConversationTag,
+    dbTags, tagCategories, statusDefs, activeConvTagIds, activeWaTags, toggleConversationTag,
     availableStaff, updateStatus, assignStaff, patchConversationDb,
     submitAccessRequest, refreshGrants, grantSelfLine, submitLineReplyRequest, setSendingLineInstance,
     getDraft, scheduleDraftSave, persistDraft,
     markAsReadLocallyAndInDb,
     locksByJid, lockIdentity, isLockedJid, isWithheldJid, lockConversation, relockConversation,
-    unlockConversationWithPin, unlockConversationWithFingerprint, setLockPin, removeLock, refreshLocks,
+    unlockConversationWithPin, unlockConversationWithFingerprint, setLockPin, removeLock, forceUnlockConversation, refreshLocks,
   };
 }
 

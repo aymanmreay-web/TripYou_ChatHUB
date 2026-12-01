@@ -13,7 +13,7 @@ import { supabase } from '../../lib/supabase';
 import type { ConversationItem, ConversationStatus } from '../../types';
 import { notify } from '../overlay/notify';
 import { AR } from '../../lib/i18n/ar';
-import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from '../../lib/inbox/mergeBatch';
+import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../lib/inbox/personalLists';
 
 export interface EvolutionInstanceSummary {
@@ -631,15 +631,15 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
       mergeFailureNotifiedRef.current = false;
     }
     if (items.length === 0) return;
-    const byJid = new Map<string, DbConversationBatchItem>(items.map((x) => [x.chat_jid, x]));
     // WP9: أي صف قاعدة مهمل (سلة) لأي خط من خطوط المحادثة يُهمل العنصر كله
     const trashedJids = new Set(items.filter((x) => x.trashed).map((x) => x.chat_jid));
     setConversations((prev) => {
       let changed = false;
       const next = prev.map((c) => {
-        const db = byJid.get(c.chat_jid);
+        // P5: صف حاكم حتمي لكل عنصر (خطّه أولاً) بدل فائز اعتباطي بمفتاح jid
+        const db = pickDbRow(items, c.chat_jid, c.line_id);
         if (!db) return c;
-        const dbTagNames = (db.tags || []).map((t) => t.name);
+        const dbTagNames = unionDbTagNames(items, c.chat_jid);
         const mergedTags = Array.from(new Set([...(c.tags || []), ...dbTagNames]));
         const newStatus = (db.status as ConversationStatus) || c.status;
         const newAssignee = db.assigned_staff_name || c.assigned_staff_name;
@@ -756,17 +756,23 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
           const updated = payload.new as any;
           if (!updated?.chat_jid) return;
           setConversations((prev) => {
+            // P5: مطابقة صفّية بمعرّف الصف متى توفّر — لا تُكتب حالة خطّ
+            // فوق عنصر خطّ آخر لنفس العميل.
+            const knownDbIds = new Set(
+              prev.filter((c) => c.chat_jid === updated.chat_jid && c.db_id).map((c) => c.db_id as string)
+            );
+            const applies = (c: (typeof prev)[number]) => realtimeUpdateAppliesTo(updated, knownDbIds, c);
             // م8: لا نعيد الرسم إلا عند تغير فعلي في الحالة أو الإسناد
             const changed = prev.some(
               (c) =>
-                c.chat_jid === updated.chat_jid &&
+                applies(c) &&
                 (c.status !== (updated.status ?? c.status) ||
                   c.assigned_staff_name !== (updated.assigned_staff_name ?? c.assigned_staff_name) ||
                   c.assigned_staff_id !== (updated.assigned_staff_id ?? c.assigned_staff_id))
             );
             if (!changed) return prev;
             return prev.map((c) => {
-              if (c.chat_jid === updated.chat_jid) {
+              if (applies(c)) {
                 return {
                   ...c,
                   status: updated.status ?? c.status,
