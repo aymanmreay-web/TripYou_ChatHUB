@@ -77,7 +77,8 @@ export function useMessages() {
         const pendingLocal = prev.filter((m) => {
           if (m.chat_jid !== chatJid || m.direction !== 'out') return false;
           if (mappedKeys.has(m.id) || (m.msg_key_id && mappedKeys.has(m.msg_key_id))) return false;
-          const isOptimistic = m.status === 'sending' || m.id.startsWith('sent-batch-') || m.id.startsWith('media-') || m.id.startsWith('msg-');
+          // P10: رسائل طابور الإرسال (queued) محلية متفائلة أيضاً — تبقى ظاهرة حتى تُغسل
+          const isOptimistic = m.status === 'sending' || m.status === 'queued' || m.id.startsWith('sent-batch-') || m.id.startsWith('media-') || m.id.startsWith('msg-') || m.id.startsWith('queued-');
           const isRecent = typeof m.ts === 'number' && now - m.ts < 20000;
           return isOptimistic || isRecent;
         });

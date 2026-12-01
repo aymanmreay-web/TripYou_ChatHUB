@@ -18,6 +18,7 @@ import { AR } from '../../lib/i18n/ar';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { toast } from '../common/Toaster';
 import { ComposerInput, ComposerInputHandle } from './ComposerInput';
+import { lineHealthMeta } from '../../lib/inbox/lineHealth';
 import { EmojiPicker } from './EmojiPicker';
 import { RecordingClock } from './RecordingClock';
 
@@ -49,6 +50,8 @@ export interface ComposerProps {
   user: any;
   currentInbox: { id: string } | null | undefined;
   sendLineStatus: Map<string, { allowed: boolean; reason: string }>;
+  /** P10: صحة الخطوط (اسم النسخة ← connectionStatus) لنقاط صحة حبّة المؤلّف */
+  lineHealth?: Record<string, string>;
   effectiveSendInstance: string;
   lineIdMap: Record<string, string>;
   grantRequestState: 'none' | 'sending' | 'sent';
@@ -95,7 +98,7 @@ export function Composer({
   handleBulkDelete, setForwardBulkTargetOpen, setMsgSelectionMode,
   setSelectedMsgIds, activeConversation, contentAccess, ownsConversationLine,
   reqSentType, submitPermissionRequest, isManager, user, currentInbox,
-  sendLineStatus, effectiveSendInstance, lineIdMap, grantRequestState,
+  sendLineStatus, effectiveSendInstance, lineHealth, lineIdMap, grantRequestState,
   setGrantRequestState, replyingToMessage, setReplyingToMessage,
   isRecordingVoice, handleCancelVoiceRecording, handleStopAndSendVoiceRecording,
   isSendingMedia, handleSendMessage, fileInputRef, handleMultiFileInputChange,
@@ -702,6 +705,11 @@ export function Composer({
               title="خط الإرسال — اضغط لاختيار الخط الذي ستُرسل منه"
             >
               <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+              {/* P10: نقطة صحة خط الإرسال الحالي */}
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${lineHealthMeta(lineHealth?.[effectiveSendInstance]).dotClass}`}
+                title={lineHealthMeta(lineHealth?.[effectiveSendInstance]).label}
+              />
               <span className="truncate">{getLineDisplayTitle(effectiveSendInstance)}</span>
               <ChevronDown className="w-3 h-3 shrink-0" />
             </Button>
@@ -733,7 +741,11 @@ export function Composer({
                             : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
                         }`}
                       >
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${st?.allowed === false ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                        {/* P10: النقطة للصحة (اتصال) لا للإذن — الإذن بأيقونة الحظر */}
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${lineHealthMeta(lineHealth?.[inst.name]).dotClass}`}
+                          title={lineHealthMeta(lineHealth?.[inst.name]).label}
+                        />
                         <span className="flex-1 truncate">{getLineDisplayTitle(inst.name)}</span>
                         {st?.allowed === false && <Ban className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
                         {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}

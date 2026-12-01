@@ -12,6 +12,7 @@ import { Menu } from '../overlay/Menu';
 import { Avatar, Button, IconButton } from '../ui';
 import { AR } from '../../lib/i18n/ar';
 import { filterTagsByScope, groupTagsByCategory } from '../../lib/tags/grouping';
+import { lineHealthMeta } from '../../lib/inbox/lineHealth';
 import type { TagCategoryDef } from '../../lib/tags/grouping';
 import type { ConversationItem } from '../../types';
 import type { EvolutionInstanceSummary } from './useInboxData';
@@ -29,6 +30,8 @@ export interface InboxTopRowProps {
   tagFilter: string;
   setTagFilter: React.Dispatch<React.SetStateAction<string>>;
   dbTags: { id: string; name: string; hex_color: string; scope?: 'contact' | 'conversation' | 'both'; category_key?: string | null; count?: number }[];
+  /** P11: تسميات واتساب الأصلية — مجموعة مستقلة في قائمة المرشّحات، قراءة فقط */
+  waTags?: { id: string; name: string; color: string }[];
   tagCategories: TagCategoryDef[];
   can: (perm: string) => boolean;
   setNewChatOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -41,7 +44,7 @@ export interface InboxTopRowProps {
 export function InboxTopRow({
   user, inboxesList, selectedInboxId, setSelectedInboxId, setLineFilter,
   instances, getLineDisplayTitle,
-  tagFilter, setTagFilter, dbTags, tagCategories, can,
+  tagFilter, setTagFilter, dbTags, waTags, tagCategories, can,
   setNewChatOpen, setResolutionQueueOpen,
 }: InboxTopRowProps) {
   const [inboxMenuPos, setInboxMenuPos] = useState<{ right: number; top: number; width: number } | null>(null);
@@ -59,17 +62,12 @@ export function InboxTopRow({
     const inst = instances.find(
       (i) => i.name === lineIdOrName || (i as any).id === lineIdOrName
     );
-    const status = inst?.connectionStatus;
-    const isConnected = status === 'open';
-    const isConnecting = status === 'connecting';
+    // P10: دلالات الصحة من المصدر المشترك lineHealthMeta (نفس الشكل السابق)
+    const meta = lineHealthMeta(inst?.connectionStatus);
     return {
       title: getLineDisplayTitle(inst?.name || lineIdOrName),
-      dotClass: isConnected
-        ? 'bg-emerald-500'
-        : isConnecting
-          ? 'bg-amber-400'
-          : 'bg-rose-500',
-      label: isConnected ? 'متصل' : isConnecting ? 'يعيد الاتصال…' : 'منقطع',
+      dotClass: meta.dotClass,
+      label: meta.label,
     };
   };
 
@@ -310,6 +308,34 @@ export function InboxTopRow({
             ))}
           </div>
         ))}
+        {/* P11: تسميات واتساب الأصلية — مجموعة مصنّفة مستقلة (مرشّح قراءة فقط) */}
+        {(waTags ?? []).length > 0 && (
+          <div>
+            <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-[var(--text-muted)]">
+              وسوم واتساب
+            </div>
+            {(waTags ?? []).map((t) => (
+              <Button
+                variant="ghost"
+                key={t.id}
+                onClick={() => {
+                  setTagFilter(t.name);
+                  setTagMenuPos(null);
+                }}
+                className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
+                  tagFilter === t.name ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
+                }`}
+              >
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ background: t.color || 'var(--primary)' }}
+                />
+                <span className="flex-1 truncate">{t.name}</span>
+                {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
+              </Button>
+            ))}
+          </div>
+        )}
       </Menu>
     </>
   );
