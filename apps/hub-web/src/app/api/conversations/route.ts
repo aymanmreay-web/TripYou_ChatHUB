@@ -97,7 +97,13 @@ export async function GET(req: NextRequest) {
                 ) as tags,
                 exists(
                   select 1 from hub.trash_registry tr
-                   where tr.entity_type = 'conversation' and tr.entity_id = c.id::text and tr.state = 'trashed'
+                   where tr.entity_type = 'conversation' and tr.state = 'trashed'
+                     and (tr.entity_id = c.id::text
+                          -- مجموعة العرض (2026-12-01): حذف/سلة مجموعة يسري
+                          -- على نسخها كلها بمفتاح chat_jid حتى لا تعود من
+                          -- خطها التوأم (الفردية تبقى بمعرّف الصف فقط —
+                          -- نفس العميل على خطين محادثتان منفصلتان أصلاً)
+                          or (c.chat_jid like '%@g.us' and tr.chat_jid = c.chat_jid))
                 ) as trashed
          from hub.conversations c
          join hub.lines l on l.id = c.line_id
