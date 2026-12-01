@@ -188,6 +188,9 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   /* W-04.15 / LOCK-DB: ورقة قفل المحادثة (إعداد رمز شخصي / فكّ قفل) —
      نفس حالات نافذة سطح المكتب وحقولها عبر lockApi المشترك */
   const [pinSheetMode, setPinSheetMode] = useState<'setup' | 'unlock' | null>(null);
+  // مهمة 9: غرض ورقة الإعداد — «lock» أصلاً، و«unlock» استرداداً من فكّ
+  // قفل بلا هوية (التعيين يتبعه فكّ فوري لا قفل جديد).
+  const [pinSheetPurpose, setPinSheetPurpose] = useState<'lock' | 'unlock'>('lock');
   /* PWA — أمر المالك (نصوص غير قابلة للتحديد): ورقة إجراءات الرسالة
      بالضغط المطوّل — النسخ عبرها حصراً («نسخ النص»)، مع رد/تحويل/
      تثبيت/مفضلة/تفاعل/حذف عبر نفس نقاط سطح المكتب. */
@@ -576,7 +579,15 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
     setPinValue('');
     setPinConfirm('');
     setPinError('');
+    setPinSheetPurpose('lock');
     setPinSheetMode(mode);
+  };
+  const openPinSetupForUnlock = () => {
+    setPinValue('');
+    setPinConfirm('');
+    setPinError('');
+    setPinSheetPurpose('unlock');
+    setPinSheetMode('setup');
   };
   /* W-04.8: تطابقات البحث داخل المحادثة */
   const searchMatches = useMemo(
@@ -1173,17 +1184,24 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                   }
                   setPinBusy(true);
                   void data.setLockPin(pinValue)
-                    .then(() => data.lockConversation(conv))
+                    .then(() =>
+                      pinSheetPurpose === 'unlock'
+                        ? data.unlockConversationWithPin(conv, pinValue)
+                        : data.lockConversation(conv)
+                    )
                     .then(() => {
                       setPinSheetMode(null);
-                      notify({ title: 'تم قفل المحادثة', kind: 'success' });
+                      notify({
+                        title: pinSheetPurpose === 'unlock' ? 'تم فكّ قفل المحادثة — مفتوحة 30 دقيقة' : 'تم قفل المحادثة',
+                        kind: 'success',
+                      });
                     })
                     .catch((e: any) => setPinError(e?.message || 'تعذّر تعيين رمز القفل'))
                     .finally(() => setPinBusy(false));
                 }}
                 className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-40"
               >
-                تعيين الرمز وقفل المحادثة
+                {pinSheetPurpose === 'unlock' ? 'تعيين الرمز وفكّ القفل' : 'تعيين الرمز وقفل المحادثة'}
               </button>
             </>
           ) : (
@@ -1199,9 +1217,23 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                   aria-label="رمز القفل"
                   className="min-h-[52px] w-full rounded-xl border border-[var(--accent)]/50 bg-[var(--card-bg)] px-4 text-center font-mono text-lg tracking-[0.5em] text-[var(--text-main)] outline-none"
                 />
+              ) : data.lockIdentity.credentials.length === 0 ? (
+                <div className="space-y-2">
+                  <p className="text-center text-xs leading-relaxed text-[var(--text-muted)]">
+                    هذه المحادثة مقفلة لكن حسابك بلا رمز قفل ولا بصمة مسجّلة — عيّن رمزاً الآن وسيُفكّ قفلها به فوراً.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={pinBusy}
+                    onClick={openPinSetupForUnlock}
+                    className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-40"
+                  >
+                    تعيين رمز قفل الآن وفكّ القفل
+                  </button>
+                </div>
               ) : (
                 <p className="text-center text-xs leading-relaxed text-[var(--text-muted)]">
-                  لا رمز قفل معيّناً لحسابك — فكّ ببصمتك، أو عيّن رمزاً من «ملفي ← قفل المحادثات والبصمة».
+                  لا رمز قفل معيّناً لحسابك — فكّ ببصمتك أدناه.
                 </p>
               )}
               {pinError && <p className="text-center text-xs font-medium text-[var(--bad)]">{pinError}</p>}

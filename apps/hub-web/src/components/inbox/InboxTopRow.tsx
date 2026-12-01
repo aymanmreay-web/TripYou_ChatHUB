@@ -11,7 +11,7 @@ import { Check, ChevronDown, ClipboardList, Plus, Tags } from 'lucide-react';
 import { Menu } from '../overlay/Menu';
 import { Avatar, Button, IconButton } from '../ui';
 import { AR } from '../../lib/i18n/ar';
-import { groupTagsByCategory } from '../../lib/tags/grouping';
+import { filterTagsByScope, groupTagsByCategory } from '../../lib/tags/grouping';
 import type { TagCategoryDef } from '../../lib/tags/grouping';
 import type { ConversationItem } from '../../types';
 import type { EvolutionInstanceSummary } from './useInboxData';
@@ -278,7 +278,10 @@ export function InboxTopRow({
           {!tagFilter && <Check className="w-3.5 h-3.5" />}
         </Button>
         {groupTagsByCategory(
-          dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count })),
+          filterTagsByScope(
+            dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count })),
+            'conversation'
+          ),
           tagCategories
         ).map((g) => (
           <div key={g.category.key}>

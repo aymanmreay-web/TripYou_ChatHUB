@@ -552,6 +552,7 @@ export function NativeChatInbox() {
     handleBulkLock, handleBulkTrash,
     lockInstanceOf, openPinSetup, openPinUnlock, closePinModal,
     handleLockConversation, handleRelockConversation, handlePinSetupConfirm,
+    handlePinSetupWithFingerprint, fpAvailable, openPinSetupForUnlock,
     handlePinUnlockConfirm, handleFingerprintUnlock, handleRemoveLockWithPin, handleRemoveLockWithFingerprint,
     requestResolution, handleUpdateStatus, handleAssignStaff, submitAccessRequest, waitForConversationItem,
     setPinModalMode, setPinModalOpen, setRequestAccessSent, setRequestAccessSending, setRequestAccessError, setGrantRequestState, handleResetCircuitBreaker,
@@ -1566,6 +1567,9 @@ export function NativeChatInbox() {
           setPinError={setPinError}
           pinBusy={pinBusy}
           handlePinSetupConfirm={handlePinSetupConfirm}
+          handlePinSetupWithFingerprint={handlePinSetupWithFingerprint}
+          fingerprintAvailable={fpAvailable}
+          onRequestSetupFromUnlock={openPinSetupForUnlock}
           handlePinUnlockConfirm={handlePinUnlockConfirm}
           handleFingerprintUnlock={handleFingerprintUnlock}
           handleRemoveLockWithPin={handleRemoveLockWithPin}

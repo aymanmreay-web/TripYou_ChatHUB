@@ -39,7 +39,7 @@ export function useConversationTags({ activeConversation, selectedInstanceName, 
         const rows = await fetchTags();
         setDbTags(
           rows
-            .filter((t) => t.is_active !== false)
+            .filter((t) => t.is_active !== false && (t.name || '').trim().length > 0)
             .map((t) => ({ id: t.id, name: t.name, hex_color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count }))
         );
       } catch { /* صامت */ }

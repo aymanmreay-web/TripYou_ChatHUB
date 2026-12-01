@@ -130,6 +130,15 @@ export function useConversationOps({
 
   const [pinModalOpen, setPinModalOpen] = useState<boolean>(false);
   const [pinModalMode, setPinModalMode] = useState<'setup' | 'unlock'>('unlock');
+  // ChatHUB v2 (مهمة 9): غرض الإعداد — «lock» قفلٌ بعد التعيين (الأصل)،
+  // و«unlock» استرداد محادثة مقفلة بلا هوية: التعيين يتبعه فكّ فوري.
+  const [pinSetupPurpose, setPinSetupPurpose] = useState<'lock' | 'unlock'>('lock');
+  const [fpAvailable, setFpAvailable] = useState<boolean>(false);
+  useEffect(() => {
+    let alive = true;
+    void lockApi.fingerprintAvailable().then((v) => { if (alive) setFpAvailable(v); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const [pinInput, setPinInput] = useState<string>('');
   const [pinConfirmInput, setPinConfirmInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
@@ -781,14 +790,19 @@ export function useConversationOps({
   // ─── LOCK-DB: عمليات القفل الخادمية (فردي وجماعي) ───
   const lockInstanceOf = (conv: ConversationItem) => conv.line_id || selectedInstanceName;
 
-  const openPinSetup = (bulkMode: boolean) => {
+  const openPinSetup = (bulkMode: boolean, purpose: 'lock' | 'unlock' = 'lock') => {
     setPinModalBulk(bulkMode);
+    setPinSetupPurpose(purpose);
     setPinModalMode('setup');
     setPinInput('');
     setPinConfirmInput('');
     setPinError('');
     setPinModalOpen(true);
   };
+
+  // من نافذة الفكّ بلا أي هوية: التبديل إلى الإعداد بغرض الفكّ — لا تُقفل
+  // محادثة أبداً على مستخدم لا يملك وسيلة فتحها (مهمة 9).
+  const openPinSetupForUnlock = () => openPinSetup(false, 'unlock');
 
   const openPinUnlock = () => {
     setPinModalBulk(false);
@@ -799,6 +813,13 @@ export function useConversationOps({
   };
 
   const handleLockConversation = async (conv: ConversationItem) => {
+    // مهمة 9: فحص الهوية عند العميل أولاً (كما في القفل الجماعي وزر
+    // اللوحة) — أول قفل بلا رمز/بصمة يفتح إعداد الرمز قبل أي قفل، ولا
+    // يبقى مصير التجربة معلّقاً على وصول رمز خطأ الخادم 412 وحده.
+    if (!lockIdentity.pin_set && lockIdentity.credentials.length === 0) {
+      openPinSetup(false);
+      return;
+    }
     try {
       await lockApi.lock(conv.chat_jid, lockInstanceOf(conv), conv.title);
       await loadPersonalLists();
@@ -856,7 +877,7 @@ export function useConversationOps({
     notify({ title: 'تم فكّ قفل المحادثة — مفتوحة 30 دقيقة', kind: 'success' });
   };
 
-  const handlePinSetupConfirm = async () => {
+  const runPinSetup = async (withFingerprint: boolean) => {
     if (!/^\d{4,6}$/.test(pinInput)) {
       setPinError('يجب أن يتكوّن الرمز من 4 إلى 6 أرقام');
       return;
@@ -868,7 +889,28 @@ export function useConversationOps({
     setPinBusy(true);
     try {
       await lockApi.setPin(pinInput);
+      // مهمة 9: عرض البصمة عند أول إعداد حيث يدعمها الجهاز — فشلها لا
+      // يمنع القفل/الفكّ (الرمز قائم)، بل يُبلَّغ عنه فقط.
+      if (withFingerprint) {
+        try {
+          await lockApi.registerFingerprint('بصمة هذا الجهاز', { pin: pinInput });
+          notify({ title: 'سُجّلت بصمة هذا الجهاز لفكّ القفل', kind: 'success' });
+        } catch (e: any) {
+          notify({ title: e?.message || 'تعذّر تسجيل البصمة — الرمز وحده يعمل', kind: 'info' });
+        }
+      }
       await loadPersonalLists();
+      if (pinSetupPurpose === 'unlock') {
+        // استرداد: المحادثة مقفلة أصلاً — فكّها بالرمز الجديد فوراً.
+        const conv = activeConversation;
+        if (conv) {
+          await lockApi.unlockWithPin(conv.chat_jid, lockInstanceOf(conv), pinInput);
+          await afterUnlockSuccess();
+        } else {
+          closePinModal();
+        }
+        return;
+      }
       if (pinModalBulk) {
         closePinModal();
         await runBulkLockNow();
@@ -883,6 +925,9 @@ export function useConversationOps({
       setPinBusy(false);
     }
   };
+
+  const handlePinSetupConfirm = async () => { await runPinSetup(false); };
+  const handlePinSetupWithFingerprint = async () => { await runPinSetup(true); };
 
   const handlePinUnlockConfirm = async () => {
     const conv = activeConversation;
@@ -1273,6 +1318,7 @@ export function useConversationOps({
     grantedLines, grantRequestState, groupMemberDigits, lineIdMap, lineKindMap,
     convGrants, setConvGrants, refreshGrants, getLineBadgeColor,
     pinModalOpen, pinModalMode, pinInput, setPinInput, pinConfirmInput, setPinConfirmInput,
+    pinSetupPurpose, fpAvailable, openPinSetupForUnlock, handlePinSetupWithFingerprint,
     pinError, setPinError, pinBusy, pinModalBulk,
     selectMode, setSelectMode, selectedIds, setSelectedIds, bulkBusy, newChatOpen, setNewChatOpen,
     requestAccessModalOpen, setRequestAccessModalOpen, requestAccessSent, requestAccessSending,

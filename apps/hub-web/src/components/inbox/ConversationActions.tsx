@@ -12,7 +12,6 @@ import React, { useState } from 'react';
 import {
   CheckCircle2, Lock, RefreshCw, Star, Tags, Unlock, UserPlus,
 } from 'lucide-react';
-import { Menu } from '../overlay/Menu';
 import { Button } from '../ui';
 import { TagPicker } from '../tags/TagPicker';
 import { toast } from '../common/Toaster';
@@ -75,7 +74,6 @@ export function ConversationActions({
   locksByJid, lockIdentity, setPinError, setPinInput,
   handleRelockConversation, openPinUnlock, openPinSetup, handleLockConversation,
 }: ConversationActionsProps) {
-  const [tagMenuPos, setTagMenuPos] = useState<{ left: number; top: number } | null>(null);
   return (
     <>
                   <div className="flex items-center gap-1.5 text-xs bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-2 py-1">
@@ -177,11 +175,9 @@ export function ConversationActions({
                     <div className="relative">
                       <Button
                         variant="ghost"
-                        onClick={(e) => {
+                        onClick={() => {
                           if (!tagMenuOpen) {
                             setTagDraftIds(activeConvTagIds);
-                            const r = e.currentTarget.getBoundingClientRect();
-                            setTagMenuPos({ left: r.left, top: r.bottom + 8 });
                           }
                           setTagMenuOpen((v) => !v);
                           // إعادة جلب الوسوم عند كل فتح — الوسم المخصص الجديد يظهر فوراً
@@ -199,12 +195,15 @@ export function ConversationActions({
                         <span>الوسوم{activeConvTagIds.length > 0 ? ` (${activeConvTagIds.length})` : ''}</span>
                       </Button>
 
-                      <Menu
-                        open={tagMenuOpen}
-                        onClose={() => setTagMenuOpen(false)}
-                        ariaLabel="وسوم المحادثة"
-                        className="w-72 max-h-96 overflow-y-auto"
-                        style={{ left: tagMenuPos?.left ?? 0, top: tagMenuPos?.top ?? 0 }}
+                      {/* مهمة 10: المحرّر داخل اللوحة بعرضها وفي تدفّقها — كان
+                          قائمة fixed بإحداثيات الشاشة فطفت فوق المحادثة وقُصّت
+                          وظهرت خلفها (سلف متحول يحوّل fixed إلى نسبي له).
+                          الآن كتلة داخلية: لا طفو، لا قصّ، لا طبقة خاطئة. */}
+                      {tagMenuOpen && (
+                      <div
+                        role="group"
+                        aria-label="وسوم المحادثة"
+                        className="mt-2 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] p-1.5 shadow-sm"
                       >
                             <div className="px-2 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
                               وسم هذه المحادثة — اختر من التصنيفات ثم اضغط «حفظ»
@@ -255,7 +254,8 @@ export function ConversationActions({
                                 إلغاء
                               </Button>
                             </div>
-                      </Menu>
+                      </div>
+                      )}
                     </div>
                   )}
 
