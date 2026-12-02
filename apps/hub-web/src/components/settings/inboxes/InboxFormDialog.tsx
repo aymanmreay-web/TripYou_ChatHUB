@@ -12,7 +12,7 @@
  * ← لون الصندوق (جاهز + ModernColorPicker) ← الخطوط التابعة (معرّفات
  * uuid من /api/lines) ← الموظفون (اختيار + يمكنه الرد/يمكنه الإسناد).
  * الحفظ عبر واجهات المرحلة 1: POST /api/inboxes للإنشاء و
- * PUT /api/inboxes/[id] للتعديل؛ إلغاء عضوية عضو قائم يتم عبر
+ * PUT /api/inboxes/[id] للتعديل؛ إزالة موظف قائم من الصندوق تتم عبر
  * DELETE /api/inboxes/[id]/members لأن PUT يُدخل/يحدّث فقط.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -267,7 +267,7 @@ export function InboxFormDialog({ state, inboxes, staff, lines, onClose, onSaved
 
       if (isEdit && editInbox) {
         await apiJson(`/api/inboxes/${editInbox.id}`, 'PUT', payload);
-        // إلغاء عضوية من أُلغي اختيارهم (PUT يُدخل/يحدّث فقط)
+        // إزالة الموظفين الذين أُلغي اختيارهم (PUT يُدخل/يحدّث فقط)
         const removed = Array.from(originalMemberIdsRef.current).filter((id) => !members[id]?.on);
         for (const staffId of removed) {
           await apiJson(`/api/inboxes/${editInbox.id}/members`, 'DELETE', { staff_id: staffId }).catch(() => {});
