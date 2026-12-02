@@ -206,5 +206,64 @@ ok(cards.includes('وارث للإعدادات العامة'), 's2 cards: حال
 ok(!cards.includes('حسب الوسوم') || cards.includes('INBOX_FILTER_LABELS'), 's2 cards: تسميات الأنواع من الخريطة المشتركة');
 ok(readSrc('components/settings/inboxes/inboxAdminShared.ts').includes("tags: 'حسب الوسوم'"), 's2 cards: خريطة التسميات تضيف «حسب الوسوم»');
 
+/* ── المرحلة 3: تبويبا «إعدادات عامة» و«إعدادات مخصصة للصناديق» ── */
+const adminHost = readSrc('components/settings/inboxes/InboxesAdmin.tsx');
+ok(adminHost.includes('<GeneralSettingsTab') && adminHost.includes('<CustomSettingsTab'), 's3 host: InboxesAdmin يثبّت التبويبين الحقيقيين');
+ok(!adminHost.includes('PlaceholderPanel'), 's3 host: لا لوحات عنوان مؤقتة بعد المرحلة 3');
+
+const generalTab = readSrc('components/settings/inboxes/GeneralSettingsTab.tsx');
+ok(generalTab.includes('الإسناد التلقائي — الافتراضي العام'), 's3 general: بطاقة الإسناد التلقائي — الافتراضي العام');
+ok(generalTab.includes('مفتاح الإيقاف العام'), 's3 general: مفتاح الإيقاف العام حاضر');
+ok(generalTab.includes('وضع التعلم — الافتراضي العام'), 's3 general: بطاقة وضع التعلم — الافتراضي العام منفصلة');
+ok(generalTab.includes("apiJson('/api/inboxes/auto-assign-global'") && generalTab.includes("apiJson('/api/inboxes/policy-defaults'"), 's3 general: الحفظ عبر auto-assign-global وpolicy-defaults');
+ok(generalTab.includes("confirmLabel: 'حفظ وتطبيق'"), 's3 general: تأكيد الحفظ بزر «حفظ وتطبيق»');
+ok(
+  generalTab.indexOf('computeInheritingInboxes') > -1 &&
+    generalTab.indexOf('await computeInheritingInboxes()') < generalTab.indexOf("apiJson('/api/inboxes/auto-assign-global', 'PUT'"),
+  's3 general: حساب الصناديق الوارثة يسبق أي PUT عند الحفظ'
+);
+ok(generalTab.includes('sectionIsEmpty(pol?.policy?.auto_assign)'), 's3 general: الوراثة = قسم auto_assign مخزّن فارغ/غائب');
+
+const customTab = readSrc('components/settings/inboxes/CustomSettingsTab.tsx');
+const settingsUi = readSrc('components/settings/inboxes/inboxSettingsUi.tsx');
+ok(customTab.includes("useUrlParam('inbox')") && customTab.includes("useUrlParam('itab')"), 's3 custom: الاختيار في ?inbox= والتبويب الداخلي في ?itab=');
+ok(customTab.includes('لا توجد صناديق مطابقة للبحث'), 's3 custom: نص فراغ بحث منتقي الصناديق');
+for (const t of ['نظرة عامة', 'الموظفون والوصول', 'الإسناد التلقائي', 'قواعد الاستجابة', 'الرؤية والتعلم', 'سجل الأحداث']) {
+  ok(customTab.includes(`label: '${t}'`), `s3 custom: تبويب داخلي «${t}»`);
+}
+ok(customTab.includes('الإعداد مكتمل') && customTab.includes('اكتمال الإعداد'), 's3 custom: بطاقة اكتمال الإعداد وحالتها الكاملة');
+ok(customTab.includes("apiJson(`/api/inboxes/${inbox.id}/members`, 'PUT'") && customTab.includes("'DELETE'"), 's3 custom: الأعضاء عبر members PUT/DELETE');
+ok(customTab.includes('استخدام الإعدادات العامة'), 's3 custom: المفتاح الأول «استخدام الإعدادات العامة»');
+ok(customTab.includes("value: null"), 's3 custom: إعادة الوراثة عبر PUT بقيمة null');
+ok(customTab.includes('المصدر الحالي:'), 's3 custom: شريط المصدر الحالي');
+ok(customTab.includes('إذا لم يتوفر موظف بالوردية: الإسناد لموظف خارج ورديته'), 's3 custom: تسمية الاحتياط الأول حرفياً');
+ok(customTab.includes('احتياط: الإسناد إلى المشرف') && customTab.includes('احتياط: التصعيد إلى مدير النظام'), 's3 custom: تسميتا الاحتياط الباقيتان حرفياً');
+ok(customTab.includes('يُسجَّل في سجل الأحداث عند تفعيله'), 's3 custom: ملاحظة تسجيل تجاهل الوردية');
+ok(customTab.includes('قواعد الاستجابة') && customTab.includes('قاعدة استجابة جديدة'), 's3 rules: التسمية المعتمدة «قواعد الاستجابة»');
+ok(!customTab.includes('قواعد الفتح') && !customTab.includes('فتح تلقائي') && !settingsUi.includes('قواعد الفتح'), 's3 rules: كلمة «الفتح» غائبة من تسميات ميزة القواعد');
+ok(customTab.includes('auto-open-rules/preview') && customTab.includes('المعاينة المباشرة:'), 's3 rules: المعاينة المباشرة من مسار preview');
+ok(customTab.includes('terminate_grants'), 's3 rules: تعطيل القاعدة يدعم إنهاء المنح');
+ok(customTab.includes('e?.status === 409') && customTab.includes('لا يمكن حذف هذه القاعدة'), 's3 rules: رفض الحذف 409 يظهر إشعاراً مهنياً لا نصاً خاماً');
+ok(customTab.includes('TagPicker'), 's3 rules: مرشح الوسوم عبر TagPicker');
+ok(customTab.split("title: 'حُفظت القاعدة'").length - 1 === 1, 's3 rules: إشعار نجاح القاعدة في موضع واحد (بعد الحفظ فقط)');
+ok(
+  customTab.indexOf('auto-open-rules`, \'POST\'') > -1 &&
+    customTab.indexOf('auto-open-rules`, \'POST\'') < customTab.indexOf("title: 'حُفظت القاعدة'"),
+  's3 rules: استدعاء الحفظ يسبق إشعار النجاح'
+);
+ok(customTab.includes('ظاهر — قراءة فقط') && customTab.includes('ردود الرقابة لا تقتنص المحادثة'), 's3 visibility: وضع الرؤية والمستجيب الأول على مستوى الصندوق');
+ok(customTab.includes('المتعلمون'), 's3 visibility: قائمة المتعلمين من أعضاء الصندوق');
+ok(customTab.includes('لا توجد أحداث بعد لهذا الصندوق'), 's3 events: نص فراغ سجل الأحداث');
+ok(customTab.includes('policy-events?limit=50'), 's3 events: آخر 50 حدثاً من policy-events');
+ok(settingsUi.includes('tzDisplayName') && settingsUi.includes('/api/attendance/settings'), 's3 tz: تسمية المنطقة الزمنية ديناميكية من إعداد النظام');
+for (const [rel, text] of [
+  ['GeneralSettingsTab', generalTab],
+  ['CustomSettingsTab', customTab],
+  ['inboxSettingsUi', settingsUi],
+] as const) {
+  ok(!/[٠-٩]/.test(text), `s3 digits: لا أرقام عربية مشرقية في ${rel}`);
+  ok(!/\.staff\s*\|\|/.test(text), `s3 staff: لا نمط st.staff الخاطئ في ${rel}`);
+}
+
 console.log(`tests/inboxmgmt: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
