@@ -63,6 +63,7 @@ import {
 import { auditActionLabel } from '../../lib/audit/format';
 import { notify } from '../overlay/notify';
 import { MobileScreen } from './MobileScreen';
+import { MobileInboxesAdmin } from './MobileInboxesAdmin';
 import { MobileSheet } from './MobileSheet';
 
 /* ───────────────────────── عناصر التصميم المشتركة ───────────────────────── */
@@ -250,7 +251,7 @@ export function MobileSettings() {
           {section === 'appearance' && <MobileAppearanceSettings />}
           {section === 'lines' && <MobileLinesSettings />}
           {section === 'signatures' && <MobileSignaturesSettings />}
-          {section === 'inboxes' && <MobileInboxesSettings />}
+          {section === 'inboxes' && <MobileInboxesAdmin embedded />}
           {section === 'shifts' && <MobileShiftsSettings />}
           {section === 'trash' && isSuper && <MobileTrash />}
           {section === 'audit' && isSuper && <MobileAudit />}
@@ -835,109 +836,6 @@ function MobileSignaturesSettings() {
 }
 
 /* ───────────────────────── W-12.5: إدارة الصناديق ───────────────────────── */
-
-const STRATEGY_LABELS: Record<string, string> = {
-  rotation: 'دوران دائري',
-  least_loaded: 'الأقل حملاً',
-  longest_waiting: 'الأقدم انتظاراً',
-  capacity_weighted: 'موزون بالسعة',
-  tag_routed: 'توجيه بالوسوم',
-};
-
-const VISIBILITY_LABELS: Record<string, string> = {
-  hidden: 'مخفي — بالطلبات',
-  visible_readonly: 'ظاهر — قراءة فقط',
-  visible: 'كل الفريق',
-  assigned: 'المسندون فقط',
-};
-
-interface InboxPolicies {
-  id: string;
-  name: string;
-  autoAssign: { text: string; on: boolean | null };
-  autoOpen: { text: string; on: boolean | null };
-  visibility: { text: string; on: boolean | null };
-  learning: { text: string; on: boolean | null };
-}
-
-function MobileInboxesSettings() {
-  const [boxes, setBoxes] = useState<InboxPolicies[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await apiFetch('/api/inboxes', { cache: 'no-store' });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json?.error || 'تعذر تحميل الصناديق');
-        const list: any[] = Array.isArray(json) ? json : json.inboxes || json.data || [];
-        const out: InboxPolicies[] = [];
-        for (const ib of list) {
-          const [polRes, rulesRes] = await Promise.all([
-            apiFetch(`/api/inboxes/${ib.id}/policy`, { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
-            apiFetch(`/api/inboxes/${ib.id}/auto-open-rules`, { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
-          ]);
-          const pol = polRes?.policy || {};
-          const aa = pol.auto_assign || {};
-          const vis = pol.visibility || {};
-          const rules: any[] = Array.isArray(rulesRes?.rules) ? rulesRes.rules : [];
-          const activeRules = rules.filter((r) => r.enabled !== false);
-          out.push({
-            id: ib.id,
-            name: ib.name_ar || ib.name || 'صندوق',
-            autoAssign:
-              aa.enabled === true
-                ? { text: `مفعّل — ${STRATEGY_LABELS[aa.strategy || 'rotation'] || aa.strategy}`, on: true }
-                : { text: 'معطّل', on: false },
-            autoOpen: activeRules.length
-              ? { text: 'مفعّل', on: true }
-              : { text: 'معطّل', on: false },
-            visibility: { text: VISIBILITY_LABELS[vis.mode] || vis.mode || '—', on: null },
-            learning:
-              vis.learning?.enabled === true
-                ? { text: 'مفعّل', on: true }
-                : { text: 'معطّل', on: false },
-          });
-        }
-        setBoxes(out);
-      } catch (e: any) {
-        setError(e?.message || 'تعذر تحميل الصناديق');
-      }
-    })();
-  }, []);
-
-  if (!boxes) return <LoadNote error={error} />;
-
-  const cell = (label: string, v: { text: string; on: boolean | null }) => (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-[11px] py-[9px]">
-      <div className="text-[11px] font-semibold text-[var(--text-muted)]">{label}</div>
-      <div
-        className={`mt-[3px] text-[13px] font-bold ${
-          v.on === true ? 'text-[var(--ok)]' : v.on === false ? 'text-[var(--text-muted)]' : 'text-[var(--text-main)]'
-        }`}
-      >
-        {v.text}
-      </div>
-    </div>
-  );
-
-  return (
-    <div>
-      {boxes.length === 0 && <LoadNote error="لا توجد صناديق مسجلة" />}
-      {boxes.map((b) => (
-        <ReqCard key={b.id}>
-          <div className="text-[14px] font-bold text-[var(--text-main)]">صندوق «{b.name}»</div>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            {cell('الإسناد التلقائي', b.autoAssign)}
-            {cell('الفتح التلقائي', b.autoOpen)}
-            {cell('الرؤية', b.visibility)}
-            {cell('وضع التعلم', b.learning)}
-          </div>
-        </ReqCard>
-      ))}
-    </div>
-  );
-}
 
 /* ───────────────────────── W-12.6: الورديات ───────────────────────── */
 

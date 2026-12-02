@@ -265,5 +265,41 @@ for (const [rel, text] of [
   ok(!/\.staff\s*\|\|/.test(text), `s3 staff: لا نمط st.staff الخاطئ في ${rel}`);
 }
 
+/* ── المرحلة 4: إدارة الصناديق للجوال (استبدال كامل لـ MobileInboxesAdmin) ── */
+const mobileAdmin = readSrc('components/mobile/MobileInboxesAdmin.tsx');
+ok(mobileAdmin.includes('export function MobileInboxesAdmin'), 's4 mobile: MobileInboxesAdmin مُصدَّر بنفس الاسم');
+ok(mobileAdmin.includes('title="إدارة الصناديق"'), 's4 mobile: شاشة «إدارة الصناديق» عبر MobileScreen');
+for (const t of ['الصناديق', 'إعدادات عامة', 'إعدادات مخصصة']) {
+  ok(mobileAdmin.includes(`label: '${t}'`), `s4 mobile: تبويب علوي «${t}»`);
+}
+ok(mobileAdmin.includes("from '../settings/inboxes/GeneralSettingsTab'") && mobileAdmin.includes('<GeneralSettingsTab />'), 's4 mobile: تبويب «إعدادات عامة» يعيد استعمال مكوّن سطح المكتب');
+ok(!mobileAdmin.includes('stJson.staff') && !/\.staff\s*\|\|/.test(mobileAdmin), 's4 mobile: النمط الخاطئ stJson.staff زال نهائياً');
+ok(mobileAdmin.includes('fetchStaffOptions'), 's4 mobile: الموظفون عبر fetchStaffOptions المشتركة (قراءة .data)');
+ok(mobileAdmin.includes('UNDO_WINDOW_MS = 6000') && mobileAdmin.includes('تراجع'), 's4 mobile: حذف مؤجل 6 ثوانٍ مع تراجع');
+ok(mobileAdmin.includes("title: 'حذف الصندوق'") && mobileAdmin.includes('تبقى في الأرشيف ويُلغى ربط الخطوط فقط'), 's4 mobile: تأكيد الحذف عبر ask() بنص الأرشيف/فك الربط');
+ok(mobileAdmin.includes('غير مرتبط بأي صندوق حالياً') && mobileAdmin.includes('إنشاء صندوق بهذا الخط'), 's4 mobile: شريط الخطوط غير المرتبطة مع إنشاء صندوق بالخط');
+ok(mobileAdmin.includes('وارث للإعدادات العامة'), 's4 mobile: حالة الوراثة نص صريح في البطاقة');
+ok(mobileAdmin.includes("apiJson('/api/inboxes', 'POST'") && mobileAdmin.includes("'PUT'"), 's4 mobile: إنشاء/تعديل الصندوق عبر واجهات المرحلة 1');
+ok(mobileAdmin.indexOf('مشرف الصندوق') > -1 && mobileAdmin.indexOf('مشرف الصندوق') < mobileAdmin.indexOf('لون الصندوق'), 's4 mobile: المشرف قبل اللون في النموذج');
+ok(mobileAdmin.includes('TagPicker') && mobileAdmin.includes('ModernColorPicker'), 's4 mobile: منتقي الوسوم ومنتقي اللون الحر في النموذج');
+ok(mobileAdmin.includes('StickySaveBar') && mobileAdmin.includes('var(--bottom-inset)'), 's4 mobile: شريط حفظ ثابت يحترم --bottom-inset');
+ok(mobileAdmin.includes('حفظ الصندوق') && mobileAdmin.includes('حفظ القاعدة'), 's4 mobile: أزرار الحفظ في الأشرطة الثابتة (النموذج + محرر القواعد)');
+ok(mobileAdmin.includes('overflow-x-auto') && mobileAdmin.includes('whitespace-nowrap') && mobileAdmin.includes('flex-none whitespace-nowrap'), 's4 mobile: شريط تبويبات داخلية ممرّر بلا انكماش ولا قصّ كلمات');
+ok(mobileAdmin.includes('scrollIntoView') && mobileAdmin.includes('maskImage'), 's4 mobile: تمرير تلقائي للتبويب المحدد + تلاشي حافة التمرير');
+for (const t of ['نظرة عامة', 'الموظفون', 'الإسناد', 'قواعد الاستجابة', 'الرؤية', 'السجل']) {
+  ok(mobileAdmin.includes(`label: '${t}'`), `s4 mobile: تبويب داخلي مختصر «${t}»`);
+}
+ok(mobileAdmin.includes('استخدام الإعدادات العامة') && mobileAdmin.includes('إذا لم يتوفر موظف بالوردية: الإسناد لموظف خارج ورديته'), 's4 mobile: دلالات الوراثة وتسمية الاحتياط حرفياً');
+ok(mobileAdmin.includes('auto-open-rules/preview') && mobileAdmin.includes('المعاينة المباشرة:'), 's4 mobile: معاينة القواعد المباشرة');
+ok(mobileAdmin.includes('terminate_grants') && mobileAdmin.includes('e?.status === 409'), 's4 mobile: إنهاء المنح عند التعطيل + معالجة 409 عند الحذف');
+ok(mobileAdmin.includes('policy-events?limit=50'), 's4 mobile: سجل الأحداث آخر 50');
+ok(mobileAdmin.includes('useSystemTimezoneLabel'), 's4 mobile: تسمية المنطقة الزمنية ديناميكية في جدول القواعد');
+ok(!mobileAdmin.includes('قواعد الفتح'), 's4 mobile: كلمة «الفتح» غائبة من تسميات ميزة القواعد');
+ok(!mobileAdmin.includes('bg-white') && !mobileAdmin.includes('text-black'), 's4 mobile: لا أسطح بيضاء/نصوص سوداء مثبّتة (سلامة الوضع الداكن)');
+ok(!/[٠-٩]/.test(mobileAdmin), 's4 mobile: لا أرقام عربية مشرقية');
+const mobileSettings = readSrc('components/mobile/MobileSettings.tsx');
+ok(mobileSettings.includes('<MobileInboxesAdmin embedded'), 's4 mobile: قسم الصناديق في إعدادات الجوال يشير إلى الإدارة الجديدة');
+ok(!mobileSettings.includes('MobileInboxesSettings'), 's4 mobile: قسم الصناديق القديم للقراءة فقط أُزيل من MobileSettings');
+
 console.log(`tests/inboxmgmt: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
