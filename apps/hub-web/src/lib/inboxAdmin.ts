@@ -10,6 +10,9 @@ import { q } from './pg';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** لون افتراضي لصندوق جديد يُخزَّن في قاعدة البيانات عند غياب اللون (بيانات لا واجهة) */
+export const DEFAULT_INBOX_COLOR = '#8b5cf6';
+
 export const INBOX_FILTER_TYPES = ['all', 'dm', 'groups', 'tags'] as const;
 export type InboxFilterType = (typeof INBOX_FILTER_TYPES)[number];
 

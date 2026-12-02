@@ -3,7 +3,7 @@ import { q } from '../../../lib/pg';
 
 import { requireStaff, can, denyUnless } from '../../../lib/serverAuth';
 import { logPolicyEvent } from '../../../lib/inboxPolicy';
-import { parseInboxPayload, staffExists, syncInboxLines, syncInboxTags, upsertInboxMembers } from '../../../lib/inboxAdmin';
+import { DEFAULT_INBOX_COLOR, parseInboxPayload, staffExists, syncInboxLines, syncInboxTags, upsertInboxMembers } from '../../../lib/inboxAdmin';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
       id: ib.id,
       name_ar: ib.name_ar,
       description: ib.description || '',
-      color_hex: ib.color || '#8b5cf6',
+      color_hex: ib.color || DEFAULT_INBOX_COLOR,
       filter_type: ib.filter_type || 'all',
       line_ids: ib.line_instances || [],
       supervisor_id: ib.supervisor_id || null,
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest) {
        values ($1, $2, $3, $4, $5, $6,
                coalesce((select max(sort_order) from hub.inboxes), 0) + 1)
        returning id`,
-      [key, p.name_ar, p.description ?? '', p.color ?? '#8b5cf6', p.filter_type ?? 'all', p.supervisor_id ?? null]
+      [key, p.name_ar, p.description ?? '', p.color ?? DEFAULT_INBOX_COLOR, p.filter_type ?? 'all', p.supervisor_id ?? null]
     );
     const id = rows[0].id;
     if (p.line_ids) await syncInboxLines(id, p.line_ids);

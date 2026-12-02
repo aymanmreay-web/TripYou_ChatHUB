@@ -116,7 +116,26 @@ export function CustomSettingsTab() {
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerSearch, setPickerSearch] = useState('');
+  const pickerRef = useRef<HTMLDivElement | null>(null);
   const [dialog, setDialog] = useState<InboxDialogState>(null);
+
+  // إغلاق منتقي الصناديق عند الضغط خارجه أو بـ Escape (نمط ModernColorPicker:
+  // مستمع mousedown على المستند بدل طبقة خلفية يدوية بملء الشاشة)
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setPickerOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPickerOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [pickerOpen]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -190,7 +209,7 @@ export function CustomSettingsTab() {
       ) : (
         <>
           {/* بطاقة الترويسة = مفتاح التبديل بين الصناديق */}
-          <div className="relative mt-4">
+          <div className="relative mt-4" ref={pickerRef}>
             <button
               type="button"
               onClick={() => setPickerOpen((v) => !v)}
@@ -232,13 +251,6 @@ export function CustomSettingsTab() {
 
             {pickerOpen && (
               <>
-                <button
-                  type="button"
-                  aria-hidden
-                  tabIndex={-1}
-                  className="fixed inset-0 z-10 cursor-default bg-transparent"
-                  onClick={() => setPickerOpen(false)}
-                />
                 <div className={`${cardCls} absolute inset-x-0 top-full z-20 mt-2 overflow-hidden`} role="listbox" aria-label="قائمة الصناديق">
                   <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3.5 py-2.5">
                     <Search className="h-4 w-4 flex-none text-[var(--text-muted)]" aria-hidden />

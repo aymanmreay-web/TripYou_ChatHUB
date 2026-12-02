@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 import { requireStaff, denyUnless } from '../../../../lib/serverAuth';
 import { logPolicyEvent } from '../../../../lib/inboxPolicy';
-import { parseInboxPayload, staffExists, syncInboxLines, syncInboxTags, upsertInboxMembers } from '../../../../lib/inboxAdmin';
+import { DEFAULT_INBOX_COLOR, parseInboxPayload, staffExists, syncInboxLines, syncInboxTags, upsertInboxMembers } from '../../../../lib/inboxAdmin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -66,7 +66,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     const after = {
       name_ar: p.name_ar ?? before.name_ar,
       description: p.description ?? before.description ?? '',
-      color: p.color ?? before.color ?? '#8b5cf6',
+      color: p.color ?? before.color ?? DEFAULT_INBOX_COLOR,
       filter_type: p.filter_type ?? before.filter_type ?? 'all',
       supervisor_id: p.supervisorProvided ? p.supervisor_id ?? null : before.supervisor_id ?? null,
     };
