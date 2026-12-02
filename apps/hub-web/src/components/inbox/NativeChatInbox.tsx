@@ -41,6 +41,7 @@ import {
   Pin,
   PinOff,
   ListChecks,
+  ListFilter,
   Star,
   Tags,
   Reply,
@@ -67,10 +68,12 @@ import { ConversationItem, ChatMessage, ConversationStatus } from '../../types';
 import { supabase } from '../../lib/supabase';
 import { INBOX_NUDGE_CHANNEL, INBOX_NUDGE_EVENT, INBOX_TYPING_CHANNEL, INBOX_TYPING_EVENT, jidKey } from '../../lib/inboxNudge';
 import { Dialog } from '../overlay/Dialog';
+import { WindowHeader } from '../overlay/WindowHeader';
 import { useOverlay } from '../overlay/OverlayProvider';
 import { notify } from '../overlay/notify';
 import { AR } from '../../lib/i18n/ar';
 import { findMatchesInMessages, type MessageMatch } from '../../lib/inbox/searchNormalize';
+import { nameFromMessages, typingLabelFor } from '../../lib/inbox/typingLabel';
 import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from '../../lib/inbox/mergeBatch';
 import { isMuteActive, muteUntilFor, type MuteDuration } from '../../lib/inbox/personalLists';
 import * as bulk from '../../lib/inbox/bulkActions';
@@ -93,6 +96,14 @@ import { ConversationInfoPanel, type PanelContactInfo, type PanelMediaItem } fro
 import { UpcomingTasksCard } from '../../components/tasks/UpcomingTasksCard';
 import { useMessages } from './useMessages';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
+import { isContactFavorited, planContactFavoriteToggle } from '../../lib/inbox/contactFavorite';
+import { CHAT_THEMES, chatThemeStyle, chatThemeByKey } from '../../lib/inbox/chatThemes';
+import {
+  useConversationLists, ListsMenuButton, ListMembershipDialog,
+} from './ConversationLists';
+import { CreateGroupModal } from '../groups/CreateGroupModal';
+import { inboxLineFilterOptions } from '../../lib/inbox/filterMenu';
+import { formatChatTranscript, downloadTextFile } from '../../lib/inbox/exportChat';
 import { lineKindBadgeColor, STATUS_META, statusLabel } from '../../lib/inbox/uiMaps';
 import { ConversationHeader } from './ConversationHeader';
 import { ContactCard, type ContactCardChange } from './ContactCard';
@@ -103,6 +114,7 @@ import { QuietHoursConfirmDialog } from './QuietHoursConfirmDialog';
 import { LineBlockDialog } from './LineBlockDialog';
 import { ForwardBulkDialog } from './ForwardBulkDialog';
 import { PinDurationDialog } from './PinDurationDialog';
+import { EditMessageDialog, MessageInfoDialog } from './MessageEditInfo';
 import { AttachmentSendDialog } from './AttachmentSendDialog';
 import { MediaLightbox } from './MediaLightbox';
 import { BatchSendDialog } from './BatchSendDialog';
@@ -306,7 +318,9 @@ export function NativeChatInbox() {
       const sendRes = await fetch(`/api/evolution/instances/${line}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: conv.chat_jid, text }),
+        // بطاقة الاجتماع تُرسل من خط المحادثة نفسه دائماً — التصريح
+        // بخطّها يجعل حارس العبور (21:14) محسوماً «نفس الخط» خادمياً
+        body: JSON.stringify({ to: conv.chat_jid, text, conversation_instance: line }),
       });
       const ok = sendRes.ok;
       let sendErr: string | undefined;
@@ -385,6 +399,28 @@ export function NativeChatInbox() {
     return list;
   }, [instances, currentInbox, inboxesList, user, isManager, selectedInboxId, isStaffWithoutInboxes]);
 
+  // INBOX-MGMT المرحلة 2: سجل الوسوم (معرّف ← اسم) يُبنى هنا — قبل
+  // useConversationList — حتى يصل إلى scopeConversations فيطابق صناديق
+  // «حسب الوسوم» محادثاتِها: المحادثات تحمل أسماء الوسوم نصاً بينما
+  // الصندوق يخزّن المعرّفات (hub.inbox_tags). useConversationTags يُستدعى
+  // لاحقاً (يعتمد على المحادثة النشطة المشتقة من القائمة) فلا يمكن أن
+  // يغذّي النطاق — هذا الجلب المستقل للسجل وحده هو الحل الأدنى.
+  const [tagNamesById, setTagNamesById] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    let alive = true;
+    fetchTags()
+      .then((rows) => {
+        if (!alive) return;
+        const map = new Map<string, string>();
+        for (const t of rows) {
+          if (t.is_active !== false && (t.name || '').trim().length > 0) map.set(t.id, t.name);
+        }
+        setTagNamesById(map);
+      })
+      .catch(() => { /* صامت — بلا سجل تبقى المطابقة المباشرة بالمعرّف */ });
+    return () => { alive = false; };
+  }, []);
+
   // قائمة المحادثات: النطاق والدمج والتصفية والعدّادات — مستخرجة إلى
   // useConversationList + lib/inbox/conversationList (المرحلة 6، القسم 14)
   const {
@@ -402,6 +438,7 @@ export function NativeChatInbox() {
     isManager,
     isStaffWithoutInboxes,
     tagFilter,
+    tagNamesById,
     lineFilter,
     searchQuery,
     filterTab,
@@ -528,7 +565,7 @@ export function NativeChatInbox() {
   const {
     visibleMessages, hiddenMsgIds, chatSearchOpen, setChatSearchOpen,
     chatSearchQuery, setChatSearchQuery, chatSearchIndex, setChatSearchIndex,
-    chatSearchMatches, chatSearchHighlights, customerTyping, staffTypingNames,
+    chatSearchMatches, chatSearchHighlights, customerTyping, customerTypingInfo, staffTypingNames,
     goToSearchMatch, handleReactToMessage, handleDeleteForMe, handleDeleteForEveryone,
     persistDraft, draftsRef,
   } = useWp6Interactions({
@@ -556,7 +593,7 @@ export function NativeChatInbox() {
     exitSelectMode, toggleSelectId, enterSelectModeWith, selectedTargets,
     handleBulkPinToggle, handleBulkArchiveToggle, handleBulkMute, handleBulkMarkRead,
     handleBulkMarkUnread, handleBulkAssign, handleBulkStatus, handleBulkTags, handleBulkTask,
-    handleBulkLock, handleBulkTrash,
+    handleBulkLock, handleBulkTrash, handleBulkClear,
     lockInstanceOf, openPinSetup, openPinUnlock, closePinModal,
     handleLockConversation, handleRelockConversation, handleAdminForceUnlock, handlePinSetupConfirm,
     handlePinSetupWithFingerprint, fpAvailable, openPinSetupForUnlock,
@@ -577,7 +614,7 @@ export function NativeChatInbox() {
   });
 
   // WP10: دورة الرسائل والتمرير والقراءة مستخرجة إلى useMessagePolling
-  const { handleMessagesScroll, markAsReadLocallyAndInDb, currentInstance } = useMessagePolling({
+  const { handleMessagesScroll, markAsReadLocallyAndInDb, currentInstance, showScrollDown, scrollToBottomNow } = useMessagePolling({
     activeConversation, activeConvId, contentAccess, selectedInstanceName,
     fetchMessagesForChat, currentMsgChatRef, messages, messagesContainerRef,
     messagesEndRef, fetchChats, user, selectedInboxId, setConversations,
@@ -610,6 +647,41 @@ export function NativeChatInbox() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConvId]);
 
+  // حارس الرد عبر الخطوط (أمر المالك 2026-12-01 21:14): المحادثة
+  // الفردية تُردّ من خطّها وحده. إرسال من خط آخر: الموظف يُمنع بتنبيه
+  // واضح (يحتاج إذن المدير)، وحامل صلاحية inbox.cross_line_send
+  // (المدير افتراضياً) يمرّ فقط بعد تأكيد التنبيه الصارم عبر ask() —
+  // ويُختم جسم الإرسال بـ cross_line_confirmed ليفرض الخادم الحكم نفسه.
+  // المجموعات معفاة: الإرسال من أي خط عضو سلوكها المعتمد.
+  const resolveCrossLineSend = async (
+    sendInstance: string
+  ): Promise<{ proceed: boolean; confirmed: boolean }> => {
+    const conv = activeConversation;
+    if (!conv || conv.is_group || !conv.line_id || !sendInstance || sendInstance === conv.line_id) {
+      return { proceed: true, confirmed: false };
+    }
+    const convLineTitle = getLineDisplayTitle(conv.line_id);
+    const sendLineTitle = getLineDisplayTitle(sendInstance);
+    if (!can('inbox.cross_line_send')) {
+      notify({
+        title: '⛔ تنبيه صارم: الرد من خط آخر يحتاج إذن المدير',
+        body: `هذه المحادثة الفردية على خط «${convLineTitle}» وأنت تحاول الرد عليها من خط «${sendLineTitle}». الرد على العميل من غير خط محادثته ممنوع — أعد اختيار خط المحادثة نفسه، أو اطلب إذن المدير.`,
+        kind: 'error',
+        durationMs: 8000,
+      });
+      return { proceed: false, confirmed: false };
+    }
+    const res = await ask({
+      title: '⚠️ تنبيه صارم — الرد من خط آخر',
+      body: `أنت ترد على هذا العميل من خط «${sendLineTitle}» بينما محادثته قائمة على خط «${convLineTitle}». الرسالة ستصله من الرقم الآخر، وستُحفظ في محادثة ذلك الخط لا في هذه المحادثة. هذا الإجراء بصلاحيتك كمدير وسيُسجَّل في سجل التدقيق باسمك. هل أنت متأكد؟`,
+      confirmLabel: 'أرسل من الخط الآخر',
+      danger: true,
+    });
+    return res?.confirmed
+      ? { proceed: true, confirmed: true }
+      : { proceed: false, confirmed: false };
+  };
+
   // WP10: خط الإرسال والمرفقات وإجراءات الرسائل — خطافات مستخرجة
   const {
     buildSignature, executeSendMessage, handleSendMessage, handleStartNewConversation,
@@ -626,6 +698,7 @@ export function NativeChatInbox() {
     lockedLinesMap, fetchChats, waitForConversationItem, setActiveConvId,
     fetchMessagesForChat, setSendingLineInstance, includeSignature,
     selectConvRef, setLockedLinesMap, isQuietHoursActive,
+    resolveCrossLineSend,
   });
   const {
     fileInputRef, attachmentModalOpen, setAttachmentModalOpen,
@@ -639,6 +712,9 @@ export function NativeChatInbox() {
   } = useAttachments({
     activeConversation, selectedInstanceName, effectiveSendInstance,
     isBreakerTripped, setMessages, setConversations, setConsecutiveErrors, user,
+    resolveCrossLineSend,
+    buildSignature,
+    includeSignature,
   });
   // ─── سحب وإفلات + لصق الملفات (ChatHUB v2 بند 2): أي ملف خارجي يفتح
   // معاينة الإرسال الإلزامية (مفرد/دفعة) قبل أي إرسال — لا إرسال مباشر.
@@ -668,6 +744,7 @@ export function NativeChatInbox() {
 
   const {
     pinnedIndex, setPinnedIndex, pinModalMsg, setPinModalMsg,
+    editMsg, setEditMsg, infoMsg, setInfoMsg, submitEditMessage,
     persistPins, handlePinMessage, handleUnpinMessage,
     forwardModalMsg, setForwardModalMsg, forwardSearch, setForwardSearch,
     handleForwardMessage, handleVotePoll, handleRetryMessage,
@@ -679,6 +756,9 @@ export function NativeChatInbox() {
     toggleMsgSelection, setMsgSelectionMode, setSelectedMsgIds,
     handleReactToMessage, handleDeleteForMe, handleDeleteForEveryone,
     favoritesList, isSending, setIsSending, getLineDisplayTitle, setSenderMenu,
+    sendLineName: effectiveSendInstance,
+    getLineConnectionStatus: (lineName: string) =>
+      instances.find((i) => i.name === lineName)?.connectionStatus,
   });
 
   const handleSelectConversation = (id: string) => {
@@ -759,11 +839,11 @@ export function NativeChatInbox() {
 
   const handleRowDelete = async (conv: ConversationItem) => {
     const res = await ask({
-      title: 'حذف المحادثة نهائياً؟',
+      title: 'نقل المحادثة إلى سلة المحذوفات؟',
       body: conv.is_group
-        ? `ستُحذف «${conv.title}» من ChatHUB نهائياً بكل نسخها على خطوطنا ورسائلها المحلية. مجموعة واتساب نفسها على الهواتف لن تُمسّ. لا يمكن التراجع.`
-        : `ستُحذف محادثة «${conv.title}» من ChatHUB نهائياً مع رسائلها المحلية على هذا الخط. واتساب نفسه لن يُمسّ. لا يمكن التراجع.`,
-      confirmLabel: 'حذف نهائي',
+        ? `ستُنقل «${conv.title}» بكل نسخها على خطوطنا إلى سلة المحذوفات وتختفي من الصناديق. يمكن استعادتها في أي وقت من قسم السلة في الإعدادات. مجموعة واتساب نفسها على الهواتف لن تُمسّ.`
+        : `ستُنقل محادثة «${conv.title}» إلى سلة المحذوفات وتختفي من الصناديق. يمكن استعادتها في أي وقت من قسم السلة في الإعدادات. واتساب نفسه لن يُمسّ.`,
+      confirmLabel: 'نقل إلى السلة',
       cancelLabel: 'إلغاء',
       danger: true,
     });
@@ -789,7 +869,7 @@ export function NativeChatInbox() {
         setActiveConvId('');
         setShowMobileChat(false);
       }
-      notify({ title: 'حُذفت المحادثة من ChatHUB', kind: 'success' });
+      notify({ title: 'نُقلت المحادثة إلى سلة المحذوفات', kind: 'success' });
       void fetchChats();
     } catch (e: any) {
       notify({ title: e?.message || 'تعذّر حذف المحادثة', kind: 'error' });
@@ -923,14 +1003,124 @@ export function NativeChatInbox() {
     allowed: inst.connectionStatus === 'open',
     reason: inst.connectionStatus === 'open' ? undefined : 'الخط غير متصل حالياً',
   }));
+  /* ═══ مطابقة واتساب (2026-12-01): قوائم مخصصة + سمة + اختصار +
+        قراءة الكل + مجموعة جديدة من القائمة ═══ */
+  const listsApi = useConversationLists();
+  const [activeListId, setActiveListId] = useState<string | null>(null);
+  const activeList = listsApi.lists.find((l) => l.id === activeListId) || null;
+  const displayConversations = activeList
+    ? filteredConversations.filter((c) => activeList.items.includes(c.chat_jid))
+    : filteredConversations;
+  const [listDialogConv, setListDialogConv] = useState<ConversationItem | null>(null);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+
+  // سمة المحادثة النشطة (بند 3): تُجلب لكل محادثة وتُطبَّق على الخيط
+  const [chatThemeKey, setChatThemeKey] = useState<string>('default');
+  const [themeDialogOpen, setThemeDialogOpen] = useState(false);
+  const [shortcutDialogOpen, setShortcutDialogOpen] = useState(false);
+  useEffect(() => {
+    const jid = activeConversation?.chat_jid;
+    if (!jid) { setChatThemeKey('default'); return; }
+    let alive = true;
+    fetch(`/api/conversations/appearance?chat_jid=${encodeURIComponent(jid)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => { if (alive) setChatThemeKey(chatThemeByKey(json?.theme_key).key); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [activeConversation?.chat_jid]);
+
+  const applyChatTheme = async (key: string) => {
+    if (!activeConversation) return;
+    setChatThemeKey(key);
+    setThemeDialogOpen(false);
+    try {
+      const res = await fetch('/api/conversations/appearance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_jid: activeConversation.chat_jid, theme_key: key }),
+      });
+      if (!res.ok) throw new Error('failed');
+      notify({ title: 'حُفظت سمة المحادثة', kind: 'success' });
+    } catch {
+      notify({ title: 'تعذّر حفظ السمة', kind: 'error' });
+    }
+  };
+
+  /** بند 9: قراءة الكل — تصفير غير المقروء في نطاق ما يراه المستخدم */
+  const handleReadAll = async () => {
+    const res = await ask({
+      title: 'تعليم كل المحادثات كمقروءة؟',
+      body: 'ستختفي شارات «غير المقروء» من كل المحادثات التي تراها في صناديقك.',
+      confirmLabel: 'قراءة الكل',
+    });
+    if (!res.confirmed) return;
+    try {
+      const r = await fetch('/api/conversations/read-all', { method: 'POST' });
+      const json = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(json?.error || 'failed');
+      setConversations((prev) => prev.map((c) => ({ ...c, unread_count: 0 })));
+      notify({ title: `عُلّمت ${json.updated ?? 0} محادثة كمقروءة`, kind: 'success' });
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّرت قراءة الكل', kind: 'error' });
+    }
+  };
+
+  /** بند 7: إضافة جماعية للمفضلة بهوية الجهة (تضيف غير المفضّل فقط) */
+  const handleBulkFavoriteParity = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0) return;
+    let list = favoritesList;
+    let added = 0;
+    for (const t of targets) {
+      const conv = conversations.find((c) => c.chat_jid === t.chat_jid);
+      const plan = planContactFavoriteToggle(list, {
+        chatJid: t.chat_jid,
+        isGroup: !!conv?.is_group,
+        resolvedPhone: null,
+      });
+      if (!plan.add) continue;
+      try {
+        await fetch('/api/favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: plan.add.category,
+            title: t.title,
+            subtitle: conv?.phone_or_jid || '',
+            item_id: plan.add.id,
+            meta: { ...plan.add.meta, instance_name: t.instance },
+          }),
+        });
+        list = [
+          {
+            id: plan.add.id,
+            category: plan.add.category as any,
+            title: t.title,
+            subtitle: conv?.phone_or_jid || '',
+            createdAt: new Date().toLocaleDateString('ar-SA'),
+            meta: plan.add.meta,
+          },
+          ...list,
+        ];
+        added += 1;
+      } catch { /* يُتابَع مع الباقي */ }
+    }
+    await loadFavoritesFromServer();
+    exitSelectMode();
+    notify({
+      title: added > 0 ? `أُضيفت ${added} محادثة إلى المفضلة` : 'كل المحدد مفضّل من قبل',
+      kind: 'success',
+    });
+  };
+
   /** «تحديد كل الظاهر»: نفس ترتيب العرض في القائمة (المثبتة أولاً) وبحدّ نافذة العرض */
   const selectAllVisibleIds = () => {
-    const pinnedFirst = filteredConversations.some((c) => c.is_pinned)
+    const pinnedFirst = displayConversations.some((c) => c.is_pinned)
       ? [
-          ...filteredConversations.filter((c) => c.is_pinned),
-          ...filteredConversations.filter((c) => !c.is_pinned),
+          ...displayConversations.filter((c) => c.is_pinned),
+          ...displayConversations.filter((c) => !c.is_pinned),
         ]
-      : filteredConversations;
+      : displayConversations;
     setSelectedIds(new Set(pinnedFirst.slice(0, visibleCount).map((c) => c.id)));
   };
 
@@ -983,6 +1173,19 @@ export function NativeChatInbox() {
             can={can}
             setNewChatOpen={setNewChatOpen}
             setResolutionQueueOpen={setResolutionQueueOpen}
+            onOpenStarred={() => { setFavTab('messages'); setFavoritesDrawerOpen(true); }}
+            onReadAll={() => void handleReadAll()}
+            onNewGroup={() => setCreateGroupOpen(true)}
+            listsSlot={(
+              <ListsMenuButton
+                lists={listsApi.lists}
+                activeListId={activeListId}
+                onSelect={setActiveListId}
+                onCreate={listsApi.createList}
+                onRename={listsApi.renameList}
+                onDelete={listsApi.deleteList}
+              />
+            )}
             availableInstances={availableInstances}
             lineCounts={lineCounts}
             allLinesCount={allLinesCount}
@@ -999,12 +1202,16 @@ export function NativeChatInbox() {
           loadingChats={loadingChats}
           hasAnyConversations={conversations.length > 0}
           isStaffWithoutInboxes={isStaffWithoutInboxes}
-          conversations={filteredConversations}
+          conversations={displayConversations}
           visibleCount={visibleCount}
-          onLoadMore={() => setVisibleCount((prev) => Math.min(prev + 10, filteredConversations.length))}
+          onLoadMore={() => setVisibleCount((prev) => Math.min(prev + 10, displayConversations.length))}
           activeConvId={activeConvId}
           onSelect={handleSelectConversation}
           getLineDisplayTitle={getLineDisplayTitle}
+          lineFilter={lineFilter}
+          onLineFilterChange={setLineFilter}
+          lineOptions={inboxLineFilterOptions(inboxesList, selectedInboxId, instances)}
+          lineCounts={lineCounts}
           multiLine={lineFilter === 'all'}
           loadError={chatsLoadError}
           onRetry={() => fetchChats()}
@@ -1024,6 +1231,7 @@ export function NativeChatInbox() {
               busy={bulkBusy}
               isManager={isManager}
               isSuperAdmin={isSuperAdmin}
+              canTrash={can('inbox.delete')}
               allPinned={bulkAllPinned}
               allArchived={bulkAllArchived}
               statusOptions={bulkStatusOptions}
@@ -1054,6 +1262,8 @@ export function NativeChatInbox() {
               onTask={(title) => void handleBulkTask(title)}
               onLock={handleBulkLock}
               onTrash={() => void handleBulkTrash()}
+              onFavorite={() => void handleBulkFavoriteParity()}
+              onClearChats={can('inbox.delete') ? () => void handleBulkClear() : undefined}
             />
           )}
         />
@@ -1116,13 +1326,27 @@ export function NativeChatInbox() {
                 onClick={() => {
                   const c = rowMenu.conv;
                   setRowMenu(null);
+                  setListDialogConv(c);
+                }}
+                className="w-full h-auto justify-start gap-2 px-3 py-2.5 text-right text-sm text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+              >
+                <ListFilter className="h-4 w-4 shrink-0" />
+                <span className="flex-1">القوائم المخصصة…</span>
+              </Button>
+              {can('inbox.delete') && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  const c = rowMenu.conv;
+                  setRowMenu(null);
                   void handleRowDelete(c);
                 }}
                 className="w-full h-auto justify-start gap-2 px-3 py-2.5 text-right text-sm text-[var(--bad,#e5484d)] hover:bg-[var(--card-elevated)]"
               >
                 <Trash2 className="h-4 w-4 shrink-0" />
-                <span className="flex-1">حذف المحادثة نهائياً</span>
+                <span className="flex-1">نقل المحادثة إلى سلة المحذوفات</span>
               </Button>
+              )}
             </>
           )}
         </Menu>
@@ -1165,12 +1389,17 @@ export function NativeChatInbox() {
                 onOpenContactCard={() => setContactCardOpen(true)}
                 typingLabel={
                   customerTyping
-                    ? AR.chat.typingCustomer
+                    ? typingLabelFor(customerTypingInfo, {
+                        isGroup: !!activeConversation.is_group,
+                        title: activeConversation.title,
+                        resolveName: (jid) => nameFromMessages(jid, visibleMessages),
+                      }) || AR.chat.typingCustomer
                     : staffTypingNames.length
                       ? staffTypingNames.join('، ') + ' ' + AR.chat.typingStaff
                       : null
                 }
                 onOpenSearch={() => setChatSearchOpen(true)}
+                onOpenStarred={() => { setFavTab('messages'); setFavoritesDrawerOpen(true); }}
                 onClientMeeting={
                   !activeConversation.is_group && activeConversation.db_id && can('meetings.create')
                     ? handleClientMeeting
@@ -1178,6 +1407,47 @@ export function NativeChatInbox() {
                 }
                 onOpenGroupManage={
                   activeConversation.is_group && can('groups.view') ? openGroupManage : undefined
+                }
+                onOpenTheme={() => setThemeDialogOpen(true)}
+                onAddShortcut={() => setShortcutDialogOpen(true)}
+                onExportChat={() => {
+                  const text = formatChatTranscript(activeConversation.title, messages as any);
+                  downloadTextFile(`محادثة ${activeConversation.title}.txt`, text);
+                  notify({ title: 'تم تصدير المحادثة', kind: 'success' });
+                }}
+                onClearChat={
+                  can('inbox.delete')
+                    ? async () => {
+                        const res = await ask({
+                          title: 'مسح المحادثة',
+                          body: 'سيتم حذف جميع رسائل هذه المحادثة من المنصة نهائياً (تبقى المحادثة نفسها بخصائصها، ولا يتأثر واتساب على الهواتف). متابعة؟',
+                          confirmLabel: 'مسح الكل',
+                          danger: true,
+                        });
+                        if (!res.confirmed) return;
+                        try {
+                          const r = await fetch('/api/conversations/clear', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              chat_jid: activeConversation.chat_jid,
+                              instance: activeConversation.line_id || selectedInstanceName,
+                            }),
+                          });
+                          if (!r.ok) {
+                            const d = await r.json().catch(() => ({}));
+                            notify({ title: 'تعذّر مسح المحادثة', body: d.error || undefined, kind: 'error' });
+                            return;
+                          }
+                          setMessages([]);
+                          setPinnedMessagesMap((prev) => ({ ...prev, [activeConversation.id]: [] }));
+                          await fetchChats();
+                          notify({ title: 'تم مسح المحادثة', kind: 'success' });
+                        } catch {
+                          notify({ title: 'تعذّر مسح المحادثة', kind: 'error' });
+                        }
+                      }
+                    : undefined
                 }
               />
 
@@ -1207,8 +1477,22 @@ export function NativeChatInbox() {
                 />
               )}
 
+{/* بند 12: زر النزول لآخر رسالة — يظهر عند الصعود في الخيط */}
+              {showScrollDown && (
+                <button
+                  type="button"
+                  onClick={scrollToBottomNow}
+                  aria-label="النزول لآخر رسالة"
+                  title="النزول لآخر رسالة"
+                  className="absolute bottom-24 end-5 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-lg"
+                >
+                  <ChevronDown className="h-5 w-5" aria-hidden="true" />
+                </button>
+              )}
+
 {/* Messages Feed */}
               <MessageList
+                threadStyle={chatThemeStyle(chatThemeKey)}
                 messagesContainerRef={messagesContainerRef}
                 handleMessagesScroll={handleMessagesScroll}
                 messagesEndRef={messagesEndRef}
@@ -1246,6 +1530,15 @@ export function NativeChatInbox() {
                 bubbleActions={bubbleActions}
                 selectedInstanceName={selectedInstanceName}
                 customerTyping={customerTyping}
+                customerTypingLabel={
+                  customerTyping
+                    ? typingLabelFor(customerTypingInfo, {
+                        isGroup: !!activeConversation.is_group,
+                        title: activeConversation.title,
+                        resolveName: (jid) => nameFromMessages(jid, visibleMessages),
+                      })
+                    : null
+                }
                 lineLabels={Object.fromEntries(instances.map((i) => [i.name, getLineDisplayTitle(i.name)]))}
               />
 
@@ -1305,8 +1598,12 @@ export function NativeChatInbox() {
                 hasText={hasText}
                 isQuietHoursActive={isQuietHoursActive}
                 handleStartVoiceRecording={handleStartVoiceRecording}
+                onPreviewMedia={(url, kind) => setLightboxMedia({ type: kind, src: url })}
                 onSendRich={async (kind, payload) => {
                   if (!activeConversation) return;
+                  // حارس الرد عبر الخطوط (21:14) — الرسائل الغنية ردٌّ كغيرها
+                  const crossLine = await resolveCrossLineSend(effectiveSendInstance);
+                  if (!crossLine.proceed) return;
                   try {
                     const res = await apiFetch(
                       `/api/evolution/instances/${encodeURIComponent(effectiveSendInstance)}/rich`,
@@ -1317,6 +1614,8 @@ export function NativeChatInbox() {
                           to: activeConversation.chat_jid,
                           kind,
                           ...payload,
+                          ...(activeConversation.line_id ? { conversation_instance: activeConversation.line_id } : {}),
+                          ...(crossLine.confirmed ? { cross_line_confirmed: true } : {}),
                         }),
                       }
                     );
@@ -1393,15 +1692,69 @@ export function NativeChatInbox() {
           open={infoPanelOpen}
           onClose={() => setInfoPanelOpen(false)}
           conv={activeConversation}
+          canManageGroup={can('groups.manage')}
+          inboxName={currentInbox?.name_ar || null}
+          currentStaffId={user?.id || null}
+          onExportChat={
+            activeConversation
+              ? () => {
+                  const text = formatChatTranscript(activeConversation.title, messages as any);
+                  downloadTextFile(`محادثة ${activeConversation.title}.txt`, text);
+                  notify({ title: 'تم تصدير المحادثة', kind: 'success' });
+                }
+              : undefined
+          }
+          onMentionMember={(m) => {
+            // إشارة @ لعضو: تُدرج «@الرقم » في المسودة، والخادم يحوّلها
+            // إشارة واتساب حقيقية عند الإرسال (مطابقة أعضاء المجموعة)
+            if (!m.phone) return;
+            const cur = inputTextRef.current || '';
+            setComposerText(`${cur}${cur && !cur.endsWith(' ') ? ' ' : ''}@${m.phone} `);
+            setInfoPanelOpen(false);
+            notify({ title: `أُدرجت إشارة ${m.name} في المؤلّف`, kind: 'success' });
+          }}
+          onMessageMember={(phone) => {
+            const jid = `${phone}@s.whatsapp.net`;
+            const existing = conversations.find((c) => c.chat_jid === jid);
+            setInfoPanelOpen(false);
+            if (existing) {
+              handleSelectConversation(`unified__${jid}`);
+            } else {
+              setNewChatOpen(true);
+              notify({ title: 'لا محادثة فردية قائمة مع هذا الرقم — ابدأها من «محادثة جديدة»', kind: 'info' });
+            }
+          }}
           dbTags={dbTags}
           isFavoriteChat={(() => {
             if (!activeConversation) return false;
-            return favoritesList.some(
-              (f) =>
-                (f.category === 'direct_chat' || f.category === 'group') &&
-                f.meta?.chat_jid === activeConversation.chat_jid
-            );
+            // فصل الخصائص: المفضلة بهوية الجهة — تطابق أي صيغة سابقة
+            // (قديمة لكل خط/محادثة) عبر المساعد الموحّد.
+            return isContactFavorited(favoritesList, {
+              chatJid: activeConversation.chat_jid,
+              isGroup: activeConversation.is_group,
+              resolvedPhone,
+            });
           })()}
+          onToggleContactFavorite={
+            activeConversation
+              ? () => {
+                  void handleToggleFavorite(
+                    {
+                      id: activeConversation.id,
+                      title: activeConversation.title,
+                      subtitle: activeConversation.phone_or_jid || '',
+                      meta: {
+                        chat_jid: activeConversation.chat_jid,
+                        instance_name: activeConversation.line_id,
+                        is_group: activeConversation.is_group,
+                        resolved_phone: resolvedPhone || undefined,
+                      },
+                    },
+                    activeConversation.is_group ? 'group' : 'direct_chat'
+                  );
+                }
+              : undefined
+          }
           isContactSaved={isContactSaved}
           contactInfo={contactInfo}
           resolvedPhone={resolvedPhone}
@@ -1456,6 +1809,7 @@ export function NativeChatInbox() {
             activeConversation?.db_id && can('tasks.view') ? (
               <div>
                 <UpcomingTasksCard
+                  linkedLabel={activeConversation.title}
                   conversationId={activeConversation.db_id}
                   canCreate={can('tasks.create')}
                 />
@@ -1568,6 +1922,10 @@ export function NativeChatInbox() {
             {pinModalMsg && (
         <PinDurationDialog pinModalMsg={pinModalMsg} setPinModalMsg={setPinModalMsg} handlePinMessage={handlePinMessage} />
       )}
+
+      {/* بند 10: تعديل الرسالة / معلوماتها */}
+      <EditMessageDialog msg={editMsg} onClose={() => setEditMsg(null)} onSubmit={submitEditMessage} />
+      <MessageInfoDialog msg={infoMsg} onClose={() => setInfoMsg(null)} />
 
 {/* ════════════════════════════════════════════════════════
           ↪️ نافذة تحويل الرسالة إلى محادثة أخرى
@@ -1817,6 +2175,123 @@ export function NativeChatInbox() {
         open={resolutionQueueOpen}
         onClose={() => setResolutionQueueOpen(false)}
         canApprove={can('inbox.approve_resolution')}
+      />
+
+      {/* ═══ مطابقة واتساب: حوارات السمات والاختصار والقوائم والمجموعة الجديدة ═══ */}
+      <Dialog
+        open={themeDialogOpen && !!activeConversation}
+        onClose={() => setThemeDialogOpen(false)}
+        ariaLabel="سمة المحادثة"
+        panelClassName="max-w-sm rounded-3xl p-0 overflow-hidden"
+      >
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3"><h3 className="text-sm font-bold text-[var(--text-main)]">سمة المحادثة</h3><button type="button" aria-label="إغلاق" onClick={() => setThemeDialogOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text-main)]"><X className="h-4 w-4" /></button></div>
+        <div className="grid grid-cols-4 gap-2 p-4">
+          {CHAT_THEMES.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => void applyChatTheme(t.key)}
+              className={`flex flex-col items-center gap-1.5 rounded-2xl border p-2 transition-colors ${
+                chatThemeKey === t.key
+                  ? 'border-[var(--border-glow)] bg-[var(--accent-soft)]'
+                  : 'border-[var(--border-subtle)] hover:bg-[var(--card-elevated)]'
+              }`}
+            >
+              <span
+                className="h-10 w-full rounded-xl border border-black/10"
+                style={{ background: t.threadBg || 'var(--bg-main)' }}
+              />
+              <span className="text-[11px] font-semibold text-[var(--text-main)]">{t.label}</span>
+            </button>
+          ))}
+        </div>
+        <p className="px-4 pb-4 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          السمة محلية في المنصة لهذه المحادثة فقط — لا تغيّر شيئاً عند الطرف الآخر.
+        </p>
+      </Dialog>
+
+      <Dialog
+        open={shortcutDialogOpen && !!activeConversation}
+        onClose={() => setShortcutDialogOpen(false)}
+        ariaLabel="إضافة اختصار للمحادثة"
+        panelClassName="max-w-sm rounded-3xl p-0 overflow-hidden"
+      >
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3"><h3 className="text-sm font-bold text-[var(--text-main)]">إضافة اختصار</h3><button type="button" aria-label="إغلاق" onClick={() => setShortcutDialogOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text-main)]"><X className="h-4 w-4" /></button></div>
+        <div className="space-y-3 p-4">
+          <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+            رابط مباشر يفتح هذه المحادثة. على الهاتف: افتح الرابط ثم اختر «إضافة إلى الشاشة الرئيسية» من قائمة المتصفح. على الحاسوب: نزّل ملف الاختصار وضعه على سطح المكتب.
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              readOnly
+              dir="ltr"
+              value={activeConversation ? `${typeof window !== 'undefined' ? window.location.origin : ''}/inbox?chat=${encodeURIComponent(activeConversation.chat_jid)}` : ''}
+              className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-3 py-2 text-left text-[11px] text-[var(--text-main)]"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <Button
+              variant="primary"
+              onClick={async () => {
+                if (!activeConversation) return;
+                const url = `${window.location.origin}/inbox?chat=${encodeURIComponent(activeConversation.chat_jid)}`;
+                try {
+                  await navigator.clipboard.writeText(url);
+                  notify({ title: 'نُسخ رابط المحادثة', kind: 'success' });
+                } catch {
+                  notify({ title: 'تعذّر النسخ التلقائي — انسخ الرابط يدوياً', kind: 'error' });
+                }
+              }}
+            >
+              نسخ
+            </Button>
+          </div>
+          <Button
+            variant="ghost"
+            className="w-full border border-[var(--border-subtle)]"
+            onClick={() => {
+              if (!activeConversation) return;
+              const url = `${window.location.origin}/inbox?chat=${encodeURIComponent(activeConversation.chat_jid)}`;
+              downloadTextFile(
+                `${activeConversation.title}.url`,
+                `[InternetShortcut]\r\nURL=${url}\r\n`
+              );
+              notify({ title: 'نُزّل ملف الاختصار', kind: 'success' });
+            }}
+          >
+            تنزيل اختصار لسطح المكتب (.url)
+          </Button>
+        </div>
+      </Dialog>
+
+      <ListMembershipDialog
+        open={!!listDialogConv}
+        onClose={() => setListDialogConv(null)}
+        convTitle={listDialogConv?.title || ''}
+        lists={listsApi.lists.map((l) => ({
+          ...l,
+          member: listDialogConv ? l.items.includes(listDialogConv.chat_jid) : false,
+        })) as any}
+        onToggle={async (listId, add) => {
+          if (!listDialogConv) return;
+          try {
+            await listsApi.setMembership(listId, [listDialogConv.chat_jid], add);
+          } catch (e: any) {
+            notify({ title: e?.message || 'تعذّر تحديث القائمة', kind: 'error' });
+          }
+        }}
+        onCreate={listsApi.createList}
+      />
+
+      <CreateGroupModal
+        open={createGroupOpen}
+        lines={instances.map((i) => ({
+          id: i.name,
+          instance_name: i.name,
+          title_ar: getLineDisplayTitle(i.name),
+          status: i.connectionStatus === 'open' ? 'connected' : 'disconnected',
+        }))}
+        onClose={() => setCreateGroupOpen(false)}
+        onCreated={() => { void fetchChats(); }}
       />
 
     </div>

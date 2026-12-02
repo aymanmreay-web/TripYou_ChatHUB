@@ -608,9 +608,11 @@ export function InboxPoliciesPanel({ isSuper }: { isSuper: boolean }) {
   useEffect(() => {
     (async () => {
       try {
-        const [ib, st] = await Promise.all([api('/api/inboxes'), api('/api/staff').catch(() => ({ staff: [] }))]);
+        const [ib, st] = await Promise.all([api('/api/inboxes'), api('/api/staff').catch(() => ({ data: [] }))]);
         setInboxes(ib.inboxes || []);
-        setStaffList(st.staff || st || []);
+        // /api/staff يعيد { data: [...] } — القراءة القديمة (st.staff) كانت
+        // تُبقي القائمة فارغة دائماً (إصلاح دفاعي؛ اللوحة تُستبدل في المرحلة 3)
+        setStaffList(Array.isArray(st?.data) ? st.data : []);
       } catch (e: any) {
         notify({ kind: 'error', title: 'تعذر تحميل الصناديق', body: e.message });
       } finally {

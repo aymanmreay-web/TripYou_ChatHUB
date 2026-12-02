@@ -34,6 +34,12 @@ export interface UseConversationListParams {
   isManager: boolean;
   isStaffWithoutInboxes: boolean;
   tagFilter: string;
+  /**
+   * محلّل معرّف الوسم ← اسمه (سجل الوسوم) — يمرَّر إلى scopeConversations
+   * حتى تطابق صناديق «حسب الوسوم» محادثاتها (المرحلة 2 من إعادة هيكلة
+   * إدارة الصناديق). بدونه لا تطابق اسمي لصناديق الوسوم.
+   */
+  tagNamesById?: ReadonlyMap<string, string>;
   lineFilter: string;
   searchQuery: string;
   filterTab: ConversationFilterTab;
@@ -50,6 +56,7 @@ export function useConversationList(params: UseConversationListParams) {
     isManager,
     isStaffWithoutInboxes,
     tagFilter,
+    tagNamesById,
     lineFilter,
     searchQuery,
     filterTab,
@@ -67,8 +74,9 @@ export function useConversationList(params: UseConversationListParams) {
         isManager,
         isStaffWithoutInboxes,
         tagFilter,
+        tagNamesById,
       }),
-    [conversations, currentInbox, inboxesList, user, isManager, isStaffWithoutInboxes, selectedInboxId, tagFilter]
+    [conversations, currentInbox, inboxesList, user, isManager, isStaffWithoutInboxes, selectedInboxId, tagFilter, tagNamesById]
   );
 
   // قائمة المصدر: دمج شكلي للمجموعات فقط عندما يكون lineFilter === 'all'

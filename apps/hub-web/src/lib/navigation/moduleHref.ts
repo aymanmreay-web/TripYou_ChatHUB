@@ -13,6 +13,7 @@ export function moduleHref(moduleKey: string): string {
   if (moduleKey === 'favorites') return '/module/favorites';
   if (moduleKey === 'profile') return '/profile';
   if (moduleKey === 'admin_dashboard') return '/admin_dashboard';
+  if (moduleKey === 'inboxes') return '/settings?section=inboxes';
   if (moduleKey === 'appearance') return '/settings?section=appearance';
   if (moduleKey === 'lines') return '/settings?section=lines';
   if (moduleKey === 'signature') return '/settings?section=signatures';

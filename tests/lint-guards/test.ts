@@ -154,6 +154,14 @@ const HEX_WHITELIST: Record<string, { max: number; reason: string }> = {
     max: 1,
     reason: 'لون افتراضي لصندوق وارد جديد يُخزَّن في قاعدة البيانات',
   },
+  'components/settings/inboxes/inboxAdminShared.ts': {
+    max: 6,
+    reason: 'بيانات ألوان الصناديق الجاهزة في نافذة الإنشاء/التعديل: قيم بيانات يختارها المستخدم وتُخزَّن في عمود color للصندوق (إعادة هيكلة إدارة الصناديق، المرحلة 2)',
+  },
+  'components/settings/inboxes/InboxCardsTab.tsx': {
+    max: 2,
+    reason: 'لونا توست التراجع عن الحذف في اللوحة المعتمدة (خلفية داكنة ثابتة + لون رابط التراجع) — سطح إشعار عائم لا يتبع ثيم الصفحة في اللوحة نفسها',
+  },
   'components/inbox/NativeChatInbox.tsx': {
     max: 1,
     reason: 'لون نقطة وسم افتراضي يُستخدَم فقط عند غياب لون الوسم في البيانات',

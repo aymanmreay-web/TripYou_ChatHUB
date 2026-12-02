@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
 
     // 3. جلب جميع الصناديق النشطة وربط خطوطها (أسماء النسخ كما في الواجهة)
     const allRows = await q<any>(
-      `select i.id, i.name_ar, i.color, i.filter_type, i.sort_order, i.supervisor_id,
+      `select i.id, i.name_ar, i.description, i.color, i.filter_type, i.sort_order, i.supervisor_id,
               coalesce(array_agg(distinct l.instance_name) filter (where l.instance_name is not null), '{}') as line_instances,
               coalesce((select array_agg(it.tag_id) from hub.inbox_tags it where it.inbox_id = i.id), '{}') as tag_ids,
               (select count(*)::int from hub.inbox_access ia where ia.inbox_id = i.id) as staff_count
@@ -54,6 +54,7 @@ export async function GET(req: NextRequest) {
     const result = allowed.map((ib: any) => ({
       id: ib.id,
       name_ar: ib.name_ar,
+      description: ib.description || '',
       color_hex: ib.color || '#8b5cf6',
       filter_type: ib.filter_type || 'all',
       line_ids: ib.line_instances || [],

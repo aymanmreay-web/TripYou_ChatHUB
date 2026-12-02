@@ -20,7 +20,9 @@ import { VoiceOfficeProvider } from '../../../components/voice/VoiceOfficeContex
 import AdminDashboardPage from '../../admin_dashboard/page';
 import CampaignsPage from '../../module/campaigns/page';
 import CampaignsAdminPage from '../../module/campaigns_admin/page';
-import InboxesPage from '../../module/inboxes/page';
+// صفحة وحدة الصناديق القديمة صارت تحويلاً إلى مركز الإعدادات (إعادة هيكلة
+// إدارة الصناديق، المرحلة 2) — مشهد المعاينة يعرض مكوّن الجوال مباشرة
+import { MobileInboxesAdmin } from '../../../components/mobile/MobileInboxesAdmin';
 import LabelsPage from '../../module/labels/page';
 import GroupsAdminPage from '../../module/groups_admin/page';
 import StaffPage from '../../module/staff/page';
@@ -324,7 +326,7 @@ export function MobileStage3Scene() {
           </VoiceOfficeProvider>
         )}
         {scene === 'reports' && <MobileReports key="reports" />}
-        {scene === 'inboxes' && <InboxesPage key="inboxes" />}
+        {scene === 'inboxes' && <MobileInboxesAdmin key="inboxes" />}
         {scene === 'labels' && <LabelsPage key="labels" />}
         {scene === 'groups' && <GroupsAdminPage key="groups" />}
         {scene === 'staff' && <StaffPage key="staff" />}

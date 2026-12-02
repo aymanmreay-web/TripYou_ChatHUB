@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../../lib/pg';
 import { requireStaff, denyUnless } from '../../../../../lib/serverAuth';
-import { logPolicyEvent } from '../../../../../lib/inboxPolicy';
+import { logPolicyEvent, canReadPolicy, getInboxSupervisorId } from '../../../../../lib/inboxPolicy';
 import { UUID_RE, staffExists, upsertInboxMembers } from '../../../../../lib/inboxAdmin';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,40 @@ export const revalidate = 0;
  * البوابة: inboxes.manage. كل تغيير يُسجَّل حدث سياسات (+ تدقيق عام
  * بالكتابة المزدوجة داخل logPolicyEvent).
  */
+
+/**
+ * GET — أعضاء الصندوق الحاليون مع علمَي الرد/الإسناد (إعادة هيكلة إدارة
+ * الصناديق، المرحلة 2): نافذة إنشاء/تعديل الصندوق وتبويب «الموظفون
+ * والوصول» يحتاجان الحالة الراهنة كاملة، ومسار السياسات يعيد الأعضاء
+ * بلا الأعلام. بوابة القراءة نفسها سياسة الصندوق (canReadPolicy).
+ */
+export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+  const auth = await requireStaff(req);
+  if (auth instanceof NextResponse) return auth;
+  try {
+    const id = params.id;
+    const supervisorId = await getInboxSupervisorId(id);
+    if (supervisorId === undefined) {
+      return NextResponse.json({ error: 'الصندوق غير موجود' }, { status: 404 });
+    }
+    if (!(await canReadPolicy(auth, id))) {
+      return NextResponse.json({ error: 'لا تملك صلاحية عرض أعضاء هذا الصندوق' }, { status: 403 });
+    }
+    const members = await q(
+      `select ia.staff_id, ia.can_reply, ia.can_assign, s.full_name, r.key as role_key
+       from hub.inbox_access ia
+       join hub.staff s on s.id = ia.staff_id
+       left join hub.roles r on r.id = s.role_id
+       where ia.inbox_id = $1::uuid
+       order by s.full_name`,
+      [id]
+    );
+    return NextResponse.json({ success: true, members });
+  } catch (err: any) {
+    console.error('[inboxes/[id]/members GET]', err?.message);
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
 
 async function inboxExists(id: string): Promise<boolean> {
   const rows = await q(`select 1 from hub.inboxes where id = $1::uuid limit 1`, [id]);

@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from '../../context/AppContext';
 import { Sidebar } from '../navigation/Sidebar';
+import { InboxMgmtSidebar } from '../navigation/InboxMgmtSidebar';
+import { useUrlParam } from '../../lib/navigation/urlParams';
 import { MobileTabBar } from '../mobile/MobileTabBar';
 import { MobileShellProvider } from '../mobile/MobileShellContext';
 import { PwaManager } from '../pwa/PwaManager';
@@ -57,7 +59,17 @@ function TripYouLoader() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
   const { authStatus, railPinned } = useApp();
+
+  // INBOX-MGMT المرحلة 2: تحوّل الشريط الجانبي على سطح المكتب — على
+  // /settings مع ?section=inboxes يحلّ شريط «إدارة الصناديق» (280px)
+  // محلّ شريط الأيقونات ويحجز المحتوى عرضه. القسم يُقرأ من العنوان عبر
+  // urlParams لأنه يُبدَّل بـ replaceState داخل صفحة الإعدادات نفسها.
+  // الجوال لا يتحول أبداً: InboxMgmtSidebar مخفي دون lg وشريط الأيقونات
+  // يبقى درجاً كما هو (سطح الجوال يُبنى في المرحلة 4 عبر MobileSettings).
+  const settingsSection = useUrlParam('section');
+  const inboxMgmtTakeover = pathname === '/settings' && settingsSection === 'inboxes';
 
   useEffect(() => {
     if (authStatus === 'anonymous') {
@@ -91,9 +103,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
+        desktopHidden={inboxMgmtTakeover}
       />
+      {inboxMgmtTakeover && <InboxMgmtSidebar />}
 
-      <div className={`flex-1 min-h-0 flex flex-col transition-[margin] duration-300 ${railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
+      <div className={`flex-1 min-h-0 flex flex-col transition-[margin] duration-300 ${inboxMgmtTakeover ? 'lg:mr-[280px]' : railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
         <main className="flex-1 min-h-0 p-2 sm:p-3 overflow-hidden flex flex-col">{children}</main>
       </div>
 

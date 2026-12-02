@@ -352,7 +352,8 @@ check('المرحلة ٣: صفحات الإدارة تلفّ محتوى سطح �
   const wrapped = [
     'apps/hub-web/src/app/module/campaigns/page.tsx',
     'apps/hub-web/src/app/module/campaigns_admin/page.tsx',
-    'apps/hub-web/src/app/module/inboxes/page.tsx',
+    // app/module/inboxes/page.tsx خرجت من القائمة: صارت تحويلاً إلى مركز
+    // الإعدادات (إعادة هيكلة إدارة الصناديق، المرحلة 2) فلا محتوى لها يُلفّ
     'apps/hub-web/src/app/module/labels/page.tsx',
     'apps/hub-web/src/app/module/groups_admin/page.tsx',
     'apps/hub-web/src/app/module/staff/page.tsx',

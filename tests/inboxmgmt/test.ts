@@ -139,5 +139,72 @@ eq(tzDisplayName('Europe/Paris'), 'Europe/Paris', 'tz: منطقة غير مدر�
 eq(tzDisplayName(null), 'دمشق (سوريا)', 'tz: null ⇒ الملاذ الأخير دمشق');
 eq(tzDisplayName(undefined), 'دمشق (سوريا)', 'tz: undefined ⇒ الملاذ الأخير دمشق');
 
+/* ── 5) المرحلة 2: توصيلات الواجهة (فحوص مصدرية على الملفات المسلّمة) ── */
+import fs from 'node:fs';
+import path from 'node:path';
+import { moduleHref } from '../../apps/hub-web/src/lib/navigation/moduleHref';
+
+const SRC_ROOT = path.join(process.cwd(), 'apps/hub-web/src');
+const readSrc = (rel: string): string => fs.readFileSync(path.join(SRC_ROOT, rel), 'utf8');
+
+// مسار الوحدة وصفحة التحويل
+eq(moduleHref('inboxes'), '/settings?section=inboxes', 's2 nav: moduleHref(inboxes) إلى قسم الصناديق في مركز الإعدادات');
+const modulePage = readSrc('app/module/inboxes/page.tsx');
+ok(modulePage.includes("redirect('/settings?section=inboxes')"), 's2 nav: صفحة الوحدة القديمة تحويل خادمي إلى قسم الصناديق');
+ok(!modulePage.includes('useState'), 's2 nav: صفحة التحويل بلا واجهة عميل');
+
+// توصيل سجل الوسوم إلى نطاق المحادثات (خلل المرحلة 1 المتبقي)
+const nativeInbox = readSrc('components/inbox/NativeChatInbox.tsx');
+const listCallIdx = nativeInbox.indexOf('useConversationList({');
+const tagFetchIdx = nativeInbox.indexOf('setTagNamesById');
+ok(tagFetchIdx > -1 && listCallIdx > -1 && tagFetchIdx < listCallIdx, 's2 tags: سجل الوسوم يُبنى قبل useConversationList');
+ok(nativeInbox.includes('tagNamesById,'), 's2 tags: tagNamesById يمرَّر إلى useConversationList');
+const listHook = readSrc('components/inbox/useConversationList.ts');
+ok(listHook.includes('tagNamesById'), 's2 tags: useConversationList يستقبل tagNamesById ويمرّره إلى scopeConversations');
+
+// الشريط الجانبي المتحول + فرع AppShell
+const mgmtSidebar = readSrc('components/navigation/InboxMgmtSidebar.tsx');
+ok(mgmtSidebar.includes('إدارة الصناديق'), 's2 shell: شريط إدارة الصناديق موجود بعنوانه');
+ok(mgmtSidebar.includes('العودة إلى الإعدادات'), 's2 shell: صف العودة إلى الإعدادات');
+ok(mgmtSidebar.includes('ملخص الصناديق'), 's2 shell: بطاقة ملخص الصناديق');
+ok(mgmtSidebar.includes('hidden') && mgmtSidebar.includes('lg:flex'), 's2 shell: التحوّل سطح مكتب فقط (مخفي دون lg)');
+const appShell = readSrc('components/layout/AppShell.tsx');
+ok(appShell.includes('InboxMgmtSidebar') && appShell.includes("settingsSection === 'inboxes'"), 's2 shell: AppShell يبدّل الشريط عند section=inboxes');
+ok(appShell.includes("pathname === '/settings'"), 's2 shell: التحوّل مقيد بمسار /settings');
+
+// قسم الإعدادات يستضيف InboxesAdmin بدل اللوحة القديمة
+const settingsPage = readSrc('app/settings/page.tsx');
+ok(settingsPage.includes('<InboxesAdmin'), 's2 settings: InboxesAdmin مثبّت في قسم inboxes');
+ok(!settingsPage.includes('<InboxPoliciesPanel'), 's2 settings: InboxPoliciesPanel لم يعد مثبّتاً');
+
+// قراءة الموظفين من .data — النمط الخاطئ ممنوع في الملفات الجديدة ومُصلَح في القديمة
+for (const rel of [
+  'components/settings/inboxes/inboxAdminShared.ts',
+  'components/settings/inboxes/InboxFormDialog.tsx',
+  'components/settings/inboxes/InboxCardsTab.tsx',
+  'components/navigation/InboxMgmtSidebar.tsx',
+]) {
+  const text = readSrc(rel);
+  ok(!/\.staff\s*\|\|/.test(text) && !text.includes('st.staff ||'), `s2 staff: لا نمط st.staff الخاطئ في ${rel}`);
+}
+ok(readSrc('components/settings/inboxes/inboxAdminShared.ts').includes('j?.data'), 's2 staff: fetchStaffOptions يقرأ .data');
+const legacyPanel = readSrc('components/settings/InboxPoliciesPanel.tsx');
+ok(!legacyPanel.includes('st.staff || st'), 's2 staff: إصلاح InboxPoliciesPanel — النمط الخاطئ زال');
+ok(legacyPanel.includes('st?.data'), 's2 staff: إصلاح InboxPoliciesPanel — القراءة من .data');
+
+// نافذة الصندوق الموحّدة: الحفظ عبر واجهات المرحلة 1 + الحذف المؤجل مع تراجع
+const dialog = readSrc('components/settings/inboxes/InboxFormDialog.tsx');
+ok(dialog.includes("apiJson('/api/inboxes', 'POST'"), 's2 dialog: الإنشاء عبر POST /api/inboxes');
+ok(dialog.includes("'PUT'"), 's2 dialog: التعديل عبر PUT /api/inboxes/[id]');
+ok(dialog.includes('TagPicker'), 's2 dialog: منتقي الوسوم المصنّف لنوع «حسب الوسوم»');
+ok(dialog.includes('ModernColorPicker'), 's2 dialog: منتقي اللون الحر بعد الألوان الجاهزة');
+ok(dialog.indexOf('مشرف الصندوق') < dialog.indexOf('لون الصندوق'), 's2 dialog: المشرف قبل اللون في النموذج');
+const cards = readSrc('components/settings/inboxes/InboxCardsTab.tsx');
+ok(cards.includes('UNDO_WINDOW_MS = 6000') && cards.includes('تراجع'), 's2 cards: حذف مؤجل 6 ثوانٍ مع زر تراجع');
+ok(cards.includes("title: 'حذف الصندوق'"), 's2 cards: تأكيد الحذف عبر ask() بعنوان «حذف الصندوق»');
+ok(cards.includes('وارث للإعدادات العامة'), 's2 cards: حالة الوراثة نص صريح في البطاقة');
+ok(!cards.includes('حسب الوسوم') || cards.includes('INBOX_FILTER_LABELS'), 's2 cards: تسميات الأنواع من الخريطة المشتركة');
+ok(readSrc('components/settings/inboxes/inboxAdminShared.ts').includes("tags: 'حسب الوسوم'"), 's2 cards: خريطة التسميات تضيف «حسب الوسوم»');
+
 console.log(`tests/inboxmgmt: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
