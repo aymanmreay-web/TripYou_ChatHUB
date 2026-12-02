@@ -33,8 +33,11 @@ export interface InboxRow {
   name_ar: string;
   description: string;
   color_hex: string;
-  filter_type: 'all' | 'dm' | 'groups';
+  filter_type: 'all' | 'dm' | 'groups' | 'tags';
   line_ids: string[];
+  /** وسوم الصندوق (hub.inbox_tags، ترحيل 0025) — نوع فقط في المرحلة 1:
+   *  القراءة/الكتابة عبر API الصناديق الجديد، وsaveInbox لا يزامنها بعد */
+  tag_ids?: string[];
   staff_count: number;
   /** مشرف الصندوق المسجل (ASSIGN-FIX) — undefined = لا تلمسه عند الحفظ */
   supervisor_id?: string | null;

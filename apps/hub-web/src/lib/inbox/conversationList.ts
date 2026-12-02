@@ -21,6 +21,7 @@
  */
 import { ConversationItem } from '../../types';
 import { mergeDisplayGroups } from './displayGroups';
+import { arabicIncludes } from './arabicSearch';
 
 export type ConversationFilterTab =
   | 'all'
@@ -39,6 +40,8 @@ export interface ScopeInbox {
   id: string;
   filter_type: string;
   line_ids: string[];
+  /** وسوم الصندوق (معرّفات hub.hub_tags) — لازمة فقط لنوع التصفية 'tags' */
+  tag_ids?: string[];
 }
 
 export interface ScopeUser {
@@ -61,9 +64,17 @@ export function scopeConversations(
     isManager: boolean;
     isStaffWithoutInboxes: boolean;
     tagFilter: string;
+    /**
+     * محلّل معرّف الوسم ← اسمه، لنوع التصفية 'tags': محادثات العميل تحمل
+     * أسماء الوسوم نصاً (ConversationItem.tags — أسماء من
+     * hub.conversation_tags عبر unionDbTagNames) بينما الصندوق يخزّن
+     * المعرّفات (hub.inbox_tags). المتصل الذي يملك سجل الوسوم يمرّره هنا؛
+     * بدونه تُطابَق المعرّفات مباشرة (لا يحدث تطابق اسمي).
+     */
+    tagNamesById?: ReadonlyMap<string, string>;
   }
 ): ConversationItem[] {
-  const { currentInbox, inboxesList, selectedInboxId, user, isManager, isStaffWithoutInboxes, tagFilter } = opts;
+  const { currentInbox, inboxesList, selectedInboxId, user, isManager, isStaffWithoutInboxes, tagFilter, tagNamesById } = opts;
   if (isStaffWithoutInboxes) return [];
   // WP9: المحذوفة إلى السلة تُستبعد من النطاق نفسه — فلا تصل أي عدّادات
   // لاحقة (تبويبات/خطوط/«جميع الخطوط») إليها أصلاً حتى تُستعاد
@@ -73,6 +84,17 @@ export function scopeConversations(
     // فلترة نوع المحادثات في الصندوق (فردي / مجموعات)
     if (currentInbox.filter_type === 'dm') list = list.filter((c) => !c.is_group);
     if (currentInbox.filter_type === 'groups') list = list.filter((c) => c.is_group);
+    // تصفية «حسب الوسوم»: تبقى المحادثة التي تشارك الصندوق وسمًا واحدًا
+    // على الأقل — تُطابَق بالاسم المحلَّل من المعرّف وبالمعرّف نفسه
+    if (currentInbox.filter_type === 'tags') {
+      const wanted = new Set<string>();
+      for (const tagId of currentInbox.tag_ids || []) {
+        wanted.add(tagId);
+        const name = tagNamesById?.get(tagId);
+        if (name) wanted.add(name);
+      }
+      list = list.filter((c) => (c.tags || []).some((t) => wanted.has(t)));
+    }
 
     const allowedBoxLines = currentInbox.line_ids || [];
     if (allowedBoxLines.length > 0) {
@@ -141,12 +163,16 @@ export function buildSourceList(
   return sourceList;
 }
 
-/** مطابقة البحث النصي — نقل حرفي من matchSearch داخل filteredConversations. */
+/**
+ * مطابقة البحث النصي — توحيد عربي (spec D عبر lib/inbox/arabicSearch):
+ * الهمزات/ة/ى والأرقام المشرقية تُقارَن موحّدة على العنوان ومعاينة آخر
+ * رسالة والهاتف، فتطابق «احمد» كلمةَ «أحمد» والرقم اللاتيني نظيره العربي.
+ */
 export function matchesSearch(c: ConversationItem, searchQuery: string): boolean {
   return (
-    c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.phone_or_jid.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.last_message_text.toLowerCase().includes(searchQuery.toLowerCase())
+    arabicIncludes(c.title, searchQuery) ||
+    arabicIncludes(c.phone_or_jid, searchQuery) ||
+    arabicIncludes(c.last_message_text, searchQuery)
   );
 }
 

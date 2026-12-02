@@ -120,9 +120,11 @@ export function denyUnless(caller: Caller, permission: string): NextResponse | n
   return can(caller, permission) ? null : FORBID();
 }
 
-/** تسجيل عملية في سجل التدقيق (لا يُفشل العملية الأصلية إذا تعذّر التسجيل) */
+/** تسجيل عملية في سجل التدقيق (لا يُفشل العملية الأصلية إذا تعذّر التسجيل).
+ *  actorId قد يكون null: عمود hub.audit_log.actor_id قابل للـNULL — يُستخدم
+ *  لأحداث المحرك ذات الفاعل النصي غير الـuuid (ازدواجية logPolicyEvent). */
 export async function writeAudit(
-  actorId: string,
+  actorId: string | null,
   action: string,
   targetType: string,
   targetId: string,

@@ -33,7 +33,7 @@ interface InboxItem {
   name_ar: string;
   description: string;
   assigned_lines: string[];
-  filter_type: 'all' | 'dm' | 'groups';
+  filter_type: 'all' | 'dm' | 'groups' | 'tags';
   color_hex: string;
   staff_count: number;
   /** يُحمل ويُحفظ كما هو (ASSIGN-FIX) — تعيينه يتم عبر API الصناديق */
@@ -41,7 +41,7 @@ interface InboxItem {
 }
 
 
-const FILTER_LABELS = { all: 'الكل (فردية ومجموعات)', dm: 'محادثات فردية فقط', groups: 'مجموعات فقط' };
+const FILTER_LABELS = { all: 'الكل (فردية ومجموعات)', dm: 'محادثات فردية فقط', groups: 'مجموعات فقط', tags: 'حسب الوسوم' };
 
 
 function InboxesPageContent() {

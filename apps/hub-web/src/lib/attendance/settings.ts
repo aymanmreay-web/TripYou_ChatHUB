@@ -75,6 +75,16 @@ export function resolveEffectiveTimezone(
   return FALLBACK_TIMEZONE;
 }
 
+/**
+ * الاسم العربي المعروض لمنطقة زمنية من القائمة الشائعة (مثل «دمشق
+ * (سوريا)») — لعرض «بتوقيت …» في الواجهات من الإعداد الفعلي لا من نص
+ * ثابت. منطقة صالحة غير مدرجة تُعاد كما هي (معرّف IANA نفسه).
+ */
+export function tzDisplayName(tz: string | null | undefined): string {
+  if (!tz) return COMMON_TIMEZONES[0].label;
+  return COMMON_TIMEZONES.find((t) => t.value === tz)?.label ?? tz;
+}
+
 /** قائمة مناطق مقترحة للواجهتين (عام/شخصي) — القيمة الفعلية أي IANA صالحة */
 export const COMMON_TIMEZONES: Array<{ value: string; label: string }> = [
   { value: 'Asia/Damascus', label: 'دمشق (سوريا)' },

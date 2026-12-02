@@ -1,5 +1,5 @@
 import { q } from './pg';
-import { Caller, can } from './serverAuth';
+import { Caller, can, writeAudit } from './serverAuth';
 
 /**
  * ASSIGN-C (Q-024) — خدمة سياسات الصندوق (تدقيق الإسناد §12).
@@ -209,9 +209,27 @@ export async function writePolicySection(p: {
   return after as InboxPolicy;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * فاعل حدث السياسة بصيغة تناسب hub.audit_log.actor_id (uuid أو NULL):
+ * فاعل أحداث السياسات TEXT وقد يكون نصاً حراً لأحداث المحرك (مثل
+ * 'system') — الـuuid وحده يمرّ كما هو، وغيره يُكتب NULL في سجل التدقيق
+ * العام (العمود قابل للـNULL) بينما يبقى النص الأصلي في سجل أحداث السياسات.
+ */
+export function policyEventAuditActor(actor: string): string | null {
+  return UUID_RE.test(String(actor ?? '')) ? String(actor) : null;
+}
+
 /**
  * سجل أحداث السياسات (§12.8-4): كل تغيير سياسة وكل فعل آلي يمرّ هنا.
  * لا يرمي أبداً — فشل التسجيل يُدوَّن في السجلّ ولا يُفشل العملية الأصلية.
+ *
+ * كتابة مزدوجة (إعادة هيكلة إدارة الصناديق، قرار المالك 2026-12-02):
+ * كل حدث يُكتب أيضاً في السجل العام hub.audit_log عبر writeAudit باسم
+ * `inbox.policy.<action>` — الهدف 'inbox' بمعرّف الصندوق، أو 'settings'
+ * عند غياب الصندوق (أحداث عامة). writeAudit نفسه لا يرمي أبداً، والكتابة
+ * الثانية محروسة أيضاً حتى لا يُفشل أيٌّ منهما الآخر أو العملية الأصلية.
  */
 export async function logPolicyEvent(p: {
   inboxId?: string | null;
@@ -229,6 +247,23 @@ export async function logPolicyEvent(p: {
     );
   } catch (e: any) {
     console.error('[policy event]', e?.message);
+  }
+  try {
+    await writeAudit(
+      policyEventAuditActor(p.actor),
+      `inbox.policy.${p.action}`,
+      p.inboxId ? 'inbox' : 'settings',
+      p.inboxId ?? 'inbox_policy',
+      {
+        action: p.action,
+        actor: p.actor,
+        rule_id: p.ruleId ?? null,
+        chat_jid: p.chatJid ?? null,
+        ...(p.details ?? {}),
+      }
+    );
+  } catch (e: any) {
+    console.error('[policy event audit]', e?.message);
   }
 }
 
