@@ -1546,13 +1546,20 @@ function mapMediaType(messageType) {
       return "location";
     case "stickerMessage":
       return "sticker";
+    case "contactMessage":
+    case "contactsArrayMessage":
+      return "contact";
+    case "pollCreationMessage":
+    case "pollCreationMessageV2":
+    case "pollCreationMessageV3":
+      return "poll";
     default:
       return "other";
   }
 }
 function extractBody(message) {
   if (!message) return "";
-  return message.conversation || message.extendedTextMessage?.text || message.imageMessage?.caption || message.videoMessage?.caption || message.documentMessage?.caption || message.documentWithCaptionMessage?.caption || "";
+  return message.conversation || message.extendedTextMessage?.text || message.imageMessage?.caption || message.videoMessage?.caption || message.documentMessage?.caption || message.documentWithCaptionMessage?.caption || message.locationMessage?.name || message.locationMessage?.address || message.contactMessage?.displayName || message.pollCreationMessage?.name || message.pollCreationMessageV2?.name || message.pollCreationMessageV3?.name || "";
 }
 function normalizeEvolutionMessage(instance, data2) {
   const key2 = data2?.key;
@@ -2376,6 +2383,17 @@ async function POST6(req2, { params }) {
     const payload = { number: to, text };
     if (quoted_message_id) {
       payload.quotedMessageId = quoted_message_id;
+      payload.quoted = {
+        key: {
+          id: quoted_message_id,
+          remoteJid: to,
+          fromMe: Boolean(body.quoted_from_me),
+          ...body.quoted_participant ? { participant: body.quoted_participant } : {}
+        },
+        message: {
+          conversation: body.quoted_body || ""
+        }
+      };
     }
     const res = await fetch(`${EVOLUTION_URL}/message/sendText/${name}`, {
       method: "POST",
