@@ -473,12 +473,14 @@ export function MobileInbox() {
       return;
     }
 
-    const legacySignature = data.buildSignature(payload.instance);
+    const legacySignature = data.buildSignature(payload.instance, jid.endsWith('@g.us'));
     const resolvedSend = await resolveSendText({
       text: payload.text,
       line: payload.instance,
       staffId: data.user?.id,
       legacySignature,
+      isGroup: jid.endsWith('@g.us'),
+      staffOptOut: !data.includeSignature,
     });
     const sendRes = await fetch(`/api/evolution/instances/${payload.instance}/messages`, {
       method: 'POST',
@@ -486,6 +488,8 @@ export function MobileInbox() {
       body: JSON.stringify({
         to: jid,
         text: resolvedSend.textToSend,
+        // P8: تأكيد الهدوء في حوار المحادثة الجديدة = تجاوز صريح للحارس الخادمي
+        ...(payload.quietConfirmed ? { override_quiet: true } : {}),
         ...(resolvedSend.storedSignature
           ? { signature: resolvedSend.storedSignature, staff_id: data.user?.id }
           : {}),

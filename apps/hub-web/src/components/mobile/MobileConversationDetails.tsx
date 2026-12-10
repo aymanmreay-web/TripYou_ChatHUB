@@ -264,7 +264,7 @@ function MobileConversationActions({
         onClick={() => setStatusOpen(true)}
       >
         <RefreshCw className="h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-        <span className="flex-1 truncate text-right">الحالة: {statusLabel(conv.status)}</span>
+        <span className="flex-1 truncate text-right">الحالة: {statusLabel(conv.status) || 'بلا حالة'}</span>
         <ChevronLeft className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
       </button>
 
@@ -290,7 +290,7 @@ function MobileConversationActions({
         </button>
       )}
 
-      {/* الوسوم */}
+      {/* الوسوم — العدّاد لوسومنا فقط؛ تسميات واتساب قسمها أدناه (P11) */}
       <button
         type="button"
         className={rowCls}
@@ -301,10 +301,30 @@ function MobileConversationActions({
       >
         <Tags className="h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <span className="flex-1 truncate text-right">
-          الوسوم{data.activeConvTagIds.length > 0 ? ` (${data.activeConvTagIds.length})` : ''}
+          الوسوم{Math.max(0, data.activeConvTagIds.length - (data.activeWaTags?.length ?? 0)) > 0 ? ` (${Math.max(0, data.activeConvTagIds.length - (data.activeWaTags?.length ?? 0))})` : ''}
         </span>
         <ChevronLeft className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
       </button>
+
+      {/* P11: تسميات واتساب الأصلية — عرض فقط */}
+      {(data.activeWaTags?.length ?? 0) > 0 && (
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2.5">
+          <div className="mb-1.5 text-[11px] font-bold text-[var(--text-muted)]">
+            وسوم واتساب — من تطبيق واتساب، للعرض فقط
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(data.activeWaTags ?? []).map((t) => (
+              <span
+                key={t.id}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--card-bg)] px-2 py-0.5 text-[11px] text-[var(--text-main)]"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.color || 'var(--primary)' }} />
+                {t.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* مفضلة + تثبيت + أرشفة */}
       <div className="flex gap-2">

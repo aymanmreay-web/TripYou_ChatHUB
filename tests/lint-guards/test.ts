@@ -110,6 +110,10 @@ const HEX_WHITELIST: Record<string, { max: number; reason: string }> = {
     max: 2,
     reason: 'قيمتا ظلّ التصميم المعتمد حرفياً كما في CSS التصميم (ظل قائمة المزيد المنسدلة وزر الإنشاء العائم) — لا رموز ظل مكافئة في globals.css',
   },
+  'components/mobile/MobileInboxesAdmin.tsx': {
+    max: 6,
+    reason: 'إدارة الصناديق على الجوال (المرحلة 4): لونا توست التراجع عن الحذف في اللوحة المعتمدة (نفس توست سطح المكتب في InboxCardsTab) + 4 وقفات #000 في تدرّج قناع تلاشي حافة شريط التبويبات الداخلية — بيانات شفافية للقناع لا لون واجهة',
+  },
   'app/design-kit/page.tsx': {
     max: 12,
     reason: 'بيانات عرض لصفحة مرجعية: تدرجات بطاقات تجريبية + ألوان وسوم وحضور تجريبية — ليست واجهة إنتاج',
@@ -153,6 +157,14 @@ const HEX_WHITELIST: Record<string, { max: number; reason: string }> = {
   'app/module/inboxes/page.tsx': {
     max: 1,
     reason: 'لون افتراضي لصندوق وارد جديد يُخزَّن في قاعدة البيانات',
+  },
+  'components/settings/inboxes/inboxAdminShared.ts': {
+    max: 6,
+    reason: 'بيانات ألوان الصناديق الجاهزة في نافذة الإنشاء/التعديل: قيم بيانات يختارها المستخدم وتُخزَّن في عمود color للصندوق (إعادة هيكلة إدارة الصناديق، المرحلة 2)',
+  },
+  'components/settings/inboxes/InboxCardsTab.tsx': {
+    max: 2,
+    reason: 'لونا توست التراجع عن الحذف في اللوحة المعتمدة (خلفية داكنة ثابتة + لون رابط التراجع) — سطح إشعار عائم لا يتبع ثيم الصفحة في اللوحة نفسها',
   },
   'components/inbox/NativeChatInbox.tsx': {
     max: 1,

@@ -7,7 +7,7 @@
  * وزر الإغلاق/إلغاء يفرّغها — كما كان).
  */
 import React from 'react';
-import { FileText, FileUp, Loader2, Music, Send, Video, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, FileText, FileUp, Loader2, Music, Plus, Send, Video, X } from 'lucide-react';
 import { Dialog } from '../overlay/Dialog';
 import { WindowHeader } from '../overlay/WindowHeader';
 import { Button, IconButton } from '../ui';
@@ -33,13 +33,26 @@ export interface BatchSendDialogProps {
   setBatchCaption: React.Dispatch<React.SetStateAction<string>>;
   isSendingMedia: boolean;
   handleSendBatchAttachments: () => void;
+  /** إضافة ملفات أخرى إلى الدفعة دون إغلاق المعاينة (اختياري) */
+  onAddMoreFiles?: (files: FileList) => void;
 }
 
 export function BatchSendDialog({
   batchAttachments, setBatchAttachments, setMultiSendModalOpen,
   isHdQuality, setIsHdQuality, batchCaption, setBatchCaption,
-  isSendingMedia, handleSendBatchAttachments,
+  isSendingMedia, handleSendBatchAttachments, onAddMoreFiles,
 }: BatchSendDialogProps) {
+  const addMoreInputRef = React.useRef<HTMLInputElement>(null);
+  const moveItem = (idx: number, dir: -1 | 1) => {
+    setBatchAttachments((prev) => {
+      const target = idx + dir;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [it] = next.splice(idx, 1);
+      next.splice(target, 0, it);
+      return next;
+    });
+  };
   return (
   <Dialog open onClose={() => { setMultiSendModalOpen(false); }} contained ariaLabel="معاينة وإرسال دفعة الوسائط" panelClassName="border border-purple-500/40 rounded-3xl max-w-2xl p-6 space-y-4 text-right"
           title={
@@ -79,9 +92,57 @@ export function BatchSendDialog({
               aria-label="حذف هذا العنصر"
               icon={<X className="w-3 h-3" />}
             />
+
+            {/* ترتيب الإرسال: تقديم/تأخير العنصر داخل الدفعة */}
+            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-black/70 text-white text-[9px] font-bold tabular-nums">
+              {idx + 1}
+            </span>
+            <span className="absolute bottom-1 left-1 flex gap-0.5 opacity-0 group-hover/thumb:opacity-100">
+              <IconButton
+                onClick={() => moveItem(idx, -1)}
+                disabled={idx === 0}
+                className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 w-5 h-5 p-0 rounded-full bg-black/70 hover:bg-black/90 text-white disabled:opacity-30"
+                title="تقديم العنصر"
+                aria-label="تقديم العنصر"
+                icon={<ChevronUp className="w-3 h-3" />}
+              />
+              <IconButton
+                onClick={() => moveItem(idx, 1)}
+                disabled={idx === batchAttachments.length - 1}
+                className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 w-5 h-5 p-0 rounded-full bg-black/70 hover:bg-black/90 text-white disabled:opacity-30"
+                title="تأخير العنصر"
+                aria-label="تأخير العنصر"
+                icon={<ChevronDown className="w-3 h-3" />}
+              />
+            </span>
           </div>
         ))}
+
+        {/* إضافة المزيد إلى الدفعة دون إغلاق المعاينة */}
+        {onAddMoreFiles && (
+          <button
+            type="button"
+            onClick={() => addMoreInputRef.current?.click()}
+            className="rounded-xl border border-dashed border-purple-500/50 bg-purple-950/30 aspect-square flex flex-col items-center justify-center gap-1 text-purple-300 hover:bg-purple-900/40 transition-colors"
+            title="إضافة ملفات أخرى إلى الدفعة"
+          >
+            <Plus className="w-6 h-6" />
+            <span className="text-[9px] font-bold">إضافة المزيد</span>
+          </button>
+        )}
       </div>
+      {onAddMoreFiles && (
+        <input
+          ref={addMoreInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files && e.target.files.length > 0) onAddMoreFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+      )}
 
       {/* تبديل الجودة HD يظهر فقط إذا كانت المرفقات تحتوي على صور */}
       {batchAttachments.some((b) => b.mediaType === 'image') && (

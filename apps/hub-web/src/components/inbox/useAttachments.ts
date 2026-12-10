@@ -59,11 +59,9 @@ export function useAttachments({
   const [isHdQuality, setIsHdQuality] = useState<boolean>(true);
   const [batchCaption, setBatchCaption] = useState<string>('');
 
-  const handleMultiFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0) return;
-
-    const files = Array.from(fileList);
+  // تحميل ملفات إلى عناصر دفعة (تحقق من الحدود + قراءة base64) — مسار
+  // مشترك بين اختيار الملفات والسحب والإفلات واللصق والإضافة اللاحقة.
+  const loadBatchItems = async (files: File[]) => {
     let imageCount = 0;
     let videoCount = 0;
     let docCount = 0;
@@ -76,15 +74,15 @@ export function useAttachments({
 
     if (imageCount > 25) {
       toast({ title: 'الحد الأقصى للصور دفعة واحدة هو 25 صورة.', kind: 'info' });
-      return;
+      return null;
     }
     if (videoCount > 5) {
       toast({ title: 'الحد الأقصى لمقاطع الفيديو دفعة واحدة هو 5 مقاطع.', kind: 'info' });
-      return;
+      return null;
     }
     if (docCount > 5) {
       toast({ title: 'الحد الأقصى للمستندات دفعة واحدة هو 5 ملفات.', kind: 'info' });
-      return;
+      return null;
     }
 
     const loadedItems: {
@@ -115,7 +113,7 @@ export function useAttachments({
       const sizeStr = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(0)} KB`;
 
       loadedItems.push({
-        id: `batch-item-${Date.now()}-${i}`,
+        id: `batch-item-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
         file,
         base64,
         previewUrl: URL.createObjectURL(file),
@@ -126,9 +124,47 @@ export function useAttachments({
       });
     }
 
+    return loadedItems;
+  };
+
+  const handleMultiFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+
+    const loadedItems = await loadBatchItems(Array.from(fileList));
+    if (!loadedItems) {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     setBatchAttachments(loadedItems);
     setMultiSendModalOpen(true);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  // إضافة ملفات إلى الدفعة المفتوحة حالياً (زر «إضافة المزيد» في المعاينة)
+  const handleAppendBatchFiles = async (fileList: FileList | File[]) => {
+    const files: File[] = Array.from(fileList as ArrayLike<File>);
+    if (files.length === 0) return;
+    const loadedItems = await loadBatchItems(files);
+    if (!loadedItems) return;
+    setBatchAttachments((prev) => [...prev, ...loadedItems]);
+    setMultiSendModalOpen(true);
+  };
+
+  // مدخل الملفات الخارجية (سحب وإفلات / لصق): ملف واحد يفتح معاينة
+  // المرفق المفرد، ومتعدد يفتح معاينة الدفعة — لا إرسال قبل المعاينة أبداً.
+  const handleExternalFiles = async (fileList: FileList | File[]) => {
+    const files: File[] = Array.from(fileList as ArrayLike<File>);
+    if (files.length === 0) return;
+    if (files.length === 1) {
+      openSingleFilePreview(files[0]);
+      return;
+    }
+    const loadedItems = await loadBatchItems(files);
+    if (!loadedItems) return;
+    setBatchAttachments(loadedItems);
+    setMultiSendModalOpen(true);
   };
 
   // ─── إرسال الدفعة بالكامل مع إظهار المعاينة الفورية في المحادثة ───
@@ -225,10 +261,8 @@ export function useAttachments({
     }
   };
 
-  // --- معالجة اختيار ملف للإرفاق ---
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // --- معاينة مرفق مفرد من كائن ملف (اختيار/سحب/لصق) ---
+  const openSingleFilePreview = (file: File) => {
 
     let mediaType: 'image' | 'document' | 'audio' | 'video' = 'document';
     if (file.type.startsWith('image/')) mediaType = 'image';
@@ -251,6 +285,13 @@ export function useAttachments({
       if (fileInputRef.current) fileInputRef.current.value = '';
     };
     reader.readAsDataURL(file);
+  };
+
+  // --- معالجة اختيار ملف للإرفاق ---
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    openSingleFilePreview(file);
   };
 
   // --- إرسال المرفق عبر Evolution API ---
@@ -448,6 +489,7 @@ export function useAttachments({
     batchAttachments, setBatchAttachments, multiSendModalOpen, setMultiSendModalOpen,
     isHdQuality, setIsHdQuality, batchCaption, setBatchCaption,
     handleMultiFileInputChange, handleSendBatchAttachments,
+    handleAppendBatchFiles, handleExternalFiles,
     handleStartVoiceRecording, handleCancelVoiceRecording, handleStopAndSendVoiceRecording,
   };
 }

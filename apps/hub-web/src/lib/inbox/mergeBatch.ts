@@ -23,7 +23,10 @@ export interface DbConversationBatchItem {
   /** WP9: المحادثة في سلة المحذوفات (trash_registry بحالة trashed) — تُخفى من القائمة كلها حتى تُستعاد */
   trashed?: boolean;
   avatar_url?: string | null;
-  tags?: { id: string; name: string; color: string }[];
+  /** P5: آخر تحديث لصف القاعدة — لكسر التعادل حتمياً في اختيار الصف الحاكم */
+  updated_at?: string;
+  // P11: kind يمرّ كما هو من القاعدة ('whatsapp' للتسميات الأصلية) — عرض فقط
+  tags?: { id: string; name: string; color: string; kind?: string }[];
 }
 
 export interface ConversationsBatchResult {
@@ -93,4 +96,65 @@ export function pickDbId(
   if (rows.length === 0) return undefined;
   const exact = lineId ? rows.find((x) => x.instance_name === lineId) : undefined;
   return (exact || rows[0]).db_id;
+}
+
+/**
+ * P5: الصف الحاكم لعنصر قائمة عند تعدّد صفوف نفس المعرّف عبر الخطوط.
+ * قبل P5 كانت خريطة byJid بمفتاح chat_jid وحده تجعل آخر صف وارد يفوز
+ * اعتباطاً وتُطبَّق حالته/إسناده على العنصر كله — فظهر «الكل = غير مسندة»
+ * رغم وجود إسناد على أحد الخطوط. الاختيار الآن حتمي:
+ *   ١) صف خطّ العنصر نفسه (instance_name === line_id)
+ *   ٢) وإلا صف مُسند (أيّ إسناد حقيقي يغلب الفراغ)
+ *   ٣) وإلا الأحدث (updated_at) — كسر تعادل ثابت لا يعتمد ترتيب الوصول.
+ */
+export function pickDbRow(
+  items: DbConversationBatchItem[],
+  chatJid: string,
+  lineId?: string | null
+): DbConversationBatchItem | undefined {
+  const rows = items.filter((x) => x.chat_jid === chatJid);
+  if (rows.length === 0) return undefined;
+  if (lineId) {
+    const exact = rows.find((x) => x.instance_name === lineId);
+    if (exact) return exact;
+  }
+  const assigned = rows.filter((x) => x.assigned_staff_id);
+  const pool = assigned.length > 0 ? assigned : rows;
+  return [...pool].sort((a, b) =>
+    String(b.updated_at || '').localeCompare(String(a.updated_at || ''))
+  )[0];
+}
+
+/**
+ * P5: أسماء وسوم كل صفوف المعرّف مدموجة — الوسوم فلسفتها «نفس العميل =
+ * نفس المحادثة» عبر الخطوط، فلا يضيع وسم لأنه على صف خطّ آخر.
+ */
+export function unionDbTagNames(
+  items: DbConversationBatchItem[],
+  chatJid: string
+): string[] {
+  const names = new Set<string>();
+  for (const x of items) {
+    if (x.chat_jid !== chatJid) continue;
+    for (const t of x.tags || []) if (t?.name) names.add(t.name);
+  }
+  return Array.from(names);
+}
+
+/**
+ * P5: هل ينطبق تحديث Realtime (صف hub.conversations) على عنصر القائمة؟
+ * متى حملت الحمولة معرّف الصف (id) وكانت القائمة تعرف معرّفات صفوف هذا
+ * المعرّف (db_id بعد أول دمج)، لا ينطبق التحديث إلا على عنصر صفّه نفسه —
+ * فلا تُكتب حالة خطّ فوق عنصر خطّ آخر. بلا معرّف صف (أو قبل أول دمج)
+ * يبقى سلوك المطابقة بالمعرّف وحده كما كان.
+ */
+export function realtimeUpdateAppliesTo(
+  updated: { id?: string | null; chat_jid?: string | null },
+  knownDbIdsForJid: ReadonlySet<string>,
+  item: { chat_jid: string; db_id?: string }
+): boolean {
+  if (!updated?.chat_jid || item.chat_jid !== updated.chat_jid) return false;
+  const rowId = updated.id || undefined;
+  if (rowId && knownDbIdsForJid.size > 0) return item.db_id === rowId;
+  return true;
 }

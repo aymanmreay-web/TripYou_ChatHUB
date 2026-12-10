@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireStaff } from '../../../../../../lib/serverAuth';
 import { q } from '../../../../../../lib/pg';
-import { getInboxSupervisorId, logPolicyEvent, policyWriteDenial } from '../../../../../../lib/inboxPolicy';
-import { validateRuleBody } from '../route';
+import { getInboxSupervisorId, logPolicyEvent, policyWriteDenial, validateRuleBody } from '../../../../../../lib/inboxPolicy';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;

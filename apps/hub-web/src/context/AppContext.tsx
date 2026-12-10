@@ -7,7 +7,12 @@ import { loadAuthState, signOut, AuthStatus } from '../lib/authDb';
 import { supabase } from '../lib/supabase';
 import { loadAppearance, applyAppearance } from '../lib/appearance';
 
-import { DEFAULT_THEME, migrateThemeKey, type AppTheme } from '../lib/themes';
+import {
+  APPEARANCE_DEFAULTS_VERSION,
+  APPEARANCE_OWNED_KEYS,
+  APPEARANCE_VERSION_KEY,
+  DEFAULT_THEME, migrateThemeKey, type AppTheme,
+} from '../lib/themes';
 
 export type { AppTheme };
 export { DEFAULT_THEME };
@@ -107,6 +112,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Load user and theme from localStorage if present
   useEffect(() => {
     try {
+      // ChatHUB v2 (مهمة 7): نفس حارس إصدار الافتراضيات في سكربت الإقلاع —
+      // حالة React يجب أن توافق ما رُسم قبل الترطيب.
+      if (localStorage.getItem(APPEARANCE_VERSION_KEY) !== APPEARANCE_DEFAULTS_VERSION) {
+        for (const k of APPEARANCE_OWNED_KEYS) localStorage.removeItem(k);
+        localStorage.setItem(APPEARANCE_VERSION_KEY, APPEARANCE_DEFAULTS_VERSION);
+      }
       const savedLine = localStorage.getItem('tripyou_hub_line_id');
       const savedTheme = migrateTheme(localStorage.getItem('tripyou_theme'));
       const savedMode = (localStorage.getItem('tripyou_mode') as AppMode) || 'light';
@@ -116,7 +127,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       setThemeState(savedTheme);
       setModeState(savedMode);
-      setRailPinnedState(localStorage.getItem('tripyou_rail_pinned') === '1');
+      // ChatHUB v2 (مهمة 7): مفتاح «القائمة الجانبية» في استوديو المظهر
+      // (nav: كاملة/أيقونات) مستهلَك هنا — التثبيت الصريح للمستخدم يتقدم،
+      // وغيابه يقرأ إعداد الاستوديو، فلا مفتاح بلا أثر.
+      const railStored = localStorage.getItem('tripyou_rail_pinned');
+      setRailPinnedState(railStored !== null ? railStored === '1' : loadAppearance().nav === 'full');
 
       // Synchronize <html> classes immediately
       const root = document.documentElement;

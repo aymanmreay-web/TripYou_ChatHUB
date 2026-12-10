@@ -9,6 +9,11 @@ import { notify } from '../overlay/notify';
 import { Switch } from '../ui/Switch';
 import { composeSignature } from '../../lib/signatures/composeSignature';
 import {
+  canStaffEditSignature,
+  canStaffDisableSignature,
+  staffSignatureModeOf,
+} from '../../lib/signatures/policyDecision';
+import {
   SignaturePolicy,
   SignaturePrefs,
   SignaturePerms,
@@ -98,14 +103,14 @@ export function MySignatureCard() {
     );
   }
 
-  const readOnly = !base.perms.allowCustomEdit;
+  // P14: الأقفال بقرارات policyDecision الموحّدة نفسها التي ينفّذها
+  // الخادم — الواجهة تعكس الحوكمة ولا تبتكرها
+  const readOnly = !canStaffEditSignature(base.policy, base.perms);
   const nameLocked = readOnly || !base.policy.allowNameEdit;
   const colorLocked = readOnly || !base.policy.allowColorChange;
-  const mustApply =
-    base.policy.enforcement === 'required' ||
-    (base.policy.enforcement === 'by_role' &&
-      base.policy.roleEnforcement[base.staff.roleKey] === 'required');
-  const disableLocked = readOnly || (mustApply && !base.perms.canDisable);
+  const mustApply = staffSignatureModeOf(base.policy, base.staff.roleKey) === 'forced';
+  const disableLocked =
+    readOnly || !canStaffDisableSignature(base.policy, base.perms, base.staff.roleKey);
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedSnapshot);
   const effectiveEnabled = draft.enabled ?? true;
 
@@ -170,6 +175,11 @@ export function MySignatureCard() {
           {disableLocked && mustApply && (
             <span className="block text-[10px]" style={{ color: 'var(--text-muted)' }}>
               التوقيع إلزامي حسب سياسة المدير — لا يمكنك إيقافه
+            </span>
+          )}
+          {disableLocked && !mustApply && !readOnly && (
+            <span className="block text-[10px]" style={{ color: 'var(--text-muted)' }}>
+              إيقاف التوقيع غير مسموح حسب سياسة المدير
             </span>
           )}
         </span>

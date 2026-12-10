@@ -18,6 +18,8 @@ import { AR } from '../../lib/i18n/ar';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { toast } from '../common/Toaster';
 import { ComposerInput, ComposerInputHandle } from './ComposerInput';
+import { lineHealthMeta } from '../../lib/inbox/lineHealth';
+import { EmojiPicker } from './EmojiPicker';
 import { RecordingClock } from './RecordingClock';
 
 /** شكل عنصر الرد الجاهز كما في حالة الأب (CannedQuick) */
@@ -48,6 +50,8 @@ export interface ComposerProps {
   user: any;
   currentInbox: { id: string } | null | undefined;
   sendLineStatus: Map<string, { allowed: boolean; reason: string }>;
+  /** P10: صحة الخطوط (اسم النسخة ← connectionStatus) لنقاط صحة حبّة المؤلّف */
+  lineHealth?: Record<string, string>;
   effectiveSendInstance: string;
   lineIdMap: Record<string, string>;
   grantRequestState: 'none' | 'sending' | 'sent';
@@ -94,7 +98,7 @@ export function Composer({
   handleBulkDelete, setForwardBulkTargetOpen, setMsgSelectionMode,
   setSelectedMsgIds, activeConversation, contentAccess, ownsConversationLine,
   reqSentType, submitPermissionRequest, isManager, user, currentInbox,
-  sendLineStatus, effectiveSendInstance, lineIdMap, grantRequestState,
+  sendLineStatus, effectiveSendInstance, lineHealth, lineIdMap, grantRequestState,
   setGrantRequestState, replyingToMessage, setReplyingToMessage,
   isRecordingVoice, handleCancelVoiceRecording, handleStopAndSendVoiceRecording,
   isSendingMedia, handleSendMessage, fileInputRef, handleMultiFileInputChange,
@@ -166,17 +170,6 @@ export function Composer({
         <div className="rounded-2xl border border-[var(--border-glow)] bg-[var(--accent-soft)] px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap" dir="rtl">
           <span className="text-xs font-bold text-[var(--primary)]">{selectedMsgIds.size} رسالة محددة</span>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                const text = selectedMessages.map((m) => m.body || `[${m.media_type}]`).join('\n---\n');
-                navigator.clipboard.writeText(text);
-                toast({ title: 'نُسخ نص الرسائل المحددة', kind: 'success' });
-              }}
-              className="h-auto px-3 py-1.5 text-[11px] font-bold hover:border-[var(--border-glow)]"
-            >
-              نسخ المحدد
-            </Button>
             {selectedMessages.length > 0 && (
               <Button
                 variant="secondary"
@@ -638,7 +631,7 @@ export function Composer({
               flush
               anchored
               anchorRef={emojiBtnRef}
-              className="w-72 overflow-hidden"
+              className="w-[340px] max-w-[92vw] overflow-hidden"
             >
               <div className="flex border-b border-[var(--border-subtle)] bg-[var(--card-elevated)] text-xs font-bold">
                 <button
@@ -657,20 +650,25 @@ export function Composer({
                 </button>
               </div>
               {pickerTab === 'emoji' ? (
-                <div className="p-3 grid grid-cols-8 gap-1.5 text-xl">
-                  {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
-                    <Button
-                      variant="ghost"
-                      key={em}
-                      onClick={() => {
-                        handleInsertEmoji(em);
-                      }}
-                      className="h-auto w-auto min-h-0 p-1 rounded-lg text-xl hover:bg-purple-600/30 hover:scale-125 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0"
-                    >
-                      {em}
-                    </Button>
-                  ))}
-                </div>
+                <EmojiPicker
+                  onPick={(em) => handleInsertEmoji(em)}
+                  fallback={
+                    <div className="p-3 grid grid-cols-8 gap-1.5 text-xl">
+                      {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
+                        <Button
+                          variant="ghost"
+                          key={em}
+                          onClick={() => {
+                            handleInsertEmoji(em);
+                          }}
+                          className="h-auto w-auto min-h-0 p-1 rounded-lg text-xl hover:bg-purple-600/30 hover:scale-125 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0"
+                        >
+                          {em}
+                        </Button>
+                      ))}
+                    </div>
+                  }
+                />
               ) : (
                 <div className="p-3 grid grid-cols-5 gap-2 text-2xl">
                   {['🎉','🌟','✈️','🏨','🧳','🌍','🎁','🥳','🚀','💼','👋','🙏','😊','👍','💙'].map((st) => (
@@ -707,6 +705,11 @@ export function Composer({
               title="خط الإرسال — اضغط لاختيار الخط الذي ستُرسل منه"
             >
               <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+              {/* P10: نقطة صحة خط الإرسال الحالي */}
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${lineHealthMeta(lineHealth?.[effectiveSendInstance]).dotClass}`}
+                title={lineHealthMeta(lineHealth?.[effectiveSendInstance]).label}
+              />
               <span className="truncate">{getLineDisplayTitle(effectiveSendInstance)}</span>
               <ChevronDown className="w-3 h-3 shrink-0" />
             </Button>
@@ -738,7 +741,11 @@ export function Composer({
                             : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
                         }`}
                       >
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${st?.allowed === false ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+                        {/* P10: النقطة للصحة (اتصال) لا للإذن — الإذن بأيقونة الحظر */}
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${lineHealthMeta(lineHealth?.[inst.name]).dotClass}`}
+                          title={lineHealthMeta(lineHealth?.[inst.name]).label}
+                        />
                         <span className="flex-1 truncate">{getLineDisplayTitle(inst.name)}</span>
                         {st?.allowed === false && <Ban className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
                         {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}

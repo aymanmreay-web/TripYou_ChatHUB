@@ -24,7 +24,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Building2, Clock, Copy, FileText, IdCard, Image as ImageIcon, Info, Lock,
+  ArrowLeftRight, Building2, Clock, FileText, IdCard, Image as ImageIcon, Info, Lock,
   Mail, MapPin, MessageSquare, Music, NotebookPen, Phone, Save, ShieldCheck,
   SlidersHorizontal, Star, Tag, UserPlus, Users, Video, X,
 } from 'lucide-react';
@@ -90,11 +90,15 @@ interface ConversationInfoPanelProps {
   onMediaItemClick?: (item: PanelMediaItem) => void;
   /** WP7: انعكاس فوري لأي حفظ/تعديل من البطاقة العائمة في الأب */
   onContactChanged?: (change: ContactCardChange) => void;
+  /** ChatHUB v2: فتح حوار «طلب نقل لزميل» القائم (RequestAccessDialog) */
+  onRequestTransfer?: () => void;
+  /** ChatHUB v2: فتح حوار «طلب مشاركة زميل» القائم (RequestAccessDialog) */
+  onRequestParticipate?: () => void;
 }
 
 function InfoRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 border-t border-[var(--border-subtle)] first:border-t-0">
+    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 [@media(hover:none)]:py-3.5 border-t border-[var(--border-subtle)] first:border-t-0">
       <span className="flex items-center gap-2 text-meta font-semibold text-[var(--text-muted)] shrink-0">
         {icon}
         {label}
@@ -181,6 +185,7 @@ interface GroupMember {
 export function ConversationInfoPanel({
   open, onClose, conv, dbTags, isFavoriteChat, isContactSaved, pinnedCount, getLineDisplayTitle, currentUserName,
   actions, tasksSection, contactInfo, resolvedPhone, onQuickSaveContact, mediaItems, onMediaItemClick, onContactChanged,
+  onRequestTransfer, onRequestParticipate,
 }: ConversationInfoPanelProps) {
   // FIX-INBOX-2: وضع العمود — «تفاصيل المحادثة» أو «مهام المحادثة» المفتوحة
   const [mode, setMode] = useState<'details' | 'tasks'>('details');
@@ -192,6 +197,14 @@ export function ConversationInfoPanel({
   const [noteDraft, setNoteDraft] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [participants, setParticipants] = useState<{ staff_id: string; full_name: string }[]>([]);
+  // ChatHUB v2 بند 4ب: حالة رضا العميل — القالب النشط من إعدادات CSAT
+  // وآخر ردّ عميل لهذه المحادثة من مسار القراءة المخصص.
+  const [csatActive, setCsatActive] = useState<{ nameAr: string; options: string[] } | null>(null);
+  const [csatLast, setCsatLast] = useState<{
+    raw_label: string | null; score: number | null; nps_category: string | null;
+    state_key: string | null; created_at: string;
+  } | null>(null);
+  const [csatLoaded, setCsatLoaded] = useState(false);
 
   useEffect(() => {
     if (!open || !conv?.chat_jid) return;
@@ -205,6 +218,30 @@ export function ConversationInfoPanel({
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!cancelled && Array.isArray(d?.participants)) setParticipants(d.participants); })
       .catch(() => {});
+    fetch('/api/settings/csat-templates')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        const activeKey = d?.data?.active;
+        const resolved = Array.isArray(d?.templates)
+          ? d.templates.find((t: any) => t.key === activeKey) || d.templates[0]
+          : null;
+        if (resolved) {
+          setCsatActive({
+            nameAr: resolved.nameAr || '',
+            options: (resolved.options || []).map((o: any) => o.label).filter(Boolean),
+          });
+        }
+      })
+      .catch(() => {});
+    fetch(`/api/conversations/csat?chat_jid=${encodeURIComponent(conv.chat_jid)}&instance=${encodeURIComponent(inst)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled) return;
+        setCsatLast(d?.response ?? null);
+        setCsatLoaded(true);
+      })
+      .catch(() => { if (!cancelled) setCsatLoaded(true); });
     return () => { cancelled = true; };
   }, [open, conv?.chat_jid, conv?.line_id]);
 
@@ -256,6 +293,9 @@ export function ConversationInfoPanel({
     setMembersState('idle');
     membersRequestedFor.current = null;
     setContactTags(null);
+    setCsatActive(null);
+    setCsatLast(null);
+    setCsatLoaded(false);
     setContactOverride(null);
     setSavedOverride(null);
     setCardTarget(null);
@@ -313,16 +353,6 @@ export function ConversationInfoPanel({
     return () => { alive = false; };
   }, [open, tab, conv?.is_group, effContact?.id, contactTags]);
 
-  const copyPhone = useCallback(async () => {
-    if (!displayPhone) return;
-    try {
-      await navigator.clipboard.writeText(displayPhone);
-      notify({ title: T.numberCopied, kind: 'success' });
-    } catch {
-      notify({ title: T.copyFailed, kind: 'error' });
-    }
-  }, [displayPhone]);
-
   const handleCardChanged = useCallback(
     (change: ContactCardChange) => {
       // الانعكاس المحلي يخص جهة هذه المحادثة فقط لا أعضاء المجموعة
@@ -364,7 +394,7 @@ export function ConversationInfoPanel({
       <aside
         aria-label={T.panelTitle}
         aria-hidden={!open}
-        className={`absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
+        className={`info-panel-aside absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
       >
         {!conv ? (
           <div className="flex-1 flex items-center justify-center text-meta text-[var(--text-muted)] p-6 text-center">
@@ -484,6 +514,85 @@ export function ConversationInfoPanel({
                     ) : (
                       <span className="text-meta text-[var(--text-muted)]">لا مشاركون بعد — المسنَد إليه فقط</span>
                     )}
+                  </SectionCard>
+
+                  {/* ChatHUB v2 بند 4أ: طلبات الزملاء — نقل المحادثة لزميل
+                      أو مشاركة زميل فيها (نفس حوار الطلبات القائم) */}
+                  {(onRequestTransfer || onRequestParticipate) && (
+                    <SectionCard icon={<Users className="w-4 h-4" />} title="طلبات الزملاء">
+                      <div className="flex flex-col gap-2">
+                        {onRequestTransfer && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={onRequestTransfer}
+                            className="w-full justify-start gap-2"
+                          >
+                            <ArrowLeftRight className="w-4 h-4" />
+                            نقل لزميل
+                          </Button>
+                        )}
+                        {onRequestParticipate && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={onRequestParticipate}
+                            className="w-full justify-start gap-2"
+                          >
+                            <UserPlus className="w-4 h-4" />
+                            مشاركة زميل
+                          </Button>
+                        )}
+                        <p className="text-meta leading-relaxed text-[var(--text-muted)]">
+                          النقل يغيّر المسنَد إليه بعد موافقة المشرف، والمشاركة تُبقي الإسناد كما هو وتضيف زميلاً مشاركاً.
+                        </p>
+                      </div>
+                    </SectionCard>
+                  )}
+
+                  {/* ChatHUB v2 بند 4ب: رضا العميل — القالب النشط وآخر ردّ */}
+                  <SectionCard icon={<Star className="w-4 h-4" />} title="رضا العميل (CSAT)">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-meta font-semibold text-[var(--text-muted)]">القالب النشط</span>
+                        <span className="text-list font-medium text-[var(--text-main)]">
+                          {csatActive ? csatActive.nameAr : '—'}
+                        </span>
+                      </div>
+                      {csatActive && csatActive.options.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {csatActive.options.map((label) => (
+                            <span
+                              key={label}
+                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--card-surface)] border border-[var(--border-subtle)] text-[var(--text-main)]"
+                            >
+                              {label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="border-t border-[var(--border-subtle)] pt-2">
+                        <span className="block text-meta font-semibold text-[var(--text-muted)] mb-1">آخر ردّ من العميل</span>
+                        {!csatLoaded ? (
+                          <span className="text-meta text-[var(--text-muted)]">جارٍ التحميل…</span>
+                        ) : csatLast ? (
+                          <span className="text-list text-[var(--text-main)]">
+                            <b>{csatLast.raw_label || csatLast.state_key || '—'}</b>
+                            {typeof csatLast.score === 'number' && (
+                              <span className="text-[var(--text-muted)]"> · الدرجة {csatLast.score}/5</span>
+                            )}
+                            {csatLast.nps_category && (
+                              <span className="text-[var(--text-muted)]"> · NPS: {csatLast.nps_category}</span>
+                            )}
+                            <span className="block text-meta text-[var(--text-muted)] mt-0.5">
+                              {new Date(csatLast.created_at).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-meta text-[var(--text-muted)]">لا ردّ رضا مسجل لهذه المحادثة بعد.</span>
+                        )}
+                      </div>
+                    </div>
                   </SectionCard>
 
                   {/* الملاحظات الداخلية للمحادثة — لا تصل للعميل أبداً */}
@@ -684,23 +793,19 @@ export function ConversationInfoPanel({
                     {displayPhone && displayPhone !== displayName ? (
                       <span className="flex items-center gap-1 text-list text-[var(--text-muted)]">
                         <bdi dir="ltr" className="font-mono">{displayPhone}</bdi>
-                        <IconButton
-                          aria-label={T.copyNumber}
-                          onClick={() => void copyPhone()}
-                          className="min-h-[44px] min-w-[44px]"
-                          icon={<Copy className="w-4 h-4" />}
-                        />
                       </span>
                     ) : !displayPhone && lid ? (
                       <span className="text-meta text-[var(--text-muted)]">{T.lidUnresolved}</span>
                     ) : null}
                     <span className="flex items-center gap-2 flex-wrap justify-center">
-                      <span
-                        className={`text-meta px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
-                        style={statusBadgeStyle(conv.status)}
-                      >
-                        {statusLabel(conv.status)}
-                      </span>
+                      {statusLabel(conv.status) && (
+                        <span
+                          className={`status-chip text-meta px-2 py-0.5 rounded-full font-semibold ${statusBadge(conv.status)}`}
+                          style={statusBadgeStyle(conv.status)}
+                        >
+                          {statusLabel(conv.status)}
+                        </span>
+                      )}
                       <Badge tone={effSaved ? 'ok' : 'warn'}>{effSaved ? T.savedYes : T.savedNo}</Badge>
                       {lid && resolvedPhone && <Badge tone="neutral">{T.resolvedViaMembers}</Badge>}
                     </span>

@@ -77,6 +77,55 @@ export async function POST(req: Request, { params }: { params: { name: string } 
       return NextResponse.json({ error: MSG_LOCKED_SEND }, { status: 423 });
     }
 
+    // P8: حارس الإرسال الخادمي — كان تجاوز الـAPI المباشر ممكناً لأن الفحص
+    // كله كان في الواجهة. (1) ساعات الهدوء الموحّدة من سياسة الحماية
+    // المخزّنة (loadQuietHours — افتراضيها الآمن عند أي غياب)، ولا يمرّ
+    // الإرسال داخلها إلا بتجاوز صريح override_quiet بعد ورقة التأكيد.
+    {
+      const { q } = await import('../../../../../../lib/pg');
+      const { loadQuietHours } = await import('../../../../../../lib/campaigns/server');
+      const { quietHoursBlock, decideMembership, digitsOnly } = await import('../../../../../../lib/inbox/sendGuard');
+      const policy = await loadQuietHours(q);
+      if (quietHoursBlock(policy, new Date(), body.override_quiet === true)) {
+        return NextResponse.json(
+          { error: 'ساعات الهدوء الموحّدة نشطة — الإرسال متوقف حتى انتهائها، أو أكّد التجاوز من ورقة التأكيد في الواجهة', code: 'quiet_hours' },
+          { status: 423 }
+        );
+      }
+      // (2) عضوية المجموعة: خطّنا يجب أن يكون عضواً فعلياً في المجموعة
+      // الهدف. تساهل LID الموثّق: تعذّر التحقق (سجل أعضاء غير متزامن أو
+      // بلا أرقام) ⇒ سماح مسجّل؛ ثبوت عدم العضوية وحدها ⇒ رفض.
+      if (to.endsWith('@g.us')) {
+        try {
+          const lineRows = await q<{ phone_e164: string | null }>(
+            `select phone_e164 from hub.lines where instance_name = $1 limit 1`,
+            [name]
+          );
+          const roster = await q<{ phone_number: string | null }>(
+            `select phone_number from hub.whatsapp_group_members where group_jid = $1 and instance_name = $2`,
+            [to, name]
+          );
+          const verdict = decideMembership({
+            rosterRowCount: roster.length,
+            linePhoneDigits: digitsOnly(lineRows[0]?.phone_e164) || null,
+            memberPhoneDigits: roster.map((r) => digitsOnly(r.phone_number)).filter(Boolean),
+          });
+          if (verdict === 'not_member') {
+            return NextResponse.json(
+              { error: 'هذا الخط ليس عضواً في هذه المجموعة — لا يمكن الإرسال إليها منه', code: 'not_group_member' },
+              { status: 403 }
+            );
+          }
+          if (verdict === 'unknown') {
+            console.warn(`[sendGuard] group membership unverifiable (allow): group=${to} instance=${name}`);
+          }
+        } catch (e: any) {
+          // فشل فحص العضوية نفسه ⇒ سماح مسجّل (لا تعطيل للإرسال على فشل فحص)
+          console.warn('[sendGuard] membership check failed (allow):', e?.message);
+        }
+      }
+    }
+
     // ASSIGN-C2 (§12.4): المستجيب الأول — اقتناص ذرّي (CAS) لمحادثة
     // فردية غير مسندة تغطيها قاعدة/سياسة، قبل الإرسال؛ ردود الرقابة
     // (مشرف/مدير) لا تقتنص. خسارة السباق تعيد الفحص فتُرفض بالقواعد
@@ -140,6 +189,32 @@ export async function POST(req: Request, { params }: { params: { name: string } 
         mediaType: 'text',
         signature: signature || null,
       });
+    }
+
+    // P7: إشعار الإشارة @للزملاء — في المجموعات فقط، بعد نجاح الإرسال،
+    // وبمعزل فشل كامل (أي خطأ هنا لا يمسّ نتيجة الإرسال أبداً).
+    if (to.endsWith('@g.us') && text.includes('@')) {
+      try {
+        const { q } = await import('../../../../../../lib/pg');
+        const { extractMentionedStaff } = await import('../../../../../../lib/inbox/mentions');
+        const { notifyStaffIds } = await import('../../../../../../lib/webhookHandlers/notify');
+        const staffRows = await q<{ id: string; full_name: string }>(
+          `select id, full_name from hub.staff where status = 'active'`
+        );
+        const mentioned = extractMentionedStaff(text, staffRows, auth.staffId);
+        if (mentioned.length > 0) {
+          await notifyStaffIds(
+            mentioned.map((s) => s.id),
+            {
+              kind: 'mention',
+              title: `أشار إليك ${auth.fullName || 'زميل'} في محادثة مجموعة`,
+              body: text.slice(0, 140),
+              chatJid: to,
+              instanceName: name,
+            }
+          );
+        }
+      } catch { /* الإشارات زينة على الإرسال — فشلها صامت بالتصميم */ }
     }
 
     return NextResponse.json(data);

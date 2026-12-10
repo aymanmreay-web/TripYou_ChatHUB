@@ -12,7 +12,6 @@ import React, { useState } from 'react';
 import {
   CheckCircle2, Lock, RefreshCw, Star, Tags, Unlock, UserPlus,
 } from 'lucide-react';
-import { Menu } from '../overlay/Menu';
 import { Button } from '../ui';
 import { TagPicker } from '../tags/TagPicker';
 import { toast } from '../common/Toaster';
@@ -40,6 +39,8 @@ export interface ConversationActionsProps {
   handleQuickSaveContact: () => Promise<void>;
   setIsContactSaved: React.Dispatch<React.SetStateAction<boolean>>;
   dbTags: ConvTag[];
+  /** P11: تسميات واتساب الأصلية للمحادثة — قسم عرض فقط، لا تُحرَّر ولا تُحفَظ */
+  waTags?: { id: string; name: string; color: string }[];
   tagCategories: TagCategoryDef[];
   activeConvTagIds: string[];
   tagDraftIds: string[];
@@ -68,14 +69,15 @@ export function ConversationActions({
   activeConversation, isManager, availableStaff, handleAssignStaff,
   statusDefs, handleUpdateStatus, statusSelectDisabled,
   isContactSaved, handleQuickSaveContact, setIsContactSaved,
-  dbTags, tagCategories, activeConvTagIds, tagDraftIds, setTagDraftIds,
+  dbTags, waTags, tagCategories, activeConvTagIds, tagDraftIds, setTagDraftIds,
   tagMenuOpen, setTagMenuOpen, tagSaving, setTagSaving,
   handleToggleConversationTag, refreshDbTags,
   favoritesList, handleToggleFavorite, setFavoritesDrawerOpen, selectedInstanceName,
   locksByJid, lockIdentity, setPinError, setPinInput,
   handleRelockConversation, openPinUnlock, openPinSetup, handleLockConversation,
 }: ConversationActionsProps) {
-  const [tagMenuPos, setTagMenuPos] = useState<{ left: number; top: number } | null>(null);
+  // P11: عدّاد «الوسوم» يخصّ وسومنا فقط — تسميات واتساب لها قسمها أدناه
+  const ourTagCount = Math.max(0, activeConvTagIds.length - (waTags?.length ?? 0));
   return (
     <>
                   <div className="flex items-center gap-1.5 text-xs bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-2 py-1">
@@ -103,11 +105,14 @@ export function ConversationActions({
                       المخصصة التي يعرّفها المدير تظهر هنا وتُحفظ وتُعرض في كل الأسطح.
                       عند فشل الجلب تبقى الخيارات الخمس الافتراضية كما كانت. */}
                   <select
-                    value={activeConversation.status || 'open'}
+                    value={activeConversation.status || ''}
                     onChange={(e) => handleUpdateStatus(e.target.value as ConversationStatus)}
                     disabled={statusSelectDisabled}
                     className="bg-[var(--card-elevated)] text-xs text-[var(--text-main)] border border-[var(--border-subtle)] rounded-xl px-3 py-1.5 outline-none font-medium cursor-pointer"
                   >
+                    <option value="" disabled className="bg-[var(--card-bg)] text-[var(--text-main)]">
+                      بلا حالة
+                    </option>
                     {statusDefs.length > 0 ? (
                       statusDefs.map((d) => (
                         <option key={d.key} value={d.key} className="bg-[var(--card-bg)] text-[var(--text-main)]">
@@ -177,11 +182,9 @@ export function ConversationActions({
                     <div className="relative">
                       <Button
                         variant="ghost"
-                        onClick={(e) => {
+                        onClick={() => {
                           if (!tagMenuOpen) {
                             setTagDraftIds(activeConvTagIds);
-                            const r = e.currentTarget.getBoundingClientRect();
-                            setTagMenuPos({ left: r.left, top: r.bottom + 8 });
                           }
                           setTagMenuOpen((v) => !v);
                           // إعادة جلب الوسوم عند كل فتح — الوسم المخصص الجديد يظهر فوراً
@@ -189,22 +192,25 @@ export function ConversationActions({
                           refreshDbTags();
                         }}
                         className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold shadow-sm ${
-                          activeConvTagIds.length > 0
+                          ourTagCount > 0
                             ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
                             : 'bg-n-800/80 text-n-300 border-n-700 hover:bg-n-700/80'
                         }`}
                         title="وسوم هذه المحادثة — تُحفظ في قاعدة البيانات"
                       >
                         <Tags className="w-3.5 h-3.5" />
-                        <span>الوسوم{activeConvTagIds.length > 0 ? ` (${activeConvTagIds.length})` : ''}</span>
+                        <span>الوسوم{ourTagCount > 0 ? ` (${ourTagCount})` : ''}</span>
                       </Button>
 
-                      <Menu
-                        open={tagMenuOpen}
-                        onClose={() => setTagMenuOpen(false)}
-                        ariaLabel="وسوم المحادثة"
-                        className="w-72 max-h-96 overflow-y-auto"
-                        style={{ left: tagMenuPos?.left ?? 0, top: tagMenuPos?.top ?? 0 }}
+                      {/* مهمة 10: المحرّر داخل اللوحة بعرضها وفي تدفّقها — كان
+                          قائمة fixed بإحداثيات الشاشة فطفت فوق المحادثة وقُصّت
+                          وظهرت خلفها (سلف متحول يحوّل fixed إلى نسبي له).
+                          الآن كتلة داخلية: لا طفو، لا قصّ، لا طبقة خاطئة. */}
+                      {tagMenuOpen && (
+                      <div
+                        role="group"
+                        aria-label="وسوم المحادثة"
+                        className="mt-2 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] p-1.5 shadow-sm"
                       >
                             <div className="px-2 py-1.5 text-[10px] font-bold text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
                               وسم هذه المحادثة — اختر من التصنيفات ثم اضغط «حفظ»
@@ -221,7 +227,10 @@ export function ConversationActions({
                               }
                               scope="conversation"
                             />
-                            <div className="flex items-center gap-2 pt-2 mt-1 border-t border-[var(--border-subtle)]">
+                            {/* ChatHUB v2 بند 4ج: شريط حفظ/إلغاء لاصق أسفل
+                                قائمة الوسوم — يبقى ظاهراً مهما طالت القائمة،
+                                وبعرض القائمة نفسها دون أي تجاوز */}
+                            <div className="sticky bottom-0 z-10 -mx-1 px-1 pb-1 flex items-center gap-2 pt-2 mt-1 border-t border-[var(--border-subtle)] bg-[var(--card-bg)]">
                               <Button
                                 variant="ghost"
                                 disabled={tagSaving}
@@ -252,7 +261,29 @@ export function ConversationActions({
                                 إلغاء
                               </Button>
                             </div>
-                      </Menu>
+                      </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* P11: تسميات واتساب الأصلية — عرض فقط (تُدار من واتساب نفسه،
+                      ولا يكتب عليها الصندوق أبداً) */}
+                  {activeConversation && (waTags?.length ?? 0) > 0 && (
+                    <div className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] px-3 py-2">
+                      <div className="text-[10px] font-bold text-[var(--text-muted)] mb-1.5">
+                        وسوم واتساب — من تطبيق واتساب، للعرض فقط
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(waTags ?? []).map((t) => (
+                          <span
+                            key={t.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-2 py-0.5 text-[11px] text-[var(--text-main)]"
+                          >
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: t.color || 'var(--primary)' }} />
+                            {t.name}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
 

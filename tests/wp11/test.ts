@@ -71,7 +71,10 @@ const MIGRATED: Array<[string, number]> = [
   ['components/contacts/ImportModal.tsx', 1],
   ['components/contacts/MergePreviewModal.tsx', 1],
   ['components/settings/LinesPanel.tsx', 2],
-  ['app/module/inboxes/page.tsx', 1],
+  // إدارة الصناديق انتقلت إلى مركز الإعدادات (إعادة هيكلة إدارة الصناديق،
+  // المرحلة 2): صفحة الوحدة القديمة صارت تحويلاً، ونافذة الصندوق الموحّدة
+  // في مركز الإعدادات هي وريثة عقد Dialog + WindowHeader هنا
+  ['components/settings/inboxes/InboxFormDialog.tsx', 1],
   ['app/module/labels/page.tsx', 2],
   ['app/module/staff/page.tsx', 2],
   ['app/module/contacts/page.tsx', 4],

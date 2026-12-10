@@ -94,6 +94,20 @@ export const lockApi = {
     );
   },
 
+  /** P12: فتح قسري بصلاحية المدير الأعلى — الخادم يرفض أي دور آخر (403) */
+  async forceUnlock(
+    chatJid: string,
+    instance: string
+  ): Promise<{ cleared_locks: number; lockers: string[] }> {
+    const data = await jsonOrThrow(
+      await apiFetch(`${BASE}/force-unlock`, jsonInit('POST', { chat_jid: chatJid, instance }))
+    );
+    return {
+      cleared_locks: Number(data?.cleared_locks || 0),
+      lockers: Array.isArray(data?.lockers) ? data.lockers : [],
+    };
+  },
+
   async setPin(pin: string, currentPin?: string): Promise<void> {
     await jsonOrThrow(
       await apiFetch(

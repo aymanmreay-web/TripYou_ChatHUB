@@ -53,6 +53,15 @@ export default function RootLayout({
             __html: `
               (function() {
                 try {
+                  // ChatHUB v2 (مهمة 7): ترحيل الافتراضيات بإصدار — مرة
+                  // واحدة تُصفَّر مفاتيح المظهر القديمة فيسري الافتراضي
+                  // المعتمد (فاتح + Purple) على الأجهزة العائدة أيضاً.
+                  if (localStorage.getItem('tripyou_defaults_v') !== '2') {
+                    localStorage.removeItem('tripyou_theme');
+                    localStorage.removeItem('tripyou_mode');
+                    localStorage.removeItem('tripyou_appearance');
+                    localStorage.setItem('tripyou_defaults_v', '2');
+                  }
                   var map = { 'theme-violet': 'theme-purple', 'theme-ocean': 'theme-blue' };
                   var keys = ['theme-google','theme-purple','theme-blue','theme-emerald','theme-sunset','theme-graphite','theme-glow'];
                   var saved = localStorage.getItem('tripyou_theme');

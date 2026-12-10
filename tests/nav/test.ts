@@ -74,7 +74,7 @@ check('shared route keeps the originating space (admin stays admin, user stays u
 check('every admin module route resolves to the admin space', () => {
   const adminPaths = [
     '/admin_dashboard', '/settings', '/module/settings',
-    '/module/inboxes', '/module/labels', '/module/staff',
+    '/module/labels', '/module/staff',
     '/module/groups_admin', '/module/roles',
     '/module/channels', '/module/reports', '/module/audit', '/module/health',
     '/module/campaigns_admin',
@@ -87,7 +87,7 @@ check('every admin module route resolves to the admin space', () => {
 // ── المسارات القديمة المحذوفة وحداتها (WP-IA-1): لا مالك لها في
 //    الكتالوج فتبقى لزجة أثناء قفزة إعادة التوجيه إلى مركز الإعدادات ──
 check('legacy redirected paths (lines/signature/appearance) are sticky, never a silent flip', () => {
-  for (const p of ['/module/lines', '/module/signature', '/admin_appearance']) {
+  for (const p of ['/module/lines', '/module/signature', '/admin_appearance', '/module/inboxes']) {
     assert.deepEqual(railSpaceOwners(p, userModules, adminModules), [], `${p} must be unclaimed`);
     assert.equal(R(p, 'admin'), 'admin', `${p} must not flip an admin user out`);
     assert.equal(R(p, 'user'), 'user', `${p} must not flip a user in`);

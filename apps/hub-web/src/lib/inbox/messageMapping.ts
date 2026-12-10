@@ -7,7 +7,44 @@
  * بـ _originInstance (الخط الذي جُلب منه). المخرج: رسائل مفرّدة (بمفتاح
  * واتساب)، مرتبة زمنياً تصاعدياً، ومحوّلة إلى شكل العرض.
  */
-import type { ChatMessage, MessageReactionChip } from '../../types';
+import type { ChatMessage, MessageReactionChip, MessageStatus } from '../../types';
+
+/**
+ * P3: تحويل حالة Evolution الخام لرسالة صادرة إلى حالة العرض.
+ * قبل P3 كان كل صادر غير READ/PLAYED ينهار إلى `delivered` — فحالة
+ * «أُرسلت ✓» (SENT/SERVER_ACK) لم تُنتَج أبداً رغم وجودها في النوع والعرض.
+ */
+export function mapEvolutionOutgoingStatus(raw: string | undefined | null): MessageStatus {
+  switch (String(raw || '').toUpperCase()) {
+    case 'PLAYED': return 'played';
+    case 'READ': return 'read';
+    case 'DELIVERY_ACK': return 'delivered';
+    case 'SENT':
+    case 'SERVER_ACK': return 'sent';
+    case 'PENDING': return 'sending';
+    case 'ERROR': return 'failed';
+    default: return 'delivered'; // تراجع قديم لأي قيمة غير معروفة
+  }
+}
+
+/** سلّم حالات التسليم — للترقية أحادية الاتجاه فقط (لا إنزال لحالة أحدث أبداً) */
+export const MESSAGE_STATUS_RANK: Record<string, number> = {
+  queued: 0, sending: 0, sent: 1, delivered: 2, read: 3, played: 4, failed: 5,
+};
+
+export function messageStatusRank(status: string | null | undefined): number {
+  return MESSAGE_STATUS_RANK[String(status || '').toLowerCase()] ?? -1;
+}
+
+/**
+ * دمج حالتين بلا إنزال: الأعلى رتبة يفوز؛ و`failed` لا تطغى على حالة تسليم
+ * محقّقة (delivered فأعلى) ولا تُرقّى هي نفسها بأي إقرار لاحق.
+ */
+export function monotonicMessageStatus(current: MessageStatus, next: MessageStatus): MessageStatus {
+  if (current === 'failed') return current;
+  if (next === 'failed') return messageStatusRank(current) >= 2 ? current : 'failed';
+  return messageStatusRank(next) > messageStatusRank(current) ? next : current;
+}
 
 /** WP6: حقيقة تفاعل واحدة مستخرجة من رسالة reactionMessage خام */
 interface ReactionFact {
@@ -68,6 +105,79 @@ export function foldReactions(messages: ChatMessage[], facts: ReactionFact[]): C
   });
 }
 
+/** أرقام هوية من أي حقل JID/بديل — بصيغة أرقام فقط */
+function digitsOf(jidLike: unknown): string {
+  return String(jidLike || '')
+    .replace(/[:@].*$/, '')
+    .replace(/\D/g, '');
+}
+
+/**
+ * هل مرسل الرسالة الخام أحد خطوطنا؟ — من fromMe الخاص بخط الوصول أو من
+ * مطابقة هوية المشارك (أو بديلها الهاتفي عند كونها ‎@lid) لمجموعة أرقام
+ * خطوطنا. قاعدة مجموعة العرض: الجهة تُحسم بمجموعة خطوطنا كلها، لا بخط
+ * العرض وحده — فرسالة خطّنا الثاني صادرة ولو وصلت عبر الخط الأول.
+ */
+export function rawSenderIsOwnLine(m: any, ownPhoneDigits?: Set<string>): boolean {
+  if (m?.key?.fromMe) return true;
+  if (!ownPhoneDigits || ownPhoneDigits.size === 0) return false;
+  const candidates = [
+    digitsOf(m?.key?.participant),
+    digitsOf((m?.key as any)?.participantAlt),
+    digitsOf(m?.participant),
+  ];
+  return candidates.some((d) => d && ownPhoneDigits.has(d));
+}
+
+/**
+ * بصمة محتوى قوية لرسالة خام — لإزالة تكرار نفس الرسالة الواصلة عبر
+ * خطين بمعرّفات واتساب مختلفة (دليل المالك 2026-12-01: صورة ResvBAR
+ * ظهرت مرتين على جهتين). البصمة لا تُبنى إلا من محتوى مميِّز فعلاً:
+ * نص حرفي، أو mediaKey/fileSha256 للوسائط (يولّدهما المُرسل لكل رسالة
+ * على حدة)، أو اسم ملف + حجمه. بلا مميِّز قوي لا بصمة — فلا دمج خاطئ
+ * لرسالتين مختلفتين في الثانية نفسها.
+ */
+export function rawMessageContentSignature(m: any): string | null {
+  const msgObj =
+    m?.message?.viewOnceMessageV2?.message ||
+    m?.message?.viewOnceMessageV2Extension?.message ||
+    m?.message?.viewOnceMessage?.message ||
+    m?.message?.ephemeralMessage?.message ||
+    m?.message?.documentWithCaptionMessage?.message ||
+    m?.message;
+  if (!msgObj) return null;
+  const text = msgObj.conversation || msgObj.extendedTextMessage?.text;
+  if (typeof text === 'string' && text) return `t:${text}`;
+  const mediaKinds = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'] as const;
+  for (const kind of mediaKinds) {
+    const media = msgObj[kind];
+    if (!media) continue;
+    const strong = media.mediaKey || media.fileSha256 || media.fileEncSha256;
+    if (strong) return `m:${kind}:${strong}`;
+    if (kind === 'documentMessage' && media.fileName) {
+      return `m:${kind}:${media.fileName}:${media.fileLength || ''}:${media.caption || ''}`;
+    }
+    if (media.caption) return `m:${kind}:cap:${media.caption}`;
+    return null;
+  }
+  return null;
+}
+
+/**
+ * مفتاح إزالة التكرار الاحتياطي بين الخطوط: المرسل (مُسوّى: خطّنا = me)
+ * + الطابع الزمني بالثانية + بصمة المحتوى القوية. null = لا مفتاح آمن.
+ */
+export function rawCrossLineDedupKey(m: any, ownPhoneDigits?: Set<string>): string | null {
+  const ts = Number(m?.messageTimestamp || 0);
+  if (!ts) return null;
+  const sig = rawMessageContentSignature(m);
+  if (!sig) return null;
+  const sender = rawSenderIsOwnLine(m, ownPhoneDigits)
+    ? 'me'
+    : digitsOf(m?.key?.participant) || digitsOf((m?.key as any)?.participantAlt) || 'peer';
+  return `${sender}|${ts}|${sig}`;
+}
+
 export function mapEvolutionMessages(
   allRawList: any[],
   chatJid: string,
@@ -96,6 +206,32 @@ export function mapEvolutionMessages(
     }
   }
 
+  // إزالة التكرار الاحتياطية بين الخطوط: نفس الرسالة الفيزيائية قد تصل
+  // عبر الخطين بمعرّفين مختلفين فلا يلتقطها مفتاح واتساب وحده — تُدمج
+  // ببصمة (مرسل + ثانية + محتوى قوي)، والنسخة الصادرة (fromMe) تغلب
+  // لأن خطّها هو المالك الفعلي للرسالة (منه تُنفَّذ العمليات).
+  const byDedupKey = new Map<string, number>();
+  const dedupedRawMsgs: any[] = [];
+  for (const m of uniqueRawMsgs) {
+    const dk = rawCrossLineDedupKey(m, ownPhoneDigits);
+    if (!dk) {
+      dedupedRawMsgs.push(m);
+      continue;
+    }
+    const at = byDedupKey.get(dk);
+    if (at === undefined) {
+      byDedupKey.set(dk, dedupedRawMsgs.length);
+      dedupedRawMsgs.push(m);
+      continue;
+    }
+    const kept = dedupedRawMsgs[at];
+    if (m.key?.fromMe && !kept.key?.fromMe) {
+      dedupedRawMsgs[at] = { ...m, key: m.key ? { ...m.key } : undefined };
+    }
+  }
+  uniqueRawMsgs.length = 0;
+  uniqueRawMsgs.push(...dedupedRawMsgs);
+
   // ترتيب الرسائل زمنياً تصاعدياً
   uniqueRawMsgs.sort((a, b) => (a.messageTimestamp || 0) - (b.messageTimestamp || 0));
 
@@ -104,12 +240,10 @@ export function mapEvolutionMessages(
   const revokedTargetIds = new Set<string>();
 
   const mappedAll = uniqueRawMsgs.map((m: any, msgIdx: number) => {
-    const participantDigits = String(
-      m.key?.participant || (m.key as any)?.participantAlt || m.participant || ''
-    )
-      .replace(/[:@].*$/, '')
-      .replace(/\D/g, '');
-    const isOwnLineParticipant = Boolean(participantDigits && ownPhoneDigits?.has(participantDigits));
+    const participantDigits = digitsOf(m.key?.participant || m.participant || '');
+    // قاعدة مجموعة العرض: الهوية البديلة (participantAlt) تُفحص أيضاً —
+    // حين يكون المشارك ‎@lid لا تحمل هويته رقم الهاتف، والبديل يحمله.
+    const isOwnLineParticipant = rawSenderIsOwnLine(m, ownPhoneDigits);
     const fromMe = Boolean(m.key?.fromMe || isOwnLineParticipant);
     let text = ``;
     let mediaType: any = `text`;
@@ -250,7 +384,8 @@ export function mapEvolutionMessages(
       file_name: docFileName,
       sender_name: fromMe ? `أنا` : (m.pushName || `العميل`),
       // PLAYED = شُغّلت رسالة صوتية عند الطرف الآخر (WP5 — حالة الإيصال السادسة، عرض فقط)
-      status: fromMe ? (m.status === `PLAYED` ? `played` : m.status === `READ` ? `read` : `delivered`) : `delivered`,
+      // P3: التحويل الكامل في mapEvolutionOutgoingStatus (sent/delivered/read/played متميزة)
+      status: fromMe ? mapEvolutionOutgoingStatus(m.status) : `delivered`,
       line_id: m._originInstance || instanceName,
       created_at: timeStr || `الآن`,
       // طابع زمني رقمي (مللي ثانية) — إضافي اختياري لدالة التجميع groupMessages (القسم 8)

@@ -67,6 +67,12 @@ import {
 interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  /**
+   * إخفاء الشريط على سطح المكتب فقط (يبقى درج الجوال عاملاً): يستعمله
+   * AppShell عندما يتحول الشريط إلى «إدارة الصناديق» في قسم الصناديق
+   * بمركز الإعدادات (إعادة هيكلة إدارة الصناديق، المرحلة 2).
+   */
+  desktopHidden?: boolean;
 }
 
 const MODULE_ICONS: Record<string, React.ElementType> = {
@@ -98,7 +104,7 @@ const MODULE_ICONS: Record<string, React.ElementType> = {
   appearance: Palette,
 };
 
-export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
+export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, userModules, adminModules, mode, toggleMode, logout, railPinned, setRailPinned } = useApp();
@@ -452,7 +458,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
       <aside
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`fixed top-0 bottom-0 right-0 z-40 bg-[var(--card-bg)]/95 backdrop-blur-xl border-l border-[var(--border-subtle)] transition-all duration-300 flex flex-col w-[min(264px,86vw)] max-w-[86vw] lg:max-w-none ${
+        className={`fixed top-0 bottom-0 right-0 z-40 bg-[var(--card-bg)]/95 backdrop-blur-xl border-l border-[var(--border-subtle)] transition-all duration-300 flex flex-col w-[min(264px,86vw)] max-w-[86vw] lg:max-w-none ${desktopHidden ? 'lg:hidden' : ''} ${
           railOpen ? 'lg:w-rail-open shadow-2xl' : 'lg:w-rail'
         } ${
           mobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'

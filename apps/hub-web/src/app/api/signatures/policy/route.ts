@@ -90,11 +90,19 @@ export async function PUT(req: NextRequest) {
       allowColorChange: p.allowColorChange !== false,
       showLineDefault: p.showLineDefault !== false,
       roleEnforcement,
+      // P14: حوكمة المدير — المجموعات تُفعَّل صراحة فقط (=== true)،
+      // وسماحا التعديل/الإيقاف الذاتيان افتراضهما السماح (!== false)
+      inGroups: p.inGroups === true,
+      allowStaffEdit: p.allowStaffEdit !== false,
+      allowStaffOptOut: p.allowStaffOptOut !== false,
     };
     const supabase = getSupabaseAdmin();
     const result = await savePolicy(supabase, policy);
     await writeAudit(auth.staffId, 'signature.policy.update', 'signature_policy', 'system', {
       enforcement: policy.enforcement,
+      in_groups: policy.inGroups,
+      allow_staff_edit: policy.allowStaffEdit,
+      allow_staff_optout: policy.allowStaffOptOut,
       storage: result.storage,
       pending: result.pending,
     });

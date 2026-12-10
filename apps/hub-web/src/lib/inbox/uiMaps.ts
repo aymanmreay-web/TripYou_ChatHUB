@@ -94,12 +94,14 @@ export function badgeStyleFromHex(hex: string | undefined): CSSProperties | unde
 }
 
 export function statusLabel(status: ConversationStatus | undefined): string {
+  if (!status) return ''; // Q-016: بلا حالة — لا تسمية (لا «مفتوحة» زوراً)
   const def = dynamicStatusDef(status as string | undefined);
   if (def) return def.title_ar;
   return (status && STATUS_META[status as SystemConversationStatus]?.label) || 'مفتوحة';
 }
 
 export function statusBadge(status: ConversationStatus | undefined): string {
+  if (!status) return ''; // Q-016: بلا حالة — لا شارة
   if (status && !isSystemStatus(String(status)) && dynamicStatusDef(String(status))) {
     return 'border'; // اللون الفعلي يأتي من statusBadgeStyle
   }

@@ -10,7 +10,8 @@ export const revalidate = 0;
 /**
  * POST /api/signatures/compose — التركيب من الخادم (الخيار «أ»، القسم 17-ب/4).
  *
- * الجسم: { signature_mode?: 'auto', line?: <مرجع الخط>, text?: <نص الرسالة> }
+ * الجسم: { signature_mode?: 'auto', line?: <مرجع الخط>, text?: <نص الرسالة>,
+ *           is_group?: <المحادثة مجموعة؟ — بوابتها سياسة المدير P14> }
  *
  * السلوك:
  *   - signature_mode ≠ 'auto'  → لا تركيب (applied:false, reason:'mode_not_auto')
@@ -40,11 +41,15 @@ export async function POST(req: NextRequest) {
     if (!(await isAutoComposeEnabled(supabase))) {
       return NextResponse.json({ applied: false, reason: 'flag_disabled', signature: '', text });
     }
+    // P14: المجموعات لم تعد مرفوضة هنا رفضاً مطلقاً (كانت قاعدة P1) —
+    // تُمرَّر للتركيب، وبوابة policy.inGroups في composeSignature هي
+    // الحاكمة (افتراضياً مُطفأة فيبقى الحظر قائماً حتى يفعّله المدير).
     const resolved = await resolveSignature(supabase, {
       staffId: auth.staffId,
       staffName: auth.fullName,
       roleKey: auth.roleKey,
       lineRef: typeof body.line === 'string' ? body.line : null,
+      isGroup: body.is_group === true,
     });
     if (!resolved.composed.applied) {
       return NextResponse.json({

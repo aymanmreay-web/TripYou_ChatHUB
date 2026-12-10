@@ -312,11 +312,12 @@
   }
 
   html.theme-google.dark {
-    --bg-main: #0A0C13; --background: #0A0C13;
-    --foreground: #EDF0F7; --text-main: #EDF0F7; --text-muted: #A0A8BC; --text-secondary: #8AB4F8;
-    --card-bg: #121623; --card-elevated: #171B28; --card-surface: #1F2436;
-    --card-border: rgba(255, 255, 255, 0.10); --border-subtle: rgba(255, 255, 255, 0.10); --border-glow: rgba(138, 180, 248, 0.45);
-    --primary: #8AB4F8; --primary-glow: rgba(138, 180, 248, 0.30);
+    /* Stage 5a: aligned to the adopted inbox-management board palette (Google dark surfaces + TripYou violet accent) */
+    --bg-main: #202124; --background: #202124;
+    --foreground: #E8EAED; --text-main: #E8EAED; --text-muted: #BDC1C6; --text-secondary: #C4A1FF;
+    --card-bg: #303134; --card-elevated: #3C4043; --card-surface: #171717;
+    --card-border: rgba(95, 99, 104, 0.55); --border-subtle: #5F6368; --border-glow: rgba(196, 161, 255, 0.45);
+    --primary: #C4A1FF; --primary-glow: rgba(196, 161, 255, 0.30);
     --brand-50: #E8F0FE;
     --brand-50-rgb: 232 240 254;
     --brand-100: #D2E3FC;
@@ -339,19 +340,19 @@
     --brand-900-rgb: 23 78 166;
     --brand-950: #0B2A6B;
     --brand-950-rgb: 11 42 107;
-    --bubble-user-bg: #8AB4F8; --bubble-user-text: #10131C;
-    --bubble-peer-bg: #232839; --bubble-peer-border: rgba(255, 255, 255, 0.10); --bubble-peer-text: #EDF0F7;
+    --bubble-user-bg: #C4A1FF; --bubble-user-text: #202124;
+    --bubble-peer-bg: #303134; --bubble-peer-border: rgba(255, 255, 255, 0.10); --bubble-peer-text: #E8EAED;
     /* WP3: السلم المحايد (rgb) — مشتق من قيم هذا الثيم أعلاه */
-    --n-100-rgb: 237 240 247;
-    --n-200-rgb: 214 217 224;
-    --n-300-rgb: 183 185 192;
-    --n-400-rgb: 160 168 188;
-    --n-500-rgb: 121 127 144;
-    --n-600-rgb: 85 90 104;
-    --n-700-rgb: 55 58 65;
-    --n-800-rgb: 23 27 40;
-    --n-900-rgb: 18 22 35;
-    --n-950-rgb: 10 12 19;
+    --n-100-rgb: 232 234 237;
+    --n-200-rgb: 218 220 224;
+    --n-300-rgb: 189 193 198;
+    --n-400-rgb: 154 160 166;
+    --n-500-rgb: 128 134 139;
+    --n-600-rgb: 95 99 104;
+    --n-700-rgb: 60 64 67;
+    --n-800-rgb: 48 49 52;
+    --n-900-rgb: 32 33 36;
+    --n-950-rgb: 23 23 23;
   }
 
   :root {
@@ -797,6 +798,44 @@ html {
   --z-menu: 70;
   --z-lightbox: 80;
   --z-toast: 100;
+  /* عقد الشريط السفلي (قرار المالك 2026-12-01 «حلّها بشكل جذري»):
+     ارتفاع شريط التبويبات الفعلي (52px + منطقة الأمان) مصدرٌ وحيد —
+     MobileTabBar يبنيه بنفس القيمة، وكل الأسطح تستهلك الرمزين:
+     --tabbar-h للحشوة المحجوزة في حاويات التمرير، و--bottom-inset
+     للحدّ الذي لا تتجاوزه أي تراكبات سفلية. حين يختفي الشريط (داخل
+     محادثة أو وضع التحديد) يضبط MobileShellProvider السمة
+     data-tabbar='hidden' فيصبح الحجز صفراً، وعلى الشاشات الكبيرة
+     لا شريط أصلاً. */
+  --tabbar-h: calc(52px + env(safe-area-inset-bottom, 0px));
+  --bottom-inset: var(--tabbar-h);
+}
+
+html[data-tabbar='hidden'] {
+  --bottom-inset: 0px;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --bottom-inset: 0px;
+  }
+}
+
+/* تأثير الرد المتدفّق (طلب المالك 2026-12-01): دخول خفيف للرسائل
+   الجديدة فقط (صعود + تلاشٍ) وتوهّج ناعم عند القفز لرسالة مقتبسة.
+   حركات رخيصة (opacity/transform فقط) وتُطفأ مع تقليل الحركة. */
+@keyframes msg-flow-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.msg-flow-in { animation: msg-flow-in 260ms ease-out; }
+@keyframes msg-quote-glow {
+  0% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); }
+  25% { box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.55); }
+  100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); }
+}
+.msg-quote-glow { animation: msg-quote-glow 1.4s ease-out; border-radius: 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  .msg-flow-in, .msg-quote-glow { animation: none; }
 }
 
 /* حركات دخول التراكبات الموحدة (المرحلة 2، القسم 15) — تحترم تقليل الحركة عبر html[data-motion] أعلاه */
@@ -812,7 +851,7 @@ html {
 .overlay-panel-in { animation: overlay-panel-in var(--d-normal) var(--ease); }
 
 /* ألوان الهوية الأربعة لكل ثيم (من إعدادات v1 المعتمدة) */
-html.theme-google   { --g1: #4285F4; --g2: #EA4335; --g3: #FBBC04; --g4: #34A853; --accent-l: #1A73E8; --accent-d: #8AB4F8; }
+html.theme-google   { --g1: #4285F4; --g2: #EA4335; --g3: #FBBC04; --g4: #34A853; --accent-l: #1A73E8; --accent-d: #C4A1FF; }
 html.theme-purple   { --g1: #7C3AED; --g2: #A855F7; --g3: #F59E0B; --g4: #C084FC; --accent-l: #7C3AED; --accent-d: #C4A1FF; }
 html.theme-blue     { --g1: #0EA5E9; --g2: #06B6D4; --g3: #6366F1; --g4: #22D3EE; --accent-l: #0369A1; --accent-d: #7DD3FC; }
 html.theme-emerald  { --g1: #10B981; --g2: #34D399; --g3: #FBBF24; --g4: #059669; --accent-l: #047857; --accent-d: #6EE7B7; }
@@ -1092,7 +1131,15 @@ html {
   --fs-list: 13.5px;
   --fs-meta: 12px;
   --fs-micro: 11px;
-  --row-h: 64px;
+  /* ChatHUB v2 (مهمتا 7+8): افتراضيات رموز مظهر المحادثات هنا أيضاً حتى
+     لا تتعطل المستهلكات إن تأخر محمّل الإعدادات أو فشل جلبه — المحمّل
+     يكتب القيم المخزّنة فوقها inline فتتقدم دائماً. */
+  --fs-msg: 14px;
+  --msg-lh: 1.55;
+  --avatar-list: 44px;
+  /* مهمة 8: صفوف مريحة كمرجع المحاكاة المعتمد (كانت 64 فبدت محشوكة) —
+     المدمجة تبقى 56 أدناه فيبقى مفتاح الكثافة فارقاً حقيقياً. */
+  --row-h: 76px;
   --ctl-h: calc(36px * var(--d));
   --rail-w: 72px;
   /* WP2: عرض الشريط عند التمدد بالتحويم (يطفو فوق المحتوى — §5-WP2/G1) */
@@ -1108,6 +1155,73 @@ html {
 }
 html[data-density="compact"] {
   --row-h: 56px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ChatHUB v2 — مهمة 7: مستهلكو إعدادات المظهر (لا مفاتيح ميتة)
+   كل رمز/سمة ينشرها محركا المظهر (lib/appearance + إعدادات شاشة
+   المحادثات) له قاعدة حية هنا أو مستهلك مكوّنات موثّق في التسليم.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* شكل الصور الرمزية في شاشة المحادثات (avatarShape) — الافتراضي squircle */
+html[data-avatar-shape="circle"] .avatar-root,
+html[data-avatar-shape="circle"] .avatar-root > img,
+html[data-avatar-shape="circle"] .avatar-root > .avatar-initials {
+  border-radius: 9999px !important;
+}
+
+/* نمط صور المستخدمين في استوديو المظهر (avatar): حلقة ملوّنة حول الصورة */
+html[data-avatar="ring"] .avatar-root {
+  box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px var(--primary);
+}
+/* «الاسم فقط»: تُخفى الصورة فتظهر الأحرف الأولى (تُرسم دائماً تحتها) */
+html[data-avatar="name"] .avatar-root > img {
+  display: none !important;
+}
+
+/* خلفية منطقة المحادثة (chatBackground) + لونها (chatTint) */
+html[data-chat-bg="dots"] .chat-surface {
+  background-image: radial-gradient(circle, rgb(var(--n-400-rgb) / 0.16) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+}
+html[data-chat-bg="pattern"] .chat-surface {
+  background-image: repeating-linear-gradient(45deg, rgb(var(--n-400-rgb) / 0.05) 0 2px, transparent 2px 14px);
+}
+html[data-chat-tint="warm"] .chat-surface {
+  background-color: color-mix(in srgb, var(--bg-main) 93%, #f59e0b);
+}
+html[data-chat-tint="cool"] .chat-surface {
+  background-color: color-mix(in srgb, var(--bg-main) 93%, #38bdf8);
+}
+
+/* مفاتيح إظهار قائمة المحادثات ولوحة المعلومات */
+html[data-show-sla="0"] .row-sla { display: none !important; }
+html[data-show-row-time="0"] .row-time { display: none !important; }
+html[data-show-avatars="0"] .row-avatar,
+html[data-show-avatars="0"] .bubble-avatar { display: none !important; }
+html[data-show-info-panel="0"] .info-panel-aside { display: none !important; }
+html[data-show-status-chips="0"] .status-chip { display: none !important; }
+html[data-show-sender-name="0"] .bubble-sender-name { display: none !important; }
+
+/* أسطر معاينة آخر رسالة في الصف (previewLines): سطران بدل القصّ الأحادي */
+html[data-preview-lines="2"] .row-preview {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* حجم خط الرسائل وتباعد أسطرها (msgFontSize / msgLineHeight) */
+.msg-body {
+  font-size: var(--fs-msg);
+  line-height: var(--msg-lh);
+}
+
+/* حجم صورة صف القائمة (listAvatarSize) — يتقدم على الحجم المضمّن */
+.row-avatar .avatar-root {
+  width: var(--avatar-list) !important;
+  height: var(--avatar-list) !important;
 }
 
 /* ── السلم المحايد الموحّد (WP3 — تطهير الألوان، G8) ──
@@ -1529,3 +1643,21 @@ html.theme-purple.light .mobile-conv {
   }
 }
 
+
+/* ═══════════════════════════════════════════════════════════════════════
+   واجهة الجوال الأكبر والأرتب (أمر المالك 2026-12-01 — DISPLAY-GROUP §3):
+   على أجهزة اللمس فقط: صفوف قائمة أطول بمساحة لمس أرحب، وخط رسائل
+   أكبر بقليل — حتى لا تتداخل الأسطر ولا تُعصر النصوص كما في فيديو
+   المالك. سطح المكتب لا يتغيّر إطلاقاً (الوسائط hover:none حصراً)،
+   والكثافة المدمجة تبقى فارقاً حقيقياً بقيمة أصغر من المريحة.
+   ═══════════════════════════════════════════════════════════════════════ */
+@media (hover: none) and (pointer: coarse) {
+  html {
+    --row-h: 84px;
+    --fs-msg: 15px;
+    --fs-list: 14.5px;
+  }
+  html[data-density="compact"] {
+    --row-h: 68px;
+  }
+}

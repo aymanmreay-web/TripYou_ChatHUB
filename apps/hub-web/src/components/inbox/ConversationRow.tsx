@@ -29,12 +29,14 @@ import {
   Image as ImageIcon,
   Lock,
   Mic,
+  Pin,
   Sticker,
   Video,
 } from 'lucide-react';
 import { ConversationItem } from '../../types';
 import { AR } from '../../lib/i18n/ar';
 import { SlaTimer } from './SlaTimer';
+import { slaAppliesTo } from '../../lib/inbox/uiMaps';
 import { Avatar, Button } from '../ui';
 
 /** أيقونة نوع آخر رسالة بحسب حقل المعاينة (WP4) — بلا أيقونة للنص العادي */
@@ -75,6 +77,13 @@ interface ConversationRowProps {
   onToggleSelect?: (id: string) => void;
   /** WP9: ضغطة مطوّلة على الصف — تدخل وضع التحديد وتحدد هذا الصف */
   onLongPress?: (id: string) => void;
+  /**
+   * قائمة إجراءات الصف (قاعدة 2026-12-01): الضغطة المستمرة على الجوال
+   * أو النقر الأيمن على سطح المكتب يفتحان قائمة الصف (تثبيت/حذف/تحديد)
+   * — وعند تمريرها تتقدّم على سلوك WP9 المباشر (دخول التحديد يبقى
+   * خياراً داخل القائمة نفسها).
+   */
+  onLongPressMenu?: (conv: ConversationItem, pos: { x: number; y: number }) => void;
 }
 
 export function ConversationRow({
@@ -86,9 +95,12 @@ export function ConversationRow({
   isChecked = false,
   onToggleSelect,
   onLongPress,
+  onLongPressMenu,
 }: ConversationRowProps) {
   // WP9: الضغطة المطوّلة (550ms بلا حركة معتبرة) تدخل وضع التحديد؛
   // النقرة التي تلي إطلاقها تُبتلع حتى لا تفتح المحادثة خطأً.
+  // 2026-12-01: بوجود قائمة الصف، الضغطة المطوّلة تفتحها (وفيها خيار
+  // التحديد نفسه) — لا إجراء من ضغطة واحدة أبداً.
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
@@ -100,11 +112,13 @@ export function ConversationRow({
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (!onLongPress || selectMode) return;
+    if (selectMode || (!onLongPress && !onLongPressMenu)) return;
     pressStart.current = { x: e.clientX, y: e.clientY };
+    const start = pressStart.current;
     pressTimer.current = setTimeout(() => {
       suppressClick.current = true;
-      onLongPress(conv.id);
+      if (onLongPressMenu) onLongPressMenu(conv, { x: start.x, y: start.y });
+      else if (onLongPress) onLongPress(conv.id);
       pressTimer.current = null;
     }, 550);
   };
@@ -138,7 +152,14 @@ export function ConversationRow({
   }
 
   // عدّاد SLA في الصف: فردية فقط، وآخر رسالة من العميل (لم نرد بعدها بعد)
-  const showSla = !conv.is_group && conv.last_message_from_me !== true;
+  // P6: خانة العدّاد (w-16) تُحجز فقط حين سيُرسم العدّاد فعلاً — بلا طابع
+  // عميل أو بحالة لا ينطبق عليها SLA كان SlaTimer يرجع null وتبقى الخانة
+  // فارغة محجوزة في كل صف.
+  const showSla =
+    !conv.is_group &&
+    conv.last_message_from_me !== true &&
+    !!conv.last_customer_message_timestamp &&
+    slaAppliesTo(conv.status);
 
   // FIX-INBOX-2: إشارة غير المقروء الجديدة (نقطة + خط عريض ملوّن)
   const unread = conv.unread_count > 0;
@@ -157,10 +178,19 @@ export function ConversationRow({
       onPointerMove={handlePointerMove}
       onPointerUp={cancelPress}
       onPointerLeave={cancelPress}
-      onContextMenu={selectMode ? (e) => e.preventDefault() : undefined}
+      onContextMenu={
+        selectMode
+          ? (e) => e.preventDefault()
+          : onLongPressMenu
+            ? (e) => {
+                e.preventDefault();
+                onLongPressMenu(conv, { x: e.clientX, y: e.clientY });
+              }
+            : undefined
+      }
       aria-current={isSelected || undefined}
       aria-pressed={selectMode ? isChecked : undefined}
-      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:min-h-0 w-full justify-start gap-2.5 overflow-hidden rounded-2xl border px-3 py-0 text-right font-normal transition-all duration-150 ${
+      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:min-h-[var(--row-h)] [@media(hover:none)]:py-3 w-full justify-start gap-3 overflow-hidden rounded-2xl border px-3.5 py-0 text-right font-normal transition-all duration-150 ${
         isSelected
           ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] shadow-[0_6px_20px_-10px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
           : 'border-transparent hover:bg-[var(--card-elevated)]/70 hover:border-[var(--border-subtle)]'
@@ -184,7 +214,7 @@ export function ConversationRow({
           {isChecked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
         </span>
       )}
-      <span className="relative shrink-0" title={conv.line_title}>
+      <span className="row-avatar relative shrink-0" title={conv.line_title}>
         {/* FIX-INBOX-2 (بند 13، قرار المالك 2026-11-24): محادثة فردية غير
             مقروءة = حلقة غوغل المتحركة حول الصورة (عميل يتحدث/ينتظر الآن)؛
             تختفي فور القراءة، والمجموعات لا تأخذها (إشارتها النقطة + العريض).
@@ -195,7 +225,7 @@ export function ConversationRow({
             <Avatar
               name={conv.title}
               seed={conv.chat_jid}
-              size={40}
+              size={44}
               src={avatarSrc}
               fallbackSrc={conv.avatar_url ? proxySrc : undefined}
               presenceColor={lineBadgeColor}
@@ -205,7 +235,7 @@ export function ConversationRow({
           <Avatar
             name={conv.title}
             seed={conv.chat_jid}
-            size={40}
+            size={44}
             src={avatarSrc}
             fallbackSrc={conv.avatar_url ? proxySrc : undefined}
             presenceColor={lineBadgeColor}
@@ -213,13 +243,20 @@ export function ConversationRow({
         )}
       </span>
 
-      <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
         <span className="flex w-full min-w-0 items-center gap-1.5">
           <span data-row-name className="min-w-0 truncate font-semibold text-list text-[var(--text-main)]">
             {conv.title}
           </span>
           <span className="flex-1" />
-          <span className={`shrink-0 text-micro ${unread ? 'font-bold text-[var(--accent)]' : 'text-n-400'}`}>
+          {conv.is_pinned && (
+            <Pin
+              className="h-3.5 w-3.5 shrink-0 rotate-45 text-[var(--accent)]"
+              role="img"
+              aria-label={AR.list.pinned}
+            />
+          )}
+          <span className={`row-time shrink-0 text-micro ${unread ? 'font-bold text-[var(--accent)]' : 'text-n-400'}`}>
             <bdi>{conv.last_message_at}</bdi>
           </span>
         </span>
@@ -232,9 +269,9 @@ export function ConversationRow({
           {conv.is_locked && (
             <Lock className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-label="محادثة مقفلة بقفلك" />
           )}
-          <span className={`min-w-0 flex-1 truncate text-meta leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-n-300'}`}>{preview}</span>
+          <span className={`row-preview min-w-0 flex-1 truncate text-meta leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-n-300'}`}>{preview}</span>
           {showSla && (
-            <span className="flex w-16 shrink-0 items-center justify-end">
+            <span className="row-sla flex w-16 shrink-0 items-center justify-end">
               <SlaTimer since={conv.last_customer_message_timestamp} status={conv.status} isGroup={false} />
             </span>
           )}

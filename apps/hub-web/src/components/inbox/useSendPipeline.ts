@@ -6,8 +6,9 @@
  * الهدوء)، الردود الجاهزة، وبدء محادثة جديدة — حرفياً كما كان.
  * منطق الإرسال نفسه لم يُمسّ (قاعدة الخطة: hub.messages + الإرسال).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isQuietHoursNow } from '../../lib/inbox/time';
+import { attemptTextSend, MemorySendQueue } from '../../lib/inbox/sendQueue';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
 import { AR } from '../../lib/i18n/ar';
 import type { NewChatStartPayload } from './NewChatDialog';
@@ -89,12 +90,14 @@ export function useSendPipeline({
       return;
     }
 
-    const legacySignature = buildSignature(payload.instance);
+    const legacySignature = buildSignature(payload.instance, jid.endsWith('@g.us'));
     const resolvedSend = await resolveSendText({
       text: payload.text,
       line: payload.instance,
       staffId: user?.id,
       legacySignature,
+      isGroup: jid.endsWith('@g.us'),
+      staffOptOut: !includeSignature,
     });
     const sendRes = await fetch(`/api/evolution/instances/${payload.instance}/messages`, {
       method: 'POST',
@@ -102,6 +105,8 @@ export function useSendPipeline({
       body: JSON.stringify({
         to: jid,
         text: resolvedSend.textToSend,
+        // P8: تأكيد الهدوء في حوار المحادثة الجديدة = تجاوز صريح للحارس الخادمي
+        ...(payload.quietConfirmed ? { override_quiet: true } : {}),
         ...(resolvedSend.storedSignature
           ? { signature: resolvedSend.storedSignature, staff_id: user?.id }
           : {}),
@@ -124,7 +129,9 @@ export function useSendPipeline({
   // --- CSAT-1: طلب حلّ المحادثة — «محلولة» لا تُنفَّذ مباشرة (قرار
   // المالك): تُرسل طلباً إلى المشرف، وعند اعتماده فقط تُحلّ المحادثة
   // ويُرسل نموذج رضا العميل. الحالة المحلية لا تتغير قبل الاعتماد. ---
-  const buildSignature = useCallback((lineName: string): string => {
+  const buildSignature = useCallback((lineName: string, isGroup = false): string => {
+    // قاعدة المالك المطلقة: لا توقيع في المجموعات أبداً
+    if (isGroup) return '';
     if (!includeSignature) return '';
     if (signatureConfig && signatureConfig.send_mode !== 'disabled') {
       const parts: string[] = [];
@@ -150,8 +157,45 @@ export function useSendPipeline({
     return `\n\n*${user?.full_name || 'خدمة العملاء'}* — ${getLineDisplayTitle(lineName)}`;
   }, [includeSignature, signatureConfig, staffSignaturesList, user, getLineDisplayTitle]);
 
+  // ─── P10: طابور الإرسال الذاكري — فشل الشبكة لا يضيّع الرسالة ───
+  const sendQueueRef = useRef(new MemorySendQueue());
+  const flushingRef = useRef(false);
+  const flushSendQueue = useCallback(async () => {
+    if (flushingRef.current) return;
+    flushingRef.current = true;
+    try {
+      for (const item of sendQueueRef.current.list()) {
+        const attempt = await attemptTextSend(fetch as any, item.url, item.body);
+        if (attempt.kind === 'ok') {
+          sendQueueRef.current.remove(item.id);
+          setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'sent' as const } : m)));
+        } else if (attempt.kind === 'rejected') {
+          // ردّ خادمي نهائي: failed (إعادة المحاولة القائمة من الفقاعة)
+          sendQueueRef.current.remove(item.id);
+          setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'failed' as const } : m)));
+        } else {
+          break; // ما زالت الشبكة منقطعة — تبقى البقية في الطابور
+        }
+      }
+    } finally {
+      flushingRef.current = false;
+    }
+  }, [setMessages]);
+
+  useEffect(() => {
+    const onOnline = () => { void flushSendQueue(); };
+    window.addEventListener('online', onOnline);
+    const iv = setInterval(() => {
+      if (sendQueueRef.current.size > 0) void flushSendQueue();
+    }, 20000);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      clearInterval(iv);
+    };
+  }, [flushSendQueue]);
+
   // ─── اختيار خط الإرسال — حر دائماً؛ الخط غير العضو/غير المصرح يفتح نافذة الحل ───
-  const executeSendMessage = async (textToSend: string) => {
+  const executeSendMessage = async (textToSend: string, opts?: { quietOverride?: boolean }) => {
     if (!activeConversation || isSending) return;
 
     // C4: حارس خط الإرسال — لا إرسال من خط غير مصرح (خط الوارد فقط أو بمنح مدير)
@@ -177,41 +221,49 @@ export function useSendPipeline({
     // التوقيع الموحد: تركيب الخادم أولاً (HUB-102) — عند تفعيل مفتاح
     // SIGNATURE_AUTO_COMPOSE يركّب الخادم وحده؛ عند إطفائه (أو أي فشل)
     // يعود الحسم إلى buildSignature المحلي حرفياً كما كان قبل الربط.
-    const legacySignature = buildSignature(effectiveLine);
+    const isGroup = !!activeConversation?.is_group;
+    const legacySignature = buildSignature(effectiveLine, isGroup);
     const resolvedSend = await resolveSendText({
       text: textToSend,
       line: effectiveLine,
       staffId: user?.id,
       legacySignature,
+      isGroup,
+      staffOptOut: !includeSignature,
     });
 
     const fullMessage = resolvedSend.textToSend;
 
-    try {
-      const res = await fetch(`/api/evolution/instances/${effectiveLine}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: activeConversation.chat_jid,
-          text: fullMessage,
-          // تركيب الخادم مطبّق فقط: يملأ الخادم عمود messages.signature القائم.
-          // المفتاح مُطفأ ⇒ لا حقل يُرسل أصلاً — جسم الطلب مطابق لما قبل الربط حرفياً.
-          ...(resolvedSend.storedSignature
-            ? { signature: resolvedSend.storedSignature, staff_id: user?.id }
-            : {}),
-          // م8: الرد المقتبس — الرسالة تُرسل كرد مباشر على الرسالة الأصلية في واتساب
-          ...(replyingToMessage
-            ? {
-                quoted_message_id: replyingToMessage.msg_key_id || replyingToMessage.id,
-                quoted_body: replyingToMessage.body || '',
-                quoted_from_me: replyingToMessage.key_from_me || replyingToMessage.direction === 'out',
-                quoted_participant: replyingToMessage.key_participant,
-              }
-            : {}),
-        }),
-      });
+    // P10: الجسم يُبنى مرة واحدة — إعادة غسل الطابور ترسله حرفياً كما هو
+    const sendUrl = `/api/evolution/instances/${effectiveLine}/messages`;
+    const sendBody: Record<string, any> = {
+      to: activeConversation.chat_jid,
+      text: fullMessage,
+      // P8: التجاوز الصريح بعد ورقة تأكيد الهدوء — الحارس الخادمي يرفض بدونه
+      ...(opts?.quietOverride ? { override_quiet: true } : {}),
+      // تركيب الخادم مطبّق فقط: يملأ الخادم عمود messages.signature القائم.
+      // المفتاح مُطفأ ⇒ لا حقل يُرسل أصلاً — جسم الطلب مطابق لما قبل الربط حرفياً.
+      ...(resolvedSend.storedSignature
+        ? { signature: resolvedSend.storedSignature, staff_id: user?.id }
+        : {}),
+      // م8: الرد المقتبس — الرسالة تُرسل كرد مباشر على الرسالة الأصلية في واتساب
+      ...(replyingToMessage
+        ? {
+            quoted_message_id: replyingToMessage.msg_key_id || replyingToMessage.id,
+            quoted_body: replyingToMessage.body || '',
+            quoted_from_me: replyingToMessage.key_from_me || replyingToMessage.direction === 'out',
+            quoted_participant: replyingToMessage.key_participant,
+          }
+        : {}),
+    };
 
-      if (res.ok) {
+    try {
+      const attempt =
+        typeof navigator !== 'undefined' && navigator.onLine === false
+          ? ({ kind: 'offline' } as const)
+          : await attemptTextSend(fetch as any, sendUrl, sendBody);
+
+      if (attempt.kind === 'ok') {
         // نجاح الإرسال: تصفير أخطاء قاطع الدائرة وقفل خط الإرسال
         setConsecutiveErrors(0);
         setLockedLinesMap((prev) => ({ ...prev, [activeConversation.chat_jid]: effectiveLine }));
@@ -261,8 +313,7 @@ export function useSendPipeline({
           delete draftsRef.current[activeConversation.chat_jid];
           persistDraft(activeConversation.chat_jid, '');
         }
-      } else {
-        const errData = await res.json();
+      } else if (attempt.kind === 'rejected') {
         const newErrCount = consecutiveErrors + 1;
         setConsecutiveErrors(newErrCount);
 
@@ -270,8 +321,53 @@ export function useSendPipeline({
           setIsBreakerTripped(true);
           toast({ title: `⚡ تحذير قاطع الدائرة (Circuit Breaker): تم إيقاف الإرسال بعد 3 أخطاء متتالية لحماية خط واتساب من الحظر!`, kind: 'error', durationMs: 8000 });
         } else {
-          toast({ title: `فشل الإرسال عبر واتساب (محاولة ${newErrCount}/3): ${errData.error || res.statusText}`, kind: 'error' });
+          toast({ title: `فشل الإرسال عبر واتساب (محاولة ${newErrCount}/3): ${attempt.error || `HTTP ${attempt.status}`}`, kind: 'error' });
         }
+      } else {
+        // P10: انقطاع شبكة — الرسالة لا تضيع: متفائلة بحالة queued في
+        // الطابور الذاكري، وتُغسل تلقائياً عند عودة الاتصال بنفس الجسم.
+        const queuedMsg: ChatMessage = {
+          id: `queued-${Date.now()}`,
+          conversation_id: activeConversation.id,
+          chat_jid: activeConversation.chat_jid,
+          direction: 'out',
+          body: textToSend,
+          signature: resolvedSend.localSignature,
+          media_type: 'text',
+          sender_name: user.full_name,
+          status: 'queued',
+          line_id: effectiveLine,
+          created_at: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+          reply_to: replyingToMessage
+            ? {
+                id: replyingToMessage.msg_key_id || replyingToMessage.id,
+                sender_name: replyingToMessage.sender_name,
+                body: replyingToMessage.body || '',
+              }
+            : undefined,
+        };
+        sendQueueRef.current.add({ id: queuedMsg.id, url: sendUrl, body: sendBody });
+        setMessages((prev) => [...prev, queuedMsg]);
+        setReplyingToMessage(null);
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === activeConversation.id
+              ? {
+                  ...c,
+                  last_message_text: textToSend,
+                  last_message_at: 'الآن',
+                  status: c.status === 'open' ? 'in_progress' : c.status,
+                }
+              : c
+          )
+        );
+        setComposerText('');
+        setShowEmojiPicker(false);
+        if (activeConversation?.chat_jid) {
+          delete draftsRef.current[activeConversation.chat_jid];
+          persistDraft(activeConversation.chat_jid, '');
+        }
+        toast({ title: 'لا اتصال بالشبكة — حُفظت الرسالة في طابور الإرسال وستُرسل تلقائياً عند عودة الاتصال', kind: 'info', durationMs: 6000 });
       }
     } catch (err: any) {
       const newErrCount = consecutiveErrors + 1;

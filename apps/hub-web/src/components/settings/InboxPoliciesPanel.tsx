@@ -16,6 +16,7 @@ import { notify } from '../overlay/notify';
 import { useOverlay } from '../overlay/OverlayProvider';
 import { TagPicker } from '../tags/TagPicker';
 import type { CategorizedTag, TagCategoryDef } from '../../lib/tags/grouping';
+import { tzDisplayName, FALLBACK_TIMEZONE } from '../../lib/attendance/settings';
 
 async function api(path: string, method = 'GET', body?: any): Promise<any> {
   const res = await fetch(path, {
@@ -48,6 +49,25 @@ const STRATEGY_LABELS: Record<string, string> = {
   tag_routed: 'توجيه بالوسوم',
 };
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+/**
+ * اسم منطقة النظام الزمنية للعرض («بتوقيت …») — من إعداد زمن العمل العام
+ * (GET /api/attendance/settings، نفس مسار WorkTimeSettings) لا من نص
+ * ثابت؛ الملاذ الأخير دمشق كما في lib/attendance/settings.
+ */
+function useSystemTimezoneLabel(): string {
+  const [label, setLabel] = useState(() => tzDisplayName(FALLBACK_TIMEZONE));
+  useEffect(() => {
+    (async () => {
+      try {
+        const j = await api('/api/attendance/settings');
+        const tz = j?.data?.timezone;
+        if (typeof tz === 'string' && tz) setLabel(tzDisplayName(tz));
+      } catch { /* صامت — يبقى الملاذ الأخير */ }
+    })();
+  }, []);
+  return label;
+}
 
 function LockNote() {
   return (
@@ -351,6 +371,7 @@ function RulesSection({ inboxId, rules, reload, canWrite, members, tags, categor
   members: any[]; tags: CategorizedTag[]; categories: TagCategoryDef[]; memberName: (id: string) => string;
 }) {
   const { ask } = useOverlay();
+  const tzLabel = useSystemTimezoneLabel();
   const [editing, setEditing] = useState<any>(null); // null = مغلق؛ {} = جديد؛ {id} = تعديل
   const [form, setForm] = useState<any>(emptyRule());
   const [preview, setPreview] = useState<{ count: number; schedule_active_now: boolean } | null>(null);
@@ -520,7 +541,7 @@ function RulesSection({ inboxId, rules, reload, canWrite, members, tags, categor
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-bold text-[var(--text-muted)]">الجدول (بتوقيت دمشق — فارغ = دائماً)</p>
+                <p className="text-xs font-bold text-[var(--text-muted)]">الجدول (بتوقيت {tzLabel} — فارغ = دائماً)</p>
                 <div className="flex flex-wrap gap-1.5">
                   {WEEKDAYS.map((d, i) => {
                     const active = (s.weekdays || []).includes(i);
@@ -587,9 +608,11 @@ export function InboxPoliciesPanel({ isSuper }: { isSuper: boolean }) {
   useEffect(() => {
     (async () => {
       try {
-        const [ib, st] = await Promise.all([api('/api/inboxes'), api('/api/staff').catch(() => ({ staff: [] }))]);
+        const [ib, st] = await Promise.all([api('/api/inboxes'), api('/api/staff').catch(() => ({ data: [] }))]);
         setInboxes(ib.inboxes || []);
-        setStaffList(st.staff || st || []);
+        // /api/staff يعيد { data: [...] } — القراءة القديمة (st.staff) كانت
+        // تُبقي القائمة فارغة دائماً (إصلاح دفاعي؛ اللوحة تُستبدل في المرحلة 3)
+        setStaffList(Array.isArray(st?.data) ? st.data : []);
       } catch (e: any) {
         notify({ kind: 'error', title: 'تعذر تحميل الصناديق', body: e.message });
       } finally {

@@ -14,10 +14,10 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Building2, Copy, Mail, MapPin, NotebookPen, Phone, Save, UserRound,
+  Building2, Mail, MapPin, NotebookPen, Phone, Save, UserRound,
 } from 'lucide-react';
 import { Dialog } from '../overlay/Dialog';
-import { Avatar, Button, FavoriteStar, IconButton, TagChip } from '../ui';
+import { Avatar, Button, FavoriteStar, TagChip } from '../ui';
 import { TagPicker } from '../tags/TagPicker';
 import type { CategorizedTag, TagCategoryDef } from '../../lib/tags/grouping';
 import { fetchTags } from '../../lib/hubDb';
@@ -134,16 +134,6 @@ export function ContactCard({
   useEffect(() => {
     if (open) void load();
   }, [open, load]);
-
-  const copyPhone = useCallback(async () => {
-    if (!displayPhone) return;
-    try {
-      await navigator.clipboard.writeText(displayPhone);
-      notify({ title: T.numberCopied, kind: 'success' });
-    } catch {
-      notify({ title: T.copyFailed, kind: 'error' });
-    }
-  }, [displayPhone]);
 
   const toggleFavoriteQuick = useCallback(async () => {
     if (!contact) return;
@@ -365,15 +355,10 @@ export function ContactCard({
           <div className="flex flex-col items-center text-center gap-1.5">
             <Avatar name={displayName || T.contactFallbackName} src={contact?.avatar_url || avatarUrl || undefined} size={64} />
             <b className="text-base text-[var(--text-main)] leading-snug">{displayName || T.contactFallbackName}</b>
+            {/* الرقم للعرض فقط — لا نسخ (قاعدة المالك: لا قنوات نسخ) */}
             {displayPhone ? (
               <span className="flex items-center gap-1 text-list text-[var(--text-muted)]">
                 <bdi dir="ltr" className="font-mono">{displayPhone}</bdi>
-                <IconButton
-                  aria-label={T.copyNumber}
-                  onClick={() => void copyPhone()}
-                  className="min-h-[44px] min-w-[44px]"
-                  icon={<Copy className="w-4 h-4" />}
-                />
               </span>
             ) : (
               <span className="text-meta text-[var(--text-muted)]">{T.lidUnresolved}</span>

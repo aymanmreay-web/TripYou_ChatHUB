@@ -5,7 +5,11 @@
  * (تطابق تام مع السلوك القديم عند إطفائه — شرط الإطلاق).
  * التشغيل من جذر المستودع: node tests/inbox/run.mjs
  */
-import { mapEvolutionMessages } from '../../apps/hub-web/src/lib/inbox/messageMapping';
+import {
+  mapEvolutionMessages,
+  mapEvolutionOutgoingStatus,
+  monotonicMessageStatus,
+} from '../../apps/hub-web/src/lib/inbox/messageMapping';
 import {
   groupMessages,
   isStandaloneMessage,
@@ -14,6 +18,16 @@ import {
 } from '../../apps/hub-web/src/lib/inbox/messageGroups';
 import { resolveDisplayMessage, parseSignatureLine } from '../../apps/hub-web/src/lib/inbox/messageDisplay';
 import { resolveSendText } from '../../apps/hub-web/src/lib/inbox/signatureSend';
+import { senderAvatarSrc } from '../../apps/hub-web/src/lib/inbox/senderAvatar';
+import { extractMentionedStaff } from '../../apps/hub-web/src/lib/inbox/mentions';
+import { isSlaBreached } from '../../apps/hub-web/src/lib/inbox/slaBreach';
+import {
+  LOCK_ADMIN_OVERRIDE_ACTION,
+  adminOverrideAuditDetail,
+  forceUnlockGate,
+} from '../../apps/hub-web/src/lib/inbox/lockOverride';
+import { lineHealthMeta } from '../../apps/hub-web/src/lib/inbox/lineHealth';
+import { attemptTextSend, MemorySendQueue } from '../../apps/hub-web/src/lib/inbox/sendQueue';
 import { renderWhatsAppText } from '../../apps/hub-web/src/lib/inbox/whatsappText';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -257,7 +271,7 @@ function jsonResponse(payload: any, isOk = true): any {
     legacySignature: '\n\n*أحمد* — واتساب Master',
     fetchFn: fetchFn as any,
   });
-  eq(seenBody, { signature_mode: 'auto', line: 'Master', text: 'أهلاً' }, 'send: compose called with auto mode + line + raw text');
+  eq(seenBody, { signature_mode: 'auto', line: 'Master', text: 'أهلاً', is_group: false }, 'send: compose called with auto mode + line + raw text + is_group flag (P14)');
   eq(r.applied, false, 'send: flag off → not applied');
   eq(r.textToSend, 'أهلاً\n\n*أحمد* — واتساب Master', 'send: flag off → legacy text byte-identical');
   eq(r.localSignature, '*أحمد* — واتساب Master', 'send: flag off → local optimistic signature is legacy trimmed');
@@ -305,6 +319,84 @@ function jsonResponse(payload: any, isOk = true): any {
   eq(r.applied, false, 'send: non-ok response → legacy fallback');
   eq(r.textToSend, 'أهلاً', 'send: empty legacy signature → bare text');
   eq(r.localSignature, undefined, 'send: empty legacy signature → no local signature');
+}
+{
+  // P14 (تطوّر قاعدة P1 بقرار المالك): بوابة المجموعات عند الخادم —
+  // العميل يستدعي التركيب بـ is_group:true دائماً، والخادم بالسياسة
+  // الافتراضية (inGroups مُطفأ) يرد applied:false/reason:'group'
+  // فيخرج النص خاماً. المستدعون الحقيقيون يمرّرون legacySignature=''
+  // للمجموعات أصلاً (قاعدة buildSignature)، فلا ذيل محلياً أبداً.
+  let seenBody: any = null;
+  const fetchFn = async (_url: string, init: any) => {
+    seenBody = JSON.parse(init.body);
+    return jsonResponse({ applied: false, reason: 'group', signature: '', text: 'أهلاً' });
+  };
+  const r = await resolveSendText({
+    text: 'أهلاً',
+    line: 'Master',
+    staffId: 'staff-1',
+    legacySignature: '',
+    isGroup: true,
+    fetchFn: fetchFn as any,
+  });
+  eq(seenBody?.is_group, true, 'send: group → compose called with is_group:true (P14 server gate)');
+  eq(r.applied, false, 'send: group → not applied under default policy');
+  eq(r.textToSend, 'أهلاً', 'send: group → raw text byte-identical, no signature tail');
+  eq(r.localSignature, undefined, 'send: group → no local signature');
+  eq(r.storedSignature, undefined, 'send: group → no signature field');
+}
+{
+  // P14: المدير فعّل شمول المجموعات — الخادم يركّب ويُطبَّق نصه وحقله
+  const fetchFn = async () =>
+    jsonResponse({ applied: true, signature: 'أحمد · ● · واتساب Master', text: 'أهلاً\n\nأحمد · ● · واتساب Master' });
+  const r = await resolveSendText({
+    text: 'أهلاً',
+    line: 'Master',
+    staffId: 'staff-1',
+    legacySignature: '',
+    isGroup: true,
+    fetchFn: fetchFn as any,
+  });
+  eq(r.applied, true, 'send: group + manager inGroups on → applied');
+  eq(r.textToSend, 'أهلاً\n\nأحمد · ● · واتساب Master', 'send: group + inGroups on → server text verbatim');
+  eq(r.storedSignature, 'أحمد · ● · واتساب Master', 'send: group + inGroups on → signature field set');
+}
+{
+  // P14: فشل شبكة في مجموعة → التراجع المحلي بلا توقيع (legacySignature='')
+  const fetchFn = async () => {
+    throw new Error('network down');
+  };
+  const r = await resolveSendText({
+    text: 'أهلاً',
+    line: 'Master',
+    legacySignature: '',
+    isGroup: true,
+    fetchFn: fetchFn as any,
+  });
+  eq(r.applied, false, 'send: group network failure → not applied');
+  eq(r.textToSend, 'أهلاً', 'send: group network failure → raw text, no signature leak');
+  eq(r.storedSignature, undefined, 'send: group network failure → no signature field');
+}
+{
+  // مفتاح الموظف مُطفأ: يحكم المسارين معاً — لا تركيب خادمي حتى لو كان
+  // مفتاح SIGNATURE_AUTO_COMPOSE مفعّلاً، والنص يخرج خاماً بلا توقيع محلي
+  let composeCalled = false;
+  const fetchFn = async () => {
+    composeCalled = true;
+    return jsonResponse({ applied: true, signature: 'أحمد · ● · واتساب Master', text: 'أهلاً\n\nأحمد · ● · واتساب Master' });
+  };
+  const r = await resolveSendText({
+    text: 'أهلاً',
+    line: 'Master',
+    staffId: 'staff-1',
+    legacySignature: '',
+    staffOptOut: true,
+    fetchFn: fetchFn as any,
+  });
+  eq(composeCalled, false, 'send: staff opt-out → compose NEVER called');
+  eq(r.applied, false, 'send: staff opt-out → not applied');
+  eq(r.textToSend, 'أهلاً', 'send: staff opt-out → raw text');
+  eq(r.storedSignature, undefined, 'send: staff opt-out → no signature field');
 }
 
 /* ═══════════════ 5) WP5: حالات الإيصال الست + تفكيك التوقيع ═══════════════ */
@@ -421,6 +513,227 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   ok(card.includes('const T = AR.infoPanel') && card.includes('T.editDirect') && card.includes('T.cardTitle'), 'wp5-src: contact card quick-read + direct-edit with its AR texts');
   const inbox = read('components/inbox/NativeChatInbox.tsx');
   ok(inbox.includes('<ContactCard') && inbox.includes('jid={activeConversation.chat_jid}') && inbox.includes('onChanged={handleContactCardChanged}'), 'wp5-src: header path renders the shared card with instant reflection');
+}
+
+/* ═══════════════ 8) P3: حالات الإيصال الأربع متميزة + ترقية أحادية ═══════════════ */
+
+{
+  // التحويل المباشر: SENT/SERVER_ACK ⇒ sent (كانت تنهار إلى delivered)
+  eq(mapEvolutionOutgoingStatus('SENT'), 'sent', 'p3: SENT → sent');
+  eq(mapEvolutionOutgoingStatus('SERVER_ACK'), 'sent', 'p3: SERVER_ACK → sent');
+  eq(mapEvolutionOutgoingStatus('DELIVERY_ACK'), 'delivered', 'p3: DELIVERY_ACK → delivered');
+  eq(mapEvolutionOutgoingStatus('PENDING'), 'sending', 'p3: PENDING → sending');
+  eq(mapEvolutionOutgoingStatus('ERROR'), 'failed', 'p3: ERROR → failed');
+  eq(mapEvolutionOutgoingStatus('READ'), 'read', 'p3: READ → read (بلا تغيير)');
+  eq(mapEvolutionOutgoingStatus('PLAYED'), 'played', 'p3: PLAYED → played (بلا تغيير)');
+  // عبر مسار التحويل الكامل: الصادر SENT يظهر sent، والوارد يبقى delivered
+  const out = mapEvolutionMessages(
+    [
+      { ...raw({ key: { id: 'S1', fromMe: true }, status: 'SERVER_ACK', message: { conversation: 'نص' } }), _originInstance: 'Master' },
+      { ...raw({ key: { id: 'S2', fromMe: false }, status: 'SERVER_ACK', message: { conversation: 'نص' } }), _originInstance: 'Master' },
+    ],
+    JID,
+    'Master'
+  );
+  const byId = Object.fromEntries(out.map((m) => [m.id, m]));
+  eq(byId.S1.status, 'sent', 'p3: mapped outgoing SERVER_ACK = sent');
+  eq(byId.S2.status, 'delivered', 'p3: mapped incoming stays delivered');
+  // الترقية الأحادية: لا إنزال أبداً، وfailed لا تطغى على تسليم محقّق
+  eq(monotonicMessageStatus('sent', 'delivered'), 'delivered', 'p3: sent ↑ delivered');
+  eq(monotonicMessageStatus('read', 'delivered'), 'read', 'p3: read لا تُنزَل إلى delivered');
+  eq(monotonicMessageStatus('delivered', 'sent'), 'delivered', 'p3: delivered لا تُنزَل إلى sent');
+  eq(monotonicMessageStatus('read', 'failed'), 'read', 'p3: failed لا تطغى على read');
+  eq(monotonicMessageStatus('sent', 'failed'), 'failed', 'p3: failed قبل التسليم تُقبل');
+  eq(monotonicMessageStatus('failed', 'delivered'), 'failed', 'p3: failed نهائية لا تُرقّى');
+  // مصدر الويب هوك: يقبل sent/delivery_ack ويحرس الترقية في SQL
+  const hook = fs.readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src/app/api/evolution/webhooks/route.ts'),
+    'utf8'
+  );
+  ok(hook.includes("rawStatus === 'server_ack'") && hook.includes("rawStatus === 'delivery_ack'"), 'p3-src: webhook accepts server_ack/delivery_ack');
+  ok(hook.includes("when 'failed' then 5") && hook.includes("not ($2 = 'failed'"), 'p3-src: webhook update is monotonic (rank guard)');
+}
+
+/* ═══════════════ 9) P4: هوية مرسل المجموعة على سطح المكتب ═══════════════ */
+
+{
+  eq(senderAvatarSrc({ sender_avatar_url: 'https://x/y.jpg', key_participant: '111@s.whatsapp.net', line_id: 'L1' }), 'https://x/y.jpg', 'p4: direct avatar url wins');
+  eq(
+    senderAvatarSrc({ key_participant: '111@s.whatsapp.net', line_id: 'Master' }),
+    '/api/avatars/111%40s.whatsapp.net?instance=Master',
+    'p4: proxy src from participant + own line'
+  );
+  eq(
+    senderAvatarSrc({ key_participant: '222@s.whatsapp.net' }, 'ConvLine'),
+    '/api/avatars/222%40s.whatsapp.net?instance=ConvLine',
+    'p4: falls back to conversation line'
+  );
+  eq(senderAvatarSrc({ sender_name: 'x' } as any), undefined, 'p4: no participant → no src (initials fallback)');
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const list = fs.readFileSync(path.join(SRC, 'components/inbox/MessageList.tsx'), 'utf8');
+  const bubble = fs.readFileSync(path.join(SRC, 'components/inbox/MessageBubble.tsx'), 'utf8');
+  const album = fs.readFileSync(path.join(SRC, 'components/inbox/AlbumBubble.tsx'), 'utf8');
+  // المسار المجمّع (الافتراضي) يمرّر isGroupFirst للفقاعات المفردة كما للألبوم
+  ok((list.match(/isGroupFirst=\{ui === 0\}/g) || []).length >= 2, 'p4-src: grouped path passes isGroupFirst to singles AND albums');
+  ok(bubble.includes('src={senderAvatarSrc(msg, convLineId, fallbackInstance)}'), 'p4-src: desktop bubble avatar carries src');
+  ok(album.includes('src={senderAvatarSrc(first, convLineId, fallbackInstance)}'), 'p4-src: album avatar carries src');
+}
+
+/* ═══════════════ 10) P6: تلميع اللوحة/القائمة/التحديد + إدارة المجموعة ═══════════════ */
+
+{
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+  const bubble = read('components/inbox/MessageBubble.tsx');
+  const row = read('components/inbox/ConversationRow.tsx');
+  const header = read('components/inbox/ConversationHeader.tsx');
+  const inbox = read('components/inbox/NativeChatInbox.tsx');
+  const groupsRoute = read('app/api/groups/route.ts');
+  // (أ) شريط التفاعل داخل حافة الفقاعة لا فوق السابقة
+  ok(!bubble.includes('absolute -top-12'), 'p6-src: reaction bar no longer floats above the bubble');
+  ok(bubble.includes('absolute top-1'), 'p6-src: reaction bar sits inside the bubble top edge');
+  // (ب) خانة SLA مشروطة بانطباق العدّاد فعلاً
+  ok(row.includes('slaAppliesTo(conv.status)') && row.includes('!!conv.last_customer_message_timestamp'), 'p6-src: SLA slot reserved only when the timer will render');
+  // (ج) نقر جسم الفقاعة يبدّل التحديد في وضع التحديد (مثبت — كان قائماً)
+  ok(bubble.includes('onClick={selectionMode ? () => toggleMsgSelection(msg.id) : undefined}'), 'p6-src: bubble body click toggles selection in selection mode');
+  // (د) إدارة المجموعة من المحادثة: زر ترويسة + الدرج نفسه + جلب بمجموعة واحدة
+  ok(header.includes('onOpenGroupManage') && header.includes('إدارة المجموعة'), 'p6-src: header hosts the group-manage button');
+  ok(inbox.includes('<GroupDetailsDrawer') && inbox.includes('/api/groups?jid='), 'p6-src: inbox opens the real drawer for the conversation group');
+  ok(groupsRoute.includes("searchParams.get('jid')"), 'p6-src: groups route supports single-group fetch');
+}
+
+/* ═══════════════ 11) P7: إشعارات الإشارة @للزملاء ═══════════════ */
+
+{
+  const staff = [
+    { id: 's1', full_name: 'أحمد' },
+    { id: 's2', full_name: 'أحمد سامي' },
+    { id: 's3', full_name: 'سارة العمري' },
+  ];
+  eq(extractMentionedStaff('مرحباً بالجميع', staff).length, 0, 'p7: no @ → no mentions');
+  eq(extractMentionedStaff('@سارة العمري هل راجعت الحجز؟', staff).map((s) => s.id), ['s3'], 'p7: full-name mention matched');
+  eq(extractMentionedStaff('@أحمد سامي تابع معي', staff).map((s) => s.id), ['s2'], 'p7: longest name wins — not the prefix colleague');
+  eq(extractMentionedStaff('@أحمد و @سارة العمري', staff).map((s) => s.id).sort(), ['s1', 's3'], 'p7: two mentions both matched');
+  eq(extractMentionedStaff('@أحمد شكراً', staff, 's1').length, 0, 'p7: sender excluded from own mention');
+  eq(extractMentionedStaff('@أحمد @أحمد', staff).length, 1, 'p7: duplicate mention → one notification target');
+  eq(extractMentionedStaff('@غير موجود', staff).length, 0, 'p7: unknown name → nothing');
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const route = fs.readFileSync(path.join(SRC, 'app/api/evolution/instances/[name]/messages/route.ts'), 'utf8');
+  ok(route.includes("to.endsWith('@g.us')") && route.includes("kind: 'mention'"), 'p7-src: route notifies mentions for groups only');
+  ok(route.includes('notifyStaffIds'), 'p7-src: writer is the failure-isolated notifyStaffIds');
+}
+
+/* ═══════════════ 12) P9: تصعيد SLA عند التجاوز ═══════════════ */
+
+{
+  const now = new Date('2026-12-01T12:00:00Z');
+  const ago = (min: number) => new Date(now.getTime() - min * 60000).toISOString();
+  eq(isSlaBreached({ status: 'open', lastCustomerMessageAt: ago(11), lastDirection: 'in', notifiedAt: null }, now), true, 'p9: 11min waiting, no reply → breach');
+  eq(isSlaBreached({ status: 'open', lastCustomerMessageAt: ago(9), lastDirection: 'in', notifiedAt: null }, now), false, 'p9: 9min → not yet');
+  eq(isSlaBreached({ status: 'open', lastCustomerMessageAt: ago(30), lastDirection: 'out', notifiedAt: null }, now), false, 'p9: staff replied → window closed');
+  eq(isSlaBreached({ status: 'resolved', lastCustomerMessageAt: ago(30), lastDirection: 'in', notifiedAt: null }, now), false, 'p9: resolved → SLA does not apply');
+  eq(isSlaBreached({ status: 'open', lastCustomerMessageAt: ago(30), lastDirection: 'in', notifiedAt: ago(20) }, now), false, 'p9: already notified for this window → no duplicate');
+  eq(isSlaBreached({ status: 'open', lastCustomerMessageAt: ago(15), lastDirection: 'in', notifiedAt: ago(40) }, now), true, 'p9: newer customer message re-arms (new window)');
+  eq(isSlaBreached({ status: 'open', lastCustomerMessageAt: null, lastDirection: null, notifiedAt: null }, now), false, 'p9: no customer message → no breach');
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const route = fs.readFileSync(path.join(SRC, 'app/api/conversations/sla-breach/route.ts'), 'utf8');
+  ok(route.includes('sla_breach_notified_at = now()') && route.includes('returning id'), 'p9-src: atomic claim before notifying');
+  ok(route.includes("kind: 'sla_breach'") && route.includes('pending_migration'), 'p9-src: notifies sla_breach + pre-migration calm response');
+  const timer = fs.readFileSync(path.join(SRC, 'components/inbox/SlaTimer.tsx'), 'utf8');
+  ok(timer.includes("'/api/conversations/sla-breach'") && timer.includes('slaEscalationSent'), 'p9-src: timer fires once per waiting window');
+  const mig = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../db/migrations/0019_sla_breach_escalation.sql'), 'utf8');
+  ok(mig.includes('add column if not exists sla_breach_notified_at timestamptz'), 'p9-src: migration 0019 ready (not applied locally)');
+}
+
+/* ═══════════════ 13) P10: نقاط صحة الخطوط + طابور الإرسال عند الانقطاع ═══════════════ */
+
+{
+  eq(lineHealthMeta('open').key, 'open', 'p10: open → متصل');
+  eq(lineHealthMeta('connecting').key, 'connecting', 'p10: connecting → يعيد الاتصال');
+  eq(lineHealthMeta('close').key, 'down', 'p10: close → منقطع');
+  eq(lineHealthMeta(undefined).key, 'down', 'p10: unknown → منقطع (لا ادّعاء اتصال)');
+  // تصنيف محاولات الإرسال: شبكة ترمي = offline، ردّ خادمي = rejected نهائي
+  const throwFetch = (async () => { throw new TypeError('Failed to fetch'); }) as any;
+  eq((await attemptTextSend(throwFetch, '/x', {})).kind, 'offline', 'p10: fetch throw → offline (queued)');
+  const okFetch = (async () => ({ ok: true, status: 200, json: async () => ({}) })) as any;
+  eq((await attemptTextSend(okFetch, '/x', {})).kind, 'ok', 'p10: 200 → ok');
+  const rejectFetch = (async () => ({ ok: false, status: 423, json: async () => ({ error: 'quiet' }) })) as any;
+  const rej = await attemptTextSend(rejectFetch, '/x', {});
+  eq(rej.kind, 'rejected', 'p10: server refusal → rejected (never queued)');
+  eq(rej.kind === 'rejected' ? rej.error : '', 'quiet', 'p10: rejection carries the server error');
+  // الطابور الذاكري: إضافة بلا تكرار + إزالة + ترتيب
+  const q = new MemorySendQueue();
+  q.add({ id: 'a', url: '/x', body: {} });
+  q.add({ id: 'a', url: '/x', body: {} });
+  q.add({ id: 'b', url: '/x', body: {} });
+  eq(q.size, 2, 'p10: queue dedupes by id');
+  q.remove('a');
+  eq(q.list().map((i) => i.id), ['b'], 'p10: queue remove keeps order of the rest');
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+  const composer = read('components/inbox/Composer.tsx');
+  ok(composer.includes('lineHealthMeta(lineHealth?.[effectiveSendInstance])'), 'p10-src: composer pill carries the health dot');
+  const pipe = read('components/inbox/useSendPipeline.ts');
+  const mpipe = read('components/mobile/useMobileInboxData.ts');
+  ok(pipe.includes("status: 'queued'") && pipe.includes('flushSendQueue') && pipe.includes("addEventListener('online'"), 'p10-src: desktop pipeline queues + flushes on reconnect');
+  ok(mpipe.includes("status: 'queued'") && mpipe.includes('flushSendQueue'), 'p10-src: mobile pipeline queues + flushes');
+  const msgs = read('components/inbox/useMessages.ts');
+  ok(msgs.includes("m.status === 'queued'"), 'p10-src: queued locals survive silent refresh');
+}
+
+/* ═══════════════ 14) P12: تجاوز المدير الأعلى لقفل المحادثات ═══════════════ */
+
+{
+  // قرار البوابة النقي: المدير الأعلى وحده — المشرف/الموظف مرفوضان
+  eq(forceUnlockGate(true), 'allowed', 'p12: super_admin → allowed');
+  eq(forceUnlockGate(false), 'forbidden', 'p12: supervisor/employee → forbidden');
+  eq(LOCK_ADMIN_OVERRIDE_ACTION, 'lock.admin_override', 'p12: distinct audit event kind');
+  // تفاصيل التدقيق تسمّي صاحب القفل الأصلي والمحادثة
+  eq(
+    adminOverrideAuditDetail({
+      chatJid: '963900000000@s.whatsapp.net',
+      instance: 'Sells_2',
+      lockedByStaffId: 'staff-7',
+      lockedByName: 'موظف المبيعات',
+      lockedAt: '2026-12-01T04:00:02.000Z',
+    }),
+    {
+      chat_jid: '963900000000@s.whatsapp.net',
+      instance: 'Sells_2',
+      locked_by_staff_id: 'staff-7',
+      locked_by_name: 'موظف المبيعات',
+      locked_at: '2026-12-01T04:00:02.000Z',
+      method: 'admin_override',
+    },
+    'p12: audit detail names conversation + original locker'
+  );
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+  // المسار: بوابة خادمية صلبة + تدقيق + بلا رمز وبلا مساس بصفوف الرموز
+  const route = read('app/api/conversations/locks/force-unlock/route.ts');
+  ok(route.includes("forceUnlockGate(auth.isSuper) !== 'allowed'") && route.includes('status: 403'), 'p12-src: route hard-refuses non-super with 403');
+  ok(route.includes('LOCK_ADMIN_OVERRIDE_ACTION') && route.includes('writeAudit'), 'p12-src: route audits every override');
+  ok(route.includes('forceUnlockConversation(convId)'), 'p12-src: route clears the conversation lock');
+  ok(!route.includes('from hub.staff_lock_pins') && !route.includes('checkStaffPin') && !route.includes('body?.pin'), 'p12-src: route never queries PIN rows nor asks for a PIN');
+  // طبقة القفل: الحذف على مستوى المحادثة فقط، والرموز خارج الجسم تماماً
+  const locksLib = read('lib/inbox/locks.ts');
+  const fnStart = locksLib.indexOf('export async function forceUnlockConversation');
+  const fnBody = locksLib.slice(fnStart, locksLib.indexOf('\n}', fnStart));
+  ok(fnBody.includes('listConversationLockOwners(conversationId)'), 'p12-src: owners captured before clearing (for audit)');
+  ok(fnBody.includes('delete from hub.conversation_locks where conversation_id = $1'), 'p12-src: clears lock rows of this conversation only');
+  ok(fnBody.includes('delete from hub.conversation_unlock_grants where conversation_id = $1'), 'p12-src: clears grants of this conversation only');
+  ok(!fnBody.includes('staff_lock_pins'), 'p12-src: force unlock never touches staff_lock_pins');
+  // العميل: زر ظاهر للمدير الأعلى فقط على السطحين + تأكيد ask()
+  const client = read('lib/profile/lockSecurityClient.ts');
+  ok(client.includes('`${BASE}/force-unlock`'), 'p12-src: lockApi.forceUnlock wired');
+  const list = read('components/inbox/MessageList.tsx');
+  ok(list.includes('فتح القفل — مدير أعلى') && list.includes('isSuperAdmin && onAdminForceUnlock'), 'p12-src: desktop placeholder shows override button to super only');
+  const ops = read('components/inbox/useConversationOps.ts');
+  ok(ops.includes('handleAdminForceUnlock') && ops.includes('lockApi.forceUnlock') && ops.includes('if (!isSuperAdmin) return'), 'p12-src: desktop handler gated + calls force unlock');
+  const mData = read('components/mobile/useMobileInboxData.ts');
+  ok(mData.includes('forceUnlockConversation') && mData.includes('lockApi.forceUnlock'), 'p12-src: mobile data exposes forceUnlockConversation');
+  const mConv = read('components/mobile/MobileConversation.tsx');
+  ok(mConv.includes('فتح القفل — مدير أعلى') && mConv.includes('data.isSuperAdmin') && mConv.includes('data.forceUnlockConversation'), 'p12-src: mobile placeholder shows override button to super only');
 }
 
 console.log(`tests/inbox (p89): ${passed} passed, ${failed} failed`);

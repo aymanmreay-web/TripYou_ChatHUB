@@ -295,5 +295,116 @@ function fakeSb(handler: (table: string, cols: string) => { data: any; error: an
   eq(thrown, 'تعذّر قراءة صلاحيات التوقيع', 'sigfix perms overlay: clean error');
 }
 
+/* ── P14: حوكمة المدير — الأوضاع والقرارات النقية وبوابة المجموعات ── */
+import {
+  signatureModeOf,
+  staffSignatureModeOf,
+  canStaffDisableSignature,
+  canStaffEditSignature,
+} from '../../apps/hub-web/src/lib/signatures/policyDecision';
+import { isMissingP14Column, P14_POLICY_COLUMNS } from '../../apps/hub-web/src/lib/signatures/server';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+{
+  // وضع التفعيل العام بعبارة قرار المالك
+  eq(signatureModeOf({ enabled: false }), 'off', 'p14 mode: disabled = off');
+  eq(signatureModeOf({}), 'optional', 'p14 mode: defaults = optional');
+  eq(signatureModeOf({ enforcement: 'required' }), 'forced', 'p14 mode: required = forced');
+  eq(signatureModeOf({ enforcement: 'by_role' }), 'by_role', 'p14 mode: by_role kept');
+  eq(signatureModeOf({ enabled: false, enforcement: 'required' }), 'off', 'p14 mode: off beats forced');
+  // الوضع الفعّال للموظف عبر by_role
+  eq(staffSignatureModeOf({ enforcement: 'by_role', roleEnforcement: { sales: 'required' } }, 'sales'), 'forced', 'p14 staff mode: role required = forced');
+  eq(staffSignatureModeOf({ enforcement: 'by_role', roleEnforcement: { sales: 'required' } }, 'support'), 'optional', 'p14 staff mode: unlisted role = optional');
+  eq(staffSignatureModeOf({ enforcement: 'by_role', roleEnforcement: { admin: 'exempt' } }, 'admin'), 'exempt', 'p14 staff mode: exempt role');
+  eq(staffSignatureModeOf({ enabled: false }, 'sales'), 'off', 'p14 staff mode: policy off');
+}
+
+{
+  // سماح الإيقاف الذاتي — مصفوفة القرار التي ترفض بها /api/signatures/me
+  eq(canStaffDisableSignature({}, {}), true, 'p14 disable: optional default allows');
+  eq(canStaffDisableSignature({ allowStaffOptOut: false }, {}), false, 'p14 disable: policy opt-out ban blocks');
+  eq(canStaffDisableSignature({ allowStaffOptOut: false }, { canDisable: true }), true, 'p14 disable: admin exception beats policy ban');
+  eq(canStaffDisableSignature({ enforcement: 'required' }, {}), false, 'p14 disable: forced blocks');
+  eq(canStaffDisableSignature({ enforcement: 'required' }, { canDisable: true }), true, 'p14 disable: forced + exception allows');
+  eq(canStaffDisableSignature({ enabled: false }, {}), false, 'p14 disable: off blocks');
+  eq(canStaffDisableSignature({ enforcement: 'by_role', roleEnforcement: { sales: 'required' } }, {}, 'sales'), false, 'p14 disable: by_role required blocks');
+  eq(canStaffDisableSignature({ enforcement: 'by_role', roleEnforcement: { sales: 'required' } }, {}, 'support'), true, 'p14 disable: by_role optional allows');
+  eq(canStaffDisableSignature({ enforcement: 'by_role', roleEnforcement: { admin: 'exempt' } }, {}, 'admin'), false, 'p14 disable: exempt role has nothing to disable');
+}
+
+{
+  // سماح التعديل الذاتي — سياسة عامة × منع فردي
+  eq(canStaffEditSignature({}, {}), true, 'p14 edit: defaults allow');
+  eq(canStaffEditSignature({ allowStaffEdit: false }, {}), false, 'p14 edit: policy ban blocks');
+  eq(canStaffEditSignature({}, { allowCustomEdit: false }), false, 'p14 edit: individual ban blocks');
+  eq(canStaffEditSignature({ allowStaffEdit: false }, { allowCustomEdit: false }), false, 'p14 edit: both bans block');
+}
+
+{
+  // مصفوفة التركيب: الوضع × مجموعة/فردي × إيقاف ذاتي
+  const base = { staffName: 'عمر', lineName: 'Master' };
+  // off — لا شيء لأحد
+  eq(composeSignature({ ...base, policy: { enabled: false } }).reason, 'policy_disabled', 'p14 matrix: off 1:1');
+  eq(composeSignature({ ...base, isGroup: true, policy: { enabled: false } }).reason, 'policy_disabled', 'p14 matrix: off group');
+  // optional فردي
+  eq(composeSignature({ ...base, policy: { enforcement: 'optional' } }).applied, true, 'p14 matrix: optional 1:1 applies');
+  eq(composeSignature({ ...base, policy: { enforcement: 'optional' }, prefs: { enabled: false } }).reason, 'disabled_by_staff', 'p14 matrix: optional 1:1 opt-out honored');
+  const optBanned = composeSignature({ ...base, policy: { enforcement: 'optional', allowStaffOptOut: false }, prefs: { enabled: false } });
+  eq(optBanned.applied, true, 'p14 matrix: optional + opt-out ban still applies');
+  eq(optBanned.note, 'disable_not_permitted', 'p14 matrix: optional + opt-out ban note');
+  // optional مجموعة
+  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'optional' } }).reason, 'group', 'p14 matrix: group default off (P1 ban)');
+  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'optional', inGroups: true } }).applied, true, 'p14 matrix: group allowed by manager applies');
+  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'optional', inGroups: true }, prefs: { enabled: false } }).reason, 'disabled_by_staff', 'p14 matrix: group allowed + opt-out honored');
+  // forced فردي ومجموعة
+  const forcedOut = composeSignature({ ...base, policy: { enforcement: 'required' }, prefs: { enabled: false } });
+  eq(forcedOut.applied, true, 'p14 matrix: forced 1:1 ignores opt-out');
+  eq(forcedOut.note, 'disable_not_permitted', 'p14 matrix: forced 1:1 note');
+  eq(composeSignature({ ...base, isGroup: true, policy: { enforcement: 'required' } }).reason, 'group', 'p14 matrix: forced group still gated off by default');
+  const forcedGroup = composeSignature({ ...base, isGroup: true, policy: { enforcement: 'required', inGroups: true }, prefs: { enabled: false } });
+  eq(forcedGroup.applied, true, 'p14 matrix: forced group allowed applies despite opt-out');
+  // حفظ السلوك القديم: بلا أي حقول P14 تبقى المجموعات بلا توقيع (P1)
+  eq(composeSignature({ ...base, isGroup: true }).reason, 'group', 'p14 legacy: no policy fields = group ban preserved');
+  eq(composeSignature({ ...base }).applied, true, 'p14 legacy: 1:1 default still applies');
+}
+
+{
+  // كشف غياب أعمدة P14 قبل ترحيل 0020 (تدهور savePolicy الرشيق)
+  eq(P14_POLICY_COLUMNS, ['in_groups', 'allow_staff_edit', 'allow_staff_optout'], 'p14 columns: list');
+  ok(isMissingP14Column({ message: "Could not find the 'in_groups' column of 'signature_policy' in the schema cache" }), 'p14 columns: postgrest cache miss detected');
+  ok(isMissingP14Column({ message: 'column signature_policy.allow_staff_optout does not exist' }), 'p14 columns: pg miss detected');
+  eq(isMissingP14Column({ message: 'relation "signature_policy" does not exist' }), false, 'p14 columns: missing table is not a column miss');
+  eq(isMissingP14Column({ message: 'connection reset by peer' }), false, 'p14 columns: unrelated error not matched');
+  eq(isMissingP14Column(null), false, 'p14 columns: null safe');
+}
+
+{
+  // عقود مصدرية: الإنفاذ الخادمي في المسارات ومسار الإرسال
+  const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const readSrc = (rel: string) => fs.readFileSync(path.join(ROOT, 'apps', 'hub-web', 'src', rel), 'utf8');
+
+  const composeRoute = readSrc('app/api/signatures/compose/route.ts');
+  ok(composeRoute.includes('isGroup: body.is_group === true'), 'p14 contract: compose route passes is_group to the resolver');
+  eq(composeRoute.includes("reason: 'group'"), false, 'p14 contract: compose route has no hard-coded group refusal');
+
+  const meRoute = readSrc('app/api/signatures/me/route.ts');
+  ok(meRoute.includes('canStaffEditSignature'), 'p14 contract: me route gates edits by the unified decision');
+  ok(meRoute.includes('canStaffDisableSignature'), 'p14 contract: me route refuses opt-out by the unified decision');
+  ok(meRoute.includes('status: 403'), 'p14 contract: me route refusals are 403');
+
+  const sendLib = readSrc('lib/inbox/signatureSend.ts');
+  ok(sendLib.includes('is_group: args.isGroup === true'), 'p14 contract: resolveSendText forwards is_group to the server');
+  eq(sendLib.includes('args.isGroup || args.staffOptOut'), false, 'p14 contract: groups no longer short-circuited client-side');
+
+  const migration = fs.readFileSync(path.join(ROOT, 'db', 'migrations', '0020_signature_policy_governance.sql'), 'utf8');
+  ok(migration.includes('public.signature_policy'), 'p14 contract: migration targets public.signature_policy (live schema — policy tables verified in public 2026-12-01)');
+  ok(
+    migration.includes('in_groups') && migration.includes('allow_staff_edit') && migration.includes('allow_staff_optout'),
+    'p14 contract: migration carries the three governance columns'
+  );
+}
+
 console.log(`signatures tests: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

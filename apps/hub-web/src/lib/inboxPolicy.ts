@@ -1,5 +1,5 @@
 import { q } from './pg';
-import { Caller, can } from './serverAuth';
+import { Caller, can, writeAudit } from './serverAuth';
 
 /**
  * ASSIGN-C (Q-024) — خدمة سياسات الصندوق (تدقيق الإسناد §12).
@@ -209,9 +209,27 @@ export async function writePolicySection(p: {
   return after as InboxPolicy;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * فاعل حدث السياسة بصيغة تناسب hub.audit_log.actor_id (uuid أو NULL):
+ * فاعل أحداث السياسات TEXT وقد يكون نصاً حراً لأحداث المحرك (مثل
+ * 'system') — الـuuid وحده يمرّ كما هو، وغيره يُكتب NULL في سجل التدقيق
+ * العام (العمود قابل للـNULL) بينما يبقى النص الأصلي في سجل أحداث السياسات.
+ */
+export function policyEventAuditActor(actor: string): string | null {
+  return UUID_RE.test(String(actor ?? '')) ? String(actor) : null;
+}
+
 /**
  * سجل أحداث السياسات (§12.8-4): كل تغيير سياسة وكل فعل آلي يمرّ هنا.
  * لا يرمي أبداً — فشل التسجيل يُدوَّن في السجلّ ولا يُفشل العملية الأصلية.
+ *
+ * كتابة مزدوجة (إعادة هيكلة إدارة الصناديق، قرار المالك 2026-12-02):
+ * كل حدث يُكتب أيضاً في السجل العام hub.audit_log عبر writeAudit باسم
+ * `inbox.policy.<action>` — الهدف 'inbox' بمعرّف الصندوق، أو 'settings'
+ * عند غياب الصندوق (أحداث عامة). writeAudit نفسه لا يرمي أبداً، والكتابة
+ * الثانية محروسة أيضاً حتى لا يُفشل أيٌّ منهما الآخر أو العملية الأصلية.
  */
 export async function logPolicyEvent(p: {
   inboxId?: string | null;
@@ -230,6 +248,51 @@ export async function logPolicyEvent(p: {
   } catch (e: any) {
     console.error('[policy event]', e?.message);
   }
+  try {
+    await writeAudit(
+      policyEventAuditActor(p.actor),
+      `inbox.policy.${p.action}`,
+      p.inboxId ? 'inbox' : 'settings',
+      p.inboxId ?? 'inbox_policy',
+      {
+        action: p.action,
+        actor: p.actor,
+        rule_id: p.ruleId ?? null,
+        chat_jid: p.chatJid ?? null,
+        ...(p.details ?? {}),
+      }
+    );
+  } catch (e: any) {
+    console.error('[policy event audit]', e?.message);
+  }
+}
+
+const AUTO_OPEN_MODES = ['read', 'participate', 'participate_reply'];
+const AUTO_OPEN_AUDIENCE_TYPES = ['all', 'roles', 'staff', 'trainees'];
+
+/**
+ * التحقق الشكلي من جسم قاعدة استجابة (منح وصول تلقائي) — يعيد سبب الرفض أو null.
+ * يعيش هنا لا في route.ts: ‏Next.js يرفض أي تصدير إضافي من ملف مسار،
+ * ومسار [ruleId] يحتاج الدالة نفسها (نُقلت في المرحلة 5 بعد أن كشف بناء
+ * الإنتاج رفض المسار لها).
+ */
+export function validateRuleBody(body: any): string | null {
+  if (!body || typeof body !== 'object') return 'جسم القاعدة مطلوب';
+  if (typeof body.name !== 'string' || body.name.trim() === '') return 'اسم القاعدة مطلوب';
+  if (body.mode !== undefined && !AUTO_OPEN_MODES.includes(body.mode)) return 'أثر القاعدة غير صالح — القيم: read / participate / participate_reply';
+  if (body.audience !== undefined) {
+    const a = body.audience;
+    if (!a || typeof a !== 'object' || !AUTO_OPEN_AUDIENCE_TYPES.includes(a.type)) return 'نوع جمهور القاعدة غير صالح';
+    if (a.type === 'roles' && !Array.isArray(a.role_keys)) return 'جمهور الأدوار يتطلب role_keys';
+    if (a.type === 'staff' && !Array.isArray(a.staff_ids)) return 'جمهور الموظفين يتطلب staff_ids';
+  }
+  if (body.filters !== undefined && (typeof body.filters !== 'object' || Array.isArray(body.filters))) return 'مرشحات القاعدة غير صالحة';
+  if (body.schedule !== undefined && (typeof body.schedule !== 'object' || Array.isArray(body.schedule))) return 'جدولة القاعدة غير صالحة';
+  if (body.grant_ttl_hours !== undefined && body.grant_ttl_hours !== null && (!Number.isInteger(body.grant_ttl_hours) || body.grant_ttl_hours < 1)) {
+    return 'مدة المنح بالساعات يجب أن تكون عدداً صحيحاً موجباً أو فارغة (حتى الحل)';
+  }
+  if (body.priority !== undefined && !Number.isInteger(body.priority)) return 'أولوية القاعدة يجب أن تكون عدداً صحيحاً';
+  return null;
 }
 
 /** التحقق الشكلي الخفيف من قسم سياسة قبل كتابته — يعيد سبب الرفض أو null */

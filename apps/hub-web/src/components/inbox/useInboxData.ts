@@ -11,10 +11,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { ConversationItem, ConversationStatus } from '../../types';
-import { notify } from '../overlay/notify';
-import { AR } from '../../lib/i18n/ar';
-import { fetchConversationsBatch, pickDbId, type DbConversationBatchItem } from '../../lib/inbox/mergeBatch';
+import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../lib/inbox/personalLists';
+import { notify } from '../overlay/notify';
+import {
+  resolveChatDeepLink,
+  stripChatDeepLinkParam,
+  DEEP_LINK_OUT_OF_SCOPE_MESSAGE,
+} from '../../lib/inbox/deepLink';
 
 export interface EvolutionInstanceSummary {
   id: string;
@@ -72,6 +76,10 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
   const [instances, setInstances] = useState<EvolutionInstanceSummary[]>([]);
 
   const [customLineTitles, setCustomLineTitles] = useState<Record<string, string>>({});
+  // أرقام خطوطنا من hub.lines (phone_e164) بصيغة أرقام فقط — مجموعة
+  // «خطوطنا» الحاكمة لجهة المُرسل في قاعدة مجموعة العرض (2026-12-01):
+  // أي رسالة مرسلها أي رقم منها صادرة، أيّاً كان خط وصولها/عرضها.
+  const [linePhoneDigits, setLinePhoneDigits] = useState<string[]>([]);
   const [selectedInstanceName, setSelectedInstanceName] = useState<string>('Master');
   const [sendingLineInstance, setSendingLineInstance] = useState<string>('');
   const [loadingInstances, setLoadingInstances] = useState<boolean>(true);
@@ -93,6 +101,9 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
   const conversationsRef = useRef<ConversationItem[]>([]);
   conversationsRef.current = conversations;
   const [loadingChats, setLoadingChats] = useState<boolean>(false);
+  // P16: اكتمل تحميل القائمة مرة واحدة على الأقل (يضبطه fetchChats عند نجاحه) —
+  // مرجع حسم الرابط العميق: لا حكم «خارج النطاق» قبل أول تحميل مكتمل.
+  const chatsLoadCompletedRef = useRef(false);
   // WP4: حالة فشل تحميل المحادثات — تُعرض في القائمة مع زر إعادة المحاولة
   const [chatsLoadError, setChatsLoadError] = useState<boolean>(false);
 
@@ -260,12 +271,16 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
         const linesData = await resLines.value.json();
         if (linesData.lines && Array.isArray(linesData.lines)) {
           const map: Record<string, string> = {};
+          const phones: string[] = [];
           linesData.lines.forEach((l: any) => {
             if (l.instance_name && l.title_ar) {
               map[l.instance_name] = l.title_ar;
             }
+            const d = String(l.phone_e164 || '').replace(/\D/g, '');
+            if (d) phones.push(d);
           });
           setCustomLineTitles(map);
+          if (phones.length > 0) setLinePhoneDigits(phones);
         }
       }
 
@@ -498,6 +513,24 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
         localStorage.setItem(GROUP_NAMES_KEY, JSON.stringify(realNamesOnly));
       } catch { /* تجاوز حد التخزين — غير حرج */ }
 
+      // قاعدة مجموعة العرض: كل عنصر مجموعة يحمل خطوطه العضوة كلها
+      // (available_lines) حتى من منظور خط واحد — ففتح المجموعة يجلب
+      // خيطاً واحداً مدمجاً من كل نسخها أينما عُرضت، لا خيط خط العرض فقط.
+      {
+        const linesByJid = new Map<string, Set<string>>();
+        for (const c of allMerged) {
+          if (!c.is_group) continue;
+          const set = linesByJid.get(c.chat_jid) || new Set<string>();
+          if (c.line_id) set.add(c.line_id);
+          linesByJid.set(c.chat_jid, set);
+        }
+        allMerged = allMerged.map((c) => {
+          if (!c.is_group) return c;
+          const lines = Array.from(linesByJid.get(c.chat_jid) || []);
+          return lines.length > 0 ? { ...c, available_lines: lines } : c;
+        });
+      }
+
       // نحتفظ ببيانات كل خط كاملة ومستقلة دون أي حذف أو استقطاع لتكون عدادات كل خط دقيقة 100%
       allMerged.sort((a, b) => (b.last_customer_message_timestamp || 0) - (a.last_customer_message_timestamp || 0));
 
@@ -518,6 +551,10 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
       // م3: دمج وسوم وحالات القاعدة في القائمة بعد جلبها
       mergeDbTagsAndStatus(allMerged);
       setChatsLoadError(false); // WP4: نجاح التحميل يمسح حالة الخطأ
+      // P16: تحميل مكتمل — نبّض مستهلك الرابط العميق إن كان هدف معلّقاً (قد لا
+      // تتغير القائمة مرجعياً إن تطابقت التوقيعات فيبقى الهدف بلا حسم)
+      chatsLoadCompletedRef.current = true;
+      if (pendingChatDeepLink.current) setDeepLinkTick((t) => t + 1);
       setActiveConvId((curr) => {
         // لا نفتح أول محادثة تلقائياً — نحتفظ فقط بالمحادثة إذا كان المستخدم قد اختارها يدوياً
         if (curr && allMerged.some((c) => c.id === curr || curr === `unified__${c.chat_jid}`)) return curr;
@@ -539,37 +576,32 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
     }
   }, [instances.length, fetchChats]);
 
-  // ─── استهلاك الرابط العميق ?chat=<jid> (من صفحة المفضلة أو إشعار) بعد اكتمال تحميل المحادثات ───
-  // ينتظر ظهور المحادثة المستهدفة في القائمة ثم يحددها تلقائياً ويحذف الباراميتر من الرابط
+  // ─── استهلاك الرابط العميق ?chat=<jid> (من صفحة المفضلة أو إشعار) ───
+  // P16: الحسم عبر عقد lib/inbox/deepLink الموحّد مع الجوال — الهدف المعلّق
+  // يبقى حياً حتى يكتمل تحميل القائمة مرة واحدة ثم يُحسم: فتح عند الوجود،
+  // أو رسالة خارج النطاق عند الغياب. (أُزيلت مهلة الخمس ثوانٍ في مراقب
+  // NativeChatInbox التي كانت تُسقط الهدف قبل وصول القائمة المتأخرة.)
   useEffect(() => {
     const wanted = pendingChatDeepLink.current;
-    if (!wanted || loadingChats || conversations.length === 0) return;
-
-    const norm = (s: string) => (s || '').trim().toLowerCase();
-    const w = norm(wanted);
-    const wantedDigits = wanted.replace(/\D/g, '');
-
-    // الترتيب: تطابق jid كامل → تطابق معرف موحّد → لاحقة المعرف → مطابقة رقم الهاتف
-    const target =
-      conversations.find((c) => norm(c.chat_jid) === w) ||
-      conversations.find((c) => norm(c.id) === w) ||
-      conversations.find((c) => norm(c.id).endsWith(`__${w}`)) ||
-      (wantedDigits.length >= 7
-        ? conversations.find((c) => (c.chat_jid || '').replace(/\D/g, '').includes(wantedDigits))
-        : undefined);
-
-    if (target) {
+    if (!wanted) return;
+    const res = resolveChatDeepLink({
+      wanted,
+      loadingChats,
+      listLoaded: chatsLoadCompletedRef.current,
+      conversations,
+    });
+    if (res.action === 'open') {
       pendingChatDeepLink.current = null; // استُهلك — لا يعيد الانتقاء مرة أخرى
       setDeepLinkTick((t) => t + 1); // إعادة مزامنة النبضة بعد الاستهلاك
-      selectConvRef.current(target.id);
-      // تنظيف الرابط دون إعادة تحميل الصفحة
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.delete('chat');
-        window.history.replaceState({}, '', url.toString());
-      } catch { /* صامت */ }
+      selectConvRef.current(res.target.id);
+      stripChatDeepLinkParam(); // تنظيف الرابط دون إعادة تحميل الصفحة
+    } else if (res.action === 'miss') {
+      pendingChatDeepLink.current = null;
+      setDeepLinkTick((t) => t + 1);
+      stripChatDeepLinkParam();
+      notify({ title: DEEP_LINK_OUT_OF_SCOPE_MESSAGE, kind: 'error' });
     }
-    // ملاحظة: إن لم تُوجد المحادثة بعد نبقي الرابط معلقاً — مهلة الفشل في المراقب تعرض رسالة واضحة
+    // wait: نبقي الرابط معلّقاً حتى يكتمل التحميل — يُعاد التقييم مع تغيّر القائمة/النبضة
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversations, loadingChats, deepLinkTick]);
 
@@ -614,7 +646,6 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
     }
   }, []);
 
-  const mergeFailureNotifiedRef = useRef(false);
   const mergeDbTagsAndStatus = useCallback(async (list: ConversationItem[]) => {
     if (list.length === 0) return;
     const jids = Array.from(new Set(list.map((c) => c.chat_jid)));
@@ -622,26 +653,22 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
     if (insts.length === 0) return;
     await loadPersonalLists();
     const { items, failedChunks } = await fetchConversationsBatch(jids, insts);
-    if (failedChunks > 0 && items.length === 0) {
-      if (!mergeFailureNotifiedRef.current) {
-        mergeFailureNotifiedRef.current = true;
-        notify({ title: AR.chat.mergeSyncFailed, kind: 'error', durationMs: 8000 });
-      }
-    } else if (failedChunks === 0) {
-      mergeFailureNotifiedRef.current = false;
-    }
+    // أمر المالك 2026-12-01: فشل دمج الحالات صامت نهائيًا — لا يُعرض أي إشعار
+    // للمستخدم إطلاقًا؛ الدمج يكتمل تلقائيًا مع دورة الجلب/اللحظي التالية.
+    void failedChunks;
     if (items.length === 0) return;
-    const byJid = new Map<string, DbConversationBatchItem>(items.map((x) => [x.chat_jid, x]));
     // WP9: أي صف قاعدة مهمل (سلة) لأي خط من خطوط المحادثة يُهمل العنصر كله
     const trashedJids = new Set(items.filter((x) => x.trashed).map((x) => x.chat_jid));
     setConversations((prev) => {
       let changed = false;
       const next = prev.map((c) => {
-        const db = byJid.get(c.chat_jid);
+        // P5: صف حاكم حتمي لكل عنصر (خطّه أولاً) بدل فائز اعتباطي بمفتاح jid
+        const db = pickDbRow(items, c.chat_jid, c.line_id);
         if (!db) return c;
-        const dbTagNames = (db.tags || []).map((t) => t.name);
+        const dbTagNames = unionDbTagNames(items, c.chat_jid);
         const mergedTags = Array.from(new Set([...(c.tags || []), ...dbTagNames]));
-        const newStatus = (db.status as ConversationStatus) || c.status;
+        // Q-016: حالة القاعدة هي الحقيقة ولو كانت null (بلا حالة) — لا بديل «open» احتياطياً
+        const newStatus = (db.status ?? undefined) as ConversationStatus;
         const newAssignee = db.assigned_staff_name || c.assigned_staff_name;
         const newAssigneeId = db.assigned_staff_id || (c as any).assigned_staff_id;
         // مستوى الوصول المحسوب على الخادم (ASSIGN-FIX) — مصدر الحقيقة للرؤية
@@ -751,22 +778,28 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
       .channel('conversations-realtime')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'conversations' },
+        { event: '*', schema: 'hub', table: 'conversations' },
         (payload) => {
           const updated = payload.new as any;
           if (!updated?.chat_jid) return;
           setConversations((prev) => {
+            // P5: مطابقة صفّية بمعرّف الصف متى توفّر — لا تُكتب حالة خطّ
+            // فوق عنصر خطّ آخر لنفس العميل.
+            const knownDbIds = new Set(
+              prev.filter((c) => c.chat_jid === updated.chat_jid && c.db_id).map((c) => c.db_id as string)
+            );
+            const applies = (c: (typeof prev)[number]) => realtimeUpdateAppliesTo(updated, knownDbIds, c);
             // م8: لا نعيد الرسم إلا عند تغير فعلي في الحالة أو الإسناد
             const changed = prev.some(
               (c) =>
-                c.chat_jid === updated.chat_jid &&
+                applies(c) &&
                 (c.status !== (updated.status ?? c.status) ||
                   c.assigned_staff_name !== (updated.assigned_staff_name ?? c.assigned_staff_name) ||
                   c.assigned_staff_id !== (updated.assigned_staff_id ?? c.assigned_staff_id))
             );
             if (!changed) return prev;
             return prev.map((c) => {
-              if (c.chat_jid === updated.chat_jid) {
+              if (applies(c)) {
                 return {
                   ...c,
                   status: updated.status ?? c.status,
@@ -788,7 +821,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
 
 
   return {
-    availableStaff, instances, customLineTitles, setCustomLineTitles,
+    availableStaff, instances, customLineTitles, setCustomLineTitles, linePhoneDigits,
     selectedInstanceName, setSelectedInstanceName, sendingLineInstance, setSendingLineInstance,
     loadingInstances, inboxesList, selectedInboxId, setSelectedInboxId, lineFilter, setLineFilter,
     readChatsSet, knownGroupJids, setKnownGroupJids, savedContactJids, setSavedContactJids,

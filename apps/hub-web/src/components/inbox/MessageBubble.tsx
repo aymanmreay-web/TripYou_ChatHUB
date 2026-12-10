@@ -67,8 +67,10 @@ import {
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
 import { resolveDisplayMessage, parseSignatureLine } from '../../lib/inbox/messageDisplay';
 import { renderWhatsAppText } from '../../lib/inbox/whatsappText';
+import { senderAvatarSrc } from '../../lib/inbox/senderAvatar';
 import { AR } from '../../lib/i18n/ar';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
+import { EmojiPicker } from './EmojiPicker';
 import { MessageStatusTicks } from './MessageStatus';
 import { ChatMessage } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
@@ -119,6 +121,10 @@ interface MessageBubbleProps {
   /** PWA: طلب خارجي لفتح منتقي التفاعل لهذه الرسالة (من ورقة
       إجراءات الضغط المطوّل على الجوال) — يُفتح عند تغيّر الطلب. */
   reactionPickerRequest?: { id: string; at: number } | null;
+  /** مجموعة العرض (2026-12-01): اسم الخط الفعلي المُرسل لهذه الرسالة
+      (من msg.line_id) — يُعرض شارةً صغيرة على رسائلنا داخل المجموعات
+      حتى لا يضيع مصدر الإرسال الحقيقي في الخيط المدمج. */
+  ownLineLabel?: string;
   /** مطابقة الجوال W-02 (2026-11-27): وضع تصميم نافذة المحادثة —
       لا يمرّره سطح المكتب أبدًا فلا يتغيّر سلوكه. الهندسة/الألوان
       تأتي من قواعد .mobile-conv في globals.css؛ هذا الخيار يضبط
@@ -156,7 +162,7 @@ function renderHighlightedBody(body: string, ranges: { start: number; end: numbe
 }
 
 function MessageBubbleImpl({
-  msg, convTitle, convLineId, convIsGroup, fallbackInstance, isFavorite, selectionMode, isSelected, actions,
+  msg, convTitle, convLineId, convIsGroup, fallbackInstance, isFavorite, selectionMode, isSelected, actions, ownLineLabel,
   groupPosition = 'single',
   isGroupFirst, highlightRanges, reactionPickerRequest, mobileDesign,
 }: MessageBubbleProps) {
@@ -188,24 +194,52 @@ function MessageBubbleImpl({
 
   // WP6: قائمة سياق الرسالة (كليك يمين بالماوس أو ضغطة مطوّلة بالجوال) + منتقي التفاعل
   const [pickerOpen, setPickerOpen] = useState(false);
+  // ChatHUB v2 بند 3: منتقي التفاعلات الكامل (emoji-picker-element)
+  const [fullPickerPos, setFullPickerPos] = useState<{ x: number; y: number } | null>(null);
+  const fullPickerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!fullPickerPos) return;
+    const onDown = (ev: PointerEvent) => {
+      if (fullPickerRef.current && !fullPickerRef.current.contains(ev.target as Node)) {
+        setFullPickerPos(null);
+      }
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setFullPickerPos(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [fullPickerPos]);
+  const openFullPicker = (e: React.MouseEvent) => {
+    const rct = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setPickerOpen(false);
+    setContextMenuPos(null);
+    setFullPickerPos({ x: rct.left, y: rct.bottom });
+  };
   const [contextMenuPos, setContextMenuPos] = useState<{ x: number; y: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
   const longPressRef = useRef<number | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const startLongPress = (e: React.TouchEvent) => {
-    /* PWA: على الجوال يفتح الضغط المطوّل ورقة إجراءات الرسالة
-       (النسخ عبرها حصراً) بدل القائمة المنسدلة. */
-    if (onLongPressMessage) {
-      onLongPressMessage(msg);
-      return;
-    }
+    /* قاعدة المالك الصارمة (2026-12-01): إجراءات الرسالة على الجوال
+       بالضغطة المستمرة حصراً — الضغطة الواحدة لا تفتح شيئاً. كان مسار
+       onLongPressMessage يُستدعى فوراً عند بدء اللمس (ضغطة واحدة فعلياً)
+       فصار هو أيضاً عبر مؤقّت الضغطة المستمرة نفسه (500ms بلا حركة). */
     const touch = e.touches?.[0];
     const x = touch ? touch.clientX : 160;
     const y = touch ? touch.clientY : 240;
     touchStartRef.current = { x, y };
     if (longPressRef.current) window.clearTimeout(longPressRef.current);
     longPressRef.current = window.setTimeout(() => {
+      if (onLongPressMessage) {
+        onLongPressMessage(msg);
+        return;
+      }
       setPickerOpen(false);
       setContextMenuPos({ x, y });
     }, 500);
@@ -325,6 +359,15 @@ function MessageBubbleImpl({
                                     {e}
                                   </Button>
                                 ))}
+                                <Button
+                                  variant="ghost"
+                                  onClick={openFullPicker}
+                                  className="h-8 w-8 min-h-0 p-0 rounded-full leading-none text-[var(--text-muted)] hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
+                                  aria-label="كل التفاعلات"
+                                  title="كل التفاعلات"
+                                >
+                                  <SmilePlus className="w-4.5 h-4.5" />
+                                </Button>
                               </div>
                             )}
 
@@ -422,8 +465,10 @@ function MessageBubbleImpl({
                         )}
 
                         {/* WP6: منتقي التفاعل السريع (للطلب الخارجي من الجوال) */}
+                        {/* P6: داخل حافة الفقاعة العلوية جهة الطرف — كان -top-12
+                            فيطفو فوق أسفل الفقاعة السابقة (فجوة العنقود 2px) */}
                         {pickerOpen && onReact && (
-                          <div className={`absolute -top-12 ${isOut ? 'left-2' : 'right-2'} z-40 flex items-center gap-0.5 bg-[var(--card-bg)] border border-[var(--border)] rounded-full px-1.5 py-1 shadow-xl`}>
+                          <div className={`absolute top-1 ${isOut ? 'left-2' : 'right-2'} z-40 flex items-center gap-0.5 bg-[var(--card-bg)] border border-[var(--border)] rounded-full px-1.5 py-1 shadow-xl`}>
                             {REACTION_PRESETS.map((e) => (
                               <Button
                                 key={e}
@@ -435,6 +480,61 @@ function MessageBubbleImpl({
                                 {e}
                               </Button>
                             ))}
+                            <Button
+                              variant="ghost"
+                              onClick={openFullPicker}
+                              className="h-9 w-9 min-h-0 p-0 rounded-full leading-none text-[var(--text-muted)] hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
+                              aria-label="كل التفاعلات"
+                              title="كل التفاعلات"
+                            >
+                              <SmilePlus className="w-5 h-5" />
+                            </Button>
+                          </div>
+                        )}
+
+                        {/* منتقي التفاعلات الكامل — لوحة ثابتة قرب موضع الفتح */}
+                        {fullPickerPos && onReact && (
+                          <div
+                            ref={fullPickerRef}
+                            dir="rtl"
+                            style={{
+                              zIndex: 'var(--z-menu)',
+                              left:
+                                typeof window !== 'undefined'
+                                  ? Math.max(12, Math.min(fullPickerPos.x, window.innerWidth - 336))
+                                  : fullPickerPos.x,
+                              top:
+                                typeof window !== 'undefined'
+                                  ? Math.max(12, Math.min(fullPickerPos.y, window.innerHeight - 380))
+                                  : fullPickerPos.y,
+                            }}
+                            className="overlay-dialog-in fixed w-[320px] max-w-[92vw] rounded-2xl border border-[var(--border-glow)] bg-[var(--card-bg)] shadow-2xl overflow-hidden"
+                          >
+                            <EmojiPicker
+                              height={300}
+                              onPick={(em) => {
+                                setFullPickerPos(null);
+                                onReact(targetMsg, myEmoji === em ? '' : em);
+                              }}
+                              fallback={
+                                <div className="p-3 grid grid-cols-6 gap-1.5 text-xl">
+                                  {REACTION_PRESETS.map((e) => (
+                                    <Button
+                                      key={e}
+                                      variant="ghost"
+                                      onClick={() => {
+                                        setFullPickerPos(null);
+                                        onReact(targetMsg, myEmoji === e ? '' : e);
+                                      }}
+                                      className="h-9 w-9 min-h-0 p-0 rounded-full text-lg leading-none hover:bg-[var(--accent-soft)] [@media(hover:none)]:min-h-0"
+                                      aria-label={`${AR.chat.react} ${e}`}
+                                    >
+                                      {e}
+                                    </Button>
+                                  ))}
+                                </div>
+                              }
+                            />
                           </div>
                         )}
 
@@ -467,24 +567,30 @@ function MessageBubbleImpl({
                               size={28}
                               shape="circle"
                               src={mobileDesign.senderAvatarSrc}
-                              className="shrink-0"
+                              className="bubble-avatar shrink-0"
                             />
                           ) : convIsGroup && !isOut && mobileDesign?.reserveAvatarSpace ? (
-                            <div className="h-7 w-7 shrink-0" aria-hidden="true" />
+                            <div className="bubble-avatar h-7 w-7 shrink-0" aria-hidden="true" />
                           ) : convIsGroup && !isOut && isGroupFirst ? (
                             <Avatar
                               name={msg.sender_name || ''}
                               seed={msg.key_participant || msg.sender_name || ''}
                               size={32}
                               shape="circle"
-                              className="shrink-0"
+                              src={senderAvatarSrc(msg, convLineId, fallbackInstance)}
+                              className="bubble-avatar shrink-0"
                             />
                           ) : convIsGroup && !isOut ? (
-                            <div className="h-8 w-8 shrink-0" aria-hidden="true" />
+                            <div className="bubble-avatar h-8 w-8 shrink-0" aria-hidden="true" />
                           ) : null}
                         <div
-                          onDoubleClick={() => setReplyingToMessage(targetMsg)}
-                          className={`min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
+                          onDoubleClick={() => {
+                            // الرد بالنقر المزدوج إيماءة فأرة لسطح المكتب فقط —
+                            // على اللمس لا يفتح أي إجراء إلا الضغطة المستمرة.
+                            if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+                            setReplyingToMessage(targetMsg);
+                          }}
+                          className={`msg-body min-w-[84px] max-w-bubble bubble-pad text-base-ui leading-[1.55] ${
                             isOut
                               ? 'bubble-user'
                               : 'bubble-peer'
@@ -525,7 +631,7 @@ function MessageBubbleImpl({
                           )}
                           {!isOut && convIsGroup && showSenderName && (
                             <div
-                              className={mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11px] font-bold text-purple-300 mb-1'}
+                              className={`bubble-sender-name ${mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11px] font-bold text-purple-300 mb-1'}`}
                               style={mobileDesign?.senderNameColor ? { color: mobileDesign.senderNameColor } : undefined}
                             >
                               {/* طلب المالك: قائمة لكل مرسل — جهة اتصال / نسخ المعرف.
@@ -926,6 +1032,13 @@ function MessageBubbleImpl({
                                 {sigParts.lineLabel && (
                                   <span className="truncate">{sigParts.lineLabel}</span>
                                 )}
+                              </span>
+                            )}
+                            {/* مجموعة العرض: شارة الخط الفعلي المُرسل لرسائلنا
+                                داخل المجموعات (حين لا يحمل التوقيع الخط نفسه) */}
+                            {isOut && convIsGroup && ownLineLabel && !sigParts?.lineLabel && (
+                              <span className="shrink-0 rounded-full bg-black/25 px-1.5 py-px text-[9.5px] font-semibold text-white/90">
+                                {ownLineLabel}
                               </span>
                             )}
                             <span>{msg.created_at}</span>

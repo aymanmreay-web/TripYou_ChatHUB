@@ -31,7 +31,7 @@ import { SettingsNav, type SettingsSectionKey } from '../../components/settings/
 import { SETTINGS_SECTIONS_META } from '../../lib/settings/centre';
 import { AppearancePanel } from '../../components/settings/AppearancePanel';
 import { LinesPanel } from '../../components/settings/LinesPanel';
-import { InboxPoliciesPanel } from '../../components/settings/InboxPoliciesPanel';
+import { InboxesAdmin } from '../../components/settings/inboxes/InboxesAdmin';
 import { SignaturePolicyPanel } from '../../components/signatures/SignaturePolicyPanel';
 import { GamificationToggles } from '../../components/settings/GamificationToggles';
 
@@ -308,7 +308,7 @@ function SettingsCentrePageContent() {
               </>
             )}
 
-            {section === 'inboxes' && <InboxPoliciesPanel isSuper={isSuper} />}
+            {section === 'inboxes' && <InboxesAdmin isSuper={isSuper} />}
 
             {section === 'signatures' && (
               <div className="max-w-3xl space-y-6">

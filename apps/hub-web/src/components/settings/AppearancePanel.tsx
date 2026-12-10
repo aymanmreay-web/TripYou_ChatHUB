@@ -98,7 +98,7 @@ function Slider({ value, min, max, step, onChange, unit }: { value: number; min:
 type TabKey = 'themes' | 'inbox' | 'colors' | 'fonts' | 'surfaces' | 'perm' | 'adv';
 
 export function AppearancePanel() {
-  const { user, adminModules, theme, setTheme, mode, setMode } = useApp();
+  const { user, adminModules, theme, setTheme, mode, setMode, setRailPinned } = useApp();
 
   const canAccess = useMemo(() => {
     if (!user) return false;
@@ -551,7 +551,7 @@ export function AppearancePanel() {
               <Segmented ariaLabel="صور المستخدمين" size="sm" options={[{ value: 'ring', label: 'حلقة' }, { value: 'solid', label: 'سادة' }, { value: 'name', label: 'كبسولة' }]} value={cfg.avatar} onChange={(v) => patch({ avatar: v })} />
             </Gr>
             <Gr title="القائمة الجانبية" desc="كاملة بالأسماء أو أيقونات فقط (تُطبَّق مع إعادة بناء القائمة)">
-              <Segmented ariaLabel="القائمة الجانبية" size="sm" options={[{ value: 'full', label: 'كاملة' }, { value: 'rail', label: 'أيقونات' }]} value={cfg.nav} onChange={(v) => patch({ nav: v })} />
+              <Segmented ariaLabel="القائمة الجانبية" size="sm" options={[{ value: 'full', label: 'كاملة' }, { value: 'rail', label: 'أيقونات' }]} value={cfg.nav} onChange={(v) => { patch({ nav: v }); setRailPinned(v === 'full'); }} />
             </Gr>
           </Card>
         </div>

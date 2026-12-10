@@ -42,11 +42,17 @@ interface SlaTimerProps {
   /** نص وصفي قبل العداد (ترويسة المحادثة) أم عدّاد مختصر فقط (صفوف القائمة) */
   showLabel?: boolean;
   className?: string;
+  /** P9: عند تمريره يُبلّغ الخادم عند أول وصول للحالة الحرجة (التصعيد
+      الفعلي والادّعاء الذرّي ومنع التكرار خادمياً — هنا إطلاق واحد فقط) */
+  escalate?: { chatJid: string; instance: string };
 }
+
+/** مفاتيح أُطلق تصعيدها من هذا العميل (نافذة انتظار واحدة = إطلاق واحد) */
+const slaEscalationSent = new Set<string>();
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function SlaTimer({ since, status, isGroup = false, showLabel = false, className = '' }: SlaTimerProps) {
+export function SlaTimer({ since, status, isGroup = false, showLabel = false, className = '', escalate }: SlaTimerProps) {
   const [now, setNow] = useState(() => Date.now());
 
   const live = !!since && slaAppliesTo(status);
@@ -56,6 +62,25 @@ export function SlaTimer({ since, status, isGroup = false, showLabel = false, cl
     setNow(Date.now());
     return subscribeTick(() => setNow(Date.now()));
   }, [live, since]);
+
+  // P9: أول وصول للحالة الحرجة ⇒ إطلاق تصعيد واحد لكل نافذة انتظار
+  useEffect(() => {
+    if (!escalate || !live || !since) return;
+    const ts = new Date(since).getTime();
+    if (isNaN(ts)) return;
+    const minutes = Math.floor((now - ts) / 60000);
+    if (slaLevelFor(minutes, status) !== 'critical') return;
+    const key = `${escalate.chatJid}|${ts}`;
+    if (slaEscalationSent.has(key)) return;
+    slaEscalationSent.add(key);
+    void fetch('/api/conversations/sla-breach', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_jid: escalate.chatJid, instance: escalate.instance }),
+    }).catch(() => {
+      slaEscalationSent.delete(key); // فشل شبكي: اسمح بمحاولة لاحقة
+    });
+  }, [escalate, live, since, now, status]);
 
   if (!since) return null;
 

@@ -34,6 +34,7 @@ import {
 } from './types';
 import { isMissingNameArColumn, mapRoleRows, RoleDbRow, SignatureRole } from './roles';
 import { throwSignatureError } from './errors';
+import { canStaffEditSignature } from './policyDecision';
 
 type SupabaseLike = ReturnType<typeof getSupabaseAdmin>;
 
@@ -42,6 +43,22 @@ export function isMissingRelation(error: any, name?: string): boolean {
   const msg = String(error?.message || error || '');
   if (name && !msg.includes(name)) return false;
   return /does not exist|schema cache|Could not find/i.test(msg);
+}
+
+/** أعمدة حوكمة P14 على signature_policy — تُرحَّل في db/migrations/0020 */
+export const P14_POLICY_COLUMNS = ['in_groups', 'allow_staff_edit', 'allow_staff_optout'] as const;
+
+/**
+ * هل الخطأ سببه غياب أحد أعمدة P14 قبل تطبيق ترحيل 0020؟
+ * (رسالة PostgREST: Could not find the 'in_groups' column of
+ * 'signature_policy' in the schema cache — أو 42703 من Postgres.)
+ * عندها يحفظ savePolicy بقية السياسة ويُبلّغ الأعمدة في pending —
+ * لا فشل كلي ولا نجاح وهمي.
+ */
+export function isMissingP14Column(error: any): boolean {
+  const msg = String(error?.message || error || '');
+  if (!P14_POLICY_COLUMNS.some((c) => msg.includes(c))) return false;
+  return /does not exist|schema cache|Could not find|42703/i.test(msg) || error?.code === '42703';
 }
 
 /* ───────────────────────── الأدوار (SIG-FIX) ───────────────────────── */
@@ -109,6 +126,11 @@ export async function loadPolicy(sb: SupabaseLike): Promise<LoadedPolicy> {
         allowColorChange: data.allow_color_change ?? true,
         showLineDefault: data.show_line_default ?? true,
         roleEnforcement: (data.role_enforcement as SignaturePolicy['roleEnforcement']) || {},
+        // P14: غياب الأعمدة قبل ترحيل 0020 = الافتراضات حافظة السلوك
+        // (المجموعات مُطفأة كما في P1، التعديل والإيقاف الذاتيان مسموحان)
+        inGroups: data.in_groups ?? false,
+        allowStaffEdit: data.allow_staff_edit ?? true,
+        allowStaffOptOut: data.allow_staff_optout ?? true,
       },
     };
   }
@@ -133,7 +155,7 @@ export async function savePolicy(
   sb: SupabaseLike,
   policy: SignaturePolicy
 ): Promise<{ storage: 'signature_policy' | 'legacy'; pending: string[] }> {
-  const row = {
+  const baseRow = {
     scope: 'system',
     enabled: policy.enabled,
     enforcement: policy.enforcement,
@@ -143,9 +165,26 @@ export async function savePolicy(
     role_enforcement: policy.roleEnforcement,
     updated_at: new Date().toISOString(),
   };
+  // P14: أعمدة الحوكمة (ترحيل 0020) — تُكتب مع الصف متى وُجدت
+  const row = {
+    ...baseRow,
+    in_groups: policy.inGroups,
+    allow_staff_edit: policy.allowStaffEdit,
+    allow_staff_optout: policy.allowStaffOptOut,
+  };
   const { error } = await sb.from('signature_policy').upsert(row, { onConflict: 'scope' });
   if (!error) return { storage: 'signature_policy', pending: [] };
-  if (!isMissingRelation(error, 'signature_policy')) {
+  if (isMissingP14Column(error)) {
+    // الأعمدة لم تُرحَّل بعد: تُحفظ بقية السياسة وتُبلَّغ الأعمدة
+    // الثلاثة في pending (تُخزَّن فعلياً بعد تطبيق ترحيل 0020)
+    const retry = await sb.from('signature_policy').upsert(baseRow, { onConflict: 'scope' });
+    if (!retry.error) {
+      return { storage: 'signature_policy', pending: [...P14_POLICY_COLUMNS] };
+    }
+    if (!isMissingRelation(retry.error, 'signature_policy')) {
+      throwSignatureError('policySave', retry.error);
+    }
+  } else if (!isMissingRelation(error, 'signature_policy')) {
     throwSignatureError('policySave', error);
   }
   // تراجع: ترجمة جزئية إلى send_mode القديم؛ إلزام الأدوار لا يُخزَّن قبل الترحيل
@@ -161,7 +200,11 @@ export async function savePolicy(
       { onConflict: 'scope_type,scope_id' }
     );
   if (legacy.error) throwSignatureError('policySave', legacy.error);
-  const pending = policy.enforcement === 'by_role' ? ['role_enforcement'] : [];
+  // في التخزين القديم لا موضع لإلزام الأدوار ولا لأعمدة حوكمة P14
+  const pending = [
+    ...(policy.enforcement === 'by_role' ? ['role_enforcement'] : []),
+    ...P14_POLICY_COLUMNS,
+  ];
   return { storage: 'legacy', pending };
 }
 
@@ -371,6 +414,17 @@ export async function resolveLineLabel(
  * مفتاح التشغيل SIGNATURE_AUTO_COMPOSE في إعدادات الشركة.
  * العمود مقترح إضافياً في HUB-102؛ قبل تطبيقه القراءة تخفق فيُعامَل كمُطفأ
  * (السلوك القديم بالكامل) — هذا هو وضع الأمان المقصود.
+ *
+ * علاقته بوضع التفعيل (P14 — توثيق الربط بالمفتاح القديم):
+ * المفتاح ليس «وضعاً» رابعاً ولا يُرحَّل إلى وضع السياسة؛ هو مفتاح
+ * إطلاق محرك التركيب الخادمي نفسه، ووضع التفعيل (off/optional/forced)
+ * يعيش في signature_policy (enabled + enforcement) مستقلاً عنه:
+ *   - المفتاح مُطفأ (الحالة الحية اليوم، = false) ← المحرك لا يعمل
+ *     عند الإرسال إطلاقاً، فيعادل أثره عند مسار الإرسال وضعَ «off»
+ *     أياً كانت السياسة المخزّنة، ويبقى الإلحاق اليدوي من المؤلّف
+ *     (المسار القديم) وحده — السلوك الحي حرفياً دون أي تغيير.
+ *   - المفتاح مُفعَّل ← وضع السياسة المخزّن هو الحاكم الكامل.
+ * بهذا لا يتغير أي سلوك حي حتى يقلب المدير مفتاحاً بنفسه.
  */
 export async function isAutoComposeEnabled(sb: SupabaseLike): Promise<boolean> {
   const { data, error } = await sb
@@ -397,7 +451,15 @@ export interface ResolvedSignature {
 /** السياق الكامل لموظف واحد: سياسة + تفضيلات + صلاحيات + تركيب جاهز */
 export async function resolveSignature(
   sb: SupabaseLike,
-  args: { staffId: string; staffName: string; roleKey?: string | null; lineRef?: string | null; defaultLineId?: string | null }
+  args: {
+    staffId: string;
+    staffName: string;
+    roleKey?: string | null;
+    lineRef?: string | null;
+    defaultLineId?: string | null;
+    /** P14: المحادثة مجموعة؟ تُمرَّر لبوابة المجموعات في التركيب */
+    isGroup?: boolean;
+  }
 ): Promise<ResolvedSignature> {
   const [policyLoaded, prefsLoaded, perms, lineLabel] = await Promise.all([
     loadPolicy(sb),
@@ -409,11 +471,14 @@ export async function resolveSignature(
     staffName: args.staffName,
     roleKey: args.roleKey,
     lineName: lineLabel,
+    isGroup: args.isGroup === true,
     policy: policyLoaded.policy,
     prefs: prefsLoaded.prefs,
     perms,
   });
-  const readOnlyReason = !perms.allowCustomEdit
+  // P14: القراءة فقط بقرار policyDecision — منع السياسة العامة
+  // (allowStaffEdit) أو منع الإدارة الفردي (allowCustomEdit)
+  const readOnlyReason = !canStaffEditSignature(policyLoaded.policy, perms)
     ? 'منعك المدير من تعديل توقيعك — الحقول للقراءة فقط'
     : null;
   return {

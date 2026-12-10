@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireStaff } from '../../../../../lib/serverAuth';
 import { q } from '../../../../../lib/pg';
-import { canReadPolicy, getInboxSupervisorId, logPolicyEvent, policyWriteDenial } from '../../../../../lib/inboxPolicy';
+import { canReadPolicy, getInboxSupervisorId, logPolicyEvent, policyWriteDenial, validateRuleBody } from '../../../../../lib/inboxPolicy';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -12,28 +12,6 @@ export const revalidate = 0;
  * POST — إنشاء قاعدة (كتابة قسم auto_open: مفتاح inbox.policy_auto_open
  *        + مشرف الصندوق المسجّل أو مدير أعلى — فرض inboxPolicy نفسه).
  */
-
-const MODES = ['read', 'participate', 'participate_reply'];
-const AUDIENCE_TYPES = ['all', 'roles', 'staff', 'trainees'];
-
-export function validateRuleBody(body: any): string | null {
-  if (!body || typeof body !== 'object') return 'جسم القاعدة مطلوب';
-  if (typeof body.name !== 'string' || body.name.trim() === '') return 'اسم القاعدة مطلوب';
-  if (body.mode !== undefined && !MODES.includes(body.mode)) return 'أثر القاعدة غير صالح — القيم: read / participate / participate_reply';
-  if (body.audience !== undefined) {
-    const a = body.audience;
-    if (!a || typeof a !== 'object' || !AUDIENCE_TYPES.includes(a.type)) return 'نوع جمهور القاعدة غير صالح';
-    if (a.type === 'roles' && !Array.isArray(a.role_keys)) return 'جمهور الأدوار يتطلب role_keys';
-    if (a.type === 'staff' && !Array.isArray(a.staff_ids)) return 'جمهور الموظفين يتطلب staff_ids';
-  }
-  if (body.filters !== undefined && (typeof body.filters !== 'object' || Array.isArray(body.filters))) return 'مرشحات القاعدة غير صالحة';
-  if (body.schedule !== undefined && (typeof body.schedule !== 'object' || Array.isArray(body.schedule))) return 'جدولة القاعدة غير صالحة';
-  if (body.grant_ttl_hours !== undefined && body.grant_ttl_hours !== null && (!Number.isInteger(body.grant_ttl_hours) || body.grant_ttl_hours < 1)) {
-    return 'مدة المنح بالساعات يجب أن تكون عدداً صحيحاً موجباً أو فارغة (حتى الحل)';
-  }
-  if (body.priority !== undefined && !Number.isInteger(body.priority)) return 'أولوية القاعدة يجب أن تكون عدداً صحيحاً';
-  return null;
-}
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const auth = await requireStaff(req);

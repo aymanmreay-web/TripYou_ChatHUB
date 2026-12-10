@@ -28,7 +28,7 @@ import dynamic from 'next/dynamic';
 import {
   ChevronRight, Paperclip, Smile, Send, X, Zap, Moon, Ban, PhoneCall,
   Lock, Unlock, Fingerprint,
-  Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Copy, Reply, Star,
+  Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Reply, Star,
   FileText, Image as ImageIcon, Video as VideoIcon, Music, ChevronDown, Search, Phone,
 } from 'lucide-react';
 import type { ChatMessage, ConversationItem } from '../../types';
@@ -37,6 +37,7 @@ import { supabase } from '../../lib/supabase';
 import { jidKey } from '../../lib/inboxNudge';
 import { toast } from '../common/Toaster';
 import { notify } from '../overlay/notify';
+import { useOverlay } from '../overlay/OverlayProvider';
 import { Avatar } from '../ui';
 import { MessageBubble, type MessageBubbleActions } from '../inbox/MessageBubble';
 import { groupMessages, MESSAGE_GROUPING_ENABLED } from '../../lib/inbox/messageGroups';
@@ -47,6 +48,7 @@ import { findMatchesInMessages, findMatchesInText } from '../../lib/inbox/search
 import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { apiFetch } from '../../lib/apiFetch';
 import { senderNameColor } from '../../lib/inbox/senderColor';
+import { lineHealthMeta } from '../../lib/inbox/lineHealth';
 import { MobileSheet } from './MobileSheet';
 import { MobileConversationDetails } from './MobileConversationDetails';
 
@@ -77,8 +79,94 @@ function dayLabel(ts: number | undefined): string | null {
   return d.toLocaleDateString('ar-SA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+/**
+ * ChatHUB v2 بند 5: السحب على الفقاعة للرد باقتباس جاهز.
+ * إيماءة أفقية (أي اتجاه) لا تتعارض مع التمرير العمودي: لا تنشط إلا
+ * حين يغلب الأفقي بوضوح، وتُترجم الفقاعة مع الإصبع حتى 72px، وعند
+ * تجاوز 64px عند الإفلات يُضبط الرد على الرسالة + اهتزاز خفيف.
+ */
+function SwipeToReply({
+  id, className, disabled, onSwipeReply, children,
+}: {
+  id?: string;
+  className?: string;
+  disabled?: boolean;
+  onSwipeReply: () => void;
+  children: React.ReactNode;
+}) {
+  const [dx, setDx] = useState(0);
+  const [animating, setAnimating] = useState(false);
+  const startRef = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
+
+  const endGesture = (fire: boolean) => {
+    startRef.current = null;
+    setAnimating(true);
+    setDx(0);
+    if (fire) {
+      try { navigator.vibrate?.(10); } catch { /* لا اهتزاز متاح */ }
+      onSwipeReply();
+    }
+  };
+
+  return (
+    <div
+      id={id}
+      className={`relative ${className || ''}`}
+      style={{ touchAction: 'pan-y' }}
+      onTouchStart={(e) => {
+        if (disabled || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        startRef.current = { x: t.clientX, y: t.clientY, horizontal: null };
+        setAnimating(false);
+      }}
+      onTouchMove={(e) => {
+        const st = startRef.current;
+        if (!st || disabled) return;
+        const t = e.touches[0];
+        const moveX = t.clientX - st.x;
+        const moveY = t.clientY - st.y;
+        if (st.horizontal === null && (Math.abs(moveX) > 8 || Math.abs(moveY) > 8)) {
+          st.horizontal = Math.abs(moveX) > Math.abs(moveY);
+        }
+        if (st.horizontal) {
+          setDx(Math.max(-72, Math.min(72, moveX)));
+        }
+      }}
+      onTouchEnd={() => {
+        if (!startRef.current) return;
+        endGesture(Math.abs(dx) >= 64);
+      }}
+      onTouchCancel={() => {
+        if (startRef.current) endGesture(false);
+      }}
+    >
+      {dx !== 0 && (
+        <span
+          aria-hidden
+          className={`absolute top-1/2 -translate-y-1/2 z-0 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--primary)] ${
+            dx > 0 ? 'right-1' : 'left-1'
+          }`}
+          style={{ opacity: Math.min(1, Math.abs(dx) / 64) }}
+        >
+          <Reply className="h-4.5 w-4.5" />
+        </span>
+      )}
+      <div
+        className="relative z-10"
+        style={{
+          transform: dx !== 0 ? `translateX(${dx}px)` : undefined,
+          transition: animating ? 'transform 180ms ease-out' : 'none',
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function MobileConversation({ data, onBack, onConversationAction }: MobileConversationProps) {
   const router = useRouter();
+  const { ask } = useOverlay();
   const conv = data.activeConversation;
   const {
     user, can, isSuperAdmin, messages, loadingMessages, customerTyping, contentAccess,
@@ -103,6 +191,9 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   /* W-04.15 / LOCK-DB: ورقة قفل المحادثة (إعداد رمز شخصي / فكّ قفل) —
      نفس حالات نافذة سطح المكتب وحقولها عبر lockApi المشترك */
   const [pinSheetMode, setPinSheetMode] = useState<'setup' | 'unlock' | null>(null);
+  // مهمة 9: غرض ورقة الإعداد — «lock» أصلاً، و«unlock» استرداداً من فكّ
+  // قفل بلا هوية (التعيين يتبعه فكّ فوري لا قفل جديد).
+  const [pinSheetPurpose, setPinSheetPurpose] = useState<'lock' | 'unlock'>('lock');
   /* PWA — أمر المالك (نصوص غير قابلة للتحديد): ورقة إجراءات الرسالة
      بالضغط المطوّل — النسخ عبرها حصراً («نسخ النص»)، مع رد/تحويل/
      تثبيت/مفضلة/تفاعل/حذف عبر نفس نقاط سطح المكتب. */
@@ -491,7 +582,33 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
     setPinValue('');
     setPinConfirm('');
     setPinError('');
+    setPinSheetPurpose('lock');
     setPinSheetMode(mode);
+  };
+  const openPinSetupForUnlock = () => {
+    setPinValue('');
+    setPinConfirm('');
+    setPinError('');
+    setPinSheetPurpose('unlock');
+    setPinSheetMode('setup');
+  };
+  /* P12: فتح قسري بصلاحية المدير الأعلى — تأكيد موحّد عبر ask() ثم
+     مسار خادمي يرفض أي دور آخر أصلاً (403)؛ يزيل القفل نهائياً */
+  const handleAdminForceUnlock = async () => {
+    if (!conv || !data.isSuperAdmin) return;
+    const res = await ask({
+      title: 'فتح القفل — مدير أعلى',
+      body: 'سيُفتح قفل هذه المحادثة نهائياً بصلاحيتك كمدير أعلى، دون رمز صاحب القفل. يُسجَّل هذا الإجراء في سجل التدقيق باسمك وباسم من قفلها.',
+      confirmLabel: 'فتح القفل نهائياً',
+      danger: true,
+    });
+    if (!res?.confirmed) return;
+    try {
+      await data.forceUnlockConversation(conv);
+      notify({ title: 'فُتح قفل المحادثة نهائياً — صلاحية المدير الأعلى', kind: 'success' });
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر فتح قفل المحادثة', kind: 'error' });
+    }
   };
   /* W-04.8: تطابقات البحث داخل المحادثة */
   const searchMatches = useMemo(
@@ -773,6 +890,21 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             <Unlock className="h-4 w-4" aria-hidden="true" />
             فكّ القفل
           </button>
+          {data.isSuperAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={() => { void handleAdminForceUnlock(); }}
+                className="flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--bad)]/40 bg-[var(--bad)]/10 px-5 text-sm font-bold text-[var(--bad)]"
+              >
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                فتح القفل — مدير أعلى
+              </button>
+              <p className="max-w-xs text-[11px] leading-relaxed text-[var(--text-muted)]">
+                بصفتك مديراً أعلى يمكنك فتح القفل نهائياً دون الرمز — يُسجَّل الإجراء في سجل التدقيق.
+              </p>
+            </>
+          )}
         </div>
       ) : contentAccess === 'shell' || contentAccess === 'unassigned_locked' ? (
         <div className="min-h-0 flex-1">{renderGate()}</div>
@@ -814,7 +946,13 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                     )}
                     <div className={gi > 0 && !showDay ? 'mt-[10px]' : ''}>
                       {group.messages.map((msg, mi) => (
-                        <div key={msg.id} id={`mmsg-${msg.id}`} className={mi > 0 ? 'mt-[2px]' : ''}>
+                        <SwipeToReply
+                          key={msg.id}
+                          id={`mmsg-${msg.id}`}
+                          className={mi > 0 ? 'mt-[2px]' : ''}
+                          disabled={msgSelectionMode}
+                          onSwipeReply={() => setReplyingTo(msg)}
+                        >
                           <MessageBubble
                             msg={msg}
                             highlightRanges={
@@ -855,7 +993,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                                 !!conv.is_group && msg.direction === 'in' && mi < group.messages.length - 1,
                             }}
                           />
-                        </div>
+                        </SwipeToReply>
                       ))}
                     </div>
                   </React.Fragment>
@@ -963,6 +1101,11 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
               className="flex h-[42px] max-w-[108px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--chat-field-bg,var(--card-surface))] px-[10px] text-[11.5px] font-bold text-[var(--text-main)]"
               aria-label={AR.mobile.chat.sendLine}
             >
+              {/* P10: نقطة صحة خط الإرسال */}
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${lineHealthMeta(data.instances.find((i) => i.name === (effectiveSendInstance || conv.line_id))?.connectionStatus).dotClass}`}
+                title={lineHealthMeta(data.instances.find((i) => i.name === (effectiveSendInstance || conv.line_id))?.connectionStatus).label}
+              />
               <span className="truncate">{getLineDisplayTitle(effectiveSendInstance || conv.line_id)}</span>
               <ChevronDown className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
             </button>
@@ -1082,17 +1225,24 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                   }
                   setPinBusy(true);
                   void data.setLockPin(pinValue)
-                    .then(() => data.lockConversation(conv))
+                    .then(() =>
+                      pinSheetPurpose === 'unlock'
+                        ? data.unlockConversationWithPin(conv, pinValue)
+                        : data.lockConversation(conv)
+                    )
                     .then(() => {
                       setPinSheetMode(null);
-                      notify({ title: 'تم قفل المحادثة', kind: 'success' });
+                      notify({
+                        title: pinSheetPurpose === 'unlock' ? 'تم فكّ قفل المحادثة — مفتوحة 30 دقيقة' : 'تم قفل المحادثة',
+                        kind: 'success',
+                      });
                     })
                     .catch((e: any) => setPinError(e?.message || 'تعذّر تعيين رمز القفل'))
                     .finally(() => setPinBusy(false));
                 }}
                 className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-40"
               >
-                تعيين الرمز وقفل المحادثة
+                {pinSheetPurpose === 'unlock' ? 'تعيين الرمز وفكّ القفل' : 'تعيين الرمز وقفل المحادثة'}
               </button>
             </>
           ) : (
@@ -1108,9 +1258,23 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                   aria-label="رمز القفل"
                   className="min-h-[52px] w-full rounded-xl border border-[var(--accent)]/50 bg-[var(--card-bg)] px-4 text-center font-mono text-lg tracking-[0.5em] text-[var(--text-main)] outline-none"
                 />
+              ) : data.lockIdentity.credentials.length === 0 ? (
+                <div className="space-y-2">
+                  <p className="text-center text-xs leading-relaxed text-[var(--text-muted)]">
+                    هذه المحادثة مقفلة لكن حسابك بلا رمز قفل ولا بصمة مسجّلة — عيّن رمزاً الآن وسيُفكّ قفلها به فوراً.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={pinBusy}
+                    onClick={openPinSetupForUnlock}
+                    className="min-h-[52px] w-full rounded-xl bg-[var(--accent)] text-[15px] font-bold text-[var(--on-accent)] disabled:opacity-40"
+                  >
+                    تعيين رمز قفل الآن وفكّ القفل
+                  </button>
+                </div>
               ) : (
                 <p className="text-center text-xs leading-relaxed text-[var(--text-muted)]">
-                  لا رمز قفل معيّناً لحسابك — فكّ ببصمتك، أو عيّن رمزاً من «ملفي ← قفل المحادثات والبصمة».
+                  لا رمز قفل معيّناً لحسابك — فكّ ببصمتك أدناه.
                 </p>
               )}
               {pinError && <p className="text-center text-xs font-medium text-[var(--bad)]">{pinError}</p>}
@@ -1207,7 +1371,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
         </div>
       </MobileSheet>
 
-      {/* PWA — ورقة إجراءات الرسالة بالضغط المطوّل: النسخ عبرها حصراً */}
+      {/* PWA — ورقة إجراءات الرسالة بالضغط المطوّل (بلا نسخ — قاعدة المالك) */}
       <MobileSheet
         open={msgSheetMsg !== null}
         onClose={() => setMsgSheetMsg(null)}
@@ -1216,20 +1380,6 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       >
         {msgSheetMsg && (
           <div className="px-2 pb-5 pt-1" dir="rtl">
-            {msgSheetMsg.body && (
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(msgSheetMsg.body || '');
-                  toast({ title: 'تم نسخ النص إلى الحافظة بنجاح', kind: 'success' });
-                  setMsgSheetMsg(null);
-                }}
-                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
-              >
-                <Copy className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
-                نسخ النص
-              </button>
-            )}
             <button
               type="button"
               onClick={() => { setReplyingTo(msgSheetMsg); setMsgSheetMsg(null); }}
@@ -1444,6 +1594,11 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 className="flex min-h-[56px] items-center gap-3 rounded-xl px-3 text-right"
                 aria-pressed={effectiveSendInstance === inst.name}
               >
+                {/* P10: نقطة صحة بجانب اسم الخط في ورقة الاختيار */}
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${lineHealthMeta(data.instances.find((i) => i.name === inst.name)?.connectionStatus).dotClass}`}
+                  title={lineHealthMeta(data.instances.find((i) => i.name === inst.name)?.connectionStatus).label}
+                />
                 <span className="flex-1">
                   <span className="block text-[15px] font-medium text-[var(--text-main)]">
                     {getLineDisplayTitle(inst.name)}
@@ -1592,7 +1747,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
               onClick={async () => {
                 const text = quietPendingText || '';
                 setQuietPendingText(null);
-                await data.executeSendMessage(text, replyingTo, handleSent);
+                await data.executeSendMessage(text, replyingTo, handleSent, { quietOverride: true });
               }}
               className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-[var(--warn)] px-3 text-[13px] font-bold text-white"
             >
@@ -1719,15 +1874,6 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 } catch {
                   toast({ title: 'فشل الاتصال', kind: 'error' });
                 }
-                setSenderMenu(null);
-              }}
-            />
-            <SheetRow
-              icon={Copy}
-              label="نسخ المعرف"
-              onClick={() => {
-                navigator.clipboard.writeText(senderMenu.jid);
-                toast({ title: 'تم نسخ المعرف', kind: 'success' });
                 setSenderMenu(null);
               }}
             />

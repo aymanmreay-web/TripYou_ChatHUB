@@ -63,6 +63,7 @@ import {
 import { auditActionLabel } from '../../lib/audit/format';
 import { notify } from '../overlay/notify';
 import { MobileScreen } from './MobileScreen';
+import { MobileInboxesAdmin } from './MobileInboxesAdmin';
 import { MobileSheet } from './MobileSheet';
 
 /* ───────────────────────── عناصر التصميم المشتركة ───────────────────────── */
@@ -250,7 +251,7 @@ export function MobileSettings() {
           {section === 'appearance' && <MobileAppearanceSettings />}
           {section === 'lines' && <MobileLinesSettings />}
           {section === 'signatures' && <MobileSignaturesSettings />}
-          {section === 'inboxes' && <MobileInboxesSettings />}
+          {section === 'inboxes' && <MobileInboxesAdmin embedded />}
           {section === 'shifts' && <MobileShiftsSettings />}
           {section === 'trash' && isSuper && <MobileTrash />}
           {section === 'audit' && isSuper && <MobileAudit />}
@@ -485,24 +486,31 @@ function MobileAppearanceSettings() {
 
   const fontSize: 'normal' | 'big' = cfg.size > DEFAULT_APPEARANCE.size ? 'big' : 'normal';
   const compact = cfg.density === 'compact';
+  // ChatHUB v2 (مهمة 7): سياسة staffCan من استوديو المظهر تُنفَّذ هنا —
+  // ما لا يسمح به المدير للموظف يُقفل في ملفه فلا يبقى مخزّناً بلا أثر.
+  const can = cfg.staffCan;
 
   return (
     <div>
       <div className="mb-3.5">
         <div className="mb-[7px] text-[12.5px] font-bold text-[var(--text-secondary)]">الوضع</div>
-        <ApSeg
-          ariaLabel="الوضع"
-          value={mode}
-          onChange={(m) => setMode(m)}
-          options={[
-            { value: 'dark', label: 'داكن' },
-            { value: 'light', label: 'فاتح' },
-          ]}
-        />
+        <fieldset disabled={!can.mode} className="m-0 border-0 p-0 min-w-0 disabled:opacity-50">
+          <ApSeg
+            ariaLabel="الوضع"
+            value={mode}
+            onChange={(m) => setMode(m)}
+            options={[
+              { value: 'dark', label: 'داكن' },
+              { value: 'light', label: 'فاتح' },
+            ]}
+          />
+        </fieldset>
+        {!can.mode && <div className="mt-1 text-[11px] text-[var(--text-muted)]">مقفل من إدارة المظهر</div>}
       </div>
 
       <div className="mb-3.5">
         <div className="mb-[7px] text-[12.5px] font-bold text-[var(--text-secondary)]">لون الثيم</div>
+        <fieldset disabled={!can.preset} className="m-0 border-0 p-0 min-w-0 disabled:opacity-50">
         <div className="flex gap-[9px]">
           {DESIGN_SWATCHES.map((s) => (
             <button
@@ -518,32 +526,40 @@ function MobileAppearanceSettings() {
             />
           ))}
         </div>
+        </fieldset>
+        {!can.preset && <div className="mt-1 text-[11px] text-[var(--text-muted)]">مقفل من إدارة المظهر</div>}
       </div>
 
       <div className="mb-3.5">
         <div className="mb-[7px] text-[12.5px] font-bold text-[var(--text-secondary)]">الكثافة</div>
-        <ApSeg
-          ariaLabel="الكثافة"
-          value={cfg.density}
-          onChange={(d) => patch({ density: d })}
-          options={[
-            { value: 'comfortable', label: 'مريحة' },
-            { value: 'compact', label: 'مدمجة' },
-          ]}
-        />
+        <fieldset disabled={!can.density} className="m-0 border-0 p-0 min-w-0 disabled:opacity-50">
+          <ApSeg
+            ariaLabel="الكثافة"
+            value={cfg.density}
+            onChange={(d) => patch({ density: d })}
+            options={[
+              { value: 'comfortable', label: 'مريحة' },
+              { value: 'compact', label: 'مدمجة' },
+            ]}
+          />
+        </fieldset>
+        {!can.density && <div className="mt-1 text-[11px] text-[var(--text-muted)]">مقفل من إدارة المظهر</div>}
       </div>
 
       <div className="mb-3.5">
         <div className="mb-[7px] text-[12.5px] font-bold text-[var(--text-secondary)]">حجم الخط</div>
-        <ApSeg
-          ariaLabel="حجم الخط"
-          value={fontSize}
-          onChange={(f) => patch({ size: f === 'big' ? DEFAULT_APPEARANCE.size + 3 : DEFAULT_APPEARANCE.size })}
-          options={[
-            { value: 'normal', label: 'عادي' },
-            { value: 'big', label: 'كبير' },
-          ]}
-        />
+        <fieldset disabled={!can.size} className="m-0 border-0 p-0 min-w-0 disabled:opacity-50">
+          <ApSeg
+            ariaLabel="حجم الخط"
+            value={fontSize}
+            onChange={(f) => patch({ size: f === 'big' ? DEFAULT_APPEARANCE.size + 3 : DEFAULT_APPEARANCE.size })}
+            options={[
+              { value: 'normal', label: 'عادي' },
+              { value: 'big', label: 'كبير' },
+            ]}
+          />
+        </fieldset>
+        {!can.size && <div className="mt-1 text-[11px] text-[var(--text-muted)]">مقفل من إدارة المظهر</div>}
       </div>
 
       {/* معاينة حية — شاشة المحادثات (بمتغيرات الثيم الجاري) */}
@@ -820,109 +836,6 @@ function MobileSignaturesSettings() {
 }
 
 /* ───────────────────────── W-12.5: إدارة الصناديق ───────────────────────── */
-
-const STRATEGY_LABELS: Record<string, string> = {
-  rotation: 'دوران دائري',
-  least_loaded: 'الأقل حملاً',
-  longest_waiting: 'الأقدم انتظاراً',
-  capacity_weighted: 'موزون بالسعة',
-  tag_routed: 'توجيه بالوسوم',
-};
-
-const VISIBILITY_LABELS: Record<string, string> = {
-  hidden: 'مخفي — بالطلبات',
-  visible_readonly: 'ظاهر — قراءة فقط',
-  visible: 'كل الفريق',
-  assigned: 'المسندون فقط',
-};
-
-interface InboxPolicies {
-  id: string;
-  name: string;
-  autoAssign: { text: string; on: boolean | null };
-  autoOpen: { text: string; on: boolean | null };
-  visibility: { text: string; on: boolean | null };
-  learning: { text: string; on: boolean | null };
-}
-
-function MobileInboxesSettings() {
-  const [boxes, setBoxes] = useState<InboxPolicies[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await apiFetch('/api/inboxes', { cache: 'no-store' });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json?.error || 'تعذر تحميل الصناديق');
-        const list: any[] = Array.isArray(json) ? json : json.inboxes || json.data || [];
-        const out: InboxPolicies[] = [];
-        for (const ib of list) {
-          const [polRes, rulesRes] = await Promise.all([
-            apiFetch(`/api/inboxes/${ib.id}/policy`, { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
-            apiFetch(`/api/inboxes/${ib.id}/auto-open-rules`, { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
-          ]);
-          const pol = polRes?.policy || {};
-          const aa = pol.auto_assign || {};
-          const vis = pol.visibility || {};
-          const rules: any[] = Array.isArray(rulesRes?.rules) ? rulesRes.rules : [];
-          const activeRules = rules.filter((r) => r.enabled !== false);
-          out.push({
-            id: ib.id,
-            name: ib.name_ar || ib.name || 'صندوق',
-            autoAssign:
-              aa.enabled === true
-                ? { text: `مفعّل — ${STRATEGY_LABELS[aa.strategy || 'rotation'] || aa.strategy}`, on: true }
-                : { text: 'معطّل', on: false },
-            autoOpen: activeRules.length
-              ? { text: 'مفعّل', on: true }
-              : { text: 'معطّل', on: false },
-            visibility: { text: VISIBILITY_LABELS[vis.mode] || vis.mode || '—', on: null },
-            learning:
-              vis.learning?.enabled === true
-                ? { text: 'مفعّل', on: true }
-                : { text: 'معطّل', on: false },
-          });
-        }
-        setBoxes(out);
-      } catch (e: any) {
-        setError(e?.message || 'تعذر تحميل الصناديق');
-      }
-    })();
-  }, []);
-
-  if (!boxes) return <LoadNote error={error} />;
-
-  const cell = (label: string, v: { text: string; on: boolean | null }) => (
-    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-[11px] py-[9px]">
-      <div className="text-[11px] font-semibold text-[var(--text-muted)]">{label}</div>
-      <div
-        className={`mt-[3px] text-[13px] font-bold ${
-          v.on === true ? 'text-[var(--ok)]' : v.on === false ? 'text-[var(--text-muted)]' : 'text-[var(--text-main)]'
-        }`}
-      >
-        {v.text}
-      </div>
-    </div>
-  );
-
-  return (
-    <div>
-      {boxes.length === 0 && <LoadNote error="لا توجد صناديق مسجلة" />}
-      {boxes.map((b) => (
-        <ReqCard key={b.id}>
-          <div className="text-[14px] font-bold text-[var(--text-main)]">صندوق «{b.name}»</div>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            {cell('الإسناد التلقائي', b.autoAssign)}
-            {cell('الفتح التلقائي', b.autoOpen)}
-            {cell('الرؤية', b.visibility)}
-            {cell('وضع التعلم', b.learning)}
-          </div>
-        </ReqCard>
-      ))}
-    </div>
-  );
-}
 
 /* ───────────────────────── W-12.6: الورديات ───────────────────────── */
 
