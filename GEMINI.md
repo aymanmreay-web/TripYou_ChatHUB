@@ -142,3 +142,9 @@ className="... text-right"   ← في Tailwind
 | زر يحتوي أيقونة + نص | `<button><Icon/> نص عربي</button>` | `<button dir="rtl" className="flex items-center gap-2 flex-row-reverse"><span>نص عربي</span><Icon/></button>` |
 | اسم قسم + قيمة انجليزية | `<div>الحالة: connected</div>` | `<div dir="rtl">الحالة: <bdi dir="ltr" className="font-mono text-emerald-400">connected</bdi></div>` |
 
+---
+
+## 6. المرجع الدائم لهيكلية الإدارة والإشراف
+- المرجع الكامل لتوحيد مسارات الإدارة (`/admin/*`) والإشراف والإعدادات الشخصية (`/settings/*`) وخريطة الربط البرمجية موثّق في: `docs/ADMIN-SUPERVISION-BLUEPRINT.md`.
+
+
