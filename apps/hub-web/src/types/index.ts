@@ -1,5 +1,6 @@
 export type ModuleStatus = 'live' | 'beta' | 'coming_soon' | 'hidden';
-export type ModuleArea = 'user' | 'admin';
+/** user = مساحة الموظف، admin = مظلة الإدارة والإشراف، personal = إعدادات الموظف الشخصية (/settings/*) */
+export type ModuleArea = 'user' | 'admin' | 'personal';
 
 export interface ModuleContract {
   key: string;
@@ -86,6 +87,8 @@ export interface ChatMessage {
   is_forwarded?: boolean;
   /** WP6: حُذفت للجميع (protocolMessage REVOKE) — تُعرض كشاهدة حذف لا كنص */
   is_deleted?: boolean;
+  /** بند 10 (مطابقة واتساب): الرسالة عُدّلت بعد إرسالها — شارة «معدّلة» */
+  is_edited?: boolean;
   /** معرف تجميع ألبوم الصور (للعرض كشبكة واحدة في الفقاعة) */
   album_group_id?: string;
   /** بيانات الموقع الجغرافي (locationMessage) */

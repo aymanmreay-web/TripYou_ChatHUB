@@ -37,8 +37,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   MessageSquare, Users, CheckSquare, Video, BarChart2, Send,
   Bell, UserCircle, LayoutDashboard, PhoneCall, Inbox,
-  Users2, UserCheck, Shield, PenTool, Contact, Share2,
-  FileSpreadsheet, History, Building2, Activity, Megaphone,
+  Users2, UserCheck, Shield, PenTool, Share2, Zap, Smile,
+  FileSpreadsheet, History, Activity, Megaphone, Settings, BellRing, Sparkles,
   Search, Tags, Star, MessageSquareQuote, Palette,
   Sun, Moon, LogOut, CheckCheck, ChevronLeft,
   CheckCircle, XCircle, Loader2, Pin, PinOff
@@ -47,6 +47,14 @@ import { useApp } from '../../context/AppContext';
 import { ModuleContract } from '../../types';
 import { fetchCompany } from '../../lib/hubDb';
 import { moduleHref } from '../../lib/navigation/moduleHref';
+import { useShell } from '../shell/ShellContext';
+import { MODULE_ICONS, SectionIcon } from '../shell/sectionIcons';
+import {
+  SECTION_BY_KEY,
+  sectionHref,
+  sectionName,
+  umbrellaHomeHref,
+} from '../../lib/navigation/shell';
 import { resolveRailSpace } from '../../lib/navigation/railSpace';
 import { supabase } from '../../lib/supabase';
 
@@ -67,47 +75,14 @@ import {
 interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
-  /**
-   * إخفاء الشريط على سطح المكتب فقط (يبقى درج الجوال عاملاً): يستعمله
-   * AppShell عندما يتحول الشريط إلى «إدارة الصناديق» في قسم الصناديق
-   * بمركز الإعدادات (إعادة هيكلة إدارة الصناديق، المرحلة 2).
-   */
-  desktopHidden?: boolean;
 }
 
-const MODULE_ICONS: Record<string, React.ElementType> = {
-  inbox: MessageSquare,
-  contacts: Users,
-  favorites: Star,
-  tasks: CheckSquare,
-  meetings: Video,
-  my_reports: BarChart2,
-  campaigns: Send,
-  canned: MessageSquareQuote,
-  notifications: Bell,
-  profile: UserCircle,
-  admin_dashboard: LayoutDashboard,
-  lines: PhoneCall,
-  inboxes: Inbox,
-  labels: Tags,
-  groups_admin: Users2,
-  staff: UserCheck,
-  roles: Shield,
-  signature: PenTool,
-  contacts_admin: Contact,
-  channels: Share2,
-  reports: FileSpreadsheet,
-  audit: History,
-  settings: Building2,
-  health: Activity,
-  campaigns_admin: Megaphone,
-  appearance: Palette,
-};
 
-export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: SidebarProps) {
+export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, userModules, adminModules, mode, toggleMode, logout, railPinned, setRailPinned } = useApp();
+  const { user, userModules, adminModules, accessibleModules, mode, toggleMode, logout, railPinned, setRailPinned } = useApp();
+  const { perspective, umbrella, sectionKeys, guardNavigate, setPaletteOpen } = useShell();
   const { ask } = useOverlay();
   const [searchTerm, setSearchTerm] = useState('');
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -118,12 +93,11 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
   const openTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
 
-  // صلاحية ظهور لوحة الإدارة والإشراف: للمدير والمشرف حصراً (قرار المالك)
-  // حتى لو مُنحت صلاحية وحدة إدارية للموظف — القائمة لا تظهر له أساساً
-  const canAccessAdmin = useMemo(() => {
-    if (!user) return false;
-    return ['super_admin', 'sales_lead', 'admin'].includes(user.role);
-  }, [user]);
+  // الهيكلية 1.3: التبويبان دائماً — «مساحة الموظف» وتبويب المظلة
+  // باسمها حسب الدور (الإدارة والإشراف/الإشراف/الإعدادات). الموظف
+  // لا يرى قسماً إدارياً في أيٍّ منهما: تبويبه الثاني إعداداته
+  // الشخصية فقط، ولو مُنح صلاحيات تشغيلية.
+  const canAccessAdmin = true;
 
   // التبويب النشط في القائمة الجانبية: مساحة الموظف أم لوحة الإدارة
   const [activeTab, setActiveTab] = useState<'user' | 'admin'>('user');
@@ -138,6 +112,10 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
   useEffect(() => {
     if (lastPathRef.current === pathname) return;
     lastPathRef.current = pathname;
+    if (pathname === '/settings' || pathname.startsWith('/settings/')) {
+      setActiveTab('admin');
+      return;
+    }
     setActiveTab((prev) =>
       resolveRailSpace(pathname, prev, canAccessAdmin, userModules, adminModules),
     );
@@ -389,11 +367,30 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
   };
 
   const filteredUserModules = filterModules(userModules);
-  const filteredAdminModules = filterModules(adminModules);
+  // أقسام المظلة الظاهرة للمنظور (مدير: بصلاحياته؛ مشرف: نطاقه؛
+  // موظف: الشخصية فقط) بعناوين الكتالوج واسم المشرف إن اختلف.
+  const umbrellaModules: ModuleContract[] = sectionKeys
+    .map((key) => SECTION_BY_KEY[key])
+    .filter(Boolean)
+    .map((meta) => {
+      const catalog = accessibleModules.find((m) => m.key === meta.key);
+      return {
+        key: meta.key,
+        area: meta.area === 'personal' ? 'personal' : 'admin',
+        title_ar: sectionName(meta, perspective, catalog?.title_ar),
+        status: catalog?.status || 'live',
+        required_permission: catalog?.required_permission ?? null,
+        sort: catalog?.sort ?? 999,
+      } as ModuleContract;
+    });
+  const filteredAdminModules = filterModules(umbrellaModules);
 
   // مسارات الوحدات من lib/navigation/moduleHref (مثبّتة بالاختبارات؛
   // «الإعدادات» تشير إلى مركز الإعدادات الموحّد /settings — المرحلة 11)
-  const getModuleHref = (m: ModuleContract) => moduleHref(m.key);
+  const getModuleHref = (m: ModuleContract) =>
+    SECTION_BY_KEY[m.key] && activeTab === 'admin'
+      ? sectionHref(SECTION_BY_KEY[m.key])
+      : moduleHref(m.key);
 
   const isModuleActive = (m: ModuleContract) => {
     const href = getModuleHref(m);
@@ -458,7 +455,7 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
       <aside
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`fixed top-0 bottom-0 right-0 z-40 bg-[var(--card-bg)]/95 backdrop-blur-xl border-l border-[var(--border-subtle)] transition-all duration-300 flex flex-col w-[min(264px,86vw)] max-w-[86vw] lg:max-w-none ${desktopHidden ? 'lg:hidden' : ''} ${
+        className={`fixed top-0 bottom-0 right-0 z-40 bg-[var(--card-bg)]/95 backdrop-blur-xl border-l border-[var(--border-subtle)] transition-all duration-300 flex flex-col w-[min(264px,86vw)] max-w-[86vw] lg:max-w-none ${
           railOpen ? 'lg:w-rail-open shadow-2xl' : 'lg:w-rail'
         } ${
           mobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
@@ -502,8 +499,7 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
             يظهر تبويب الإدارة فقط للمستخدمين المصرح لهم (Admin / Lead).
             عند الطيّ: زر أيقونة واحد يبدّل التبويب.
            ════════════════════════════════════════════════════════ */}
-        {canAccessAdmin && (
-          showLabels ? (
+        {showLabels ? (
             <div className="p-3 pb-0">
               <div className="grid grid-cols-2 gap-1 p-1 bg-[var(--card-elevated)]/80 rounded-2xl border border-[var(--border-subtle)] shadow-inner">
                 <button
@@ -529,7 +525,7 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
                   }`}
                 >
                   <LayoutDashboard className="w-3.5 h-3.5" />
-                  <span>الإدارة والإشراف</span>
+                  <span>{umbrella}</span>
                 </button>
               </div>
             </div>
@@ -539,14 +535,13 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
                 type="button"
                 onClick={() => setActiveTab(activeTab === 'user' ? 'admin' : 'user')}
                 className="w-11 h-11 rounded-2xl bg-[var(--card-elevated)]/80 border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
-                title={activeTab === 'user' ? 'التبديل إلى لوحة الإدارة والإشراف' : 'التبديل إلى مساحة الموظف'}
+                title={activeTab === 'user' ? `التبديل إلى ${umbrella}` : 'التبديل إلى مساحة الموظف'}
                 aria-label="تبديل قسم القائمة"
               >
                 {activeTab === 'user' ? <LayoutDashboard className="w-4 h-4" /> : <Users className="w-4 h-4" />}
               </button>
             </div>
-          )
-        )}
+          )}
 
         {/* Quick Search — عند الطيّ زر أيقونة يمدّد الشريط ويركّز الحقل */}
         {showLabels ? (
@@ -556,12 +551,22 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder={activeTab === 'admin' ? 'بحث في أدوات الإدارة...' : 'بحث في مساحة الموظف...'}
+                placeholder={activeTab === 'admin' ? `بحث في ${umbrella}...` : 'بحث في مساحة الموظف...'}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-2xl pr-9 pl-3 py-1.5 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:border-purple-500 transition-colors"
               />
             </div>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="فتح لوحة الأوامر"
+              className="mt-2 flex min-h-[36px] w-full items-center gap-2 rounded-2xl border border-[var(--border-subtle)] px-3 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)]"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden />
+              <span className="flex-1 text-start">لوحة الأوامر — قفز سريع</span>
+              <kbd dir="ltr" className="rounded-md border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+            </button>
           </div>
         ) : (
           <div className="p-3 flex justify-center border-b border-[var(--border-subtle)]">
@@ -589,11 +594,28 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
           {/* Header عنوان القسم الحالي عند الفتح */}
           {showLabels && (
             <div className="px-3 pb-2 text-[10px] font-bold text-[var(--text-muted)] tracking-wider uppercase">
-              <span>{activeTab === 'admin' ? 'لوحة الإدارة والإشراف' : 'مساحة الموظف'}</span>
+              <span>{activeTab === 'admin' ? umbrella : 'مساحة الموظف'}</span>
             </div>
           )}
 
           <nav className="space-y-1">
+            {activeTab === 'admin' && (
+              <Link
+                href={umbrellaHomeHref(perspective)}
+                onClick={(e) => { e.preventDefault(); onCloseMobile(); void guardNavigate(umbrellaHomeHref(perspective)); }}
+                className={`flex items-center px-3 py-2.5 rounded-2xl text-xs font-bold transition-all ${
+                  pathname === umbrellaHomeHref(perspective)
+                    ? 'bg-purple-500/15 text-[var(--text-secondary)] border border-purple-500/30 shadow-sm'
+                    : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)] border border-transparent'
+                } ${showLabels ? '' : 'justify-center px-2'}`}
+                title={!showLabels ? `بيت ${umbrella}` : undefined}
+              >
+                <div className="flex items-center gap-3">
+                  <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden />
+                  {showLabels && <span>بيت {umbrella}</span>}
+                </div>
+              </Link>
+            )}
             {currentModules.map((m) => {
               const IconComponent = MODULE_ICONS[m.key] || MessageSquare;
               const active = isModuleActive(m);
@@ -602,7 +624,7 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
                 <Link
                   key={m.key}
                   href={getModuleHref(m)}
-                  onClick={onCloseMobile}
+                  onClick={(e) => { e.preventDefault(); onCloseMobile(); void guardNavigate(getModuleHref(m)); }}
                   className={`flex items-center px-3 py-2.5 rounded-2xl text-xs font-semibold transition-all ${
                     active
                       ? 'bg-purple-500/15 text-[var(--text-secondary)] border border-purple-500/30 font-bold shadow-sm'
@@ -611,9 +633,13 @@ export function Sidebar({ mobileOpen, onCloseMobile, desktopHidden = false }: Si
                   title={!showLabels ? m.title_ar : undefined}
                 >
                   <div className="flex items-center gap-3">
-                    <IconComponent
-                      className={`w-4 h-4 shrink-0 ${active ? 'text-purple-400' : 'text-[var(--text-muted)]'}`}
-                    />
+                    {m.key === 'inboxes' ? (
+                      <SectionIcon sectionKey="inboxes" className={`w-4 h-4 shrink-0 ${active ? 'text-purple-400' : 'text-[var(--text-muted)]'}`} />
+                    ) : (
+                      <IconComponent
+                        className={`w-4 h-4 shrink-0 ${active ? 'text-purple-400' : 'text-[var(--text-muted)]'}`}
+                      />
+                    )}
                     {showLabels && <span>{m.title_ar}</span>}
                   </div>
                   {/* G4: لا نقاط حالة خضراء في القائمة — أُزيلت نهائياً */}

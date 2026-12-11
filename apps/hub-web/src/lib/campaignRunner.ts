@@ -534,7 +534,7 @@ async function tick(): Promise<void> {
       for (const r of escalated) {
         await q(
           `insert into public.notifications (staff_id, kind, title, body, link)
-           select s.id, 'permission_escalation', $2, $3, '/admin_dashboard?approvals=1'
+           select s.id, 'permission_escalation', $2, $3, '/admin/dash?approvals=1'
            from hub.staff s join hub.roles ro on ro.id = s.role_id
            where ro.key = 'super_admin' and s.status = 'active'`,
           [

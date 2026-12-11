@@ -13,7 +13,6 @@ import { OverlayProvider } from '../../../components/overlay/OverlayProvider';
 import { Toaster } from '../../../components/common/Toaster';
 import { MobileShellProvider } from '../../../components/mobile/MobileShellContext';
 import { MobileTabBar } from '../../../components/mobile/MobileTabBar';
-import { MobileSettings } from '../../../components/mobile/MobileSettings';
 import { MobileMeetings } from '../../../components/mobile/MobileMeetings';
 import { MobileReports } from '../../../components/mobile/MobileReports';
 import { VoiceOfficeProvider } from '../../../components/voice/VoiceOfficeContext';
@@ -264,7 +263,6 @@ function installStage3Fetch() {
 }
 
 const SCENES = [
-  { key: 'settings', label: 'الإعدادات' },
   { key: 'dashboard', label: 'لوحة الإدارة' },
   { key: 'campaigns', label: 'الحملات' },
   { key: 'campaigns_admin', label: 'إدارة الحملات' },
@@ -283,7 +281,7 @@ const SCENES = [
 type SceneKey = (typeof SCENES)[number]['key'];
 
 export function MobileStage3Scene() {
-  const [scene, setScene] = useState<SceneKey>('settings');
+  const [scene, setScene] = useState<SceneKey>('dashboard');
 
   if (typeof window !== 'undefined' && !(window as any).__stage3FetchInstalled) {
     (window as any).__stage3FetchInstalled = true;
@@ -316,7 +314,6 @@ export function MobileStage3Scene() {
           ))}
         </div>
 
-        {scene === 'settings' && <MobileSettings key="settings" />}
         {scene === 'dashboard' && <AdminDashboardPage key="dashboard" />}
         {scene === 'campaigns' && <CampaignsPage key="campaigns" />}
         {scene === 'campaigns_admin' && <CampaignsAdminPage key="campaigns_admin" />}

@@ -38,9 +38,9 @@ export function MobileNav({ onOpenSidebar }: MobileNavProps) {
       {/* Admin Dashboard Tab (if authorized) */}
       {hasAdmin && (
         <Link
-          href="/admin_dashboard"
+          href="/admin/dash"
           className={`flex flex-col items-center justify-center w-14 h-full transition-all active:scale-90 ${
-            pathname === '/admin_dashboard'
+            pathname === '/admin/dash'
               ? 'text-[var(--text-secondary)] font-bold'
               : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
           }`}

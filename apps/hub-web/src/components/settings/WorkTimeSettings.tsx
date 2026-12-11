@@ -15,19 +15,24 @@ import { notify } from '../overlay/notify';
 import { COMMON_TIMEZONES } from '../../lib/attendance/settings';
 import type { WorkTimeSettings as WorkTime } from '../../lib/attendance/types';
 import { attendanceApi } from '../attendance/api';
+import { DirtyIndicator, useGuardedForm } from '../shell/ShellContext';
+import { isSnapshotDirty, snapshotOf } from '../../lib/navigation/shell';
 
 const inputCls =
   'min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg-main)] px-3 py-2 text-sm text-[var(--text-main)]';
 
 export function WorkTimeSettings() {
   const [value, setValue] = useState<WorkTime>({ timezone: 'Asia/Damascus', idle_pause_minutes: 5 });
+  const [initial, setInitial] = useState<WorkTime>({ timezone: 'Asia/Damascus', idle_pause_minutes: 5 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [forbidden, setForbidden] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setValue(await attendanceApi.workTime());
+      const loaded = await attendanceApi.workTime();
+      setValue(loaded);
+      setInitial(snapshotOf(loaded));
     } catch {
       /* القيم الافتراضية تبقى معروضة */
     } finally {
@@ -39,13 +44,15 @@ export function WorkTimeSettings() {
     load();
   }, [load]);
 
-  const save = async () => {
+  const save = async (): Promise<boolean> => {
     setSaving(true);
     try {
       const saved = await attendanceApi.saveWorkTime(value);
       setValue(saved);
+      setInitial(snapshotOf(saved));
       setForbidden(false);
       notify({ kind: 'success', title: 'تم حفظ إعدادات زمن العمل' });
+      return true;
     } catch (e: any) {
       if (e?.status === 403) {
         setForbidden(true);
@@ -53,10 +60,20 @@ export function WorkTimeSettings() {
       } else {
         notify({ kind: 'error', title: e?.message || 'تعذر الحفظ' });
       }
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  // حارس التغييرات (الهيكلية 1.3): لقطة أولية + استرجاع عند التجاهل.
+  const dirty = isSnapshotDirty(initial, value);
+  useGuardedForm({
+    id: 'work-time',
+    isDirty: () => dirty,
+    save,
+    discard: () => setValue(snapshotOf(initial)),
+  });
 
   return (
     <section aria-label="زمن العمل" className="rounded-3xl bg-[var(--card-bg)] p-4 shadow-sm">
@@ -105,9 +122,12 @@ export function WorkTimeSettings() {
             تغيير العتبة يسري على المقاطع الجديدة ولا يعيد حساب الماضي.
           </p>
           <div>
-            <Button variant="primary" onClick={save} disabled={saving}>
-              {saving ? 'جارٍ الحفظ…' : 'حفظ إعدادات زمن العمل'}
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button variant="primary" onClick={() => void save()} disabled={saving}>
+                {saving ? 'جارٍ الحفظ…' : 'حفظ إعدادات زمن العمل'}
+              </Button>
+              <DirtyIndicator dirty={dirty} />
+            </div>
             {forbidden && (
               <p className="mt-2 text-xs text-[var(--warn)]">ليست لديك صلاحية الحفظ — القيم المعروضة هي السارية.</p>
             )}

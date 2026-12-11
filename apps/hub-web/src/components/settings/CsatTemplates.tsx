@@ -8,11 +8,13 @@
  * بالحالات في الخادم — التعديل هنا نصّي فقط ولا يكسر التقارير.
  * الحفظ عبر PUT /api/settings/csat-templates (csat.manage_templates).
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Pencil, RotateCcw, Save, Star } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Button } from '../ui';
 import { toast } from '../common/Toaster';
+import { DirtyIndicator, useGuardedForm } from '../shell/ShellContext';
+import { isSnapshotDirty, snapshotOf } from '../../lib/navigation/shell';
 import {
   CSAT_REASONS,
   CSAT_TEMPLATE_DEFS,
@@ -36,6 +38,18 @@ export function CsatTemplates() {
   const [error, setError] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [draft, setDraft] = useState<CsatTemplateOverride>({});
+  // حارس التغييرات (الهيكلية 1.3): لقطة المسودة عند بدء التحرير —
+  // التجاهل يسترجعها كاملة (النص والتسميات واختيار القالب النشط).
+  const [draftInitial, setDraftInitial] = useState<CsatTemplateOverride>({});
+  const guardRef = useRef<{ dirty: boolean; save: () => Promise<boolean>; discard: () => void }>({
+    dirty: false, save: async () => true, discard: () => {},
+  });
+  useGuardedForm({
+    id: 'csat-templates',
+    isDirty: () => guardRef.current.dirty,
+    save: () => guardRef.current.save(),
+    discard: () => guardRef.current.discard(),
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,7 +69,7 @@ export function CsatTemplates() {
 
   useEffect(() => { load(); }, [load]);
 
-  const save = async (next: CsatTemplatesConfig) => {
+  const save = async (next: CsatTemplatesConfig): Promise<boolean> => {
     setSaving(true);
     setError(null);
     try {
@@ -69,8 +83,10 @@ export function CsatTemplates() {
       setConfig(json.data);
       toast({ title: 'تم حفظ قوالب الرضا', kind: 'success' });
       await load();
+      return true;
     } catch (e: any) {
       setError(e?.message || 'تعذر حفظ قوالب الرضا');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -78,18 +94,20 @@ export function CsatTemplates() {
 
   const startEdit = (tpl: ResolvedCsatTemplate) => {
     const ov = config?.overrides[tpl.key] || {};
-    setDraft({
+    const initialDraft: CsatTemplateOverride = {
       title: tpl.title,
       message: tpl.message,
       labels: Object.fromEntries(tpl.options.map((o) => [o.state, o.label])),
       reasonMessage: tpl.reasonMessage,
       reasonLabels: Object.fromEntries(tpl.reasons.map((r) => [r.key, r.label])),
-    });
+    };
+    setDraft(initialDraft);
+    setDraftInitial(snapshotOf(initialDraft));
     setEditingKey(tpl.key);
   };
 
-  const saveEdit = async (key: string) => {
-    if (!config) return;
+  const saveEdit = async (key: string): Promise<boolean> => {
+    if (!config) return false;
     // نحفظ فقط ما اختلف عن الافتراضي فعلياً — الباقي يبقى «افتراضياً» نظيفاً
     const def = CSAT_TEMPLATE_DEFS.find((d) => d.key === key)!;
     const ov: CsatTemplateOverride = {};
@@ -115,7 +133,14 @@ export function CsatTemplates() {
     const overrides = { ...config.overrides };
     if (Object.keys(ov).length) overrides[def.key] = ov; else delete overrides[def.key];
     setEditingKey(null);
-    await save({ active: config.active, overrides });
+    return save({ active: config.active, overrides });
+  };
+
+  const csatDirty = editingKey !== null && isSnapshotDirty(draftInitial, draft);
+  guardRef.current = {
+    dirty: csatDirty,
+    save: async () => (editingKey ? saveEdit(editingKey) : true),
+    discard: () => setDraft(snapshotOf(draftInitial)),
   };
 
   const restoreDefault = async (key: string) => {
@@ -287,10 +312,11 @@ export function CsatTemplates() {
                         ))}
                       </>
                     )}
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="primary" disabled={saving} onClick={() => saveEdit(tpl.key)}>
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="primary" disabled={saving} onClick={() => void saveEdit(tpl.key)}>
                         <Save className="h-3.5 w-3.5" aria-hidden /> حفظ التعديل
                       </Button>
+                      <DirtyIndicator dirty={csatDirty} />
                       <Button size="sm" variant="ghost" onClick={() => setEditingKey(null)}>
                         إلغاء
                       </Button>

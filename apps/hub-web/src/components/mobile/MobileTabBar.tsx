@@ -22,8 +22,8 @@ import { usePathname } from 'next/navigation';
 import {
   MessageCircle, ListChecks, Users, Bell, LayoutGrid, Star, Send,
   MessageSquareQuote, Video, BarChart2, UserCircle, LayoutDashboard,
-  PhoneCall, Inbox, Tags, Users2, UserCheck, Shield, PenTool, Contact,
-  Share2, FileSpreadsheet, History, Building2, Activity, Megaphone,
+  PhoneCall, Inbox, Tags, Users2, UserCheck, Shield, PenTool,
+  Share2, FileSpreadsheet, History, Activity, Megaphone, Zap, Smile, Moon, BellRing, Sparkles,
   Palette, Settings, LogOut, Download, Check, Share, PlusSquare,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,6 +32,8 @@ import { useOverlay } from '../overlay/OverlayProvider';
 import { Avatar } from '../ui';
 import { AR } from '../../lib/i18n/ar';
 import { moduleHref } from '../../lib/navigation/moduleHref';
+import { useShell } from '../shell/ShellContext';
+import { umbrellaHomeHref } from '../../lib/navigation/shell';
 import {
   MOBILE_TABS, activeTabForPath, formatTabBadge, type MobileTabKey,
 } from '../../lib/pwa/tabs';
@@ -71,20 +73,26 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
   notifications: Bell,
   profile: UserCircle,
   admin_dashboard: LayoutDashboard,
-  lines: PhoneCall,
   inboxes: Inbox,
+  channels: Share2,
+  campaigns_admin: Megaphone,
+  automations: Zap,
   labels: Tags,
   groups_admin: Users2,
+  signatures: PenTool,
   staff: UserCheck,
   roles: Shield,
-  signature: PenTool,
-  contacts_admin: Contact,
-  channels: Share2,
+  csat: Smile,
   reports: FileSpreadsheet,
   audit: History,
-  settings: Building2,
   health: Activity,
-  campaigns_admin: Megaphone,
+  system: Settings,
+  myspace: Sparkles,
+  myappearance: Palette,
+  myquiet: Moon,
+  mynotifs: BellRing,
+  lines: PhoneCall,
+  signature: PenTool,
   appearance: Palette,
 };
 
@@ -93,7 +101,8 @@ const TAB_MODULE_KEYS = new Set(['inbox', 'tasks', 'contacts', 'notifications', 
 
 export function MobileTabBar() {
   const pathname = usePathname() || '/';
-  const { user, userModules, adminModules, logout } = useApp();
+  const { user, userModules, logout } = useApp();
+  const { perspective, umbrella, guardNavigate } = useShell();
   const { ask } = useOverlay();
   const shell = useMobileShell();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -124,12 +133,6 @@ export function MobileTabBar() {
     const t = setInterval(loadNotifUnread, 60_000);
     return () => clearInterval(t);
   }, [loadNotifUnread]);
-
-  // قسم الإدارة: نفس بوابة الشريط الجانبي (أدوار الإدارة/الإشراف فقط)
-  const canAccessAdmin = useMemo(
-    () => Boolean(user && ['super_admin', 'sales_lead', 'admin'].includes(user.role)),
-    [user]
-  );
 
   const moreModules = useMemo(
     () => userModules.filter((m) => !TAB_MODULE_KEYS.has(m.key) && m.key !== 'inbox'),
@@ -275,44 +278,33 @@ export function MobileTabBar() {
             })}
           </div>
 
-          {/* قسم الإدارة — حسب الصلاحية فقط */}
-          {canAccessAdmin && adminModules.length > 0 && (
-            <>
-              <h3 className="mb-2 mt-5 text-[13px] font-bold text-[var(--text-muted)]">
-                {AR.mobile.more.adminSection}
-              </h3>
-              <div className="grid grid-cols-4 gap-2">
-                {adminModules.map((m) => {
-                  const Icon = MODULE_ICONS[m.key] || LayoutGrid;
-                  return (
-                    <Link
-                      key={m.key}
-                      href={moduleHref(m.key)}
-                      onClick={() => setMoreOpen(false)}
-                      className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-1 py-2 text-center"
-                    >
-                      <Icon className="h-6 w-6 text-[var(--accent)]" aria-hidden="true" />
-                      <span className="text-[11px] font-medium leading-tight text-[var(--text-main)]">
-                        {m.title_ar}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </>
-          )}
+          {/* الهيكلية 1.3: تبويب المظلة باسمه حسب الدور — ورقة «المزيد»
+              تحمل مساحة الموظف، والمظلة تُفتح بيتاً بمجموعاتها ثم
+              تغوص أقسامها بشاشاتها (لا شبكة أقسام مكررة هنا، ولا
+              عناصر شريط سفلي مكررة). الموظف: «الإعدادات» الشخصية فقط. */}
+          <button
+            type="button"
+            onClick={() => { setMoreOpen(false); void guardNavigate(umbrellaHomeHref(perspective)); }}
+            className="mb-4 mt-5 flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-3 py-2 text-start"
+          >
+            <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              {perspective === 'employee'
+                ? <Settings className="h-[22px] w-[22px]" aria-hidden="true" />
+                : <LayoutDashboard className="h-[22px] w-[22px]" aria-hidden="true" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-bold text-[var(--text-main)]">{umbrella}</span>
+              <span className="block truncate text-xs text-[var(--text-muted)]">
+                {perspective === 'employee'
+                  ? 'إعداداتك الشخصية فقط'
+                  : perspective === 'supervisor'
+                    ? 'نطاق إشرافك: صندوقك وفريقك وطلباتك'
+                    : 'كل أقسام الإدارة في مظلة واحدة'}
+              </span>
+            </span>
+          </button>
 
-          {/* الإعدادات + التثبيت + الخروج */}
-          <div className="mt-5 flex flex-col divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-surface)]">
-            <Link
-              href="/settings"
-              onClick={() => setMoreOpen(false)}
-              className="flex min-h-[52px] items-center gap-3 px-4 text-[15px] font-medium text-[var(--text-main)]"
-            >
-              <Settings className="h-5 w-5 text-[var(--text-muted)]" aria-hidden="true" />
-              {AR.mobile.more.settings}
-            </Link>
-
+          <div className="flex flex-col divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-surface)]">
             {installUi === 'prompt' && (
               <button
                 type="button"

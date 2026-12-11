@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck, Loader2, Save, RotateCcw, AlertTriangle } from 'lucide-react';
 import { Card } from '@tripyou/ui';
 import { apiFetch } from '../../lib/apiFetch';
@@ -11,10 +11,15 @@ import { composeSignature } from '../../lib/signatures/composeSignature';
 import {
   SignaturePolicy,
   SignatureEnforcement,
+  SignatureStyle,
   RoleEnforcement,
   DOT_COLORS,
+  SIGNATURE_FONTS,
 } from '../../lib/signatures/types';
+import { appearanceFromPolicy } from '../../lib/signatures/appearance';
 import { SignaturePreview } from './SignaturePreview';
+import { DirtyIndicator, useGuardedForm } from '../shell/ShellContext';
+import { snapshotOf } from '../../lib/navigation/shell';
 
 interface RoleRow {
   id: string;
@@ -38,6 +43,16 @@ export function SignaturePolicyPanel() {
   const [storage, setStorage] = useState<string>('');
   const [draft, setDraft] = useState<SignaturePolicy | null>(null);
   const [saved, setSaved] = useState<SignaturePolicy | null>(null);
+  // حارس التغييرات (الهيكلية 1.3): المسودة مقابل اللقطة المحفوظة.
+  const guardRef = useRef<{ dirty: boolean; save: () => Promise<boolean>; discard: () => void }>({
+    dirty: false, save: async () => true, discard: () => {},
+  });
+  useGuardedForm({
+    id: 'signature-policy',
+    isDirty: () => guardRef.current.dirty,
+    save: () => guardRef.current.save(),
+    discard: () => guardRef.current.discard(),
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,7 +112,7 @@ export function SignaturePolicyPanel() {
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setSaving(true);
     try {
       const res = await apiFetch('/api/signatures/policy', {
@@ -116,11 +131,19 @@ export function SignaturePolicyPanel() {
             : 'تم حفظ سياسة التواقيع',
         kind: 'success',
       });
+      return true;
     } catch (e: any) {
       notify({ title: e.message || 'فشل حفظ السياسة', kind: 'error' });
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  guardRef.current = {
+    dirty,
+    save: handleSave,
+    discard: () => { if (saved) setDraft(snapshotOf(saved)); },
   };
 
   const toggleRow = (
@@ -181,6 +204,12 @@ export function SignaturePolicyPanel() {
         {toggleRow('تفعيل التوقيع على مستوى الشركة', 'إيقافه يلغي التوقيع عن جميع الموظفين', draft.enabled, (v) =>
           setDraft({ ...draft, enabled: v })
         )}
+        {toggleRow(
+          'التوقيع في المجموعات',
+          'مُفعَّل عند التسليم (قرار المالك 2026-12-01) — عند إيقافه لا يُرفق التوقيع برسائل المجموعات ويبقى للمحادثات الفردية فقط',
+          draft.inGroups,
+          (v) => setDraft({ ...draft, inGroups: v })
+        )}
         {toggleRow('السماح للموظف بتعديل الاسم المعروض', undefined, draft.allowNameEdit, (v) =>
           setDraft({ ...draft, allowNameEdit: v })
         )}
@@ -204,12 +233,109 @@ export function SignaturePolicyPanel() {
           draft.allowStaffOptOut,
           (v) => setDraft({ ...draft, allowStaffOptOut: v })
         )}
+      </Card>
+
+      {/* مظهر التوقيع — قرار المالك 2026-12-01 21:57 (لوحة v4) */}
+      <Card variant="subtle" className="p-6 space-y-4">
+        <h3 className="text-sm font-bold" style={{ color: 'var(--text-main)' }}>
+          مظهر التوقيع
+        </h3>
+
         {toggleRow(
-          'تضمين التوقيع في محادثات المجموعات',
-          'افتراضياً مُطفأ — لا توقيع في المجموعات (قاعدة P1) حتى تفعّله صراحة',
-          draft.inGroups,
-          (v) => setDraft({ ...draft, inGroups: v })
+          'خط أفقي فاصل فوق التوقيع',
+          'يظهر خط ثابت فوق التوقيع في الرسالة المُرسَلة أو يختفي',
+          draft.sigSeparator,
+          (v) => setDraft({ ...draft, sigSeparator: v })
         )}
+
+        <div>
+          <div className="text-xs font-bold mb-2" style={{ color: 'var(--text-main)' }}>
+            أسلوب التوقيع
+            <span className="block text-[10px] font-normal" style={{ color: 'var(--text-muted)' }}>
+              واحد من الأساليب — المربع يُرسم في عرض المنصة، والمونوسبيس تنسيق نصي يصل العميل
+            </span>
+          </div>
+          <Segmented<SignatureStyle>
+            ariaLabel="أسلوب التوقيع"
+            value={draft.sigStyle}
+            onChange={(v) => setDraft({ ...draft, sigStyle: v })}
+            options={[
+              { value: 'plain', label: 'عادي' },
+              { value: 'box', label: 'داخل مربع' },
+              { value: 'greenBox', label: 'في مربع أخضر' },
+              { value: 'mono', label: 'مونوسبيس' },
+            ]}
+            block
+          />
+        </div>
+
+        <div>
+          <div className="text-xs font-bold mb-2" style={{ color: 'var(--text-main)' }}>
+            التنسيق
+            <span className="block text-[10px] font-normal" style={{ color: 'var(--text-muted)' }}>
+              الكبسة المضغوطة = مفعَّلة، والمفكوكة = مطفأة — يُغلَّف سطر التوقيع بتنسيق واتساب (*عريض* و _مائل_)
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-pressed={draft.sigBold}
+              onClick={() => setDraft({ ...draft, sigBold: !draft.sigBold })}
+              className="px-4 py-2 rounded-xl text-xs font-bold min-h-[44px]"
+              style={
+                draft.sigBold
+                  ? { background: 'var(--accent)', color: '#fff' }
+                  : { border: '1px solid var(--border)', color: 'var(--text-main)' }
+              }
+            >
+              B عريض
+            </button>
+            <button
+              type="button"
+              aria-pressed={draft.sigItalic}
+              onClick={() => setDraft({ ...draft, sigItalic: !draft.sigItalic })}
+              className="px-4 py-2 rounded-xl text-xs font-bold min-h-[44px]"
+              style={
+                draft.sigItalic
+                  ? { background: 'var(--accent)', color: '#fff', fontStyle: 'italic' }
+                  : { border: '1px solid var(--border)', color: 'var(--text-main)', fontStyle: 'italic' }
+              }
+            >
+              I مائل
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="sig-font-select"
+            className="text-xs font-bold mb-2 block"
+            style={{ color: 'var(--text-main)' }}
+          >
+            خط التوقيع
+            <span className="block text-[10px] font-normal" style={{ color: 'var(--text-muted)' }}>
+              تنفتح قائمة وتختار منها — يؤثر في عرض التوقيع داخل المنصة فقط، فواتساب يفرض خطه عند العميل
+            </span>
+          </label>
+          <select
+            id="sig-font-select"
+            value={draft.sigFont}
+            onChange={(e) => setDraft({ ...draft, sigFont: e.target.value })}
+            className="w-full px-3 py-2.5 rounded-xl text-xs min-h-[44px]"
+            style={{
+              border: '1px solid var(--border)',
+              color: 'var(--text-main)',
+              background: 'var(--surface, transparent)',
+              fontFamily: draft.sigFont ? `'${draft.sigFont}', sans-serif` : undefined,
+            }}
+          >
+            {SIGNATURE_FONTS.map((f) => (
+              <option key={f.value || 'default'} value={f.value}>
+                {f.label_ar}
+              </option>
+            ))}
+          </select>
+        </div>
       </Card>
 
       {/* الأدوار والاستثناءات */}
@@ -251,7 +377,7 @@ export function SignaturePolicyPanel() {
         <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
           المعاينة الحيّة — نفس دالة composeSignature التي تُركّب الرسالة الفعلية (عينة: سارة العمري · Sales-1)
         </div>
-        <SignaturePreview composed={preview} />
+        <SignaturePreview composed={preview} appearance={appearanceFromPolicy(draft)} />
       </Card>
 
       {/* التوافق والإطلاق */}
@@ -266,9 +392,9 @@ export function SignaturePolicyPanel() {
         </p>
       </Card>
 
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         <button
-          onClick={handleSave}
+          onClick={() => void handleSave()}
           disabled={saving || !dirty}
           className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-xs font-bold disabled:opacity-50 min-h-[44px]"
           style={{ background: 'var(--accent)' }}
@@ -285,6 +411,7 @@ export function SignaturePolicyPanel() {
           <RotateCcw className="w-3.5 h-3.5" />
           تراجع
         </button>
+        <DirtyIndicator dirty={dirty} />
       </div>
     </div>
   );

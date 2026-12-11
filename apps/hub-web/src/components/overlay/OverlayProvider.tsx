@@ -86,6 +86,15 @@ function AskControls({
         >
           {opts.confirmLabel}
         </button>
+        {opts.extraLabel ? (
+          <button
+            type="button"
+            onClick={() => settle({ confirmed: false, reason: 'extra' })}
+            className="min-h-[44px] rounded-full border border-[var(--bad)] px-4 font-semibold text-[var(--bad)]"
+          >
+            {opts.extraLabel}
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() => settle({ confirmed: false, reason: 'cancel' })}
