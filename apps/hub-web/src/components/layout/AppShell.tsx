@@ -4,8 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from '../../context/AppContext';
 import { Sidebar } from '../navigation/Sidebar';
-import { InboxMgmtSidebar } from '../navigation/InboxMgmtSidebar';
-import { useUrlParam } from '../../lib/navigation/urlParams';
+import { SectionSidebar } from '../shell/SectionSidebar';
+import { ShellProvider } from '../shell/ShellContext';
+import { CommandPalette } from '../shell/CommandPalette';
+import { sectionForPath } from '../../lib/navigation/shell';
 import { MobileTabBar } from '../mobile/MobileTabBar';
 import { MobileShellProvider } from '../mobile/MobileShellContext';
 import { PwaManager } from '../pwa/PwaManager';
@@ -62,14 +64,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { authStatus, railPinned } = useApp();
 
-  // INBOX-MGMT المرحلة 2: تحوّل الشريط الجانبي على سطح المكتب — على
-  // /settings مع ?section=inboxes يحلّ شريط «إدارة الصناديق» (280px)
-  // محلّ شريط الأيقونات ويحجز المحتوى عرضه. القسم يُقرأ من العنوان عبر
-  // urlParams لأنه يُبدَّل بـ replaceState داخل صفحة الإعدادات نفسها.
-  // الجوال لا يتحول أبداً: InboxMgmtSidebar مخفي دون lg وشريط الأيقونات
-  // يبقى درجاً كما هو (سطح الجوال يُبنى في المرحلة 4 عبر MobileSettings).
-  const settingsSection = useUrlParam('section');
-  const inboxMgmtTakeover = pathname === '/settings' && settingsSection === 'inboxes';
+  // الهيكلية 1.3 (الغوص): دخول أي قسم في المظلة (/admin/<قسم>) أو
+  // الإعدادات الشخصية (/settings/<قسم>) يستبدل القائمة الرئيسية
+  // نفسها بقائمة القسم (280px) على سطح المكتب — قائمة جانبية واحدة
+  // دائماً، فيزول عيب fix6 (ثلاث قوائم متعايشة). على الجوال شاشة
+  // القسم برأس عودة تحلّ محلّ الفهرس (MobileSectionHeader/المكونات
+  // الجوالة المصممة)، وشريط التبويبات يبقى للتنقّل الرئيسي.
+  const drillSection = sectionForPath(pathname);
 
   useEffect(() => {
     if (authStatus === 'anonymous') {
@@ -96,24 +97,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <OverlayProvider>
+    <ShellProvider>
     <VoiceOfficeProvider>
     <MobileShellProvider>
     <div className="h-dvh max-h-dvh overflow-hidden bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
       <InboxAppearanceLoader />
-      <Sidebar
-        mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
-        desktopHidden={inboxMgmtTakeover}
-      />
-      {inboxMgmtTakeover && <InboxMgmtSidebar />}
+      {drillSection ? (
+        <SectionSidebar section={drillSection} />
+      ) : (
+        <Sidebar
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+        />
+      )}
 
-      <div className={`flex-1 min-h-0 flex flex-col transition-[margin] duration-300 ${inboxMgmtTakeover ? 'lg:mr-[280px]' : railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
+      <div className={`flex-1 min-h-0 flex flex-col transition-[margin] duration-300 ${drillSection ? 'lg:mr-[280px]' : railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
         <main className="flex-1 min-h-0 p-2 sm:p-3 overflow-hidden flex flex-col">{children}</main>
       </div>
 
       {/* PWA-1: شريط تبويبات الجوال (FOUNDATIONS) يحل محل MobileNav —
           يختفي داخل المحادثة وأثناء شريط الإجراءات الجماعي */}
       <MobileTabBar />
+      {/* الهيكلية 1.3: لوحة الأوامر Ctrl+K/Cmd+K من أي مكان */}
+      <CommandPalette />
       <PwaManager />
       <Toaster />
       <PresenceTracker />
@@ -122,6 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </div>
     </MobileShellProvider>
     </VoiceOfficeProvider>
+    </ShellProvider>
     </OverlayProvider>
   );
 }

@@ -17,9 +17,11 @@ export interface AskOptions {
   danger?: boolean;
   /** كلمة يجب كتابتها حرفياً لتفعيل التأكيد (للحذف النهائي مثلاً). */
   requireType?: string;
+  /** خيار ثالث اختياري (حارس التغييرات: حفظ/تجاهل/بقاء) — يُحسم بـreason='extra'. */
+  extraLabel?: string;
 }
 
-export type AskCancelReason = 'cancel' | 'escape' | 'backdrop' | 'replaced' | 'programmatic';
+export type AskCancelReason = 'cancel' | 'escape' | 'backdrop' | 'replaced' | 'programmatic' | 'extra';
 
 export type AskResolution =
   | { confirmed: true }
@@ -32,6 +34,7 @@ export interface NormalizedAskOptions {
   cancelLabel: string;
   danger: boolean;
   requireType?: string;
+  extraLabel?: string;
 }
 
 export type NotifyKind = 'success' | 'error' | 'info' | 'notification' | 'banner';

@@ -148,10 +148,12 @@ const SRC_ROOT = path.join(process.cwd(), 'apps/hub-web/src');
 const readSrc = (rel: string): string => fs.readFileSync(path.join(SRC_ROOT, rel), 'utf8');
 
 // مسار الوحدة وصفحة التحويل
-eq(moduleHref('inboxes'), '/settings?section=inboxes', 's2 nav: moduleHref(inboxes) إلى قسم الصناديق في مركز الإعدادات');
-const modulePage = readSrc('app/module/inboxes/page.tsx');
-ok(modulePage.includes("redirect('/settings?section=inboxes')"), 's2 nav: صفحة الوحدة القديمة تحويل خادمي إلى قسم الصناديق');
-ok(!modulePage.includes('useState'), 's2 nav: صفحة التحويل بلا واجهة عميل');
+eq(moduleHref('inboxes'), '/admin/inboxes', 'هيكلية 1.2: moduleHref(inboxes) إلى قسم الصناديق في المظلة');
+// الهيكلية 1.4: صفحة الوحدة القديمة حُذفت؛ التحويل الدائم 308 في
+// middleware عبر legacyRedirects إلى قسم الصناديق في المظلة.
+ok(!fs.existsSync(path.join(SRC_ROOT, 'app/module/inboxes/page.tsx')), 's14 redirects: صفحة /module/inboxes القديمة محذوفة');
+const legacyRedirects = readSrc('lib/navigation/legacyRedirects.ts');
+ok(legacyRedirects.includes("inboxes: '/admin/inboxes'"), 's14 redirects: /module/inboxes و?section=inboxes إلى /admin/inboxes');
 
 // توصيل سجل الوسوم إلى نطاق المحادثات (خلل المرحلة 1 المتبقي)
 const nativeInbox = readSrc('components/inbox/NativeChatInbox.tsx');
@@ -162,19 +164,25 @@ ok(nativeInbox.includes('tagNamesById,'), 's2 tags: tagNamesById يمرَّر إ
 const listHook = readSrc('components/inbox/useConversationList.ts');
 ok(listHook.includes('tagNamesById'), 's2 tags: useConversationList يستقبل tagNamesById ويمرّره إلى scopeConversations');
 
-// الشريط الجانبي المتحول + فرع AppShell
-const mgmtSidebar = readSrc('components/navigation/InboxMgmtSidebar.tsx');
-ok(mgmtSidebar.includes('إدارة الصناديق'), 's2 shell: شريط إدارة الصناديق موجود بعنوانه');
-ok(mgmtSidebar.includes('العودة إلى الإعدادات'), 's2 shell: صف العودة إلى الإعدادات');
-ok(mgmtSidebar.includes('ملخص الصناديق'), 's2 shell: بطاقة ملخص الصناديق');
-ok(mgmtSidebar.includes('hidden') && mgmtSidebar.includes('lg:flex'), 's2 shell: التحوّل سطح مكتب فقط (مخفي دون lg)');
+// الهيكلية 1.3: شريط «إدارة الصناديق» المتحول عمّمته قائمة القسم
+// (SectionSidebar) لكل أقسام المظلة — عودة باسم المظلة حسب الدور،
+// فروع، قائمة صناديق سريعة بنقاط ألوانها، ملخص، وتذييل مستخدم؛
+// وقائمة واحدة دائماً (عيب fix6: ثلاث قوائم متعايشة، زال).
+const mgmtSidebar = readSrc('components/shell/SectionSidebar.tsx');
+ok(mgmtSidebar.includes('عودة إلى {umbrella}'), 's13 shell: صف العودة إلى المظلة باسم الدور');
+ok(mgmtSidebar.includes('ملخص {name}'), 's13 shell: بطاقة ملخص القسم');
+ok(mgmtSidebar.includes('hidden') && mgmtSidebar.includes('lg:flex'), 's13 shell: قائمة القسم سطح مكتب فقط (مخفية دون lg)');
+ok(mgmtSidebar.includes('color_hex'), 's13 shell: قائمة الصناديق السريعة بنقاط الألوان');
 const appShell = readSrc('components/layout/AppShell.tsx');
-ok(appShell.includes('InboxMgmtSidebar') && appShell.includes("settingsSection === 'inboxes'"), 's2 shell: AppShell يبدّل الشريط عند section=inboxes');
-ok(appShell.includes("pathname === '/settings'"), 's2 shell: التحوّل مقيد بمسار /settings');
+ok(appShell.includes('SectionSidebar') && appShell.includes('sectionForPath(pathname)'), 's13 shell: AppShell يغوص بقائمة القسم من المسار');
+ok(!appShell.includes('InboxMgmtSidebar'), 's13 shell: الشريط المتحول القديم زال');
 
-// قسم الإعدادات يستضيف InboxesAdmin بدل اللوحة القديمة
+// قسم الصناديق في بيته الجديد يستضيف InboxesAdmin (سطح مكتب) وسطحه الجوال
+const inboxesPage = readSrc('app/admin/inboxes/page.tsx');
+ok(inboxesPage.includes('<InboxesAdmin'), 's13 inboxes: InboxesAdmin مثبّت في /admin/inboxes');
+ok(inboxesPage.includes('<MobileInboxesAdmin'), 's13 inboxes: سطح الجوال المصمم مثبّت');
 const settingsPage = readSrc('app/settings/page.tsx');
-ok(settingsPage.includes('<InboxesAdmin'), 's2 settings: InboxesAdmin مثبّت في قسم inboxes');
+ok(!settingsPage.includes('<InboxesAdmin'), 's13 settings: لا إدارة صناديق في إعدادات الموظف');
 ok(!settingsPage.includes('<InboxPoliciesPanel'), 's2 settings: InboxPoliciesPanel لم يعد مثبّتاً');
 
 // قراءة الموظفين من .data — النمط الخاطئ ممنوع في الملفات الجديدة ومُصلَح في القديمة
@@ -182,7 +190,7 @@ for (const rel of [
   'components/settings/inboxes/inboxAdminShared.ts',
   'components/settings/inboxes/InboxFormDialog.tsx',
   'components/settings/inboxes/InboxCardsTab.tsx',
-  'components/navigation/InboxMgmtSidebar.tsx',
+  'components/shell/SectionSidebar.tsx',
 ]) {
   const text = readSrc(rel);
   ok(!/\.staff\s*\|\|/.test(text) && !text.includes('st.staff ||'), `s2 staff: لا نمط st.staff الخاطئ في ${rel}`);
@@ -297,9 +305,10 @@ ok(mobileAdmin.includes('useSystemTimezoneLabel'), 's4 mobile: تسمية الم
 ok(!mobileAdmin.includes('قواعد الفتح'), 's4 mobile: كلمة «الفتح» غائبة من تسميات ميزة القواعد');
 ok(!mobileAdmin.includes('bg-white') && !mobileAdmin.includes('text-black'), 's4 mobile: لا أسطح بيضاء/نصوص سوداء مثبّتة (سلامة الوضع الداكن)');
 ok(!/[٠-٩]/.test(mobileAdmin), 's4 mobile: لا أرقام عربية مشرقية');
-const mobileSettings = readSrc('components/mobile/MobileSettings.tsx');
-ok(mobileSettings.includes('<MobileInboxesAdmin embedded'), 's4 mobile: قسم الصناديق في إعدادات الجوال يشير إلى الإدارة الجديدة');
-ok(!mobileSettings.includes('MobileInboxesSettings'), 's4 mobile: قسم الصناديق القديم للقراءة فقط أُزيل من MobileSettings');
+// الهيكلية 1.4: MobileSettings خرج من التدفق في 1.3 (أسطح جوال
+// مخصصة لكل قسم) وحُذف نهائياً؛ إدارة الصناديق على الجوال بيتها
+// /admin/inboxes بسطح MobileInboxesAdmin.
+ok(!fs.existsSync(path.join(SRC_ROOT, 'components/mobile/MobileSettings.tsx')), 's14 mobile: MobileSettings محذوف بعد خروجه من التدفق');
 
 console.log(`tests/inboxmgmt: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

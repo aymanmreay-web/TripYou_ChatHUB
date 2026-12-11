@@ -15,6 +15,8 @@ import { MoonStar } from 'lucide-react';
 import { Button } from '../ui';
 import { useOverlay } from '../overlay/OverlayProvider';
 import { notify } from '../overlay/notify';
+import { DirtyIndicator, useGuardedForm } from '../shell/ShellContext';
+import { isSnapshotDirty, snapshotOf } from '../../lib/navigation/shell';
 import { COMMON_TIMEZONES } from '../../lib/attendance/settings';
 import type { QuietHours } from '../../lib/campaigns/protection';
 
@@ -29,6 +31,7 @@ const FALLBACK: QuietHours = { enabled: true, from_hour: 22, to_hour: 8, timezon
 export function QuietHoursSettings() {
   const { ask } = useOverlay();
   const [value, setValue] = useState<QuietHours>(FALLBACK);
+  const [initial, setInitial] = useState<QuietHours>(FALLBACK);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [forbidden, setForbidden] = useState(false);
@@ -39,7 +42,7 @@ export function QuietHoursSettings() {
       const res = await fetch('/api/settings/quiet-hours');
       const json = await res.json();
       if (res.status === 403) { setForbidden(true); return; }
-      if (json.data) setValue(json.data);
+      if (json.data) { setValue(json.data); setInitial(snapshotOf(json.data)); }
     } catch { /* الافتراضي المعتمد يبقى معروضاً */ } finally {
       setLoading(false);
     }
@@ -47,13 +50,13 @@ export function QuietHoursSettings() {
 
   useEffect(() => { load(); }, [load]);
 
-  const save = async () => {
-    const ok = await ask({
+  const save = async (skipConfirm = false): Promise<boolean> => {
+    const ok = skipConfirm || await ask({
       title: 'حفظ ساعات الهدوء؟',
       body: 'تُطبَّق السياسة الجديدة على محرك الحملات من تشغيله التالي، ويُسجَّل التغيير في سجل التدقيق.',
       confirmLabel: 'حفظ السياسة',
     });
-    if (!ok) return;
+    if (!ok) return false;
     setSaving(true);
     setErr('');
     try {
@@ -69,14 +72,26 @@ export function QuietHoursSettings() {
       }
       if (!res.ok) throw new Error(json.error || 'فشل الحفظ');
       setValue(json.data);
+      setInitial(snapshotOf(json.data));
       notify({ kind: 'success', title: 'حُفظت ساعات الهدوء', body: 'محرك الحملات يقرأها من تشغيله التالي.' });
+      return true;
     } catch (e: any) {
       setErr(e.message);
       notify({ kind: 'error', title: 'تعذر الحفظ', body: e.message });
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  // حارس التغييرات (الهيكلية 1.3).
+  const dirty = isSnapshotDirty(initial, value);
+  useGuardedForm({
+    id: 'quiet-hours-general',
+    isDirty: () => dirty,
+    save: () => save(true),
+    discard: () => setValue(snapshotOf(initial)),
+  });
 
   if (forbidden) {
     return (
@@ -159,9 +174,12 @@ export function QuietHoursSettings() {
           </p>
           {err && <p role="alert" className="text-sm text-[var(--bad)] sm:col-span-2">{err}</p>}
           <div>
-            <Button variant="primary" onClick={save} disabled={saving}>
-              {saving ? 'جارٍ الحفظ…' : 'حفظ ساعات الهدوء'}
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button variant="primary" onClick={() => void save()} disabled={saving}>
+                {saving ? 'جارٍ الحفظ…' : 'حفظ ساعات الهدوء'}
+              </Button>
+              <DirtyIndicator dirty={dirty} />
+            </div>
           </div>
         </div>
       )}

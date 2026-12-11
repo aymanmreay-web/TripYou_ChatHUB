@@ -332,20 +332,20 @@ check('مشهد المرحلة ٢: مُعترض fetch لمسارات النوا�
 
 /* ---------- PWA-3: نوافذ الأعمال والإدارة ---------- */
 
-check('المرحلة ٣: إعدادات الجوال — أقسام التصميم المعتمد على نفس مسارات الخادم (لا مصدر موازٍ)', () => {
-  // حزمة أمانة التصميم: لم تعد الأقسام لوحات سطح مكتب ملفوفة — شاشات
-  // جوال مبنية على التصميم حرفياً فوق نفس واجهات الخادم والعملاء.
-  const s = read('apps/hub-web/src/components/mobile/MobileSettings.tsx');
-  assert.ok(s.includes('/api/settings/company'), 'الهوية عبر نفس مسار الخادم');
-  assert.ok(s.includes('saveAppearance'), 'المظهر عبر مسار حفظ سطح المكتب نفسه');
-  assert.ok(s.includes('/api/lines/diagnostics'), 'الخطوط: تشخيص الخادم نفسه');
-  assert.ok(s.includes('/api/roles-matrix'), 'التواقيع: مصفوفة الأدوار نفسها');
-  assert.ok(s.includes('/api/signatures'), 'التواقيع: طبقة التحرير الفردي نفسها');
-  assert.ok(s.includes('/api/inboxes'), 'الصناديق: سياسات الخادم نفسها');
-  assert.ok(s.includes('attendanceApi'), 'الورديات عبر عميل الحضور نفسه');
-  assert.ok(s.includes('trashApi'), 'سلة المحذوفات عبر نفس العميل');
-  assert.ok(s.includes('auditApi'), 'التدقيق عبر عميل التدقيق نفسه');
-  assert.ok(s.includes('CsatTemplates'), 'الرضا: القوالب نفسها');
+check('الهيكلية 1.4: إعدادات الجوال — MobileSettings محذوف، والمظلة بيتها الواحد', () => {
+  // كان MobileSettings سطح إعدادات جوال موازياً خرج من التدفق في
+  // 1.3 وحُذف في 1.4؛ أقسام الجوال اليوم أسطح مخصصة داخل أقسام
+  // المظلة نفسها (/admin/* و/settings/*) على نفس مسارات الخادم،
+  // ومدخل المظلة في شريط تبويبات الجوال.
+  assert.ok(
+    !fs.existsSync(path.join(ROOT, 'apps/hub-web/src/components/mobile/MobileSettings.tsx')),
+    'MobileSettings محذوف — لا سطح إعدادات موازٍ',
+  );
+  const tabBar = read('apps/hub-web/src/components/mobile/MobileTabBar.tsx');
+  assert.ok(tabBar.includes('umbrellaHomeHref'), 'مدخل المظلة في شريط الجوال حسب الدور');
+  const system = read('apps/hub-web/src/components/shell/SystemSection.tsx');
+  assert.ok(system.includes('/api/settings/company'), 'الهوية عبر نفس مسار الخادم');
+  assert.ok(system.includes('trashApi'), 'سلة المحذوفات عبر نفس العميل');
 });
 
 check('المرحلة ٣: صفحات الإدارة تلفّ محتوى سطح المكتب نفسه — بلا مصدر موازٍ', () => {

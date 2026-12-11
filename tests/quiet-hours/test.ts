@@ -125,11 +125,12 @@ async function main() {
   await check('قسم الإعدادات superOnly في التعريف ومحكوم بـ isSuper في الصفحة والجوال', () => {
     const centre = read('lib/settings/centre.ts');
     assert.match(centre, /key: 'quiet-hours', label: 'ساعات الهدوء', superOnly: true/);
-    const page = read('app/settings/page.tsx');
-    assert.match(page, /section === 'quiet-hours' && isSuper && <QuietHoursSettings \/>/);
-    const mobile = read('components/mobile/MobileSettings.tsx');
-    assert.match(mobile, /key: 'quiet-hours', label: 'ساعات الهدوء', icon: MoonStar, superOnly: true/);
-    assert.match(mobile, /section === 'quiet-hours' && isSuper && <QuietHoursSettings \/>/);
+    // الهيكلية 1.3: فرع الهدوء انتقل إلى «النظام والهوية» محكوماً بـisSuper هناك.
+    const page = read('components/shell/SystemSection.tsx');
+    assert.match(page, /branch === 'quiet'/);
+    assert.match(page, /isSuper \? \(\s*<QuietHoursSettings \/>/);
+    // الهيكلية 1.4: MobileSettings حُذف (خارج التدفق منذ 1.3)؛
+    // فرع الهدوء على الجوال يصل عبر قسم «النظام والهوية» نفسه.
   });
   await check('مسار حماية الحملات يثبّت ساعات الهدوء المخزّنة (لا تعديل من هناك)', () => {
     const route = read('app/api/settings/campaign-protection/route.ts');

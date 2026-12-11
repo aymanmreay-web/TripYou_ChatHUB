@@ -12,19 +12,15 @@ import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
 import { MobileChannels } from '../../../components/mobile/MobileChannels';
 import { MobileSystemHealth } from '../../../components/mobile/MobileSystemHealth';
 import { MobileAuditModule } from '../../../components/mobile/MobileAuditModule';
-import { MobileContacts } from '../../../components/mobile/MobileContacts';
 
 /** وحدات لها شاشات جوال مصممة (W-14/W-16/W-17) — سطح المكتب يبقى
  *  «قيد التطوير» حتى حزمته الخاصة، والجوال يقدّم التصميم المعتمد
- *  فوق البيانات الحقيقية المتاحة. */
+ *  فوق البيانات الحقيقية المتاحة. (وحدة contacts_admin حُذفت من
+ *  الكتالوج في الهيكلية 1.1: جهات الاتصال بيتها مساحة الموظف.) */
 const MOBILE_MODULES: Record<string, React.ComponentType> = {
   channels: MobileChannels,
   health: MobileSystemHealth,
   audit: MobileAuditModule,
-  // إدارة جهات الاتصال (W-26): شاشة الجهات المصممة نفسها بعملياتها
-  // الجماعية (تحديد متعدد/استيراد/تصدير/وسم جماعي/دمج) — البوابة
-  // contacts.manage تُفرض أعلاه قبل الوصول إلى هنا.
-  contacts_admin: MobileContacts,
 };
 import { Card, Button, Badge } from '@tripyou/ui';
 

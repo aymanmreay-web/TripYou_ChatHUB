@@ -49,7 +49,9 @@ function check(name: string, fn: () => void) {
 }
 
 // ── خريطة التصادم بين المساحتين (من الكتالوج الحقيقي) ──
-check('collision map: /module/contacts is the ONLY href claimed by both spaces', () => {
+// الهيكلية 1.1: حُذفت contacts_admin فزال المسار المشترك الوحيد؛
+// لا href واحد تطالب به مساحتان بعد اليوم (قاعدة البيت الواحد).
+check('collision map: no href is claimed by both spaces', () => {
   const byHref = new Map<string, Set<string>>();
   for (const m of RAW_MODULES) {
     const href = moduleHref(m.key);
@@ -59,35 +61,39 @@ check('collision map: /module/contacts is the ONLY href claimed by both spaces',
   const dual = [...byHref.entries()]
     .filter(([, areas]) => areas.size > 1)
     .map(([href]) => href);
-  assert.deepEqual(dual, ['/module/contacts']);
-  assert.deepEqual(railSpaceOwners('/module/contacts', userModules, adminModules), ['user', 'admin']);
+  assert.deepEqual(dual, []);
+  assert.deepEqual(railSpaceOwners('/module/contacts', userModules, adminModules), ['user']);
 });
 
-// ── اللزوجة على المسار المشترك: لا قفز بين المساحات (عيب المالك) ──
-check('shared route keeps the originating space (admin stays admin, user stays user)', () => {
-  assert.equal(R('/module/contacts', 'admin'), 'admin');
+// ── جهات الاتصال بيتها الواحد مساحة الموظف ──
+check('contacts resolves to the user space from anywhere', () => {
+  assert.equal(R('/module/contacts', 'admin'), 'user');
   assert.equal(R('/module/contacts', 'user'), 'user');
-  assert.equal(R('/module/contacts/anything', 'admin'), 'admin');
+  assert.equal(R('/module/contacts/anything', 'admin'), 'user');
 });
 
-// ── مسارات الإدارة غير الغامضة في الكتالوج الحالي (بعد WP-IA-1) ──
-check('every admin module route resolves to the admin space', () => {
+// ── مسارات المظلة (الهيكلية 1.2: /admin/* بمقاطع اللوحة) ──
+check('every umbrella section route resolves to the admin space', () => {
   const adminPaths = [
-    '/admin_dashboard', '/settings', '/module/settings',
-    '/module/labels', '/module/staff',
-    '/module/groups_admin', '/module/roles',
-    '/module/channels', '/module/reports', '/module/audit', '/module/health',
-    '/module/campaigns_admin',
+    '/admin', '/admin/dash', '/admin/inboxes', '/admin/channels',
+    '/admin/campadmin', '/admin/automations', '/admin/tags',
+    '/admin/groups', '/admin/signatures', '/admin/staff', '/admin/roles',
+    '/admin/csat', '/admin/reports', '/admin/audit', '/admin/health',
+    '/admin/system',
   ];
   for (const p of adminPaths) {
     assert.equal(R(p, 'user'), 'admin', `${p} must resolve to admin`);
   }
 });
 
-// ── المسارات القديمة المحذوفة وحداتها (WP-IA-1): لا مالك لها في
-//    الكتالوج فتبقى لزجة أثناء قفزة إعادة التوجيه إلى مركز الإعدادات ──
-check('legacy redirected paths (lines/signature/appearance) are sticky, never a silent flip', () => {
-  for (const p of ['/module/lines', '/module/signature', '/admin_appearance', '/module/inboxes']) {
+// ── المسارات القديمة بانتظار تحويلات 1.4 وإعدادات الموظف الشخصية:
+//    لا مالك لها في تبويبي الشريط فتبقى لزجة، لا قلب صامت أبداً ──
+check('legacy paths and personal settings are sticky, never a silent flip', () => {
+  for (const p of [
+    '/module/lines', '/module/signature', '/admin_appearance', '/module/inboxes',
+    '/settings', '/settings/appearance', '/settings/space',
+    '/settings/quiet', '/settings/notifications',
+  ]) {
     assert.deepEqual(railSpaceOwners(p, userModules, adminModules), [], `${p} must be unclaimed`);
     assert.equal(R(p, 'admin'), 'admin', `${p} must not flip an admin user out`);
     assert.equal(R(p, 'user'), 'user', `${p} must not flip a user in`);
@@ -116,7 +122,7 @@ check('unknown routes are sticky; without admin access the space is always user'
   assert.equal(R('/somewhere/else', 'admin'), 'admin');
   assert.equal(R('/somewhere/else', 'user'), 'user');
   assert.equal(R('/module/lines', 'user', false), 'user');
-  assert.equal(R('/module/contacts', 'admin', false), 'user');
+  assert.equal(R('/admin/inboxes', 'admin', false), 'user');
 });
 
 // ── عقود التثبيت (NAV-FIX البند 2) ──

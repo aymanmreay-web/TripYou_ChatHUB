@@ -1,7 +1,14 @@
 import { ModuleContract, StaffMe, WhatsAppLine, RoadmapInfo, ConversationItem, ChatMessage } from '../types';
 
 /**
- * Raw modules definition mirroring packages/contracts/modules.json
+ * كتالوج الوحدات — مرآة مطابقة حرفياً لـ packages/contracts/modules.json
+ * (الهيكلية، المرحلة 1.1: توحيد الكتالوج). أي تعديل هنا يجب أن يمرّ
+ * بالملفين معاً؛ اختبار tests/catalog يفشل عند أي انحراف بينهما.
+ * المناطق: user = مساحة الموظف، admin = أقسام مظلة «الإدارة والإشراف»
+ * الخمسة عشر بترتيب اللوحة المعتمدة، personal = إعدادات الموظف الشخصية
+ * (لا تظهر في أيٍّ من تبويبي الشريط؛ بيتها /settings/*).
+ * لا وحدة «الإعدادات» ولا «إدارة جهات الاتصال» بعد اليوم: جهات الاتصال
+ * بيتها الواحد مساحة الموظف، وعملياتها محروسة بصلاحيات contacts.*.
  */
 export const RAW_MODULES: ModuleContract[] = [
   { key: 'inbox', area: 'user', title_ar: 'المحادثات', status: 'live', required_permission: 'inbox.view', sort: 10 },
@@ -15,17 +22,24 @@ export const RAW_MODULES: ModuleContract[] = [
   { key: 'notifications', area: 'user', title_ar: 'الإشعارات', status: 'live', required_permission: null, sort: 70 },
   { key: 'profile', area: 'user', title_ar: 'ملفي', status: 'live', required_permission: null, sort: 80 },
   { key: 'admin_dashboard', area: 'admin', title_ar: 'لوحة الإدارة', status: 'beta', required_permission: 'settings.manage', sort: 110 },
-  { key: 'inboxes', area: 'admin', title_ar: 'الصناديق', status: 'live', required_permission: 'inboxes.manage', sort: 130 },
-  { key: 'labels', area: 'admin', title_ar: 'الوسوم والحالات', status: 'live', required_permission: 'inboxes.manage', sort: 135 },
-  { key: 'groups_admin', area: 'admin', title_ar: 'المجموعات', status: 'live', required_permission: 'groups.manage', sort: 140 },
-  { key: 'staff', area: 'admin', title_ar: 'الموظفون', status: 'live', required_permission: 'staff.view', sort: 150 },
-  { key: 'roles', area: 'admin', title_ar: 'الأدوار والصلاحيات', status: 'live', required_permission: 'roles.manage', sort: 160 },
-  { key: 'channels', area: 'admin', title_ar: 'قنوات التواصل', status: 'coming_soon', required_permission: 'channels.manage', sort: 190 },
-  { key: 'reports', area: 'admin', title_ar: 'التقارير', status: 'live', required_permission: 'reports.view_all', sort: 200 },
-  { key: 'audit', area: 'admin', title_ar: 'سجل التدقيق', status: 'coming_soon', required_permission: 'audit.view', sort: 210 },
-  { key: 'settings', area: 'admin', title_ar: 'الإعدادات', status: 'live', required_permission: 'settings.manage', sort: 220 },
-  { key: 'health', area: 'admin', title_ar: 'صحة النظام', status: 'coming_soon', required_permission: 'system.health', sort: 230 },
-  { key: 'campaigns_admin', area: 'admin', title_ar: 'إدارة الحملات', status: 'live', required_permission: 'campaigns.manage', sort: 240 }
+  { key: 'inboxes', area: 'admin', title_ar: 'الصناديق', status: 'live', required_permission: 'inboxes.manage', sort: 120 },
+  { key: 'channels', area: 'admin', title_ar: 'قنوات التواصل', status: 'beta', required_permission: 'channels.manage', sort: 130 },
+  { key: 'campaigns_admin', area: 'admin', title_ar: 'إدارة الحملات', status: 'live', required_permission: 'campaigns.manage', sort: 140 },
+  { key: 'automations', area: 'admin', title_ar: 'الأتمتة وقواعد SLA', status: 'coming_soon', required_permission: 'settings.manage', sort: 150 },
+  { key: 'labels', area: 'admin', title_ar: 'الوسوم والحالات', status: 'live', required_permission: 'inboxes.manage', sort: 160 },
+  { key: 'groups_admin', area: 'admin', title_ar: 'المجموعات', status: 'live', required_permission: 'groups.manage', sort: 170 },
+  { key: 'signatures', area: 'admin', title_ar: 'سياسة التواقيع', status: 'live', required_permission: 'signature.manage', sort: 180 },
+  { key: 'staff', area: 'admin', title_ar: 'الموظفون والورديات', status: 'live', required_permission: 'staff.view', sort: 190 },
+  { key: 'roles', area: 'admin', title_ar: 'الأدوار والصلاحيات', status: 'live', required_permission: 'roles.manage', sort: 200 },
+  { key: 'csat', area: 'admin', title_ar: 'رضا العملاء', status: 'live', required_permission: 'settings.manage', sort: 210 },
+  { key: 'reports', area: 'admin', title_ar: 'تقارير الإدارة', status: 'live', required_permission: 'reports.view_all', sort: 220 },
+  { key: 'audit', area: 'admin', title_ar: 'سجل التدقيق', status: 'live', required_permission: 'audit.view', sort: 230 },
+  { key: 'health', area: 'admin', title_ar: 'صحة النظام', status: 'coming_soon', required_permission: 'system.health', sort: 240 },
+  { key: 'system', area: 'admin', title_ar: 'النظام والهوية', status: 'live', required_permission: 'settings.manage', sort: 250 },
+  { key: 'myspace', area: 'personal', title_ar: 'مساحتي والتحفيز', status: 'live', required_permission: null, sort: 310 },
+  { key: 'myappearance', area: 'personal', title_ar: 'المظهر الشخصي', status: 'live', required_permission: null, sort: 320 },
+  { key: 'myquiet', area: 'personal', title_ar: 'ساعات الهدوء الخاصة', status: 'coming_soon', required_permission: null, sort: 330 },
+  { key: 'mynotifs', area: 'personal', title_ar: 'تفضيلات الإشعارات', status: 'coming_soon', required_permission: null, sort: 340 }
 ];
 
 /**
@@ -42,7 +56,7 @@ export const MOCK_USERS: Record<string, StaffMe> = {
     default_line_id: 'line-01',
     working_hours: '09:00 ص - 06:00 م',
     permissions: [
-      'inbox.view', 'inbox.reply', 'inbox.assign', 'inbox.view_all', 'inbox.send_as',
+      'inbox.view', 'inbox.reply', 'inbox.assign', 'inbox.view_all', 'inbox.send_as', 'inbox.delete', 'inbox.cross_line_send',
       'groups.view', 'groups.send', 'groups.manage', 'groups.policy',
       'contacts.view', 'contacts.manage', 'contacts.import', 'contacts.export',
       'lines.view', 'lines.create', 'lines.manage', 'lines.delete',
@@ -414,15 +428,6 @@ export const MODULE_ROADMAP_DETAILS: Record<string, RoadmapInfo> = {
       'فصل التوقيع للرسائل الخاصة عن المجموعات'
     ]
   },
-  contacts_admin: {
-    version: 'الإصدار v0.3',
-    description_ar: 'لوحة التحكم الإدارية بقواعد بيانات جهات الاتصال والأمان.',
-    features_ar: [
-      'استيراد جماعي لملفات CSV مع كشف وتصحيح التكرار',
-      'تصدير آمن للبيانات مقتصر على المشرفين الأعلى فقط',
-      'دمج جهات الاتصال المكررة عبر خطوط متعددة'
-    ]
-  },
   channels: {
     version: 'المرحلة اللاحقة',
     description_ar: 'توسيع المنصة لدعم قنوات التواصل الاجتماعية الإضافية مستقبلاً.',
@@ -447,15 +452,6 @@ export const MODULE_ROADMAP_DETAILS: Record<string, RoadmapInfo> = {
       'تتبع عنوان IP والجهاز المستخدم والطابع الزمني لكل إجراء'
     ]
   },
-  settings: {
-    version: 'الإصدار v0.2',
-    description_ar: 'لوحة الإعدادات العامة للمنصة والنطاقات وسياسات الأمان.',
-    features_ar: [
-      'إدارة النطاقات المجانية (hub.69.62.122.89.sslip.io, evo.69.62.122.89.sslip.io)',
-      'تعديل واجهات التكامل مع Evolution API و Redis وقواعد البيانات',
-      'تخصيص هوية المنصة (الشعار، الألوان، نصوص الواجهة)'
-    ]
-  },
   health: {
     version: 'الإصدار v0.2',
     description_ar: 'شاشة مراقبة صحة الخوادم وجلسات Evolution وقواطع الدوائر.',
@@ -463,6 +459,59 @@ export const MODULE_ROADMAP_DETAILS: Record<string, RoadmapInfo> = {
       'مراقبة استهلاك الذاكرة والمعالج لخادم Hostinger VPS (8GB)',
       'فحص نبض حاويات Docker (Evolution API, Redis, Postgres, Hub-Web)',
       'حالة قواطع الدوائر (Circuit Breakers) لحماية خطوط واتساب'
+    ]
+  },
+  automations: {
+    version: 'قدرة جديدة — الهيكلية',
+    description_ar: 'أتمتة شرطية عابرة للصناديق وأهداف زمن الاستجابة والحل على مستوى المنصة.',
+    features_ar: [
+      'قواعد أتمتة شرطية (شرط ← وسم/نقل/إسناد) تُطبق في أي صندوق',
+      'قواعد SLA: هدف أول رد وهدف الحل وتصعيدات التجاوز',
+      'الرد خارج الدوام وضبط العتبات',
+      'طبقة فوق الإسناد التلقائي وقواعد الاستجابة لكل صندوق — لا تستبدلهما'
+    ]
+  },
+  signatures: {
+    version: 'الإصدار v0.2',
+    description_ar: 'سياسة توقيع الموظفين في المحادثات — الإلزام والسماحات والتوقيع في المجموعات.',
+    features_ar: [
+      'وضع التفعيل: إيقاف/اختياري/إلزامي، يُفرض خادمياً في مسار الإرسال',
+      'سماحات الموظف واستثناءات التواقيع',
+      'التوقيع في المجموعات بقرار مدير'
+    ]
+  },
+  csat: {
+    version: 'CSAT-1',
+    description_ar: 'قوالب تقييم رضا العملاء ونتائجها — تُرسل بعد اعتماد المشرف لحل المحادثة.',
+    features_ar: [
+      'خمسة قوالب تقييم يختار المدير النشط منها',
+      'سقف منع تكرار: مرة واحدة لكل عميل كل 7 أيام',
+      'نتائج ودرجات معيارية لكل موظف وصندوق'
+    ]
+  },
+  system: {
+    version: 'الهيكلية — المرحلة 1',
+    description_ar: 'هوية الشركة والمظهر وإعدادات النظام: عام، المظهر والثيمات، إعدادات التحفيز، ساعات الهدوء العامة، التكاملات والربط، سلة المحذوفات.',
+    features_ar: [
+      'هوية الشركة محررها الوحيد فرع «عام»',
+      'الثيم الافتراضي العام قرار المدير',
+      'سلة المحذوفات وسياسة الاحتفاظ'
+    ]
+  },
+  myquiet: {
+    version: 'الهيكلية — إعدادات الموظف',
+    description_ar: 'صمت إشعاراتك خارج ورديتك — هدوءك الشخصي وحده، منفصل عن ساعات الهدوء العامة الإدارية.',
+    features_ar: [
+      'التفعيل ووقت البداية والنهاية وأيام الأسبوع',
+      'استثناءاتك الخاصة دون المساس بسياسة المدير العامة'
+    ]
+  },
+  mynotifs: {
+    version: 'الهيكلية — إعدادات الموظف',
+    description_ar: 'ما يصلك من تنبيهات ومتى يصلك — تفضيلاتك وحدها، بيتها الواحد إعدادات الموظف.',
+    features_ar: [
+      'الأصوات وأنواع أحداث التنبيه',
+      'قائمة التنبيهات نفسها تبقى أداة عمل في مساحة الموظف'
     ]
   },
   campaigns_admin: {

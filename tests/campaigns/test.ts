@@ -694,9 +694,15 @@ check('صفحة إدارة الحملات حقيقية: لا صفحة «قيد �
   assert.ok(page.includes("JSON.stringify({ id: c.id, action })"), 'القرار يُرسل لمسار PATCH القائم');
   assert.ok(!/window\.(confirm|alert|prompt)/.test(page), 'لا حوارات متصفح أصلية');
 });
-check('مكوّن الحماية مصدر واحد: مركز الإعدادات وصفحة الإدارة يستوردانه نفسه', () => {
+check('مكوّن الحماية مصدر واحد: فرع الحماية في القنوات وصفحة الإدارة يستوردانه نفسه', () => {
+  // الهيكلية 1.3/1.4: مركز الإعدادات القديم زال؛ بيت الحماية فرع
+  // «حماية الحملات عند الإرسال» في /admin/channels، وصفحة إدارة
+  // الحملات تستورد المكوّن نفسه بلا نسخ (ازدواج الاستضافة نفسه
+  // مُبلَّغ للمنسق — حسم البيت الواحد قرار لوحة لا حارس).
+  const channels = readSrc('app/admin/channels/page.tsx');
+  assert.ok(channels.includes('<CampaignProtectionSettings />'), 'في فرع الحماية بقنوات التواصل');
   const settings = readSrc('app/settings/page.tsx');
-  assert.ok(settings.includes('<CampaignProtectionSettings />'), 'ما زال في قسم الخطوط بالإعدادات');
+  assert.ok(!settings.includes('CampaignProtectionSettings'), 'لا أثر له في بيت الموظف الشخصي');
   const page = readSrc('app/module/campaigns_admin/page.tsx');
   assert.ok(page.includes('<CampaignProtectionSettings />'), 'ومستورَد في صفحة الإدارة بلا نسخ');
 });

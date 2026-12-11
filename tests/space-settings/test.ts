@@ -30,27 +30,28 @@ function check(name: string, fn: () => void) {
   }
 }
 
-// ── مسارات الوحدات ──
-check('settings module → unified centre /settings (not the legacy page)', () => {
-  assert.equal(moduleHref('settings'), '/settings');
+// ── مسارات الوحدات (الهيكلية 1.2: المظلة /admin/* وإعدادات الموظف /settings/*) ──
+check('deleted settings key resolves to the umbrella home /admin', () => {
+  assert.equal(moduleHref('settings'), '/admin');
 });
-check('legacy module hrefs unchanged', () => {
+check('workspace module hrefs unchanged; umbrella sections at board slugs', () => {
   assert.equal(moduleHref('inbox'), '/inbox');
   assert.equal(moduleHref('profile'), '/profile');
   assert.equal(moduleHref('favorites'), '/module/favorites');
-  assert.equal(moduleHref('admin_dashboard'), '/admin_dashboard');
+  assert.equal(moduleHref('admin_dashboard'), '/admin/dash');
   assert.equal(moduleHref('contacts_admin'), '/module/contacts');
   assert.equal(moduleHref('tasks'), '/module/tasks');
 });
-check('moved modules deep-link into the settings centre (WP-IA-1)', () => {
-  assert.equal(moduleHref('appearance'), '/settings?section=appearance');
-  assert.equal(moduleHref('lines'), '/settings?section=lines');
-  assert.equal(moduleHref('signature'), '/settings?section=signatures');
+check('legacy keys deep-link to their new homes (هيكلية 1.2)', () => {
+  assert.equal(moduleHref('appearance'), '/settings/appearance');
+  assert.equal(moduleHref('lines'), '/admin/channels');
+  assert.equal(moduleHref('signature'), '/admin/signatures');
 });
-check('isSettingsPath covers centre + legacy path only', () => {
+check('isSettingsPath covers employee personal settings only', () => {
   assert.equal(isSettingsPath('/settings'), true);
-  assert.equal(isSettingsPath('/module/settings'), true);
-  assert.equal(isSettingsPath('/module/signature'), false);
+  assert.equal(isSettingsPath('/settings/appearance'), true);
+  assert.equal(isSettingsPath('/module/settings'), false);
+  assert.equal(isSettingsPath('/admin/system'), false);
   assert.equal(isSettingsPath('/inbox'), false);
 });
 
@@ -149,11 +150,17 @@ check('no local identity store remains anywhere in src', () => {
     (f) => /\.(ts|tsx)$/.test(f) && fs.readFileSync(f, 'utf8').includes('hub_company_branding'));
   assert.deepEqual(offenders, []);
 });
-check('identity editing lives only in the settings centre (DB-backed)', () => {
-  const centre = readSrc('app/settings/page.tsx');
-  assert.ok(centre.includes('fetchCompany'), 'centre loads identity from company_settings');
-  assert.ok(centre.includes('saveCompany'), 'centre saves identity to company_settings');
-  assert.ok(centre.includes('uploadLogo'), 'centre uploads the logo via the DB-backed path');
+// الهيكلية 1.3: مركز الإعدادات زال — محرر الهوية الوحيد صار فرع «عام»
+// في قسم «النظام والهوية» (SystemSection)، و/settings بيت إعدادات
+// الموظف الشخصية بلا محرر هوية وبلا SettingsNav.
+check('identity editing lives only in the system section (DB-backed)', () => {
+  const system = readSrc('components/shell/SystemSection.tsx');
+  assert.ok(system.includes('fetchCompany'), 'system section loads identity from company_settings');
+  assert.ok(system.includes('/api/settings/company'), 'system section saves identity via the server route');
+  assert.ok(system.includes('uploadLogo'), 'system section uploads the logo via the DB-backed path');
+  const settingsHome = readSrc('app/settings/page.tsx');
+  assert.ok(!settingsHome.includes('fetchCompany'), 'employee settings home carries no identity editor');
+  assert.ok(!settingsHome.includes('<SettingsNav') && !settingsHome.includes('settings/SettingsNav'), 'SettingsNav column is gone from the flow');
 });
 check('rail and login read identity from the DB source only', () => {
   const sidebar = readSrc('components/navigation/Sidebar.tsx');

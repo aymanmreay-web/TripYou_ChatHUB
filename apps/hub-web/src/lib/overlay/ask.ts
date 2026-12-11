@@ -14,6 +14,7 @@ export function normalizeAskOptions(input: AskOptions): NormalizedAskOptions {
     cancelLabel: input.cancelLabel?.trim() || OVERLAY_TEXTS.cancel,
     danger: !!input.danger,
     requireType,
+    extraLabel: input.extraLabel?.trim() ? input.extraLabel.trim() : undefined,
   };
 }
 

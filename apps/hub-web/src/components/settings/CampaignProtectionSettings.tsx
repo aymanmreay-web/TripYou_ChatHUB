@@ -1,7 +1,9 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOverlay } from '../overlay/OverlayProvider';
 import { notify } from '../overlay/notify';
+import { DirtyIndicator, useGuardedForm } from '../shell/ShellContext';
+import { isSnapshotDirty, snapshotOf } from '../../lib/navigation/shell';
 
 /**
  * إعدادات حماية الخطوط والحملات (C-1): كل ما يضبطه المدير لحماية الخطوط
@@ -29,6 +31,16 @@ type Protection = {
 export function CampaignProtectionSettings() {
   const { ask } = useOverlay();
   const [data, setData] = useState<Protection | null>(null);
+  const [initial, setInitial] = useState<Protection | null>(null);
+  const guardRef = useRef<{ dirty: boolean; save: () => Promise<boolean>; discard: () => void }>({
+    dirty: false, save: async () => true, discard: () => {},
+  });
+  useGuardedForm({
+    id: 'campaign-protection',
+    isDirty: () => guardRef.current.dirty,
+    save: () => guardRef.current.save(),
+    discard: () => guardRef.current.discard(),
+  });
   const [canEdit, setCanEdit] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -37,7 +49,7 @@ export function CampaignProtectionSettings() {
     try {
       const res = await fetch('/api/settings/campaign-protection');
       const json = await res.json();
-      if (json.data) { setData(json.data); setCanEdit(!!json.can_edit); }
+      if (json.data) { setData(json.data); setInitial(snapshotOf(json.data)); setCanEdit(!!json.can_edit); }
     } catch { /* تُعرض الافتراضيات عند أول نجاح */ }
   }, []);
 
@@ -76,14 +88,14 @@ export function CampaignProtectionSettings() {
     </label>
   );
 
-  async function save() {
-    if (!data) return;
-    const ok = await ask({
+  async function save(skipConfirm = false): Promise<boolean> {
+    if (!data) return false;
+    const ok = skipConfirm || await ask({
       title: 'حفظ إعدادات الحماية؟',
       body: 'تُطبَّق الإعدادات الجديدة على كل الحملات الجارية والقادمة فوراً، ويُسجَّل التغيير في سجل التدقيق.',
       confirmLabel: 'حفظ الإعدادات',
     });
-    if (!ok) return;
+    if (!ok) return false;
     setSaving(true);
     setErr('');
     try {
@@ -95,14 +107,25 @@ export function CampaignProtectionSettings() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'فشل الحفظ');
       setData(json.data);
+      setInitial(snapshotOf(json.data));
       notify({ kind: 'success', title: 'حُفظت إعدادات الحماية', body: 'المحرك يفرضها الآن على كل إرسال.' });
+      return true;
     } catch (e: any) {
       setErr(e.message);
       notify({ kind: 'error', title: 'تعذر الحفظ', body: e.message });
+      return false;
     } finally {
       setSaving(false);
     }
   }
+
+  // حارس التغييرات (الهيكلية 1.3): اللقطة تشمل منحنى التسخين وقواطع الدائرة.
+  const dirty = !!initial && isSnapshotDirty(initial, data);
+  guardRef.current = {
+    dirty,
+    save: () => save(true),
+    discard: () => { if (initial) setData(snapshotOf(initial)); },
+  };
 
   const set = (patch: Partial<Protection>) => setData((d) => (d ? { ...d, ...patch } : d));
   const setBreaker = (patch: Partial<Protection['breaker']>) => setData((d) => (d ? { ...d, breaker: { ...d.breaker, ...patch } } : d));
@@ -179,14 +202,17 @@ export function CampaignProtectionSettings() {
 
       {err && <p className="mt-3 text-xs font-semibold text-rose-600">{err}</p>}
       {canEdit ? (
+        <span className="mt-4 flex items-center gap-3">
         <button
           type="button"
-          onClick={save}
+          onClick={() => void save()}
           disabled={saving}
-          className="mt-4 rounded-xl bg-fuchsia-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-fuchsia-700 disabled:opacity-60"
+          className="rounded-xl bg-fuchsia-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-fuchsia-700 disabled:opacity-60"
         >
           {saving ? 'جارٍ الحفظ…' : 'حفظ إعدادات الحماية'}
         </button>
+        <DirtyIndicator dirty={dirty} />
+        </span>
       ) : (
         <p className="mt-4 text-xs text-n-400">العرض فقط — الحفظ يتطلب صلاحية «إدارة الحملات».</p>
       )}

@@ -1,7 +1,21 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { resolveLegacyRedirect } from './lib/navigation/legacyRedirects';
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  // 0. تحويلات الهيكلية الدائمة 308 (المرحلة 1.4): كل مسار قديم
+  //    (/settings?section=… و/module/<وحدة إدارية> و/admin_dashboard
+  //    و/admin_appearance) إلى بيته الجديد مع حفظ معاملاته، قبل فحص
+  //    الجلسة حتى يصل الرابط المحفوظ إلى بيته ثم تحرسه بوابته.
+  //    في middleware لا next.config لأن الوجهة معتمدة على قيمة
+  //    ?section= وعلى دمج المعاملات (انظر legacyRedirects.ts).
+  //    /settings العاري لا يُحوَّل: بيت الموظف الشخصي، وبيت المظلة
+  //    حسب الدور يحسمه العميل (الدور غير معروف هنا).
+  const legacyTarget = resolveLegacyRedirect(pathname, req.nextUrl.searchParams);
+  if (legacyTarget) {
+    return NextResponse.redirect(new URL(legacyTarget, req.url), 308);
+  }
 
   // 1. حجب أدوات التطوير ومعاينة التصاميم في الإنتاج
   if (process.env.NODE_ENV === 'production') {
@@ -10,11 +24,14 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  // 2. فحص الجلسة للمسارات المحمية
+  // 2. فحص الجلسة للمسارات المحمية (/admin أُضيف في 1.4: بيوت
+  //    التحويلات الجديدة تُحرس خادمياً كما كانت مصادرها القديمة،
+  //    لا ببوابة العميل وحدها)
   const protectedPrefixes = [
     '/inbox',
     '/module',
     '/settings',
+    '/admin',
     '/admin_dashboard',
     '/admin_appearance',
     '/profile',
@@ -44,6 +61,7 @@ export const config = {
     '/inbox/:path*',
     '/module/:path*',
     '/settings/:path*',
+    '/admin/:path*',
     '/admin_dashboard/:path*',
     '/admin_appearance/:path*',
     '/profile/:path*',
