@@ -1,5 +1,5 @@
 {
-  "name": "tripyou-chathub-workspace",
+  "name": "tripyou",
   "private": true,
   "workspaces": [
     "apps/*",

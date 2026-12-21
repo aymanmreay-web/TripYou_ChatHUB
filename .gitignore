@@ -11,4 +11,8 @@ artifacts/
 CREDENTIALS_AND_ACCESS.md
 docs/CREDENTIALS_AND_ACCESS.md
 *CREDENTIALS*
+# ملفات التصميم الثقيلة والنماذج الأولية والموشن (محلية، والأصول الفعلية في apps/hub-web/public/icons/)
+design/
+.vscode/
+.zcode/
 

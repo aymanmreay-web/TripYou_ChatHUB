@@ -1,6 +1,6 @@
 # 🚀 دليل إعداد وربط قاعدة بيانات Supabase خطوة بخطوة
 > **مشروع:** TripYou_ChatHUB  
-> **الملف التنفيذي:** [`db/supabase_master_setup.sql`](file:///d:/LastResvBAR/resvbar-hub/db/supabase_master_setup.sql)  
+> **الملف التنفيذي:** [`db/supabase_master_setup.sql`](../../db/supabase_master_setup.sql)  
 > **الهدف:** تجهيز قاعدة بيانات سحابية فائقة السرعة تدعم Realtime بدون استهلاك أي ميجابايت من خادم السيرفر.
 
 ---
@@ -18,7 +18,7 @@
 ## الخطوة 2: تطبيق ملف المخطط والجداول (30 ثانية)
 1. من القائمة الجانبية اليسرى في لوحة Supabase، اضغط على **SQL Editor** (أيقونة `>_`).
 2. اضغط على زر **"New query"**.
-3. افتح ملف [`db/supabase_master_setup.sql`](file:///d:/LastResvBAR/resvbar-hub/db/supabase_master_setup.sql) وانسخ محتواه بالكامل.
+3. افتح ملف [`db/supabase_master_setup.sql`](../../db/supabase_master_setup.sql) وانسخ محتواه بالكامل.
 4. الصق الكود في المحرر واضغط على الزر الأخضر **"Run"** أسفل الشاشة.
 5. ستظهر لك عبارة **"Success. No rows returned"** — هذا يعني أنه تم بناء كافة الجداول والمخطط `hub` والأدوار وقاطع الدائرة والصلاحيات بنجاح تام!
 

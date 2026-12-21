@@ -16,7 +16,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 /**
  * Admin client for server-side trusted operations (bypassing RLS)
  * الأسرار لا تُكتب في الكود أبداً — تُوفر عبر env الحاوية:
- * الإنتاج: SUPABASE_SERVICE_ROLE_KEY في /opt/resvbar-hub/.env (غير متتبع في git)
+ * الإنتاج: SUPABASE_SERVICE_ROLE_KEY في ملف .env على السيرفر (غير متتبع في git)
  * التطوير المحلي: apps/hub-web/.env.local
  */
 export const getSupabaseAdmin = () => {
