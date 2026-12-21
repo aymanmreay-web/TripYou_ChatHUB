@@ -68,8 +68,8 @@ export function useAppearance(enabled: boolean): UseAppearance {
       return;
     }
     let alive = true;
-    void loadAppearanceFromDb().then(() => {
-      if (alive && enabledRef.current) setReady(true);
+    void loadAppearanceFromDb().then((eff) => {
+      if (alive && enabledRef.current && eff) setReady(true);
     });
     return () => {
       alive = false;

@@ -78,8 +78,10 @@ export function CommandPalette({
   };
 
   const move = (dir: 1 | -1) => {
-    if (filtered.length === 0) return;
-    setActive((a) => (a + dir + filtered.length) % filtered.length);
+    const enabled = filtered.map((it, i) => (it.disabled ? -1 : i)).filter((i) => i >= 0);
+    if (enabled.length === 0) return;
+    const at = enabled.indexOf(active);
+    setActive(enabled[(at + dir + enabled.length) % enabled.length]);
   };
 
   return (

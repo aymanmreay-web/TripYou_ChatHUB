@@ -18,9 +18,8 @@ export const dsTransition: CSSProperties = {
 /** خط الواجهة من المظهر، يرثه الأبناء. */
 export const dsFont: CSSProperties = { fontFamily: 'var(--ds-font-ui)' };
 
-/** حشوة تتجاوب مع كثافة المظهر: pad(3) = space-3 × density. */
-export const pad = (step: 1 | 2 | 3 | 4 | 5 | 6): string =>
-  `calc(var(--ds-space-${step}) * var(--ds-density, 1))`;
+/** حشوة من سلم المسافات؛ الكثافة مضروبة في المتغير نفسه فلا تتضاعف. */
+export const pad = (step: 1 | 2 | 3 | 4 | 5 | 6): string => `var(--ds-space-${step})`;
 
 /** دمج أصناف شرطية دون مكتبة خارجية. */
 export const cx = (...parts: Array<string | false | null | undefined>): string =>

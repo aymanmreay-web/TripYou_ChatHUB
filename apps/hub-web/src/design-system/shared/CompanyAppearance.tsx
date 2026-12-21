@@ -20,7 +20,7 @@ import { Button } from './Button';
 import { dsFont, dsTransition, pad } from './ds';
 
 export function CompanyAppearance() {
-  const { user } = useApp();
+  const { user, modePreference, setModePreference } = useApp();
   const [effective, setEffective] = useState<AppearancePreference>(getEffectivePreference);
   const [busy, setBusy] = useState(false);
   const isSuper = user?.role === 'super_admin';
@@ -51,6 +51,12 @@ export function CompanyAppearance() {
       }}
     >
       <h3 className="mb-3 text-base font-semibold">افتراضي الشركة</h3>
+      <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="وضع المظهر">
+        {([['light', 'فاتح'], ['dark', 'داكن'], ['system', 'اتباع النظام']] as const).map(([v, label]) => (
+          <Button key={v} size="sm" variant={modePreference === v ? 'primary' : 'secondary'}
+            onClick={() => setModePreference?.(v)}>{label}</Button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {isSuper ? (
           <Button

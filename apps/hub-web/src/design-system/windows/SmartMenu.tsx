@@ -86,7 +86,7 @@ export function SmartMenu({
       const t = e.target as Node;
       if (!menuRef.current?.contains(t) && !triggerRef.current?.contains(t)) close(false);
     };
-    const onResize = () => close(false);
+    const onResize = (e?: Event) => { if (e && menuRef.current?.contains(e.target as Node)) return; close(false); };
     document.addEventListener('mousedown', onPointer);
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', onResize, true);

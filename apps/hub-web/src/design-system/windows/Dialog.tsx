@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cx, dsFocus, dsFont, dsTransition, pad } from '../shared/ds';
 import { DsIcon } from '../shared/DsIcon';
@@ -59,7 +60,7 @@ export function Dialog({
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
 
-  return (
+  return createPortal(
     <div
       dir="rtl"
       className="fixed inset-0 z-50 flex items-center justify-center"
@@ -118,6 +119,5 @@ export function Dialog({
           </footer>
         ) : null}
       </div>
-    </div>
-  );
+    </div>, document.body);
 }

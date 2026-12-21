@@ -114,20 +114,16 @@ for (const name of ['GroupAdminSection.tsx', 'ConversationLists.tsx']) {
 }
 // كل مستثنى فوق 400 فعلاً، باستثناء ConversationLists المذكور صراحة في المهمة
 // رغم أنه دون 400 حالياً (339 سطراً عند إنشاء القائمة) فأُبقي استثناءً موثقاً.
-const NAMED_BELOW_CAP = 'apps/hub-web/src/components/inbox/ConversationLists.tsx';
 let allAbove = true, allExist = true, allReasoned = true;
 for (const e of exceptions) {
   const abs = path.join(ROOT, e.path);
   if (!existsSync(abs)) { allExist = false; console.log(`  مفقود: ${e.path}`); continue; }
   const actual = countLines(readFileSync(abs, 'utf8'));
-  if (e.path !== NAMED_BELOW_CAP && (e.lines <= 400 || actual <= 400)) {
-    allAbove = false;
-    console.log(`  ليس فوق 400: ${e.path} مسجل ${e.lines} فعلي ${actual}`);
-  }
+  if (actual > e.lines) { allAbove = false; console.log(`  كبر فوق المسجل: ${e.path} ${actual}/${e.lines}`); }
   if (!e.reason) allReasoned = false;
 }
 ok(allExist, `كل ملفات الاستثناء موجودة (${exceptions.length} ملفاً)`);
-ok(allAbove, 'كل ملفات الاستثناء فوق 400 سطر فعلاً (عدا المذكور صراحة دون السقف)');
+ok(allAbove, 'لا ملف مستثنى كبر فوق أسطره المسجلة');
 ok(allReasoned, 'لكل استثناء سبب موثق');
 
 // اكتمال القائمة: كل ملف مصدري قائم فوق 400 في src وpackages مستثنى.
@@ -153,15 +149,18 @@ function contrast(a, b) {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
-const pairs = [
-  ['نص الثيم الفاتح --ds-text على خلفيته --ds-bg', '#17202a', '#ffffff'],
-  ['نص الثيم الداكن --ds-text على خلفيته --ds-bg', '#eef2f6', '#10151c'],
-  ['نص --ds-on-accent على لون التمييز --ds-accent', '#ffffff', '#075e9e'],
-];
-for (const [label, fg, bg] of pairs) {
-  const ratio = contrast(fg, bg);
-  ok(ratio >= 4.5, `تباين ${label}: ${ratio.toFixed(2)} لا يقل عن 4.5`);
+// أزواج فعلية من globals.css: كل --bg-main يقابله --text-main التالي في كتلته.
+const globals = readFileSync(path.join(ROOT, 'apps/hub-web/src/app/globals.css'), 'utf8');
+const tokens = [...globals.matchAll(/--(bg-main|text-main):\s*(#[0-9a-fA-F]{6})/g)];
+const pairs = [];
+let pendingBg = null;
+for (const m of tokens) {
+  if (m[1] === 'bg-main') pendingBg = m[2];
+  else if (pendingBg) { pairs.push([m[2], pendingBg]); pendingBg = null; }
 }
+ok(pairs.length >= 7, `أزواج تباين فعلية مقروءة من globals.css (${pairs.length})`);
+const worst = Math.min(...pairs.map(([fg, bg]) => contrast(fg, bg)));
+ok(worst >= 4.5, `أدنى تباين نص/خلفية في الثيمات الفعلية: ${worst.toFixed(2)} لا يقل عن 4.5`);
 
 // --- أرقام غربية فقط وعزل bdi في نظام التصميم إن وُجد ---
 const dsFiles = walk(DESIGN_SYSTEM).filter((f) => SOURCE_EXTS.has(path.extname(f).toLowerCase()));

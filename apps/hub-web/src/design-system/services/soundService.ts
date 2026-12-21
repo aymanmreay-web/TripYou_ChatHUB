@@ -13,9 +13,11 @@ export const SOUND_MUTED_KEY = 'tripyou_sound_muted';
 export type SoundKind = 'send' | 'receive' | 'pop';
 
 let ctx: AudioContext | null = null;
+let sessionMuted: boolean | null = null; // بديل جلسة إن حُجب التخزين
 const listeners = new Set<(muted: boolean) => void>();
 
 export function isSoundMuted(): boolean {
+  if (sessionMuted !== null) return sessionMuted;
   try {
     return localStorage.getItem(SOUND_MUTED_KEY) === '1';
   } catch {
@@ -24,6 +26,7 @@ export function isSoundMuted(): boolean {
 }
 
 export function setSoundMuted(muted: boolean): void {
+  sessionMuted = muted;
   try {
     if (muted) localStorage.setItem(SOUND_MUTED_KEY, '1');
     else localStorage.removeItem(SOUND_MUTED_KEY);

@@ -37,6 +37,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlight = false;
 let retries = 0;
 let migrationPending = false;
+let generation = 0; // يبطل ردود جلسة سابقة بعد تصفير/خروج
 const listeners = new Set<Listener>();
 
 function notify(): void {
@@ -152,11 +153,16 @@ function scheduleSave(delay: number): void {
 
 /** إرسال الرقعة المعلّقة الآن (عند تسجيل الخروج مثلاً). */
 export async function flushAppearanceSave(): Promise<void> {
-  if (!loaded || inFlight || !pendingPatch) return;
+  if (!loaded) return;
+  if (inFlight) { // انتظر الجاري ثم أرسل ما تراكم أثناءه (خروج آمن)
+    while (inFlight) await new Promise((r) => setTimeout(r, 50));
+  }
+  if (!pendingPatch) return;
   const sent = pendingPatch;
   pendingPatch = null;
   inFlight = true;
   try {
+    const gen = generation;
     const state = await requestState({
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -167,7 +173,7 @@ export async function flushAppearanceSave(): Promise<void> {
       migrationPending = false;
       clearLegacyKeys();
     }
-    adoptState(state); // يعيد دمج أي تعديلات وصلت أثناء الإرسال
+    if (gen === generation) adoptState(state); // رد جلسة سابقة لا يتبنى
     if (pendingPatch) scheduleSave(SAVE_DELAY_MS);
   } catch {
     pendingPatch = mergePreferencePatch(sent, pendingPatch ?? {});
@@ -201,6 +207,7 @@ export async function saveCompanyDefault(
 
 /** تصفير نسخة العمل عند تسجيل الخروج حتى لا يرث مستخدم تالٍ مظهر سابقه. */
 export function resetAppearanceCache(): void {
+  generation += 1;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
   companyDefault = DEFAULT_COMPANY_PREFERENCE;

@@ -41,7 +41,7 @@ export function ChatShell({
         }}
       >
         {onBack ? (
-          <IconButton icon={ArrowRight} label="رجوع" iconSize={22} flipRtl onClick={onBack} />
+          <IconButton icon={ArrowRight} label="رجوع" iconSize={22} onClick={onBack} />
         ) : null}
         <span
           aria-hidden="true"

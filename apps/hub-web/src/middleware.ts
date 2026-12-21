@@ -59,6 +59,7 @@ export const config = {
     '/dev/:path*',
     '/design-kit/:path*',
     '/inbox/:path*',
+    '/inbox-v2/:path*',
     '/module/:path*',
     '/settings/:path*',
     '/admin/:path*',
