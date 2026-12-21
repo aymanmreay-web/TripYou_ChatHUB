@@ -36,9 +36,13 @@ export function EmojiPicker({ onPick, fallback, height = 320 }: EmojiPickerProps
         if (cancelled || !hostRef.current) return;
         const el: any = document.createElement('emoji-picker');
         if (arModule?.default) el.i18n = arModule.default;
-        el.locale = 'ar';
-        el.dataSource =
-          'https://cdn.jsdelivr.net/npm/emoji-picker-element-data@^1/ar/emojibase/data.json';
+        el.locale = 'en';
+        // إصلاح 2026-12-01 (عيب «تعذر تحميل رمز مشاعر»): حزمة البيانات
+        // لا تحتوي مجموعة عربية أصلاً — الرابط القديم يعيد 404 على الـCDN
+        // نفسه فلا تُبنى الشبكة أبداً. البيانات الآن محلية من نفس الأصل
+        // (public/emoji-data/en.json — emojibase كاملة، 1932 رمزاً) فلا
+        // اعتماد على شبكة خارجية؛ واجهة المنتقي تبقى عربية عبر i18n/ar.
+        el.dataSource = '/emoji-data/en.json';
         el.style.width = '100%';
         el.style.height = `${height}px`;
         el.addEventListener('emoji-click', (e: any) => {
