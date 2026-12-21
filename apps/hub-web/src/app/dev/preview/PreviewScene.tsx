@@ -82,10 +82,7 @@ const FIXTURE_DB_TAGS = [
 ];
 
 function applyRootAppearance(theme: AppTheme, mode: AppMode, density: 'comfortable' | 'compact') {
-  try {
-    localStorage.setItem('tripyou_theme', theme);
-    localStorage.setItem('tripyou_mode', mode);
-  } catch { /* ignore */ }
+  // لا كتابة مفاتيح مظهر محلية: المعاينة تطبّق على الجذر فقط (الحزمة الثانية).
   const root = document.documentElement;
   root.classList.remove(...THEME_KEYS, 'theme-violet', 'theme-ocean', 'dark', 'light');
   root.classList.add(theme, mode);

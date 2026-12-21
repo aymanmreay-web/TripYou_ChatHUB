@@ -1,0 +1,31 @@
+/*
+ * @task الحزمة الثانية — متغيرات الحركة الدلالية لنظام التصميم.
+ * المهمة: مدتان دلاليتان مربوطتان بمدد globals.css الموحدة
+ * (--d-fast/--d-normal) مع احترام مستوى حركة المستخدم
+ * (data-motion من applyAppearance) وتفضيل نظام التشغيل
+ * (prefers-reduced-motion) — الأقوى بينهما يغلب دائماً.
+ */
+html {
+  --ds-motion-fast: var(--d-fast, 120ms);
+  --ds-motion-base: var(--d-normal, 220ms);
+}
+
+/* حركة خفيفة: مدد أقصر دون إطفاء كامل. */
+html[data-motion='subtle'] {
+  --ds-motion-fast: 80ms;
+  --ds-motion-base: 140ms;
+}
+
+/* حركة مطفأة باختيار المستخدم: صفر فعلياً. */
+html[data-motion='off'] {
+  --ds-motion-fast: 0ms;
+  --ds-motion-base: 0ms;
+}
+
+/* تقليل حركة نظام التشغيل يغلب أي اختيار داخل المنصة. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    --ds-motion-fast: 0ms;
+    --ds-motion-base: 0ms;
+  }
+}

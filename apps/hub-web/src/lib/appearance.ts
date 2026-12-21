@@ -1,8 +1,21 @@
 /**
- * محرك المظهر المعتمد من نظام v1 (TripYou ChatHUB)
- * الإعدادات تُحفظ محلياً وتُطبَّق حياً على <html> كمتغيرات وسمات.
- * كل ما يُطبَّق هنا يعتمد متغيرات موجودة أصلاً في globals.css — لا قيم مكررة.
+ * @task الحزمة الثانية — محرك المظهر: قاعدة البيانات مصدر الحقيقة.
+ * المهمة: إبقاء واجهات الاستوديو القائمة (AppearanceConfig و
+ * loadAppearance/saveAppearance/applyAppearance) حتى لا ينكسر
+ * AppearancePanel، مع نقل الحفظ من localStorage إلى تفضيل المستخدم
+ * في قاعدة البيانات عبر خدمة المظهر (تجميع مؤجل). القراءة من نسخة
+ * عمل الخدمة التي يجلبها خطاف useAppearance بعد تسجيل الدخول؛
+ * قبل الجلب تُعاد قيم افتراضي الشركة. لا مظهر في localStorage بعد
+ * اليوم (الصوت وحده استثناء محلي في خدمة الأصوات).
  */
+import {
+  getEffectivePreference,
+  patchUserPreference,
+} from '../design-system/services/appearanceService';
+import {
+  DEFAULT_COMPANY_PREFERENCE,
+  sanitizeConfigPatch,
+} from '../design-system/types/appearancePreference';
 
 export interface AppearanceConfig {
   speed: 'normal' | 'slow';            // سرعة الحركات المحيطة (الشريط، الهالات)
@@ -29,69 +42,53 @@ export interface AppearanceConfig {
   };
 }
 
+/** الافتراضي مشتق من افتراضي الشركة في عقد التفضيل — مصدر واحد. */
 export const DEFAULT_APPEARANCE: AppearanceConfig = {
-  speed: 'normal',
-  bg: 'aurora',
-  contrast: false,
-  fontUI: "'IBM Plex Sans Arabic', 'Readex Pro Variable', system-ui, sans-serif",
-  fontHead: "'Readex Pro Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif",
-  size: 14, // WP2: الافتراضي = رمز --fs-base (14px) بدل 15px — إعداد المستخدم المحفوظ يتقدم دائماً
-  radius: 22,
-  glass: 60,
-  density: 'comfortable',
-  motion: 'full',
-  bubble: 'tail',
-  avatar: 'ring',
-  nav: 'full',
-  primaryCustom: null,
-  staffCan: { mode: true, preset: true, size: true, density: true, motion: true, bubble: false },
+  ...DEFAULT_COMPANY_PREFERENCE.config,
+  staffCan: { ...DEFAULT_COMPANY_PREFERENCE.config.staffCan },
 };
-
-const STORAGE_KEY = 'tripyou_appearance';
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
-/** قراءة الإعدادات المحفوظة مع دمج آمن مع الافتراضي وتجاوز القيم الفاسدة. */
+/**
+ * إعدادات المظهر الفعّالة الحالية (افتراضي شركة مدموجاً بتفضيل
+ * المستخدم من قاعدة البيانات). متزامنة كما كانت حتى لا ينكسر
+ * مستهلكوها؛ الجلب نفسه يقوم به خطاف useAppearance.
+ */
 export function loadAppearance(): AppearanceConfig {
-  const base: AppearanceConfig = { ...DEFAULT_APPEARANCE, staffCan: { ...DEFAULT_APPEARANCE.staffCan } };
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return base;
-    const saved = JSON.parse(raw);
-    if (saved && typeof saved === 'object') {
-      (Object.keys(base) as (keyof AppearanceConfig)[]).forEach((k) => {
-        if (k === 'staffCan') {
-          if (saved.staffCan && typeof saved.staffCan === 'object') {
-            (Object.keys(base.staffCan) as (keyof AppearanceConfig['staffCan'])[]).forEach((sk) => {
-              if (typeof saved.staffCan[sk] === 'boolean') base.staffCan[sk] = saved.staffCan[sk];
-            });
-          }
-          return;
-        }
-        if (saved[k] !== undefined && saved[k] !== null && typeof saved[k] === typeof base[k]) {
-          (base as unknown as Record<string, unknown>)[k] = saved[k];
-        }
-      });
-      if (base.primaryCustom !== null && !HEX_RE.test(base.primaryCustom)) base.primaryCustom = null;
-    }
-  } catch {
-    // تجاهل — نعيد الافتراضي
-  }
-  return base;
+  const cfg = getEffectivePreference().config;
+  return { ...cfg, staffCan: { ...cfg.staffCan } };
 }
 
-/** حفظ الإعدادات محلياً. */
+/**
+ * حفظ إعدادات الاستوديو في تفضيل المستخدم بقاعدة البيانات
+ * (مجمّعاً مؤجلاً عبر الخدمة، ومنقّى قبل الحفظ). التطبيق الحي
+ * يبقى مسؤولية applyAppearance كما كان.
+ */
 export function saveAppearance(cfg: AppearanceConfig): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-  } catch {
-    // تجاهل
+  // الحقول المتغيرة فقط: لوحة المظهر ترسل الإعداد الكامل، وحفظه كله
+  // في تفضيل المستخدم يجمّد افتراضي الشركة عنده فلا يصله أي تغيير
+  // لاحق فيه. الفرق وحده هو ما اختاره المستخدم فعلاً.
+  const current = getEffectivePreference().config;
+  const diff: Partial<AppearanceConfig> = {};
+  (Object.keys(cfg) as (keyof AppearanceConfig)[]).forEach((k) => {
+    if (k === 'staffCan') {
+      if (JSON.stringify(cfg.staffCan) !== JSON.stringify(current.staffCan)) {
+        diff.staffCan = { ...cfg.staffCan };
+      }
+    } else if (cfg[k] !== current[k]) {
+      (diff as Record<string, unknown>)[k] = cfg[k];
+    }
+  });
+  if (Object.keys(diff).length > 0) {
+    patchUserPreference({ config: sanitizeConfigPatch(diff) });
   }
 }
 
 /**
  * تطبيق الإعدادات حياً على <html>: حجم الخط (rem يتدرج معه كل شيء)، الاستدارة، الزجاج،
  * الخطوط، اللون المخصص، ومفاتيح الحركة والخلفية والفقاعات والكثافة والتباين.
+ * متغيرات --ds-* الدلالية تتبع هذه القيم عبر ربطها في design-system/themes.
  */
 export function applyAppearance(cfg: AppearanceConfig): void {
   if (typeof document === 'undefined') return;

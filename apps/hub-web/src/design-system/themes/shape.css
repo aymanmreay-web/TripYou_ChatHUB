@@ -1,0 +1,33 @@
+/*
+ * @task الحزمة الثانية — متغيرات الشكل: استدارة وظل ومسافات وكثافة.
+ * المهمة: سلم شكل دلالي مشتق من رموز globals.css القائمة
+ * (--radius-ui يكتبها applyAppearance من تفضيل المستخدم، و--d عامل
+ * الكثافة) فتتبع كل المكوّنات إعداد الاستدارة/الكثافة حياً.
+ */
+html {
+  /* الكثافة: عامل globals.css نفسه (1 مريحة / 0.82 مدمجة). */
+  --ds-density: var(--d, 1);
+
+  /* الاستدارة: مشتقة نسبياً من استدارة المستخدم (--radius-ui). */
+  --ds-radius-sm: calc(var(--radius-ui, 22px) * 0.45);
+  --ds-radius-md: calc(var(--radius-ui, 22px) * 0.7);
+  --ds-radius-lg: var(--radius-ui, 22px);
+
+  /* المسافات: سلم 4px مضروب بعامل الكثافة. */
+  --ds-space-1: calc(4px * var(--ds-density));
+  --ds-space-2: calc(8px * var(--ds-density));
+  --ds-space-3: calc(12px * var(--ds-density));
+  --ds-space-4: calc(16px * var(--ds-density));
+  --ds-space-5: calc(24px * var(--ds-density));
+  --ds-space-6: calc(32px * var(--ds-density));
+}
+
+/* الظلال: أخف في الفاتح، وأعمق في الداكن ليفصل الأسطح. */
+html.light {
+  --ds-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.08);
+  --ds-shadow-md: 0 4px 12px rgb(0 0 0 / 0.1), 0 2px 4px rgb(0 0 0 / 0.06);
+}
+html.dark {
+  --ds-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.35);
+  --ds-shadow-md: 0 6px 18px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.4);
+}

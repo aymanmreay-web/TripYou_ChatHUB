@@ -1,0 +1,10 @@
+/*
+ * @task الحزمة الثانية — مجمّع متغيرات التصميم الدلالية.
+ * المهمة: نقطة استيراد واحدة في layout.tsx (بعد globals.css)
+ * تجمع ملفات الثيم المقسمة بمسؤولية واحدة لكل ملف.
+ */
+@import './colors.css';
+@import './typography.css';
+@import './shape.css';
+@import './motion.css';
+@import './icons.css';

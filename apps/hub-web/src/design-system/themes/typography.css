@@ -1,0 +1,13 @@
+/*
+ * @task الحزمة الثانية — متغيرات الخطوط الدلالية لنظام التصميم.
+ * المهمة: أسماء دلالية للخطين المعتمدين مربوطة بمتغيرات globals.css
+ * (--font-ui/--font-head) التي يكتبها applyAppearance من تفضيل
+ * المستخدم في قاعدة البيانات، فلا خط صلب خارج هذا الربط.
+ */
+html {
+  --ds-font-ui: var(--font-ui);
+  --ds-font-head: var(--font-head);
+  /* حجم الخط الأساسي: رمز globals.css، ويتجاوزه إعداد المستخدم
+     inline على <html> فيتقدم دائماً (font-size في applyAppearance). */
+  --ds-font-size: var(--fs-base, 14px);
+}

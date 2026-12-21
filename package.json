@@ -10,7 +10,10 @@
     "build": "npm --workspace=apps/hub-web run build",
     "start": "npm --workspace=apps/hub-web run start",
     "test:permissions": "node tests/permissions/build.mjs && node tests/permissions/test.mjs",
-    "visual:capture": "node scripts/visual/capture.mjs"
+    "visual:capture": "node scripts/visual/capture.mjs",
+    "design:gate": "node scripts/design-gate/check.mjs",
+    "test:design-system": "node tests/design-system/test.mjs",
+    "prebuild": "npm run design:gate"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",

@@ -1,0 +1,46 @@
+/*
+ * @task الحزمة الثانية — متغيرات الألوان الدلالية لنظام التصميم.
+ * المهمة: نشر أسماء دلالية ثابتة (--ds-*) فوق متغيرات globals.css
+ * القائمة لكل ثيم/وضع، فتستهلك المكوّنات المعنى لا اسم الثيم.
+ * هذا المجلد وحده المسموح فيه بقيم لون صلبة (احتياطيات فقط)؛
+ * القيم الحية تأتي من كتل الثيمات في globals.css عبر var().
+ */
+
+/* الربط العام: يعمل مع أي ثيم لأن المتغيرات المصدر تتبدل معه. */
+html {
+  --ds-bg: var(--bg-main);
+  --ds-surface: var(--card-bg);
+  --ds-surface-muted: var(--card-elevated, var(--card-bg));
+  --ds-text: var(--text-main);
+  --ds-text-muted: var(--text-muted);
+  --ds-border: var(--border-subtle, var(--card-border));
+  --ds-accent: var(--accent, var(--primary));
+  --ds-accent-soft: var(--accent-soft, color-mix(in srgb, var(--ds-accent) 12%, transparent));
+  --ds-danger: var(--bad);
+  --ds-success: var(--ok);
+  --ds-warning: var(--warn);
+}
+
+/* الوضع الفاتح: لون التمييز مشبّع، فيحمل نصاً أبيض فوقه. */
+html.light {
+  --ds-on-accent: #ffffff;
+  --ds-danger: var(--bad, #c5221f);
+  --ds-success: var(--ok, #188038);
+  --ds-warning: var(--warn, #b06000);
+}
+
+/* الوضع الداكن: لون التمييز باستيل فاتح (globals.css: --accent-d)،
+   فالنص فوقه بلون خلفية الثيم الداكنة نفسها ليبقى مقروءاً. */
+html.dark {
+  --ds-on-accent: var(--bg-main);
+  --ds-danger: var(--bad, #f28b82);
+  --ds-success: var(--ok, #81c995);
+  --ds-warning: var(--warn, #fdd663);
+}
+
+/* تباين أعلى (applyAppearance يكتب data-contrast): النص الثانوي
+   يُشدَّد أصلاً في globals.css وينعكس هنا عبر --text-muted،
+   والحدود تُقوّى بخلطها بلون النص. */
+html[data-contrast='1'] {
+  --ds-border: color-mix(in srgb, var(--text-main) 32%, transparent);
+}

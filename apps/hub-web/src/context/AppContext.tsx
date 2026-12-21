@@ -5,38 +5,20 @@ import { StaffMe, WhatsAppLine, ModuleContract } from '../types';
 import { MOCK_LINES, RAW_MODULES, filterModulesForUser } from '../lib/mock-data';
 import { loadAuthState, signOut, AuthStatus } from '../lib/authDb';
 import { supabase } from '../lib/supabase';
-import { loadAppearance, applyAppearance } from '../lib/appearance';
-
-import {
-  APPEARANCE_DEFAULTS_VERSION,
-  APPEARANCE_OWNED_KEYS,
-  APPEARANCE_VERSION_KEY,
-  DEFAULT_THEME, migrateThemeKey, type AppTheme,
-} from '../lib/themes';
+import { DEFAULT_THEME, type AppTheme } from '../lib/themes';
+import { useAppearance } from '../design-system/hooks/useAppearance';
+import { flushAppearanceSave } from '../design-system/services/appearanceService';
+import type { AppearanceMode } from '../design-system/types/appearancePreference';
+import { THEME_PRESETS } from '../design-system/themes/themePresets';
 
 export type { AppTheme };
 export { DEFAULT_THEME };
 
-/** الثيمات السبعة المعتمدة — مفاتيحها هي أسماء فئات globals.css الحقيقية (إصلاح المرحلة 2). */
-export const THEMES: { key: AppTheme; label: string; colors: [string, string, string, string]; hint?: string }[] = [
-  { key: 'theme-google', label: 'جوجل', colors: ['#4285F4', '#EA4335', '#FBBC04', '#34A853'] },
-  { key: 'theme-purple', label: 'بنفسجي ملكي', colors: ['#7C3AED', '#A855F7', '#F59E0B', '#C084FC'] },
-  { key: 'theme-blue', label: 'محيط', colors: ['#0EA5E9', '#06B6D4', '#6366F1', '#22D3EE'] },
-  { key: 'theme-emerald', label: 'زمرد', colors: ['#10B981', '#34D399', '#FBBF24', '#059669'] },
-  { key: 'theme-sunset', label: 'غروب', colors: ['#F97316', '#EF4444', '#FBBF24', '#EC4899'] },
-  { key: 'theme-graphite', label: 'جرافيت', colors: ['#64748B', '#94A3B8', '#CBD5E1', '#475569'] },
-  { key: 'theme-glow', label: 'متوهج', colors: ['#4361EE', '#E0AEFF', '#F72585', '#7DD3FC'], hint: 'بطاقات بحدود متدرجة وتوهج ملوّن' },
-];
+/** الثيمات السبعة المعتمدة — مصدرها الوحيد ملف عينات الثيمات. */
+export const THEMES = THEME_PRESETS;
 
-const ALL_THEME_KEYS: AppTheme[] = THEMES.map((t) => t.key);
-/** فئات قديمة لم تعد تُصدَر، تُزال من الجذر عند التبديل حتى لا تتراكم. */
-const LEGACY_THEME_CLASSES = ['theme-violet', 'theme-ocean'];
-
-/** ترحيل القيم المخزّنة القديمة (violet/ocean) إلى أسماء globals.css الحقيقية. */
-function migrateTheme(saved: string | null): AppTheme {
-  return migrateThemeKey(saved);
-}
 export type AppMode = 'dark' | 'light';
+export type { AppearanceMode };
 
 interface AppContextType {
   user: StaffMe;
@@ -51,14 +33,15 @@ interface AppContextType {
   adminModules: ModuleContract[];
   isLoggedIn: boolean;
   logout: () => Promise<void>;
-  // Dynamic Multi-Theming Engine States
   theme: AppTheme;
   setTheme: (theme: AppTheme) => void;
   mode: AppMode;
   setMode: (mode: AppMode) => void;
   toggleMode: () => void;
-  // تثبيت القائمة الجانبية (NAV-FIX): مثبّتة = تبقى متمددة ويحجز
-  // التخطيط عرضها؛ غير مثبّتة = سلوك التحويم الطافي (WP2).
+  // تفضيل الوضع في قاعدة البيانات (يشمل اتباع النظام)؛ اختياري للمعاينة.
+  modePreference?: AppearanceMode;
+  setModePreference?: (mode: AppearanceMode) => void;
+  // تثبيت القائمة الجانبية: مثبّتة تحجز عرضها، وإلا تحويم طافٍ.
   railPinned: boolean;
   setRailPinned: (pinned: boolean) => void;
 }
@@ -74,9 +57,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<StaffMe | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatus>('loading');
   const [selectedLineId, setSelectedLineId] = useState<string>('line-01');
-  const [theme, setThemeState] = useState<AppTheme>(DEFAULT_THEME);
-  const [mode, setModeState] = useState<AppMode>('light');
   const [railPinned, setRailPinnedState] = useState<boolean>(false);
+  // الحزمة الثانية: المظهر من قاعدة البيانات لكل مستخدم عبر الخطاف.
+  const appearance = useAppearance(authStatus === 'active');
+  const { theme, mode, modePreference, setTheme, setMode, setModePreference, toggleMode } = appearance;
   const [dbLines, setDbLines] = useState<WhatsAppLine[]>([]);
 
   // تحميل الخطوط الفعلية المعتمدة من سوبابيز
@@ -109,69 +93,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     loadLines();
   }, []);
 
-  // Load user and theme from localStorage if present
+  // الخط المختار وتثبيت القائمة تفضيلا جهاز قائمان (ليسا مظهراً)؛
+  // المظهر نفسه يأتي من قاعدة البيانات عبر خطاف useAppearance أعلاه.
   useEffect(() => {
     try {
-      // ChatHUB v2 (مهمة 7): نفس حارس إصدار الافتراضيات في سكربت الإقلاع —
-      // حالة React يجب أن توافق ما رُسم قبل الترطيب.
-      if (localStorage.getItem(APPEARANCE_VERSION_KEY) !== APPEARANCE_DEFAULTS_VERSION) {
-        for (const k of APPEARANCE_OWNED_KEYS) localStorage.removeItem(k);
-        localStorage.setItem(APPEARANCE_VERSION_KEY, APPEARANCE_DEFAULTS_VERSION);
-      }
       const savedLine = localStorage.getItem('tripyou_hub_line_id');
-      const savedTheme = migrateTheme(localStorage.getItem('tripyou_theme'));
-      const savedMode = (localStorage.getItem('tripyou_mode') as AppMode) || 'light';
-
-      if (savedLine) {
-        setSelectedLineId(savedLine);
-      }
-      setThemeState(savedTheme);
-      setModeState(savedMode);
-      // ChatHUB v2 (مهمة 7): مفتاح «القائمة الجانبية» في استوديو المظهر
-      // (nav: كاملة/أيقونات) مستهلَك هنا — التثبيت الصريح للمستخدم يتقدم،
-      // وغيابه يقرأ إعداد الاستوديو، فلا مفتاح بلا أثر.
+      if (savedLine) setSelectedLineId(savedLine);
       const railStored = localStorage.getItem('tripyou_rail_pinned');
-      setRailPinnedState(railStored !== null ? railStored === '1' : loadAppearance().nav === 'full');
-
-      // Synchronize <html> classes immediately
-      const root = document.documentElement;
-      root.classList.remove(...ALL_THEME_KEYS, ...LEGACY_THEME_CLASSES, 'dark', 'light');
-      root.classList.add(savedTheme, savedMode);
-      // تطبيق إعدادات استوديو المظهر (حجم الخط، الاستدارة، الزجاج، الحركة، الخلفية...)
-      applyAppearance(loadAppearance());
+      if (railStored !== null) setRailPinnedState(railStored === '1');
     } catch {
       // ignore
     }
   }, []);
 
-  const setTheme = (newTheme: AppTheme) => {
-    setThemeState(newTheme);
+  // غياب تثبيت صريح: إعداد «القائمة الجانبية» في تفضيل المظهر بقاعدة
+  // البيانات يقرر (nav: كاملة/أيقونات) فور وصوله.
+  useEffect(() => {
+    if (!appearance.ready) return;
     try {
-      localStorage.setItem('tripyou_theme', newTheme);
-      const root = document.documentElement;
-      root.classList.remove(...ALL_THEME_KEYS, ...LEGACY_THEME_CLASSES);
-      root.classList.add(newTheme);
+      if (localStorage.getItem('tripyou_rail_pinned') === null) {
+        setRailPinnedState(appearance.preference.config.nav === 'full');
+      }
     } catch {
       // ignore
     }
-  };
-
-  const setMode = (newMode: AppMode) => {
-    setModeState(newMode);
-    try {
-      localStorage.setItem('tripyou_mode', newMode);
-      const root = document.documentElement;
-      root.classList.remove('dark', 'light');
-      root.classList.add(newMode);
-    } catch {
-      // ignore
-    }
-  };
-
-  const toggleMode = () => {
-    const nextMode = mode === 'dark' ? 'light' : 'dark';
-    setMode(nextMode);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appearance.ready]);
 
   const setRailPinned = (pinned: boolean) => {
     setRailPinnedState(pinned);
@@ -211,6 +158,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = async () => {
+    // إرسال أي حفظ مظهر معلّق قبل فقدان الجلسة، ثم تصفير نسخة العمل
+    // يتم في الخطاف عند تحول الحالة إلى anonymous.
+    await flushAppearanceSave();
     await signOut();
     setMe(null);
     setAuthStatus('anonymous');
@@ -278,6 +228,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         mode,
         setMode,
         toggleMode,
+        modePreference,
+        setModePreference,
         railPinned,
         setRailPinned,
       }}

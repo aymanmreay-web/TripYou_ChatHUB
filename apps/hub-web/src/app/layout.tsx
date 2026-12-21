@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import './fonts';
 import './globals.css';
+// الحزمة الثانية: متغيرات التصميم الدلالية (--ds-*) فوق globals.css.
+import '../design-system/themes/index.css';
 import { AppProvider } from '../context/AppContext';
+import { DEFAULT_THEME_COLOR } from '../design-system/themes/themePresets';
 
 export const metadata: Metadata = {
   title: 'TripYou ChatHUB | مركز إدارة المحادثات',
@@ -32,7 +35,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   // PWA-SPEC: لون الثيم من --bg-main للثيم البنفسجي الداكن الافتراضي
-  themeColor: '#07040E',
+  themeColor: DEFAULT_THEME_COLOR,
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -47,37 +50,12 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className="light theme-purple" suppressHydrationWarning>
       <head>
-        {/* منع الوميض FOUC Prevention Script في قمة الـ Head — مع ترحيل مفاتيح الثيمات القديمة (violet/ocean) إلى أسماء globals.css الحقيقية (purple/blue) */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                try {
-                  // ChatHUB v2 (مهمة 7): ترحيل الافتراضيات بإصدار — مرة
-                  // واحدة تُصفَّر مفاتيح المظهر القديمة فيسري الافتراضي
-                  // المعتمد (فاتح + Purple) على الأجهزة العائدة أيضاً.
-                  if (localStorage.getItem('tripyou_defaults_v') !== '2') {
-                    localStorage.removeItem('tripyou_theme');
-                    localStorage.removeItem('tripyou_mode');
-                    localStorage.removeItem('tripyou_appearance');
-                    localStorage.setItem('tripyou_defaults_v', '2');
-                  }
-                  var map = { 'theme-violet': 'theme-purple', 'theme-ocean': 'theme-blue' };
-                  var keys = ['theme-google','theme-purple','theme-blue','theme-emerald','theme-sunset','theme-graphite','theme-glow'];
-                  var saved = localStorage.getItem('tripyou_theme');
-                  saved = saved ? (map[saved] || saved) : 'theme-purple';
-                  if (keys.indexOf(saved) === -1) saved = 'theme-purple';
-                  var savedMode = localStorage.getItem('tripyou_mode') || 'light';
-                  var root = document.documentElement;
-                  root.classList.remove.apply(root.classList, keys.concat(['theme-violet','theme-ocean','dark','light']));
-                  root.classList.add(saved, savedMode);
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
+        {/* الحزمة الثانية: لا سكربت إقلاع يقرأ مظهراً من localStorage —
+            قاعدة البيانات مصدر الحقيقة، والافتراضي المعتمد (فاتح +
+            بنفسجي) يُرسم أولاً ثم يطبّق خطاف useAppearance تفضيل
+            المستخدم فور جلبه بعد تسجيل الدخول. */}
       </head>
-      <body className="bg-[var(--bg-main)] text-[var(--text-main)] min-h-screen antialiased selection:bg-purple-600 selection:text-white transition-colors duration-200">
+      <body className="bg-[var(--bg-main)] text-[var(--text-main)] min-h-screen antialiased selection:bg-[var(--ds-accent)] selection:text-[var(--ds-on-accent)] transition-colors duration-200">
         <div className="aurora" aria-hidden="true"><i /><i /><i /><i /></div>
         <AppProvider>
           {children}

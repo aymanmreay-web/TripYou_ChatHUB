@@ -1,5 +1,4 @@
 'use client';
-
 /**
  * لوحة «المظهر والثيمات» داخل مركز الإعدادات (WP-IA-1).
  * هذا هو محتوى صفحة /admin_appearance كاملاً كما هو — نُقل حرفياً إلى هنا
@@ -16,7 +15,6 @@
  * «عام» في هذا المركز عبر hub.company_settings، ولا مخزن هوية محلياً
  * موازياً بعد اليوم (كان التبويب يحفظ في localStorage فقط).
  */
-
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Lock, Palette, Check, Copy, RotateCcw, ArrowRight } from 'lucide-react';
@@ -38,12 +36,10 @@ import {
   type InboxAppearanceSettings,
 } from '../../lib/settings/inboxAppearance';
 import { toast } from '../../components/common/Toaster';
-
+import { subscribeAppearance } from '../../design-system/services/appearanceService';
 /* ───────────────────────── أدوات مساعدة ───────────────────────── */
-
 const SWATCH = ['#1A73E8', '#EA4335', '#F9AB00', '#188038', '#7C3AED', '#0369A1', '#C2410C', '#334155'];
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
-
 /**
  * محاذاة الثيمات (إصلاح المنسق، المرحلة 2): مفاتيح AppContext أصبحت هي
  * أسماء فئات globals.css الحقيقية نفسها (theme-purple/theme-blue بدل
@@ -59,7 +55,6 @@ const GLOBALS_CLASS: Record<string, string> = {
   'theme-graphite': 'theme-graphite',
   'theme-glow': 'theme-glow',
 };
-
 /** صف إعداد بنمط v1: عنوان + وصف + عنصر تحكم في الجهة الأخرى */
 function Gr({ title, desc, children, col }: { title: string; desc?: string; children?: React.ReactNode; col?: boolean }) {
   return (
@@ -72,7 +67,6 @@ function Gr({ title, desc, children, col }: { title: string; desc?: string; chil
     </div>
   );
 }
-
 function Slider({ value, min, max, step, onChange, unit }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; unit: string }) {
   const p = ((value - min) / (max - min)) * 100;
   return (
@@ -92,7 +86,6 @@ function Slider({ value, min, max, step, onChange, unit }: { value: number; min:
     </div>
   );
 }
-
 /* ───────────────────────── اللوحة ───────────────────────── */
 
 type TabKey = 'themes' | 'inbox' | 'colors' | 'fonts' | 'surfaces' | 'perm' | 'adv';
@@ -110,6 +103,9 @@ export function AppearancePanel() {
     typeof window === 'undefined' ? DEFAULT_APPEARANCE : loadAppearance()
   );
   const [tab, setTab] = useState<TabKey>('themes');
+  // مزامنة مع جلب قاعدة البيانات وتعديلات الأجهزة الأخرى (الحزمة الثانية).
+  useEffect(() => subscribeAppearance((eff) => setCfg((prev) =>
+    JSON.stringify(prev) === JSON.stringify(eff.config) ? prev : eff.config)), []);
   const [pvDev, setPvDev] = useState<'desktop' | 'tablet' | 'phone'>('desktop');
   const [importText, setImportText] = useState('');
 

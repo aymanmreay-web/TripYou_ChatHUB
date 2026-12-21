@@ -14,6 +14,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+RUN node scripts/design-gate/check.mjs
 RUN npm --workspace=apps/hub-web run build
 
 FROM base AS runner
@@ -21,9 +22,6 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
-# R-1: Chromium لتوليد PDF التقارير خادمياً (قالب HTML + خط عربي مضمّن)
-RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates
-ENV CHROMIUM_PATH="/usr/bin/chromium-browser"
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
@@ -36,4 +34,3 @@ USER nextjs
 EXPOSE 3000
 
 CMD ["node", "apps/hub-web/server.js"]
-
