@@ -1,5 +1,5 @@
 # TripYOU — منصة إدارة ومحادثات واتساب الموحدة (TripYou ChatHUB)
-منصة إدارة ومحادثات واتساب موحدة لعدة خطوط وأرقام متصلة مباشرة بـ Evolution API لشركة TripYou (بإشراف م. أيمن مريعي — بدون Chatwoot نهائياً وبدون أي وسيط ثقيل).
+منصة إدارة ومحادثات واتساب موحدة لعدة خطوط وأرقام متصلة مباشرة بـ Evolution API لشركة TripYou (بإشراف م. أيمن مريعي).
 
 ابدأ من: `docs/README.md` أو `docs/plans/00-PLAN.md` ثم `docs/coordination/README.md`.
 
