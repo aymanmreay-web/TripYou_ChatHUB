@@ -54,10 +54,18 @@ interface ConversationListProps {
   onLongPressRow?: (id: string) => void;
   /** 2026-12-01: قائمة إجراءات الصف (تثبيت/أرشفة/تحديد/حذف) — ضغطة مستمرة أو نقر أيمن */
   onRowActionMenu?: (conv: ConversationItem, pos: { x: number; y: number }) => void;
+  /** سحب الصف (2026-12-01 20:08): لليسار تثبيت/حذف، ولليمين أرشفة — تُنفَّذ في الأب بمعالجات قائمة الصف نفسها */
+  /** هل يظهر زر الحذف في منطقة سحب الصف (صلاحية inbox.delete — كبوابة قائمة الصف) */
   /** WP9: دخول وضع التحديد من زر «تحديد» بجانب البحث */
   onEnterSelectMode?: () => void;
   /** WP9: شريط إجراءات التحديد الجماعي (يُبنى في الأب: BulkActionBar) */
   selectionBar?: React.ReactNode;
+  /** بند 4 (2026-12-01): قسم «الخطوط» في قائمة التصفية — خطوط الصناديق
+      المحددة حالياً فقط؛ عدسة تصفية لا تكتب اسم خط على أي محادثة */
+  lineFilter?: string;
+  onLineFilterChange?: (name: string) => void;
+  lineOptions?: { name: string }[];
+  lineCounts?: Record<string, number>;
 }
 
 export function ConversationList({
@@ -87,6 +95,10 @@ export function ConversationList({
   onRowActionMenu,
   onEnterSelectMode,
   selectionBar,
+  lineFilter = 'all',
+  onLineFilterChange,
+  lineOptions,
+  lineCounts,
 }: ConversationListProps) {
   const [filterMenuPos, setFilterMenuPos] = useState<{ right: number; top: number } | null>(null);
 
@@ -194,6 +206,9 @@ export function ConversationList({
               ? {
                   right: filterMenuPos.right,
                   top: Math.min(filterMenuPos.top, window.innerHeight - 360),
+                  // القائمة لا تتجاوز أسفل الشاشة أبداً: ارتفاعها الأقصى
+                  // محسوب من موضع فتحها، وداخلها يمرَّر (قاعدة Menu نفسها)
+                  maxHeight: `calc(100dvh - ${Math.min(filterMenuPos.top, window.innerHeight - 360)}px - 12px)`,
                 }
               : undefined
           }
@@ -220,6 +235,48 @@ export function ConversationList({
               </Button>
             );
           })}
+          {/* قسم «الخطوط» (بند 4): خطوط الصناديق المحددة — تصفية فقط */}
+          {onLineFilterChange && lineOptions && lineOptions.length > 0 && (
+            <>
+              <div className="mx-3 my-1.5 border-t border-[var(--border-subtle)]" aria-hidden="true" />
+              <div className="px-3 pt-1 pb-1 text-[10px] font-bold text-[var(--text-muted)]">الخطوط</div>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  onLineFilterChange('all');
+                  setFilterMenuPos(null);
+                }}
+                className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs hover:bg-[var(--card-elevated)] ${
+                  lineFilter === 'all' ? 'bg-[var(--accent-soft)] font-bold text-[var(--primary)]' : 'text-[var(--text-main)] font-medium'
+                }`}
+              >
+                <span className="flex-1">كل الخطوط</span>
+                {lineFilter === 'all' && <Check className="w-3.5 h-3.5 shrink-0" />}
+              </Button>
+              {lineOptions.map((opt) => {
+                const active = lineFilter === opt.name;
+                return (
+                  <Button
+                    key={opt.name}
+                    variant="ghost"
+                    onClick={() => {
+                      onLineFilterChange(opt.name);
+                      setFilterMenuPos(null);
+                    }}
+                    className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs hover:bg-[var(--card-elevated)] ${
+                      active ? 'bg-[var(--accent-soft)] font-bold text-[var(--primary)]' : 'text-[var(--text-main)] font-medium'
+                    }`}
+                  >
+                    <span className="flex-1">{getLineDisplayTitle(opt.name)}</span>
+                    {typeof lineCounts?.[opt.name] === 'number' && (
+                      <span className="text-[11px] text-[var(--text-muted)] font-mono">{lineCounts[opt.name]}</span>
+                    )}
+                    {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </Button>
+                );
+              })}
+            </>
+          )}
         </Menu>
       </div>
       </>
@@ -233,7 +290,7 @@ export function ConversationList({
             onLoadMore();
           }
         }}
-        className="flex-1 overflow-y-auto px-2 py-2 space-y-1.5"
+        className="flex-1 overflow-y-auto px-2 pt-2 pb-[calc(var(--bottom-inset)+8px)] space-y-1.5"
       >
         {loadingChats && !hasAnyConversations ? (
           <div className="p-8 text-center flex flex-col items-center justify-center gap-2">

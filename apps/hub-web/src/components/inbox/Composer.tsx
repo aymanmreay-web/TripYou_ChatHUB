@@ -9,16 +9,17 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Ban, Check, ChevronDown, Contact, FileText, GraduationCap, Image as ImageIcon, Loader2, Lock, MapPin, Mic, Moon, Paperclip, PhoneCall,
-  Reply, Send, ShieldAlert, Smile, Trash2, Unlock, Video, X, Zap,
+  Ban, BarChart3, Camera, Check, ChevronDown, Contact, FileText, GraduationCap, Image as ImageIcon, Loader2, Lock, MapPin, Mic, Moon, Paperclip, PhoneCall,
+  Reply, Send, ShieldAlert, Smile, Sparkles, Trash2, Unlock, Video, X, Zap,
 } from 'lucide-react';
+import { notify } from '../overlay/notify';
 import { Button, IconButton } from '../ui';
 import { Menu } from '../overlay/Menu';
 import { AR } from '../../lib/i18n/ar';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { toast } from '../common/Toaster';
 import { ComposerInput, ComposerInputHandle } from './ComposerInput';
-import { lineHealthMeta } from '../../lib/inbox/lineHealth';
+import { LineHealthDot } from './LineHealthDot';
 import { EmojiPicker } from './EmojiPicker';
 import { RecordingClock } from './RecordingClock';
 
@@ -91,6 +92,8 @@ export interface ComposerProps {
   isQuietHoursActive: boolean;
   /** إرسال رسالة غنية (ملصق/موقع/جهة اتصال) عبر Evolution /rich */
   onSendRich?: (kind: 'sticker' | 'location' | 'contact', payload: Record<string, any>) => void;
+  /** بند 6: معاينة وسائط من شريط الوسائط الحديثة في عارض الأب — اختياري */
+  onPreviewMedia?: (url: string, kind: 'image' | 'video') => void;
 }
 
 export function Composer({
@@ -108,7 +111,7 @@ export function Composer({
   allowedSendInstances, handleChooseSendLine, getLineDisplayTitle,
   composerRef, handleComposerTextChange, handleComposerKeyDown, isSending,
   isBreakerTripped, hasText, handleStartVoiceRecording, isQuietHoursActive,
-  onSendRich,
+  onSendRich, onPreviewMedia,
 }: ComposerProps) {
   const [recordingLocked, setRecordingLocked] = useState(false);
   const [pickerTab, setPickerTab] = useState<'emoji' | 'sticker'>('emoji');
@@ -117,7 +120,7 @@ export function Composer({
   const [contactForm, setContactForm] = useState({ fullName: '', phoneNumber: '', organization: '' });
   // منتقيات المؤلّف الأربعة (ردود جاهزة/مرفقات/إيموجي/خط الإرسال) متموضعة موضعياً
   // مباشرة فوق أزرارها داخل حاويات relative، فلا تنزاح إلى جانب الصفحة أبداً.
-  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [attachTrayOpen, setAttachTrayOpen] = useState(false);
   const attachBtnRef = useRef<HTMLButtonElement | null>(null);
   const cannedBtnRef = useRef<HTMLButtonElement | null>(null);
   const emojiBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -127,7 +130,63 @@ export function Composer({
     if (!fileInputRef.current) return;
     fileInputRef.current.accept = acceptTypes;
     fileInputRef.current.click();
-    setAttachMenuOpen(false);
+    setAttachTrayOpen(false);
+  };
+
+  /* بند 6 (مطابقة واتساب): كاميرا مباشرة + استطلاع من الصينية +
+     شريط وسائط المحادثة الحديثة */
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
+  const [pollMulti, setPollMulti] = useState(false);
+  const [pollSending, setPollSending] = useState(false);
+  const [recentMedia, setRecentMedia] = useState<{ id: string; url: string; kind: string }[]>([]);
+  const recentMediaFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!attachTrayOpen || !activeConversation) return;
+    const jid = activeConversation.chat_jid;
+    if (recentMediaFor.current === jid) return;
+    recentMediaFor.current = jid;
+    fetch(`/api/conversations/media-gallery?chat_jid=${encodeURIComponent(jid)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const items = Array.isArray(json?.gallery?.media) ? json.gallery.media : [];
+        setRecentMedia(items.filter((m: any) => m.url).slice(0, 14));
+      })
+      .catch(() => {});
+  }, [attachTrayOpen, activeConversation]);
+
+  const sendPoll = async () => {
+    const options = pollOptions.map((o) => o.trim()).filter(Boolean);
+    if (!activeConversation || !pollQuestion.trim() || options.length < 2 || pollSending) return;
+    setPollSending(true);
+    try {
+      const res = await fetch('/api/polls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create',
+          instanceName: effectiveSendInstance,
+          chat_jid: activeConversation.chat_jid,
+          question: pollQuestion.trim(),
+          options,
+          selectableCount: pollMulti ? options.length : 1,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'تعذّر إرسال الاستطلاع');
+      notify({ title: 'أُرسل الاستطلاع', kind: 'success' });
+      setPollOpen(false);
+      setPollQuestion('');
+      setPollOptions(['', '']);
+      setPollMulti(false);
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر إرسال الاستطلاع', kind: 'error' });
+    } finally {
+      setPollSending(false);
+    }
   };
 
   useEffect(() => {
@@ -425,7 +484,7 @@ export function Composer({
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSendMessage} className="flex items-center gap-2 relative">
+        <form onSubmit={handleSendMessage} className="flex flex-col gap-2 relative">
           <input
             type="file"
             multiple
@@ -434,183 +493,100 @@ export function Composer({
             className="hidden"
             accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,audio/*,video/*,.zip,.rar"
           />
+          {/* بند 6: إدخال الكاميرا المباشر (يلتقط صورة على الهاتف) */}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            ref={cameraInputRef}
+            onChange={handleMultiFileInputChange}
+            className="hidden"
+          />
 
-          {/* ⚡ م4: زر الردود الجاهزة مع المنتقي القابل للبحث */}
-          <div className="relative shrink-0">
-            <Button
-              ref={cannedBtnRef}
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setCannedOpen((v) => !v)}
-              className="h-11 w-11 md:h-10 md:w-10 p-0 text-amber-400 hover:text-amber-300 shrink-0"
-              title="الردود الجاهزة — أو اكتب / في حقل الإرسال"
-            >
-              <Zap className="w-5 h-5" />
-            </Button>
-
-            <Menu
-              open={cannedOpen}
-              onClose={() => { setCannedOpen(false); setCannedSearch(''); }}
-              ariaLabel="الردود الجاهزة"
-              flush
-              anchored
-              anchorRef={cannedBtnRef}
-              className="w-80 overflow-hidden"
-            >
-                  <div className="p-2.5 border-b border-[var(--border-subtle)]">
-                    <input
-                      autoFocus
-                      type="text"
-                      value={cannedSearch}
-                      onChange={(e) => setCannedSearch(e.target.value)}
-                      placeholder="ابحث في الردود الجاهزة..."
-                      className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:border-purple-500"
-                    />
-                  </div>
-                  <div className="max-h-64 overflow-y-auto">
-                    {cannedList.length === 0 ? (
-                      <div className="p-5 text-center text-xs text-[var(--text-muted)]">
-                        لا توجد ردود جاهزة — أضفها من صفحة "الردود الجاهزة"
-                      </div>
-                    ) : (() => {
-                      const s = cannedSearch.trim().toLowerCase();
-                      const filteredCanned = s
-                        ? cannedList.filter((c) => c.title.toLowerCase().includes(s) || c.body.toLowerCase().includes(s) || (c.shortcut || '').toLowerCase().includes(s))
-                        : cannedList;
-                      return filteredCanned.length === 0 ? (
-                        <div className="p-4 text-center text-xs text-[var(--text-muted)]">لا نتائج مطابقة</div>
-                      ) : (
-                        filteredCanned.map((c) => (
-                          <Button
-                            variant="ghost"
-                            key={c.id}
-                            onClick={() => handleInsertCanned(c)}
-                            className="w-full h-auto flex-col items-stretch justify-start gap-0 rounded-none text-right px-3 py-2.5 hover:bg-[var(--card-elevated)] border-b border-[var(--border-subtle)] last:border-b-0 font-normal"
-                          >
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-[var(--text-main)] truncate">{c.title}</span>
-                              {c.shortcut && (
-                                <code className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 shrink-0" dir="ltr">{c.shortcut}</code>
-                              )}
-                            </div>
-                            <p className="text-[10px] text-[var(--text-muted)] mt-0.5 line-clamp-1 leading-relaxed">{expandCannedBody(c.body)}</p>
-                          </Button>
-                        ))
-                      );
-                    })()}
-                  </div>
-            </Menu>
-          </div>
-
-          {/* قائمة المرفقات الاحترافية */}
-          {can('inbox.send_media') && (
-            <div className="relative shrink-0">
-              <Button
-                ref={attachBtnRef}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setAttachMenuOpen((prev) => !prev)}
-                className={`h-11 w-11 md:h-10 md:w-10 p-0 shrink-0 ${
-                  attachMenuOpen ? 'text-purple-400 bg-purple-500/10' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
-                title="إرفاق ملف، صورة، مستند أو جهة اتصال"
-                aria-label="قائمة المرفقات"
-              >
-                <Paperclip className="w-5 h-5" />
-              </Button>
-
-              <Menu
-                open={attachMenuOpen}
-                onClose={() => setAttachMenuOpen(false)}
-                ariaLabel="قائمة المرفقات"
-                anchored
-                anchorRef={attachBtnRef}
-                className="w-56 overflow-hidden p-1 space-y-0.5"
-              >
-                <Button
-                  variant="ghost"
-                  onClick={() => openFilePicker('image/*,video/*')}
-                  className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
-                    <ImageIcon className="w-4 h-4" />
-                  </span>
-                  <span>ألبوم / صور ومقاطع فيديو</span>
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  onClick={() => openFilePicker('application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.rar')}
-                  className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
-                    <FileText className="w-4 h-4" />
-                  </span>
-                  <span>مستند أو ملف</span>
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  onClick={() => openFilePicker('audio/*')}
-                  className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
-                    <Mic className="w-4 h-4" />
-                  </span>
-                  <span>مقطع صوتي</span>
-                </Button>
-
-                {onSendRich && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setAttachMenuOpen(false);
-                        setRichDialogKind('location');
-                      }}
-                      className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
-                    >
-                      <span className="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
-                        <MapPin className="w-4 h-4" />
-                      </span>
-                      <span>موقع جغرافي</span>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setAttachMenuOpen(false);
-                        setRichDialogKind('contact');
-                      }}
-                      className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
-                    >
-                      <span className="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
-                        <Contact className="w-4 h-4" />
-                      </span>
-                      <span>جهة اتصال</span>
-                    </Button>
-                  </>
-                )}
-
-                <Button
-                  variant="ghost"
+          {/* بند 6: شريط وسائط المحادثة الحديثة أثناء فتح الصينية */}
+          {attachTrayOpen && recentMedia.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="وسائط المحادثة الحديثة">
+              <span className="shrink-0 text-[10px] font-bold text-[var(--text-muted)]">حديثة:</span>
+              {recentMedia.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  title="معاينة الوسائط"
                   onClick={() => {
-                    setAttachMenuOpen(false);
-                    setCannedOpen(true);
+                    if (onPreviewMedia && (m.kind === 'image' || m.kind === 'video')) onPreviewMedia(m.url, m.kind);
+                    else window.open(m.url, '_blank', 'noopener');
                   }}
-                  className="w-full justify-start gap-2.5 px-3 py-2 text-xs font-semibold hover:bg-[var(--card-elevated)] text-[var(--text-main)]"
+                  className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)]"
                 >
-                  <span className="w-7 h-7 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
-                    <Zap className="w-4 h-4" />
-                  </span>
-                  <span>ردود سريعة وقوالب</span>
-                </Button>
-              </Menu>
+                  {m.kind === 'image' ? (
+                    <img src={m.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center bg-[var(--card-elevated)] text-[var(--text-muted)]">
+                      <Video className="h-5 w-5" />
+                    </span>
+                  )}
+                </button>
+              ))}
             </div>
           )}
 
-          {/* زر الإيموجي */}
+                    <div className="flex items-center gap-1.5">
+          {/* الشريط الأنيق (تصميم المالك المعتمد 2026-12-01): مشبك
+              المرفقات يفتح صينية مضمّنة على الشريط نفسه — اختيار خط
+              الإرسال يختفي تماماً أثناء فتحها وزر الإيموجي يبقى ظاهراً */}
+          {can('inbox.send_media') && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setAttachTrayOpen((prev) => !prev)}
+              className={`h-10 w-10 p-0 shrink-0 rounded-full ${
+                attachTrayOpen ? 'bg-purple-600 text-white hover:text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+              title="المرفقات"
+              aria-label="المرفقات"
+              aria-expanded={attachTrayOpen}
+            >
+              <Paperclip className="w-5 h-5" />
+            </Button>
+          )}
+
+          {attachTrayOpen && can('inbox.send_media') && (
+            <div className="flex items-center gap-1 rounded-full border border-purple-500/30 bg-purple-500/5 px-2 py-1">
+              <button type="button" onClick={() => { setAttachTrayOpen(false); openFilePicker('image/*'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
+                <ImageIcon className="w-5 h-5 text-emerald-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">صورة</span>
+              </button>
+              <button type="button" onClick={() => { setAttachTrayOpen(false); openFilePicker('video/*'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
+                <Video className="w-5 h-5 text-violet-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">فيديو</span>
+              </button>
+              <button type="button" onClick={() => { setAttachTrayOpen(false); openFilePicker('application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.rar'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
+                <FileText className="w-5 h-5 text-indigo-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">ملف</span>
+              </button>
+              {onSendRich && (
+                <>
+                  <button type="button" onClick={() => { setAttachTrayOpen(false); setRichDialogKind('location'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
+                    <MapPin className="w-5 h-5 text-rose-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">موقع</span>
+                  </button>
+                  <button type="button" onClick={() => { setAttachTrayOpen(false); setRichDialogKind('contact'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
+                    <Contact className="w-5 h-5 text-sky-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">جهة اتصال</span>
+                  </button>
+                </>
+              )}
+              <button type="button" onClick={() => { setAttachTrayOpen(false); setPickerTab('sticker'); setShowEmojiPicker(true); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
+                <Sparkles className="w-5 h-5 text-amber-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">ملصقات</span>
+              </button>
+              <button type="button" onClick={() => { setAttachTrayOpen(false); cameraInputRef.current?.click(); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
+                <Camera className="w-5 h-5 text-teal-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">كاميرا</span>
+              </button>
+              {can('inbox.polls') && (
+                <button type="button" onClick={() => { setAttachTrayOpen(false); setPollOpen(true); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
+                  <BarChart3 className="w-5 h-5 text-orange-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">استطلاع</span>
+                </button>
+              )}
+            </div>
+          )}
+
+{/* زر الإيموجي */}
           <div className="relative shrink-0">
             <Button
               ref={emojiBtnRef}
@@ -691,13 +667,15 @@ export function Composer({
             </Menu>
           </div>
 
-          {/* خط الإرسال — زر مدمج صغير يفتح قائمة الخطوط (لا يأكل مساحة الكتابة) */}
+                      <div className="flex-1" />
+            {/* خط الإرسال — زر مدمج صغير يفتح قائمة الخطوط (لا يأكل مساحة الكتابة) */}
+            {!attachTrayOpen && (
           <div className="relative shrink-0">
             <Button
               ref={sendLineBtnRef}
               variant="ghost"
               onClick={() => setSendLineMenuOpen((v) => !v)}
-              className={`h-10 px-2.5 rounded-xl border text-[11px] font-semibold gap-1.5 max-w-[150px] ${
+              className={`h-10 px-2.5 rounded-xl border text-[11px] font-semibold gap-1.5 max-w-[220px] ${
                 sendLineStatus.get(effectiveSendInstance)?.allowed === false
                   ? 'bg-rose-950/60 border-rose-500/50 text-rose-200 hover:text-rose-200'
                   : 'bg-purple-950/60 border-purple-500/40 text-purple-200 hover:border-purple-400 hover:text-purple-200'
@@ -705,11 +683,8 @@ export function Composer({
               title="خط الإرسال — اضغط لاختيار الخط الذي ستُرسل منه"
             >
               <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-              {/* P10: نقطة صحة خط الإرسال الحالي */}
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${lineHealthMeta(lineHealth?.[effectiveSendInstance]).dotClass}`}
-                title={lineHealthMeta(lineHealth?.[effectiveSendInstance]).label}
-              />
+              {/* P10 + نقطة الصحة المشتركة: نقطة ملوّنة وحالة الاتصال نصاً بجانب حبّة خط الإرسال */}
+              <LineHealthDot state={lineHealth?.[effectiveSendInstance]} />
               <span className="truncate">{getLineDisplayTitle(effectiveSendInstance)}</span>
               <ChevronDown className="w-3 h-3 shrink-0" />
             </Button>
@@ -741,11 +716,8 @@ export function Composer({
                             : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
                         }`}
                       >
-                        {/* P10: النقطة للصحة (اتصال) لا للإذن — الإذن بأيقونة الحظر */}
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${lineHealthMeta(lineHealth?.[inst.name]).dotClass}`}
-                          title={lineHealthMeta(lineHealth?.[inst.name]).label}
-                        />
+                        {/* P10: نقطة الصحة للاتصال لا للإذن — الإذن بأيقونة الحظر، والحالة نصاً */}
+                        <LineHealthDot state={lineHealth?.[inst.name]} />
                         <span className="flex-1 truncate">{getLineDisplayTitle(inst.name)}</span>
                         {st?.allowed === false && <Ban className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
                         {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -755,16 +727,90 @@ export function Composer({
             </Menu>
           </div>
 
-          <ComposerInput
+                      )}
+          </div>
+
+          <div className="flex items-end gap-2">
+            <div className="relative flex-1">
+<ComposerInput
             ref={composerRef}
             onTextChange={handleComposerTextChange}
             onKeyDown={handleComposerKeyDown}
             placeholder="اكتب رسالتك... ( / للردود الجاهزة، Enter للإرسال)"
             disabled={isSending || isBreakerTripped}
-            className="flex-1 h-ctl bg-[var(--card-elevated)] text-sm text-[var(--text-main)] px-4 py-1.5 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] disabled:opacity-50"
+            className="w-full h-ctl ps-11 bg-[var(--card-elevated)] text-sm text-[var(--text-main)] px-4 py-1.5 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] disabled:opacity-50"
           />
 
-          {!hasText ? (
+          {/* ⚡ م4: زر الردود الجاهزة مع المنتقي القابل للبحث */}
+          <div className="absolute start-1 bottom-1 z-10">
+            <Button
+              ref={cannedBtnRef}
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setCannedOpen((v) => !v)}
+              className="h-8 w-8 p-0 text-amber-400 hover:text-amber-300 shrink-0 rounded-full"
+              title="الردود الجاهزة — أو اكتب / في حقل الإرسال"
+            >
+              <Zap className="w-5 h-5" />
+            </Button>
+
+            <Menu
+              open={cannedOpen}
+              onClose={() => { setCannedOpen(false); setCannedSearch(''); }}
+              ariaLabel="الردود الجاهزة"
+              flush
+              anchored
+              anchorRef={cannedBtnRef}
+              className="w-80 overflow-hidden"
+            >
+                  <div className="p-2.5 border-b border-[var(--border-subtle)]">
+                    <input
+                      autoFocus
+                      type="text"
+                      value={cannedSearch}
+                      onChange={(e) => setCannedSearch(e.target.value)}
+                      placeholder="ابحث في الردود الجاهزة..."
+                      className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+                  <div className="max-h-64 overflow-y-auto">
+                    {cannedList.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-[var(--text-muted)]">
+                        لا توجد ردود جاهزة — أضفها من صفحة "الردود الجاهزة"
+                      </div>
+                    ) : (() => {
+                      const s = cannedSearch.trim().toLowerCase();
+                      const filteredCanned = s
+                        ? cannedList.filter((c) => c.title.toLowerCase().includes(s) || c.body.toLowerCase().includes(s) || (c.shortcut || '').toLowerCase().includes(s))
+                        : cannedList;
+                      return filteredCanned.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-[var(--text-muted)]">لا نتائج مطابقة</div>
+                      ) : (
+                        filteredCanned.map((c) => (
+                          <Button
+                            variant="ghost"
+                            key={c.id}
+                            onClick={() => handleInsertCanned(c)}
+                            className="w-full h-auto flex-col items-stretch justify-start gap-0 rounded-none text-right px-3 py-2.5 hover:bg-[var(--card-elevated)] border-b border-[var(--border-subtle)] last:border-b-0 font-normal"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-[var(--text-main)] truncate">{c.title}</span>
+                              {c.shortcut && (
+                                <code className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 shrink-0" dir="ltr">{c.shortcut}</code>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-[var(--text-muted)] mt-0.5 line-clamp-1 leading-relaxed">{expandCannedBody(c.body)}</p>
+                          </Button>
+                        ))
+                      );
+                    })()}
+                  </div>
+            </Menu>
+          </div>
+
+                      </div>
+            {!hasText ? (
             <IconButton
               onClick={handleStartVoiceRecording}
               disabled={isBreakerTripped}
@@ -778,19 +824,17 @@ export function Composer({
               type="submit"
               variant="primary"
               disabled={!hasText || isSending || isBreakerTripped}
-              className="h-11 md:h-10 px-5 rounded-2xl flex items-center gap-2 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold disabled:opacity-40 shadow-sm shrink-0"
+              className="h-11 w-11 md:h-10 md:w-10 p-0 rounded-full flex items-center justify-center bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold disabled:opacity-40 shadow-sm shrink-0"
             >
               {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <>
-                  <span>إرسال</span>
-                  <Send className="w-4 h-4 rotate-180" />
-                </>
+                <Send className="w-4 h-4 rotate-180" />
               )}
             </Button>
           )}
-        </form>
+                  </div>
+</form>
       )}
 
       {/* نافذة إرسال موقع جغرافي أو جهة اتصال عبر Evolution */}
@@ -915,6 +959,91 @@ export function Composer({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* بند 6: نافذة إنشاء استطلاع رأي (الإرسال موجود عبر /api/polls) */}
+      {pollOpen && activeConversation && (
+        <div
+          dir="rtl"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setPollOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-[var(--card-bg)] border border-[var(--border)] p-4 shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[var(--text-main)]">استطلاع رأي جديد</h3>
+              <button
+                type="button"
+                onClick={() => setPollOpen(false)}
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                aria-label="إغلاق"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              dir="rtl"
+              placeholder="سؤال الاستطلاع"
+              value={pollQuestion}
+              onChange={(e) => setPollQuestion(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-right text-sm text-[var(--text-main)]"
+            />
+            <div className="space-y-2">
+              {pollOptions.map((opt, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input
+                    dir="rtl"
+                    placeholder={`خيار ${i + 1}`}
+                    value={opt}
+                    onChange={(e) => setPollOptions((prev) => prev.map((o, j) => (j === i ? e.target.value : o)))}
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-right text-sm text-[var(--text-main)]"
+                  />
+                  {pollOptions.length > 2 && (
+                    <button
+                      type="button"
+                      aria-label="حذف الخيار"
+                      onClick={() => setPollOptions((prev) => prev.filter((_, j) => j !== i))}
+                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-300"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {pollOptions.length < 6 && (
+                <button
+                  type="button"
+                  onClick={() => setPollOptions((prev) => [...prev, ''])}
+                  className="text-xs font-bold text-[var(--accent-text)]"
+                >
+                  + إضافة خيار
+                </button>
+              )}
+            </div>
+            <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--text-main)]">
+              <span>السماح باختيارات متعددة</span>
+              <input
+                type="checkbox"
+                checked={pollMulti}
+                onChange={(e) => setPollMulti(e.target.checked)}
+                className="h-4 w-4 accent-purple-600"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="ghost" size="sm" onClick={() => setPollOpen(false)}>إلغاء</Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={pollSending || !pollQuestion.trim() || pollOptions.map((o) => o.trim()).filter(Boolean).length < 2}
+                onClick={() => void sendPoll()}
+              >
+                {pollSending ? 'جارٍ الإرسال…' : 'إرسال الاستطلاع'}
+              </Button>
+            </div>
           </div>
         </div>
       )}

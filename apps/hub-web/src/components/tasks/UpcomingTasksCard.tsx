@@ -6,6 +6,7 @@ import type { Task } from '../../lib/tasks/types';
 import { tasksApi } from '../../lib/tasks/tasksApi';
 import { TaskChip } from './TaskChip';
 import { TaskQuickCreate } from './TaskQuickCreate';
+import { CreateActivityDialog } from './CreateActivityDialog';
 import { toast } from '../common/Toaster';
 
 /**
@@ -15,12 +16,15 @@ import { toast } from '../common/Toaster';
 export function UpcomingTasksCard({
   conversationId,
   contactId = null,
+  linkedLabel = null,
   timeZone,
   limit = 5,
   canCreate = true,
 }: {
   conversationId?: string;
   contactId?: string | null;
+  /** اسم المحادثة/الجهة — يظهر في «مرتبط بـ» داخل نافذة النشاط الموحّدة */
+  linkedLabel?: string | null;
   timeZone?: string;
   limit?: number;
   /** إظهار الإنشاء السريع — يُربط بصلاحية tasks.create عند التضمين (الخادم يفرضها على أي حال) */
@@ -30,6 +34,7 @@ export function UpcomingTasksCard({
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activityOpen, setActivityOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,10 +81,30 @@ export function UpcomingTasksCard({
       className="rounded-2xl border p-3"
       style={{ backgroundColor: 'var(--card-bg)', borderColor: 'var(--card-border)' }}
     >
-      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold" style={{ color: 'var(--text-main)' }}>
-        <ListTodo className="h-4 w-4" aria-hidden />
-        مهام قادمة
-      </h3>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-1.5 text-sm font-bold" style={{ color: 'var(--text-main)' }}>
+          <ListTodo className="h-4 w-4" aria-hidden />
+          مهام قادمة
+        </h3>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={() => setActivityOpen(true)}
+            className="min-h-[36px] rounded-full border px-3 text-xs font-semibold"
+            style={{ borderColor: 'var(--card-border)', color: 'var(--text-main)' }}
+          >
+            + إنشاء نشاط
+          </button>
+        )}
+      </div>
+      <CreateActivityDialog
+        open={activityOpen}
+        onClose={() => setActivityOpen(false)}
+        conversationId={conversationId || null}
+        contactId={contactId}
+        linkedLabel={linkedLabel}
+        onCreated={() => void load()}
+      />
 
       {loading ? (
         <div className="flex items-center gap-2 py-4" style={{ color: 'var(--text-muted)' }} role="status">

@@ -7,12 +7,13 @@
  *    وتظهر خطوط كل صندوق وحالتها داخل عناصر القائمة المنسدلة فقط.
  */
 import React, { useState } from 'react';
-import { Check, ChevronDown, ClipboardList, Plus, Tags } from 'lucide-react';
+import { Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Plus, Star, Tags, UsersRound } from 'lucide-react';
 import { Menu } from '../overlay/Menu';
 import { Avatar, Button, IconButton } from '../ui';
 import { AR } from '../../lib/i18n/ar';
 import { filterTagsByScope, groupTagsByCategory } from '../../lib/tags/grouping';
 import { lineHealthMeta } from '../../lib/inbox/lineHealth';
+import { LineHealthDot } from './LineHealthDot';
 import type { TagCategoryDef } from '../../lib/tags/grouping';
 import type { ConversationItem } from '../../types';
 import type { EvolutionInstanceSummary } from './useInboxData';
@@ -39,6 +40,13 @@ export interface InboxTopRowProps {
   lineCounts: Record<string, number>;
   allLinesCount: number;
   setResolutionQueueOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  /** بند 9 (مطابقة واتساب): الرسائل المميزة عالمياً / قراءة الكل /
+   *  مجموعة جديدة من مستوى القائمة — اختيارية */
+  onOpenStarred?: () => void;
+  onReadAll?: () => void;
+  onNewGroup?: () => void;
+  /** بند 5: زر القوائم المخصصة (يُبنى في الأب بحالته) */
+  listsSlot?: React.ReactNode;
 }
 
 export function InboxTopRow({
@@ -46,9 +54,12 @@ export function InboxTopRow({
   instances, getLineDisplayTitle,
   tagFilter, setTagFilter, dbTags, waTags, tagCategories, can,
   setNewChatOpen, setResolutionQueueOpen,
+  onOpenStarred, onReadAll, onNewGroup, listsSlot,
 }: InboxTopRowProps) {
   const [inboxMenuPos, setInboxMenuPos] = useState<{ right: number; top: number; width: number } | null>(null);
   const [tagMenuPos, setTagMenuPos] = useState<{ right: number; top: number } | null>(null);
+  // بند 4 (2026-12-01): قائمة الوسوم بفئات + قائمة فرعية لكل فئة
+  const [tagCatOpen, setTagCatOpen] = useState<string | null>(null);
 
   const selectedInbox = inboxesList.find((ib) => ib.id === selectedInboxId);
   const currentInboxLabel =
@@ -125,6 +136,42 @@ export function InboxTopRow({
             aria-label="طلبات اعتماد الحلّ"
             icon={<ClipboardList className="w-3.5 h-3.5" />}
           />
+
+          {/* بند 5: القوائم المخصصة — تصفية وإدارة */}
+          {listsSlot}
+
+          {/* بند 9: الرسائل المميزة في كل المحادثات */}
+          {onOpenStarred && (
+            <IconButton
+              onClick={onOpenStarred}
+              className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-amber-300"
+              title="الرسائل المميزة بنجمة — كل المحادثات"
+              aria-label="الرسائل المميزة بنجمة"
+              icon={<Star className="w-3.5 h-3.5" />}
+            />
+          )}
+
+          {/* بند 9: قراءة الكل */}
+          {onReadAll && (
+            <IconButton
+              onClick={onReadAll}
+              className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              title="تعليم كل المحادثات كمقروءة"
+              aria-label="قراءة الكل"
+              icon={<CheckCheck className="w-3.5 h-3.5" />}
+            />
+          )}
+
+          {/* بند 9: مجموعة جديدة من مستوى القائمة */}
+          {onNewGroup && can('groups.manage') && (
+            <IconButton
+              onClick={onNewGroup}
+              className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              title="مجموعة واتساب جديدة"
+              aria-label="مجموعة جديدة"
+              icon={<UsersRound className="w-3.5 h-3.5" />}
+            />
+          )}
 
           <Button
             variant="primary"
@@ -230,11 +277,13 @@ export function InboxTopRow({
                     <span>الخطوط:</span>
                     {lines.map((l) => {
                       const meta = getLineStatusMeta(l);
+                      const inst = instances.find(
+                        (i) => i.name === l || (i as any).id === l
+                      );
                       return (
                         <span key={l} className="inline-flex items-center gap-1">
-                          <span className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} />
                           <bdi>{meta.title}</bdi>
-                          <span className="opacity-80">({meta.label})</span>
+                          <LineHealthDot state={inst?.connectionStatus} />
                         </span>
                       );
                     })}
@@ -247,10 +296,10 @@ export function InboxTopRow({
         })}
       </Menu>
 
-      {/* قائمة فلتر الوسوم */}
+      {/* قائمة فلتر الوسوم — بفئات، وكل فئة تفتح قائمة فرعية بوسومها فقط (بند 4) */}
       <Menu
         open={!!tagMenuPos}
-        onClose={() => setTagMenuPos(null)}
+        onClose={() => { setTagMenuPos(null); setTagCatOpen(null); }}
         ariaLabel="فلترة حسب الوسم"
         className="w-56"
         style={
@@ -262,80 +311,90 @@ export function InboxTopRow({
             : undefined
         }
       >
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setTagFilter('');
-            setTagMenuPos(null);
-          }}
-          className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
-            !tagFilter ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
-          }`}
-        >
-          <span className="flex-1">كل الوسوم</span>
-          {!tagFilter && <Check className="w-3.5 h-3.5" />}
-        </Button>
-        {groupTagsByCategory(
-          filterTagsByScope(
-            dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count })),
-            'conversation'
-          ),
-          tagCategories
-        ).map((g) => (
-          <div key={g.category.key}>
-            <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-[var(--text-muted)]">
-              {g.category.name_ar}
-            </div>
-            {g.tags.map((t) => (
+        {(() => {
+          const groups = groupTagsByCategory(
+            filterTagsByScope(
+              dbTags.map((t) => ({ id: t.id, name: t.name, color: t.hex_color, scope: t.scope, category_key: t.category_key ?? null, count: t.count })),
+              'conversation'
+            ),
+            tagCategories
+          );
+          const wa = waTags ?? [];
+          const openGroup = tagCatOpen === 'wa' ? null : groups.find((g) => g.category.key === tagCatOpen);
+          const rowCls = (active: boolean) =>
+            `w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
+              active ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
+            }`;
+          const tagRow = (t: { id: string; name: string; color?: string | null }) => (
+            <Button
+              variant="ghost"
+              key={t.id}
+              onClick={() => {
+                setTagFilter(t.name);
+                setTagMenuPos(null);
+                setTagCatOpen(null);
+              }}
+              className={rowCls(tagFilter === t.name)}
+            >
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: t.color || 'var(--primary)' }} />
+              <span className="flex-1 truncate">{t.name}</span>
+              {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
+            </Button>
+          );
+          if (tagCatOpen !== null) {
+            return (
+              <div>
+                <Button variant="ghost" onClick={() => setTagCatOpen(null)} className={rowCls(false)}>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                  <span className="flex-1">كل التصنيفات</span>
+                </Button>
+                <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-[var(--text-muted)]">
+                  {tagCatOpen === 'wa' ? 'وسوم واتساب' : openGroup?.category.name_ar}
+                </div>
+                {(tagCatOpen === 'wa' ? wa : openGroup?.tags || []).map(tagRow)}
+              </div>
+            );
+          }
+          return (
+            <div>
               <Button
                 variant="ghost"
-                key={t.id}
                 onClick={() => {
-                  setTagFilter(t.name);
+                  setTagFilter('');
                   setTagMenuPos(null);
                 }}
-                className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
-                  tagFilter === t.name ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
-                }`}
+                className={rowCls(!tagFilter)}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ background: t.color || 'var(--primary)' }}
-                />
-                <span className="flex-1 truncate">{t.name}</span>
-                {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
+                <span className="flex-1">كل الوسوم</span>
+                {!tagFilter && <Check className="w-3.5 h-3.5" />}
               </Button>
-            ))}
-          </div>
-        ))}
-        {/* P11: تسميات واتساب الأصلية — مجموعة مصنّفة مستقلة (مرشّح قراءة فقط) */}
-        {(waTags ?? []).length > 0 && (
-          <div>
-            <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-[var(--text-muted)]">
-              وسوم واتساب
+              {groups.map((g) => (
+                <Button
+                  variant="ghost"
+                  key={g.category.key}
+                  onClick={() => setTagCatOpen(g.category.key)}
+                  className={rowCls(g.tags.some((t) => t.name === tagFilter))}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ background: g.category.color || 'var(--primary)' }}
+                  />
+                  <span className="flex-1 truncate">{g.category.name_ar}</span>
+                  <span className="tabular-nums text-[var(--text-muted)]"><bdi>{g.tags.length}</bdi></span>
+                  <ChevronLeft className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                </Button>
+              ))}
+              {wa.length > 0 && (
+                <Button variant="ghost" onClick={() => setTagCatOpen('wa')} className={rowCls(wa.some((t) => t.name === tagFilter))}>
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'var(--primary)' }} />
+                  <span className="flex-1 truncate">وسوم واتساب</span>
+                  <span className="tabular-nums text-[var(--text-muted)]"><bdi>{wa.length}</bdi></span>
+                  <ChevronLeft className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                </Button>
+              )}
             </div>
-            {(waTags ?? []).map((t) => (
-              <Button
-                variant="ghost"
-                key={t.id}
-                onClick={() => {
-                  setTagFilter(t.name);
-                  setTagMenuPos(null);
-                }}
-                className={`w-full h-auto justify-start gap-2 px-3 py-2 text-right text-xs font-normal hover:bg-[var(--card-elevated)] ${
-                  tagFilter === t.name ? 'font-bold text-[var(--primary)]' : 'text-[var(--text-main)]'
-                }`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ background: t.color || 'var(--primary)' }}
-                />
-                <span className="flex-1 truncate">{t.name}</span>
-                {tagFilter === t.name && <Check className="w-3.5 h-3.5" />}
-              </Button>
-            ))}
-          </div>
-        )}
+          );
+        })()}
       </Menu>
     </>
   );

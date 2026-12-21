@@ -10,6 +10,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { INBOX_TYPING_CHANNEL, INBOX_TYPING_EVENT, jidKey } from '../../lib/inboxNudge';
 import { findMatchesInMessages, type MessageMatch } from '../../lib/inbox/searchNormalize';
+import { IDLE_TYPING, parseTypingPayload, type TypingInfo } from '../../lib/inbox/typingLabel';
+import { normalizeArabic } from '../../lib/inbox/arabicSearch';
 import { notify } from '../overlay/notify';
 import { AR } from '../../lib/i18n/ar';
 import type { ChatMessage, ConversationItem } from '../../types';
@@ -37,8 +39,12 @@ export function useWp6Interactions({
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
   const [chatSearchIndex, setChatSearchIndex] = useState(0);
-  // مؤشرات الكتابة
-  const [customerTyping, setCustomerTyping] = useState(false);
+  // مؤشرات الكتابة — wave-2.1/6.3: الحالة الموسّعة (من يكتب/يسجّل + هوياتهم)
+  const [customerTypingInfo, setCustomerTypingInfo] = useState<TypingInfo>(IDLE_TYPING);
+  const customerTyping = customerTypingInfo.active;
+  const setCustomerTyping = useCallback((v: boolean) => {
+    setCustomerTypingInfo(v ? { active: true, state: 'composing', jids: [] } : IDLE_TYPING);
+  }, []);
   const [staffTypingNames, setStaffTypingNames] = useState<string[]>([]);
   const customerTypingTimerRef = useRef<number | null>(null);
   const typingChannelRef = useRef<any>(null);
@@ -55,9 +61,11 @@ export function useWp6Interactions({
     [messages, hiddenMsgIds]
   );
 
-  // نتائج البحث داخل المحادثة (تطبيع عربي فوق الرسائل المعروضة)
+  // نتائج البحث داخل المحادثة (تطبيع عربي فوق الرسائل المعروضة — spec D:
+  // الاستعلام يُوحَّد بـarabicSearch قبل المطابقة ذات خريطة المواضع في
+  // searchNormalize، والتوحيد متماثل/رتيب فلا تتغيّر مواضع التظليل)
   const chatSearchMatches = useMemo<MessageMatch[]>(
-    () => (chatSearchOpen && chatSearchQuery.trim() ? findMatchesInMessages(visibleMessages, chatSearchQuery) : []),
+    () => (chatSearchOpen && chatSearchQuery.trim() ? findMatchesInMessages(visibleMessages, normalizeArabic(chatSearchQuery)) : []),
     [chatSearchOpen, chatSearchQuery, visibleMessages]
   );
   const chatSearchHighlights = useMemo(() => {
@@ -144,10 +152,10 @@ export function useWp6Interactions({
         if (msg.payload.k !== jidKey(jid)) return;
         if (customerTypingTimerRef.current) window.clearTimeout(customerTypingTimerRef.current);
         if (msg.payload.c === 1) {
-          setCustomerTyping(true);
-          customerTypingTimerRef.current = window.setTimeout(() => setCustomerTyping(false), 6000);
+          setCustomerTypingInfo(parseTypingPayload(msg.payload));
+          customerTypingTimerRef.current = window.setTimeout(() => setCustomerTypingInfo(IDLE_TYPING), 6000);
         } else {
-          setCustomerTyping(false);
+          setCustomerTypingInfo(IDLE_TYPING);
         }
       })
       .subscribe();
@@ -343,7 +351,7 @@ export function useWp6Interactions({
   return {
     visibleMessages, hiddenMsgIds, chatSearchOpen, setChatSearchOpen,
     chatSearchQuery, setChatSearchQuery, chatSearchIndex, setChatSearchIndex,
-    chatSearchMatches, chatSearchHighlights, customerTyping, staffTypingNames,
+    chatSearchMatches, chatSearchHighlights, customerTyping, customerTypingInfo, staffTypingNames,
     goToSearchMatch, handleReactToMessage, handleDeleteForMe, handleDeleteForEveryone,
     persistDraft, draftsRef,
   };

@@ -39,3 +39,43 @@ export function decideMembership(input: {
 export function digitsOnly(v: string | null | undefined): string {
   return String(v || '').replace(/[^0-9]/g, '');
 }
+
+export type CrossLineVerdict =
+  | 'same-line' // خط الإرسال هو خط المحادثة نفسه — لا حارس
+  | 'group-exempt' // مجموعة: الإرسال من أي خط عضو سلوك معتمد بلا تنبيه
+  | 'undeclared' // العميل لم يصرّح بخط المحادثة (مسار إنشاء/قديم) — لا حسم
+  | 'allow' // عبور مصرح ومؤكَّد — يُسمح ويُسجَّل
+  | 'confirm-required' // مصرح لكن بلا تأكيد التنبيه الصارم — يُرفض حتى يؤكّد
+  | 'block'; // بلا صلاحية inbox.cross_line_send — يُرفض نهائياً
+
+/**
+ * حارس الرد عبر الخطوط للمحادثات الفردية (أمر المالك 2026-12-01 21:14):
+ * المحادثة الفردية ملك خطّها وحده — الرد عليها من خط آخر لا يحدث
+ * بصمت أبداً. موظف بلا صلاحية يُمنع؛ حامل الصلاحية (افتراضياً المدير
+ * الأعلى — inbox.cross_line_send ‏super_only) لا يمرّ إلا بعد تأكيد
+ * التنبيه الصارم صراحةً (cross_line_confirmed). المجموعات مستثناة
+ * كلياً: خيطها مدمج والإرسال من أي خط عضو هو السلوك المعتمد.
+ * القرار نقي: المسارات الخادمية تطبّقه بالبيانات الحية، والواجهات
+ * تطبّق المرآة نفسها قبل الإرسال.
+ */
+export function decideCrossLineSend(input: {
+  chatJid: string | null | undefined;
+  conversationInstance: string | null | undefined;
+  sendInstance: string | null | undefined;
+  hasPermission: boolean;
+  confirmed: boolean;
+}): CrossLineVerdict {
+  const jid = String(input.chatJid || '');
+  if (jid.endsWith('@g.us')) return 'group-exempt';
+  const conv = String(input.conversationInstance || '').trim();
+  const send = String(input.sendInstance || '').trim();
+  if (!conv || !send) return 'undeclared';
+  if (conv === send) return 'same-line';
+  if (!input.hasPermission) return 'block';
+  return input.confirmed ? 'allow' : 'confirm-required';
+}
+
+/** هل هذا الـjid مجموعة واتساب؟ (نطاق الدمج وأعلام النسخ كلها) */
+export function isGroupJid(jid: string | null | undefined): boolean {
+  return String(jid || '').endsWith('@g.us');
+}

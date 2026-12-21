@@ -18,6 +18,29 @@
 /** إلزام التوقيع على مستوى السياسة العامة */
 export type SignatureEnforcement = 'optional' | 'required' | 'by_role';
 
+/**
+ * أسلوب مظهر التوقيع (قرار المالك 2026-12-01 21:57 — لوحة v4):
+ *   plain    = سطر عادي كما هو اليوم.
+ *   box      = داخل مربع (يُرسَل كنص عادي؛ المربع يُرسم في عرض المنصة).
+ *   greenBox = في مربع أخضر (كذلك: تلوين العرض في المنصة).
+ *   mono     = مونوسبيس — يُغلَّف النص المُرسَل بثلاث علامات ``` كما في واتساب.
+ */
+export type SignatureStyle = 'plain' | 'box' | 'greenBox' | 'mono';
+
+/** خطوط قائمة خط التوقيع المعتمدة (الخيار الأول = خط التطبيق الافتراضي) */
+export const SIGNATURE_FONTS: { value: string; label_ar: string }[] = [
+  { value: '', label_ar: 'الافتراضي (خط التطبيق)' },
+  { value: 'Courier New', label_ar: 'ثابت العرض — Courier New' },
+  { value: 'Tajawal', label_ar: 'Tajawal' },
+  { value: 'Cairo', label_ar: 'Cairo' },
+  { value: 'Almarai', label_ar: 'Almarai' },
+  { value: 'IBM Plex Sans Arabic', label_ar: 'IBM Plex Sans Arabic' },
+  { value: 'Noto Kufi Arabic', label_ar: 'Noto Kufi Arabic' },
+  { value: 'Readex Pro', label_ar: 'Readex Pro' },
+  { value: 'Alexandria', label_ar: 'Alexandria' },
+  { value: 'Zain', label_ar: 'Zain' },
+];
+
 /** إلزام التوقيع لدور واحد عند enforcement = 'by_role' — بمفتاح الدور (roles.key) */
 export type RoleEnforcement = 'required' | 'optional' | 'exempt';
 
@@ -63,6 +86,22 @@ export interface SignaturePolicy {
    * في الوضع الإلزامي الإيقاف ممنوع أصلاً إلا باستثناء perms.canDisable.
    */
   allowStaffOptOut: boolean;
+  /**
+   * مظهر التوقيع (قرار المالك 2026-12-01 21:57): خط فاصل أفقي فوق
+   * التوقيع في النص المُرسَل. الافتراضي false — نص اليوم حرفياً.
+   */
+  sigSeparator: boolean;
+  /** مظهر التوقيع: أسلوب العرض/الإرسال (انظر SignatureStyle) */
+  sigStyle: SignatureStyle;
+  /** مظهر التوقيع: عريض — يُغلَّف سطر التوقيع المُرسَل بـ *…* (تنسيق واتساب) */
+  sigBold: boolean;
+  /** مظهر التوقيع: مائل — يُغلَّف سطر التوقيع المُرسَل بـ _…_ (تنسيق واتساب) */
+  sigItalic: boolean;
+  /**
+   * مظهر التوقيع: خط العرض داخل المنصة فقط ('' = خط التطبيق) —
+   * واتساب يفرض خطه عند العميل فلا يخرج هذا الخيار في النص المُرسَل.
+   */
+  sigFont: string;
 }
 
 export interface SignaturePrefs {
@@ -90,11 +129,20 @@ export const DEFAULT_POLICY: SignaturePolicy = {
   allowColorChange: true,
   showLineDefault: true,
   roleEnforcement: {},
-  // P14: الافتراضات تحفظ السلوك الحي حرفياً — المجموعات بلا توقيع (حظر P1)،
-  // والتعديل الذاتي والإيقاف الذاتي مسموحان كما كانا قبل الحزمة.
-  inGroups: false,
+  // P14 أصلها: المجموعات بلا توقيع افتراضياً (حظر P1). قرار المالك
+  // 2026-12-01 19:15 قلب الافتراضي عند التسليم إلى مُفعَّل — يبقى
+  // التحكم الكامل من زر «التوقيع في المجموعات» في لوحة الإعدادات.
+  // التعديل الذاتي والإيقاف الذاتي مسموحان كما كانا قبل الحزمة.
+  inGroups: true,
   allowStaffEdit: true,
   allowStaffOptOut: true,
+  // مظهر التوقيع (2026-12-01 21:57): كل شيء مطفأ/عادي افتراضياً —
+  // التوقيع المُرسَل يبقى حرفياً كما هو اليوم حتى يضبط المدير خياراً.
+  sigSeparator: false,
+  sigStyle: 'plain',
+  sigBold: false,
+  sigItalic: false,
+  sigFont: '',
 };
 
 export const DEFAULT_PREFS: SignaturePrefs = {

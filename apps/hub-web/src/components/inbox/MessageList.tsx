@@ -15,6 +15,9 @@ import { MessageBubble, MessageBubbleActions, MessageGroupPosition } from './Mes
 import { AlbumBubble } from './AlbumBubble';
 import { groupMessages, MESSAGE_GROUPING_ENABLED } from '../../lib/inbox/messageGroups';
 import { buildAlbumUnits, type AlbumUnit } from '../../lib/inbox/albumGroups';
+import {
+  activityEventLabel, isPillEvent, type ActivityEvent,
+} from '../../lib/inbox/activityLog';
 import { Button } from '../ui';
 
 export interface MessageListProps {
@@ -50,8 +53,12 @@ export interface MessageListProps {
   bubbleActions: MessageBubbleActions;
   selectedInstanceName: string;
   customerTyping?: boolean;
+  /** wave-2.1/6.3: تسمية الكتابة/التسجيل بالأسماء — تظهر في فقاعة المؤشر بدل «العميل» العامة */
+  customerTypingLabel?: string | null;
   /** مجموعة العرض (2026-12-01): أسماء عرض الخطوط بمفتاح instance — لشارة الخط الفعلي على رسائلنا */
   lineLabels?: Record<string, string>;
+  /** بند 3 (مطابقة واتساب): نمط سمة المحادثة — يُطبَّق على حاوية الخيط فقط */
+  threadStyle?: React.CSSProperties;
 }
 
 export function MessageList({
@@ -63,7 +70,7 @@ export function MessageList({
   setRequestAccessReason, setRequestAccessType, setRequestAccessModalOpen,
   loadingMessages, messages, favoriteMsgIds, msgSelectionMode,
   selectedMsgIds, bubbleActions, selectedInstanceName, searchHighlights,
-  customerTyping, lineLabels,
+  customerTyping, customerTypingLabel, lineLabels, threadStyle,
 }: MessageListProps) {
   // WP5 (G14): التجميع البصري مفعّل بعد مقارنة البنية على بيانات حية.
   // الرسائل المحددة تُكسر من مجموعاتها (standaloneIds) فتظهر بكامل
@@ -72,8 +79,115 @@ export function MessageList({
     () => (MESSAGE_GROUPING_ENABLED ? groupMessages(messages, selectedMsgIds) : []),
     [messages, selectedMsgIds]
   );
+
+  /* ═══ wave-2.3/6.2: الرسائل «الجديدة» في هذا الخيط المفتوح ═══
+     آلية المعرّفات المرئية: أول حمولة غير فارغة بعد فتح المحادثة هي
+     «التاريخ» (تُسجَّل كلها مرئية فلا تتحرك أبداً)، وأي معرّف يظهر
+     بعدها جديدٌ: يدخل بـ msg-flow-in، وإن كان وارداً نصياً يُكشف
+     كلمةً كلمة. تبديل المحادثة يصفّر السجل (ضبط أثناء الرسم). */
+  const chatJidForFlow = activeConversation?.chat_jid;
+  const seenMsgIdsRef = React.useRef<Set<string> | null>(null);
+  const flowChatRef = React.useRef<string | undefined>(undefined);
+  if (flowChatRef.current !== chatJidForFlow) {
+    flowChatRef.current = chatJidForFlow;
+    seenMsgIdsRef.current = null;
+  }
+  const freshMsgIds = React.useMemo(() => {
+    const seen = seenMsgIdsRef.current;
+    if (!seen) return new Set<string>();
+    return new Set(messages.filter((m) => !seen.has(m.id)).map((m) => m.id));
+  }, [messages]);
+  React.useEffect(() => {
+    if (messages.length === 0) {
+      // خيط فارغ اكتمل تحميله: السجل الفارغ يجعل أول وصول لاحق «جديداً»
+      if (!loadingMessages && activeConversation && !seenMsgIdsRef.current) {
+        seenMsgIdsRef.current = new Set();
+      }
+      return;
+    }
+    if (!seenMsgIdsRef.current) {
+      seenMsgIdsRef.current = new Set(messages.map((m) => m.id));
+    } else {
+      const seen = seenMsgIdsRef.current;
+      messages.forEach((m) => seen.add(m.id));
+    }
+  }, [messages, loadingMessages, activeConversation]);
+
+  /* spec E: معرّفات الرسائل المحذوفة للجميع في هذا الخيط — لعرض
+     «الرسالة الأصلية محذوفة» مكان أي اقتباس يشير إليها */
+  const deletedMsgIds = React.useMemo(() => {
+    const s = new Set<string>();
+    for (const m of messages) {
+      if (!m.is_deleted) continue;
+      s.add(m.id);
+      if (m.msg_key_id) s.add(m.msg_key_id);
+    }
+    return s;
+  }, [messages]);
+  const quotedDeletedFor = React.useCallback(
+    (m: ChatMessage) => !!m.reply_to?.id && deletedMsgIds.has(m.reply_to.id),
+    [deletedMsgIds]
+  );
+
+  /* ═══ wave-3.10: حبوب نظام سجل النشاط داخل الخيط ═══
+     تُجلب أحداث /api/conversations/activity للمحادثة المفتوحة، وتُدمج
+     زمنياً بين مجموعات الرسائل (قبل أول مجموعة أحدث منها) عبر
+     isPillEvent/activityEventLabel من lib/inbox/activityLog. */
+  const [activityEvents, setActivityEvents] = React.useState<ActivityEvent[]>([]);
+  React.useEffect(() => {
+    const jid = activeConversation?.chat_jid;
+    if (!jid) { setActivityEvents([]); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/conversations/activity?chat_jid=${encodeURIComponent(jid)}`);
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (!cancelled && Array.isArray(data?.events)) setActivityEvents(data.events as ActivityEvent[]);
+      } catch { /* صامت: غياب الحبوب لا يكسر الخيط */ }
+    })();
+    return () => { cancelled = true; };
+  }, [activeConversation?.chat_jid]);
+
+  type TimelineRow =
+    | { kind: 'pill'; id: string; event: ActivityEvent }
+    | { kind: 'group'; id: string; group: (typeof groups)[number] };
+  const timelineRows = React.useMemo<TimelineRow[]>(() => {
+    const pills = activityEvents
+      .filter(isPillEvent)
+      .slice()
+      .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    if (pills.length === 0 || groups.length === 0) {
+      return groups.map((g) => ({ kind: 'group' as const, id: g.id, group: g }));
+    }
+    const rows: TimelineRow[] = [];
+    let pi = 0;
+    for (const g of groups) {
+      const gTs = typeof g.messages[0]?.ts === 'number' ? g.messages[0].ts : null;
+      while (pi < pills.length) {
+        const pTs = Date.parse(pills[pi].at);
+        if (gTs === null || Number.isNaN(pTs) || pTs > gTs) break;
+        rows.push({ kind: 'pill', id: `pill-${pills[pi].id}`, event: pills[pi] });
+        pi++;
+      }
+      rows.push({ kind: 'group', id: g.id, group: g });
+    }
+    while (pi < pills.length) {
+      rows.push({ kind: 'pill', id: `pill-${pills[pi].id}`, event: pills[pi] });
+      pi++;
+    }
+    return rows;
+  }, [groups, activityEvents]);
+
+  const renderPill = (ev: ActivityEvent) => (
+    <div key={`pill-${ev.id}`} className="my-[6px] flex justify-center">
+      <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-1 text-[11px] font-medium text-[var(--text-muted)] shadow-sm">
+        {activityEventLabel(ev)}
+      </span>
+    </div>
+  );
   return (
-    <div ref={messagesContainerRef} onScroll={handleMessagesScroll} className={`flex-1 min-h-0 overflow-y-auto p-4 bg-[var(--bg-main)] ${MESSAGE_GROUPING_ENABLED ? '' : 'space-y-3.5'}`}>
+    <div ref={messagesContainerRef} onScroll={handleMessagesScroll} style={threadStyle} className={`flex-1 min-h-0 overflow-y-auto p-4 bg-[var(--bg-main)] ${MESSAGE_GROUPING_ENABLED ? '' : 'space-y-3.5'}`}>
       {/* ══════════════════════════════════════════════════════════════
           🔐 بوابة الأمان — مبنية على contentAccess (قرار المالك)
           ══════════════════════════════════════════════════════════════ */}
@@ -230,7 +344,9 @@ export function MessageList({
            ChatHUB v2 (بند 1): داخل كل مجموعة تُطوى سلاسل صور الألبوم
            (albumGroups) إلى فقاعة شبكة واحدة — وفي وضع التحديد تُعرض
            الصور مفردة حتى يبقى تحديد كل رسالة ممكناً. */
-        groups.map((g) => {
+        timelineRows.map((row) => {
+          if (row.kind === 'pill') return renderPill(row.event);
+          const g = row.group;
           const units: AlbumUnit[] = msgSelectionMode
             ? g.messages.map((msg) => ({ kind: 'single' as const, id: msg.id, msg }))
             : buildAlbumUnits(g.messages);
@@ -260,6 +376,7 @@ export function MessageList({
                   );
                 }
                 const msg = u.msg;
+                const isFresh = freshMsgIds.has(msg.id);
                 return (
                   <MessageBubble
                     key={msg.id}
@@ -275,6 +392,9 @@ export function MessageList({
                     ownLineLabel={msg.line_id ? lineLabels?.[msg.line_id] : undefined}
                     groupPosition={unitPosition}
                     isGroupFirst={ui === 0}
+                    flowIn={isFresh}
+                    streamWords={isFresh && msg.direction === 'in'}
+                    quotedDeleted={quotedDeletedFor(msg)}
                   />
                 );
               })}
@@ -314,6 +434,7 @@ export function MessageList({
             );
           }
           const msg = u.msg;
+          const isFresh = freshMsgIds.has(msg.id);
           return (
             <MessageBubble
               key={msg.id}
@@ -329,14 +450,20 @@ export function MessageList({
               ownLineLabel={msg.line_id ? lineLabels?.[msg.line_id] : undefined}
               isGroupFirst={isGroupFirst}
               highlightRanges={searchHighlights?.get(msg.id)}
+              flowIn={isFresh}
+              streamWords={isFresh && msg.direction === 'in'}
+              quotedDeleted={quotedDeletedFor(msg)}
             />
           );
         })
       )}
+      {/* wave-3.10: في المسار المسطّح (التجميع مطفأ) تظهر الحبوب أخيراً */}
+      {!MESSAGE_GROUPING_ENABLED &&
+        activityEvents.filter(isPillEvent).map((ev) => renderPill(ev))}
       {customerTyping && (
         <div className="flex items-center gap-2 my-2 mr-1">
           <div className="bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-2xl px-3.5 py-1.5 flex items-center gap-2 shadow-sm text-xs text-[var(--text-muted)] animate-pulse" dir="rtl">
-            <span className="text-[11px] font-semibold text-[var(--text-main)]">العميل يكتب الآن…</span>
+            <span className="text-[11px] font-semibold text-[var(--text-main)]">{customerTypingLabel || 'العميل يكتب الآن…'}</span>
             <span className="flex gap-1" aria-hidden>
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-bounce" />
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-bounce [animation-delay:150ms]" />
