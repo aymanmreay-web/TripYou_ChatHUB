@@ -1,37 +1,28 @@
-name: Build and Push Docker Image
+# معطّل بقرار المالك: البناء والنشر مباشرة على السيرفر عبر `SSH` فقط.
+# مستودع `GitHub` لحفظ الكود والمصدر فقط، وليس قناة بناء ولا قناة نشر.
+# `GitHub Actions` متوقف لانتهاء الرصيد المجاني، ويُمنع الاعتماد عليه.
+# يُمنع الاعتماد على `ttl.sh` أو على أي سجلّ صور خارجي كقناة نشر.
+# الإجراء المعتمد موثّق في `docs/guides/DEPLOY-SERVER-SSH.md`.
+# هذا الملف باقٍ عمداً دون حذف حتى لا يُعاد إنشاء مسار نشر آلي بالخطأ،
+# وهو لا يعمل عند أي دفع، ولا يبني ولا ينشر حتى عند تشغيله يدوياً.
+
+name: Build and Push Docker Image (DISABLED - server SSH deploy only)
 
 on:
-  push:
-    branches: [ main ]
+  # لا مشغّل دفع إطلاقاً؛ التشغيل اليدوي وحده متاح، وينتهي بالفشل المعلن أدناه.
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
-  build:
+  disabled:
+    name: Disabled - deploy on the server via SSH
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: ./Dockerfile
-          push: true
-          tags: |
-            ghcr.io/aymanmreay-web/tripyou-chathub-web:latest
-            ttl.sh/tripyou-chathub-web-prod:24h
+      - name: Refuse automated build and deploy
+        run: |
+          echo "::error::Automated build/deploy is disabled by owner decision."
+          echo "Build and deploy happen directly on the server via SSH only."
+          echo "GitHub is source storage only. Do not use ttl.sh or any external registry."
+          echo "Follow docs/guides/DEPLOY-SERVER-SSH.md instead."
+          exit 1
