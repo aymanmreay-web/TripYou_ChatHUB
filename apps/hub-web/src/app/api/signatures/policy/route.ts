@@ -95,6 +95,15 @@ export async function PUT(req: NextRequest) {
       inGroups: p.inGroups === true,
       allowStaffEdit: p.allowStaffEdit !== false,
       allowStaffOptOut: p.allowStaffOptOut !== false,
+      // مظهر التوقيع (2026-12-01 21:57): خيارات صريحة فقط (=== true)،
+      // والأسلوب من القائمة المعتمدة، والخط نص قصير مقصوص
+      sigSeparator: p.sigSeparator === true,
+      sigStyle: (['plain', 'box', 'greenBox', 'mono'].includes(p.sigStyle)
+        ? p.sigStyle
+        : 'plain') as SignaturePolicy['sigStyle'],
+      sigBold: p.sigBold === true,
+      sigItalic: p.sigItalic === true,
+      sigFont: typeof p.sigFont === 'string' ? p.sigFont.slice(0, 60) : '',
     };
     const supabase = getSupabaseAdmin();
     const result = await savePolicy(supabase, policy);
@@ -103,6 +112,11 @@ export async function PUT(req: NextRequest) {
       in_groups: policy.inGroups,
       allow_staff_edit: policy.allowStaffEdit,
       allow_staff_optout: policy.allowStaffOptOut,
+      sig_separator: policy.sigSeparator,
+      sig_style: policy.sigStyle,
+      sig_bold: policy.sigBold,
+      sig_italic: policy.sigItalic,
+      sig_font: policy.sigFont,
       storage: result.storage,
       pending: result.pending,
     });

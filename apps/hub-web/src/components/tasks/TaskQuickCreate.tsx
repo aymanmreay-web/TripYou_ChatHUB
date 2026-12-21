@@ -55,20 +55,23 @@ export function TaskQuickCreate({
   };
 
   return (
-    <div>
+    // كتلة واحدة مركّبة داخل بطاقتها: الإدخال والرقاقات معاً، بعرض
+    // محكوم بالكامل (min-w-0 على الحقول المرنة) فلا يتجاوز شيء حدّ
+    // البطاقة على عرض الهاتف.
+    <div className="w-full min-w-0 rounded-xl border p-2" style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--card-bg)' }}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           create(text);
         }}
-        className="flex items-center gap-2"
+        className="flex w-full min-w-0 items-center gap-2"
       >
         <label htmlFor="quick-task" className="sr-only">إنشاء مهمة سريعة</label>
         <input
           id="quick-task"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="min-h-[44px] flex-1 rounded-lg border px-3 text-sm"
+          className="min-h-[44px] w-full min-w-0 flex-1 rounded-lg border px-3 text-sm"
           style={{ backgroundColor: 'var(--card-bg)', borderColor: 'var(--card-border)', color: 'var(--text-main)' }}
           placeholder="مهمة جديدة… مثال: متابعة الحجز غداً"
         />
@@ -76,13 +79,13 @@ export function TaskQuickCreate({
           type="submit"
           disabled={saving || !text.trim()}
           aria-label="إضافة المهمة"
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg disabled:opacity-50"
+          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg disabled:opacity-50"
           style={{ backgroundColor: 'var(--accent)', color: 'var(--bubble-user-text)' }}
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
         </button>
       </form>
-      <div className="mt-1.5 flex gap-1.5">
+      <div className="mt-2 flex flex-wrap gap-1.5">
         {['اليوم', 'غداً'].map((label) => (
           <button
             key={label}

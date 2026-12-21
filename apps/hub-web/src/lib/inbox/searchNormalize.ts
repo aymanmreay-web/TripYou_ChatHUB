@@ -91,13 +91,16 @@ export interface MessageMatch {
   match: TextMatch;
 }
 
-/** تطابقات مرتبة عبر قائمة رسائل — لعدّاد البحث والتنقل بالأسهم */
-export function findMatchesInMessages<T extends { id: string; body: string }>(
+/** تطابقات مرتبة عبر قائمة رسائل — لعدّاد البحث والتنقل بالأسهم.
+ *  spec E: الرسائل المحذوفة للجميع (is_deleted) مستثناة من البحث
+ *  داخل المحادثة دائماً — شاهدة الحذف ليست محتوى قابلاً للبحث. */
+export function findMatchesInMessages<T extends { id: string; body: string; is_deleted?: boolean }>(
   messages: T[],
   query: string
 ): MessageMatch[] {
   const out: MessageMatch[] = [];
   for (const m of messages) {
+    if (m.is_deleted) continue;
     const ms = findMatchesInText(m.body || '', query);
     ms.forEach((match, i) => out.push({ messageId: m.id, ordinalInMessage: i, match }));
   }

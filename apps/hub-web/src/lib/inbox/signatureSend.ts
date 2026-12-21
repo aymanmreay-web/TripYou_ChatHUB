@@ -28,6 +28,40 @@ export interface SendTextResolution {
   applied: boolean;
 }
 
+/**
+ * توقيع الوسائط (أمر المالك 2026-12-01 21:40): التوقيع لا يقتصر على
+ * النص — يركب في تعليق الوسائط بنفس سياسة النص (تركيب الخادم أولاً،
+ * بما فيه بوابة المجموعات ومفاتيح المدير): تعليق مكتوب ⇒ يُلحق به
+ * التوقيع؛ بلا تعليق ⇒ التوقيع نفسه يصبح التعليق. الصوت لا يحمل
+ * تعليقاً في واتساب — يُمرَّر التوقيع في حقل signature فيخزّنه الخادم
+ * مع الرسالة ويظهر في الفقاعة.
+ */
+export async function composeMediaCaption(args: {
+  caption: string;
+  line: string;
+  staffId?: string | null;
+  legacySignature: string;
+  isGroup?: boolean;
+  staffOptOut?: boolean;
+  fetchFn?: FetchFn;
+}): Promise<{ caption: string; signature?: string }> {
+  const cap = (args.caption || '').trim();
+  const resolved = await resolveSendText({
+    text: cap,
+    line: args.line,
+    staffId: args.staffId,
+    legacySignature: args.legacySignature,
+    isGroup: args.isGroup,
+    staffOptOut: args.staffOptOut,
+    fetchFn: args.fetchFn,
+  });
+  if (cap) {
+    return { caption: resolved.textToSend, signature: resolved.localSignature };
+  }
+  const sig = (resolved.localSignature || args.legacySignature || '').trim();
+  return { caption: sig, signature: sig || undefined };
+}
+
 type FetchFn = typeof fetch;
 
 /** مهلة استدعاء التركيب — بعدها يُتابَع بالسلوك القديم حتى لا يتأخر الإرسال */

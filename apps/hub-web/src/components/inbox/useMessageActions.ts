@@ -32,6 +32,10 @@ export interface UseMessageActionsParams {
   handleDeleteForMe: (msg: ChatMessage) => void;
   handleDeleteForEveryone: (msg: ChatMessage) => void;
   favoritesList: { id: string }[];
+  /** حالة اتصال خط الإرسال الحالي (connectionStatus من Evolution) —
+   *  حارس إعادة محاولة الرسائل الفاشلة: خط غير «open» يرفض الإعادة */
+  sendLineName?: string;
+  getLineConnectionStatus?: (lineName: string) => string | undefined;
   getLineDisplayTitle: (name: string) => string;
   setSenderMenu: React.Dispatch<React.SetStateAction<any>>;
   isSending: boolean;
@@ -45,9 +49,13 @@ export function useMessageActions({
   toggleMsgSelection, setMsgSelectionMode, setSelectedMsgIds,
   handleReactToMessage, handleDeleteForMe, handleDeleteForEveryone,
   favoritesList, isSending, setIsSending, getLineDisplayTitle, setSenderMenu,
+  sendLineName, getLineConnectionStatus,
 }: UseMessageActionsParams) {
   const [pinnedIndex, setPinnedIndex] = useState<number>(0);
   const [pinModalMsg, setPinModalMsg] = useState<ChatMessage | null>(null);
+  // بند 10: رسالة قيد التعديل / قيد عرض المعلومات
+  const [editMsg, setEditMsg] = useState<ChatMessage | null>(null);
+  const [infoMsg, setInfoMsg] = useState<ChatMessage | null>(null);
   const [forwardModalMsg, setForwardModalMsg] = useState<ChatMessage | null>(null);
   const [forwardSearch, setForwardSearch] = useState<string>('');
   const persistPins = async (chatJid: string, instance: string, patch: { pin?: any; unpin_message_id?: string }) => {
@@ -154,7 +162,12 @@ export function useMessageActions({
         const fbRes = await fetch(`/api/evolution/instances/${encodeURIComponent(targetConv.line_id || selectedInstanceName)}/messages`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ to: targetJid, text: forwardModalMsg.body }),
+          body: JSON.stringify({
+            to: targetJid,
+            text: forwardModalMsg.body,
+            // حارس الرد عبر الخطوط: الإرسال على خط الهدف نفسه — التصريح بخط المحادثة صراحة
+            ...(targetConv.line_id ? { conversation_instance: targetConv.line_id } : {}),
+          }),
         });
         if (!fbRes.ok) {
           const data = await fbRes.json().catch(() => ({}));
@@ -202,6 +215,21 @@ export function useMessageActions({
 
   const handleRetryMessage = useCallback(
     (m: ChatMessage) => {
+      // حارس خط الإرسال: إعادة المحاولة تُعيد النص إلى الملحن ليُرسل عبر
+      // خط الإرسال الحالي — إن كان الخط معروفاً وغير متصل («open» فقط
+      // تسمح) تُرفض الإعادة بتنبيه صريح وتبقى الرسالة الفاشلة مكانها؛
+      // عند عودة الاتصال تنجح المحاولة نفسها. غياب بيانات الحالة
+      // (الخطوط لم تُحمّل بعد) لا يحجب الإعادة — لا دليل على الانقطاع.
+      const lineName = sendLineName || m.line_id || selectedInstanceName;
+      const lineStatus = lineName && getLineConnectionStatus ? getLineConnectionStatus(lineName) : undefined;
+      if (lineStatus !== undefined && lineStatus !== 'open') {
+        notify({
+          title: 'تعذّرت إعادة المحاولة — خط الإرسال غير متصل',
+          body: `الخط «${getLineDisplayTitle(lineName)}» غير متصل حالياً. أعد المحاولة بعد عودة اتصاله.`,
+          kind: 'error',
+        });
+        return;
+      }
       setMessages((prev) => prev.filter((x) => x.id !== m.id));
       if (m.media_type === 'text' && m.body) {
         setComposerText(m.body);
@@ -210,8 +238,43 @@ export function useMessageActions({
         toast({ title: AR.chat.retryMediaRemoved, kind: 'info' });
       }
     },
-    [setMessages, setComposerText]
+    [setMessages, setComposerText, sendLineName, getLineConnectionStatus, getLineDisplayTitle, selectedInstanceName]
   );
+
+  /** بند 10: تنفيذ تعديل رسالة عبر مسار التعديل (الخط الأصلي يُحسم خادمياً) */
+  const submitEditMessage = async (newText: string): Promise<boolean> => {
+    if (!editMsg) return false;
+    const keyId = editMsg.msg_key_id || editMsg.id;
+    try {
+      const res = await fetch(
+        `/api/evolution/instances/${encodeURIComponent(editMsg.line_id || selectedInstanceName)}/edit`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            key: {
+              remoteJid: editMsg.chat_jid,
+              fromMe: true,
+              id: keyId,
+              participant: editMsg.key_participant || undefined,
+            },
+            text: newText,
+          }),
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'تعذّر تعديل الرسالة');
+      setMessages((prev) =>
+        prev.map((m) => (m.id === editMsg.id ? { ...m, body: newText, is_edited: true } : m))
+      );
+      notify({ title: 'عُدّلت الرسالة', kind: 'success' });
+      setEditMsg(null);
+      return true;
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر تعديل الرسالة', kind: 'error' });
+      return false;
+    }
+  };
 
   // ─── فقاعات الرسائل: كائن إجراءات ثابت الهوية (يقرأ آخر نسخة من الدوال عبر مرجع) + مجموعة معرّفات المفضلة ───
   const bubbleHandlersRef = useRef({ handleToggleFavorite, toggleMsgSelection, handleVotePoll, handleRetryMessage, handleReactToMessage, handleDeleteForMe, handleDeleteForEveryone });
@@ -230,6 +293,8 @@ export function useMessageActions({
       onReact: (m: ChatMessage, emoji: string) => bubbleHandlersRef.current.handleReactToMessage(m, emoji),
       onDeleteForMe: (m: ChatMessage) => bubbleHandlersRef.current.handleDeleteForMe(m),
       onDeleteForEveryone: (m: ChatMessage) => bubbleHandlersRef.current.handleDeleteForEveryone(m),
+      onEditMessage: (m: ChatMessage) => setEditMsg(m),
+      onMessageInfo: (m: ChatMessage) => setInfoMsg(m),
     }),
     []
   );
@@ -238,6 +303,7 @@ export function useMessageActions({
 
   return {
     pinnedIndex, setPinnedIndex, pinModalMsg, setPinModalMsg,
+    editMsg, setEditMsg, infoMsg, setInfoMsg, submitEditMessage,
     persistPins, handlePinMessage, handleUnpinMessage,
     forwardModalMsg, setForwardModalMsg, forwardSearch, setForwardSearch,
     handleForwardMessage, handleVotePoll, handleRetryMessage,

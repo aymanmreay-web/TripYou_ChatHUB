@@ -22,12 +22,18 @@ import { AR } from '../../lib/i18n/ar';
 import { toast } from '../common/Toaster';
 import { statusLabel, STATUS_META } from '../../lib/inbox/uiMaps';
 import { ConversationInfoPanel, type PanelContactInfo, type PanelMediaItem } from '../inbox/ConversationInfoPanel';
+import { ThemeShortcutActions } from '../inbox/ChatThemeShortcut';
+
 import type { ContactCardChange } from '../inbox/ContactCard';
 import { UpcomingTasksCard } from '../tasks/UpcomingTasksCard';
 import { TagPicker } from '../tags/TagPicker';
 import type { CategorizedTag } from '../../lib/tags/grouping';
 import type { MobileInboxData } from './useMobileInboxData';
+import { isContactFavorited } from '../../lib/inbox/contactFavorite';
 import { MobileSheet } from './MobileSheet';
+import { useOverlay } from '../overlay/OverlayProvider';
+import { formatChatTranscript, downloadTextFile } from '../../lib/inbox/exportChat';
+import { Download, Eraser } from 'lucide-react';
 
 interface MobileConversationDetailsProps {
   open: boolean;
@@ -36,12 +42,19 @@ interface MobileConversationDetailsProps {
   pinnedCount: number;
   onMediaItemClick: (item: PanelMediaItem) => void;
   onConversationAction: (item: ConversationItem, action: 'pin' | 'unpin' | 'archive' | 'unarchive') => void;
+  /** بندا 3 و4: سمة المحادثة الحالية + تغييرها (تُطبَّق على الخيط) */
+  chatThemeKey?: string;
+  onThemeChange?: (key: string) => void;
+  /** إشارة @ لعضو مجموعة في مؤلّف المحادثة */
+  onMentionMember?: (m: { jid: string; name: string; phone: string | null }) => void;
 }
 
 export function MobileConversationDetails({
   open, onClose, data, pinnedCount, onMediaItemClick, onConversationAction,
+  chatThemeKey, onThemeChange, onMentionMember,
 }: MobileConversationDetailsProps) {
   const conv = data.activeConversation;
+  const { ask } = useOverlay();
   const [isContactSaved, setIsContactSaved] = useState(false);
   const [contactInfo, setContactInfo] = useState<PanelContactInfo | null>(null);
   const [resolvedPhone, setResolvedPhone] = useState<string | null>(null);
@@ -95,7 +108,11 @@ export function MobileConversationDetails({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           display_name: conv.title,
-          primary_phone: isGroup ? conv.chat_jid : conv.phone_or_jid,
+          // الرقم الحقيقي المحلول أو لا رقم إطلاقاً (قرار المالك
+          // 2026-12-01): أرقام المعرّف المشفّر لا تُحفَظ كرقم أبداً.
+          primary_phone: isGroup
+            ? conv.chat_jid
+            : resolvedPhone || (conv.chat_jid.endsWith('@lid') ? undefined : conv.phone_or_jid || undefined),
           wa_jid: conv.chat_jid,
           entity_type: isGroup ? 'group' : 'individual',
           commercial_role: isGroup ? 'b2b' : 'b2c',
@@ -140,9 +157,61 @@ export function MobileConversationDetails({
 
   if (!conv) return null;
 
-  const isFavoriteChat = data.favoritesList.some(
-    (f) => (f.category === 'direct_chat' || f.category === 'group') && f.meta?.chat_jid === conv.chat_jid
-  );
+  const isFavoriteChat = isContactFavorited(data.favoritesList, {
+    chatJid: conv.chat_jid,
+    isGroup: conv.is_group,
+    resolvedPhone,
+  });
+
+  // بندا 10/11 (2026-12-01): تصدير المحادثة / مسحها — كسطح المكتب
+  const handleExportChat = () => {
+    const text = formatChatTranscript(conv.title, (data.messages || []) as any);
+    downloadTextFile(`محادثة ${conv.title}.txt`, text);
+    toast({ title: 'تم تصدير المحادثة', kind: 'success' });
+  };
+  const handleClearChat = async () => {
+    const res = await ask({
+      title: 'مسح المحادثة',
+      body: 'سيتم حذف جميع رسائل هذه المحادثة من المنصة نهائياً (تبقى المحادثة نفسها بخصائصها، ولا يتأثر واتساب على الهواتف). متابعة؟',
+      confirmLabel: 'مسح الكل',
+      danger: true,
+    });
+    if (!res.confirmed) return;
+    try {
+      const r = await fetch('/api/conversations/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_jid: conv.chat_jid, instance: conv.line_id || 'Master' }),
+      });
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        toast({ title: 'تعذّر مسح المحادثة', body: d.error || undefined, kind: 'error' });
+        return;
+      }
+      data.setMessages([]);
+      await data.fetchChats();
+      toast({ title: 'تم مسح المحادثة', kind: 'success' });
+      onClose();
+    } catch {
+      toast({ title: 'تعذّر مسح المحادثة', kind: 'error' });
+    }
+  };
+
+  const handleToggleContactFavorite = () => {
+    void data.handleToggleFavorite(
+      {
+        id: conv.chat_jid,
+        title: conv.title,
+        subtitle: conv.phone_or_jid || '',
+        meta: {
+          chat_jid: conv.chat_jid,
+          line_id: conv.line_id,
+          resolved_phone: resolvedPhone || undefined,
+        },
+      },
+      conv.is_group ? 'group' : 'direct_chat'
+    );
+  };
 
   return (
     <MobileSheet open={open} onClose={onClose} variant="tall" ariaLabel={AR.mobile.chat.details}>
@@ -155,6 +224,7 @@ export function MobileConversationDetails({
           conv={conv}
           dbTags={data.dbTags}
           isFavoriteChat={isFavoriteChat}
+          onToggleContactFavorite={handleToggleContactFavorite}
           isContactSaved={isContactSaved}
           contactInfo={contactInfo}
           resolvedPhone={resolvedPhone}
@@ -164,26 +234,41 @@ export function MobileConversationDetails({
           }}
           mediaItems={panelMediaItems}
           onMediaItemClick={onMediaItemClick}
+          canManageGroup={data.can('groups.manage')}
+          currentStaffId={data.user?.id || null}
+          onMentionMember={onMentionMember}
           onContactChanged={handleContactChanged}
           pinnedCount={pinnedCount}
           getLineDisplayTitle={data.getLineDisplayTitle}
           currentUserName={data.user?.full_name || ''}
           actions={
-            <MobileConversationActions
-              data={data}
-              isContactSaved={isContactSaved}
-              onQuickSaveContact={async () => {
-                await handleQuickSaveContact();
-                setIsContactSaved(true);
-              }}
-              isFavoriteChat={isFavoriteChat}
-              onConversationAction={onConversationAction}
-            />
+            <>
+              <MobileConversationActions
+                data={data}
+                isContactSaved={isContactSaved}
+                onQuickSaveContact={async () => {
+                  await handleQuickSaveContact();
+                  setIsContactSaved(true);
+                }}
+                isFavoriteChat={isFavoriteChat}
+                onConversationAction={onConversationAction}
+                onExportChat={handleExportChat}
+                onClearChat={data.can('inbox.delete') ? handleClearChat : undefined}
+              />
+              {onThemeChange && (
+                <ThemeShortcutActions
+                  chatJid={conv.chat_jid}
+                  title={conv.title}
+                  themeKey={chatThemeKey || 'default'}
+                  onThemeChange={onThemeChange}
+                />
+              )}
+            </>
           }
           tasksSection={
             conv.db_id && data.can('tasks.view') ? (
               <div>
-                <UpcomingTasksCard conversationId={conv.db_id} canCreate={data.can('tasks.create')} />
+                <UpcomingTasksCard conversationId={conv.db_id} linkedLabel={conv.title} canCreate={data.can('tasks.create')} />
               </div>
             ) : null
           }
@@ -196,12 +281,15 @@ export function MobileConversationDetails({
 /* ─── عقدة «التحكم بالمحادثة» — عناصر لمسية بنفس دلالات سطح المكتب ─── */
 function MobileConversationActions({
   data, isContactSaved, onQuickSaveContact, isFavoriteChat, onConversationAction,
+  onExportChat, onClearChat,
 }: {
   data: MobileInboxData;
   isContactSaved: boolean;
   onQuickSaveContact: () => Promise<void>;
   isFavoriteChat: boolean;
   onConversationAction: (item: ConversationItem, action: 'pin' | 'unpin' | 'archive' | 'unarchive') => void;
+  onExportChat?: () => void;
+  onClearChat?: () => void;
 }) {
   const conv = data.activeConversation;
   const [assignOpen, setAssignOpen] = useState(false);
@@ -264,7 +352,7 @@ function MobileConversationActions({
         onClick={() => setStatusOpen(true)}
       >
         <RefreshCw className="h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-        <span className="flex-1 truncate text-right">الحالة: {statusLabel(conv.status) || 'بلا حالة'}</span>
+        <span className="flex-1 truncate text-right">الحالة: {statusLabel(conv.status)}</span>
         <ChevronLeft className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
       </button>
 
@@ -326,22 +414,11 @@ function MobileConversationActions({
         </div>
       )}
 
-      {/* مفضلة + تثبيت + أرشفة */}
+      {/* فصل الخصائص (2026-12-01): زرّ المفضلة أُزيل من هنا —
+          المفضلة خاصية جهة الاتصال وتبديلها من تبويب «جهة الاتصال»
+          في اللوحة نفسها. يبقى التثبيت والأرشفة (خصائص محادثة). */}
+      {/* تثبيت + أرشفة */}
       <div className="flex gap-2">
-        <button
-          type="button"
-          className="flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-2 text-[13px] font-medium text-[var(--text-main)]"
-          onClick={() =>
-            data.handleToggleFavorite(
-              { id: conv.chat_jid, title: conv.title, subtitle: conv.phone_or_jid, meta: { chat_jid: conv.chat_jid, line_id: conv.line_id } },
-              conv.is_group ? 'group' : 'direct_chat'
-            )
-          }
-          aria-pressed={isFavoriteChat}
-        >
-          <Star className={`h-5 w-5 ${isFavoriteChat ? 'fill-[var(--warn)] text-[var(--warn)]' : ''}`} aria-hidden="true" />
-          مفضلة
-        </button>
         <button
           type="button"
           className="flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-2 text-[13px] font-medium text-[var(--text-main)]"
@@ -360,6 +437,27 @@ function MobileConversationActions({
           {conv.is_archived ? <ArchiveRestore className="h-5 w-5" aria-hidden="true" /> : <Archive className="h-5 w-5" aria-hidden="true" />}
           {conv.is_archived ? 'إخراج' : 'أرشفة'}
         </button>
+      </div>
+      {/* بندا 10/11: تصدير / مسح المحادثة */}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-2 text-[13px] font-medium text-[var(--text-main)]"
+          onClick={onExportChat}
+        >
+          <Download className="h-5 w-5" aria-hidden="true" />
+          تصدير المحادثة
+        </button>
+        {onClearChat && (
+          <button
+            type="button"
+            className="flex min-h-[52px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-2 text-[13px] font-medium text-rose-300"
+            onClick={() => void onClearChat()}
+          >
+            <Eraser className="h-5 w-5" aria-hidden="true" />
+            مسح المحادثة
+          </button>
+        )}
       </div>
 
       {/* حفظ جهة الاتصال */}

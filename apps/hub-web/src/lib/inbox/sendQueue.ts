@@ -16,7 +16,7 @@ export interface PendingTextSend {
 }
 
 export type SendAttemptResult =
-  | { kind: 'ok' }
+  | { kind: 'ok'; waId?: string }
   | { kind: 'rejected'; status: number; error?: string }
   | { kind: 'offline' };
 
@@ -42,7 +42,14 @@ export async function attemptTextSend(
   } catch {
     return { kind: 'offline' };
   }
-  if (res.ok) return { kind: 'ok' };
+  if (res.ok) {
+    // ردّ المسار هو ردّ Evolution نفسه وفيه key.id الحقيقي — يُختم على
+    // الفقاعة المتفائلة (msg_key_id) فتُطابَق هويتها عند الجلب التالي
+    // بدل بقائها شبحاً بجانب نسختها الحقيقية (ازدواج 2026-12-01 20:03).
+    const data = await res.json().catch(() => null);
+    const waId = typeof data?.key?.id === 'string' && data.key.id ? data.key.id : undefined;
+    return { kind: 'ok', waId };
+  }
   const errData = await res.json().catch(() => ({}));
   return { kind: 'rejected', status: res.status, error: errData?.error };
 }

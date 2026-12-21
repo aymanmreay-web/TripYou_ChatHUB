@@ -23,6 +23,12 @@ import {
   DEFAULT_PERMS,
 } from './types';
 import { canStaffDisableSignature } from './policyDecision';
+import {
+  appearanceFromPolicy,
+  isSeparatorLine,
+  stripSignatureMarkup,
+  styleSignatureText,
+} from './appearance';
 
 export interface ComposeSignatureInput {
   /** اسم الموظف الحقيقي من سجله (يُشتق ولا يُخزَّن) */
@@ -52,6 +58,12 @@ export interface ComposedSignature {
   applied: boolean;
   /** سطر التوقيع النهائي ('' عند applied = false) */
   text: string;
+  /**
+   * شريحة التوقيع كما تُرسَل فعلياً بعد مظهر المدير (فاصل/عريض/مائل/
+   * مونوسبيس — قرار المالك 2026-12-01 21:57). بلا أي خيار مظهر تساوي
+   * text حرفياً. مسارات الإرسال تلحق هذه الشريحة بالنص وتخزّنها.
+   */
+  styledText?: string;
   parts: SignatureParts;
   /** سبب عدم الإلحاق عند applied = false (للسجل والتشخيص) */
   reason?: 'policy_disabled' | 'group' | 'exempt' | 'disabled_by_staff' | 'empty';
@@ -118,7 +130,14 @@ export function composeSignature(input: ComposeSignatureInput): ComposedSignatur
     return { applied: false, text: '', parts, reason: 'empty' };
   }
 
-  return { applied: true, text: segments.join(SEPARATOR), parts, ...(note ? { note } : {}) };
+  const plainText = segments.join(SEPARATOR);
+  return {
+    applied: true,
+    text: plainText,
+    styledText: styleSignatureText(plainText, appearanceFromPolicy(policy)),
+    parts,
+    ...(note ? { note } : {}),
+  };
 }
 
 /**
@@ -141,11 +160,21 @@ export function extractSignatureFromBody(
   if (boundary < 0) return null;
 
   const tail = trimmedEnd.slice(boundary + 2).trim();
-  if (!tail || tail.includes('\n')) return null;
+  if (!tail) return null;
+
+  // مظهر التوقيع (2026-12-01): الذيل قد يكون سطرين — فاصل أفقي ثم سطر
+  // التوقيع المغلَّف بتنسيق واتساب (``` أو * أو _). الفحص يكون على
+  // السطر الخام بعد فك التغليف، والمُعاد هو الذيل كما هو (الفك عند العرض).
+  const tailLines = tail
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (tailLines.length > 2) return null;
+  if (tailLines.length === 2 && !isSeparatorLine(tailLines[0])) return null;
 
   // يجب أن ينتهي السطر بجزء «واتساب <اسم الخط>» وأن يسبقه فاصل توقيع واحد على الأقل
   const pattern = /^(?:.+?)(?:\s·\s|\s—\s)واتساب\s+\S.*$/;
-  if (!pattern.test(tail)) return null;
+  if (!pattern.test(stripSignatureMarkup(tail))) return null;
 
   return { body: trimmedEnd.slice(0, boundary), signature: tail };
 }

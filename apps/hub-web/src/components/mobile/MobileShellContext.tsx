@@ -58,6 +58,18 @@ export function MobileShellProvider({ children }: { children: React.ReactNode })
   const [inConversation, setInConversation] = useState(false);
   const [bulkBarActive, setBulkBarActive] = useState(false);
   const [chatsUnreadTotal, setChatsUnreadTotal] = useState(0);
+
+  // عقد الشريط السفلي: نشر حالة ظهور الشريط سمةً على <html> فيستهلكها
+  // رمز --bottom-inset في globals.css — كل التراكبات السفلية وحاويات
+  // التمرير تُحدّ فوق الشريط من مصدر واحد، بلا إصلاحات موضعية.
+  const tabBarHidden = inConversation || bulkBarActive;
+  useEffect(() => {
+    const rootEl = document.documentElement;
+    rootEl.dataset.tabbar = tabBarHidden ? 'hidden' : 'visible';
+    return () => {
+      delete rootEl.dataset.tabbar;
+    };
+  }, [tabBarHidden]);
   const value = useMemo(
     () => ({
       inConversation, setInConversation,

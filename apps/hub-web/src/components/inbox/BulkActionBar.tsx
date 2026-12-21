@@ -16,12 +16,14 @@ import {
   ArchiveRestore,
   BellOff,
   Check,
+  Eraser,
   ListTodo,
   Lock,
   Mail,
   MailOpen,
   Pin,
   PinOff,
+  Star,
   Tag,
   Trash2,
   UserPlus,
@@ -51,6 +53,8 @@ interface BulkActionBarProps {
   busy: boolean;
   isManager: boolean;
   isSuperAdmin: boolean;
+  /** صلاحية حذف المحادثات (inbox.delete) — تحكم زر السلة وحده؛ القفل يبقى للمدير الأعلى */
+  canTrash?: boolean;
   /** كل المحدد مثبّت؟ عندها زر التثبيت يصير «إلغاء التثبيت» */
   allPinned: boolean;
   /** كل المحدد مؤرشف؟ عندها زر الأرشفة يصير «إخراج من الأرشيف» */
@@ -74,17 +78,22 @@ interface BulkActionBarProps {
   onTask: (title: string) => void;
   onLock: () => void;
   onTrash: () => void;
+  /** بند 7: إضافة جماعية للمفضلة بهوية الجهة — اختياري */
+  onFavorite?: () => void;
+  /** بند 7: مسح جماعي لمحتوى المحادثات — يظهر مع canTrash فقط
+   *  (نفس صلاحية inbox.delete كالمسح الفردي) وبحضور هذا المعالج */
+  onClearChats?: () => void;
 }
 
 type MenuKind = 'mute' | 'assign' | 'status' | null;
 
 export function BulkActionBar(props: BulkActionBarProps) {
   const {
-    count, busy, isManager, isSuperAdmin, allPinned, allArchived,
+    count, busy, isManager, isSuperAdmin, canTrash, allPinned, allArchived,
     statusOptions, staffOptions, tags, tagCategories,
     onExit, onSelectAllVisible, onClear,
     onPinToggle, onArchiveToggle, onMute, onUnmute, onMarkRead, onMarkUnread,
-    onAssign, onStatus, onTags, onTask, onLock, onTrash,
+    onAssign, onStatus, onTags, onTask, onLock, onTrash, onFavorite, onClearChats,
   } = props;
   // WP12 (ب-8): تمرير صف الإجراءات بعجلة الفأرة
   const actionRowRef = useWheelScrollX<HTMLDivElement>();
@@ -101,7 +110,7 @@ export function BulkActionBar(props: BulkActionBarProps) {
   };
 
   const menuPanel = (children: React.ReactNode) => (
-    <div className="absolute left-0 top-full z-30 mt-1.5 max-h-72 w-60 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] p-1.5 shadow-2xl">
+    <div className="absolute left-0 top-full z-30 mt-1.5 max-h-[min(18rem,calc(100dvh-var(--bottom-inset)-180px))] w-60 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] p-1.5 shadow-2xl">
       {children}
     </div>
   );
@@ -251,10 +260,16 @@ export function BulkActionBar(props: BulkActionBarProps) {
           setTaskOpen(true);
         })}
 
-        {/* للمدير الأعلى فقط — لا يُرسمان لغيره */}
+        {/* بند 7: المفضلة الجماعية (بهوية الجهة) ومسح المحتوى الجماعي */}
+        {onFavorite &&
+          actionBtn(<Star className="h-[18px] w-[18px]" />, 'المفضلة', act(onFavorite))}
+        {(canTrash ?? isSuperAdmin) && onClearChats &&
+          actionBtn(<Eraser className="h-[18px] w-[18px]" />, 'مسح الرسائل', act(onClearChats))}
+
+        {/* القفل للمدير الأعلى فقط؛ السلة بصلاحية inbox.delete (افتراضياً المدير الأعلى) */}
         {isSuperAdmin &&
           actionBtn(<Lock className="h-[18px] w-[18px]" />, AR.select.lock, act(onLock))}
-        {isSuperAdmin &&
+        {(canTrash ?? isSuperAdmin) &&
           actionBtn(<Trash2 className="h-[18px] w-[18px]" />, AR.select.trash, act(onTrash))}
       </div>
 

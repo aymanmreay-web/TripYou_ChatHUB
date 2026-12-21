@@ -9,23 +9,25 @@ import { planConversationDelete, type ConversationRowRef } from '../../../../lib
 export const dynamic = 'force-dynamic';
 
 /**
- * حذف محادثة من ChatHUB — أمر المالك 2026-12-01 («فعّل حذف المحادثات»).
+ * «حذف» محادثة من ChatHUB = نقلها إلى سلة المحذوفات فقط — أمر المالك
+ * 2026-12-01 19:16: لا حذف نهائي من هذا الإجراء أبداً. تُسجَّل إدخالات
+ * سلة لكل النسخ في hub.trash_registry فتختفي المحادثة من الصناديق،
+ * وتبقى صفوفها ورسائلها كما هي قابلة للاستعادة من قسم السلة في
+ * الإعدادات. التفريغ النهائي — إن وُجد — إجراء مستقل للمدير الأعلى
+ * داخل وحدة السلة نفسها، وليس من هنا. مجموعة واتساب نفسها على
+ * الهواتف لا تُمسّ إطلاقاً.
  *
- * الحذف محلي نهائي: تُحذف صفوف المحادثة ورسائلها من قاعدة ChatHUB،
- * ولا يمسّ مجموعة واتساب نفسها على الهواتف إطلاقاً. ولأن قائمة
- * المحادثات تُبنى من Evolution، يُسجَّل أيضاً إدخال سلة لكل نسخة —
- * فلا تعود المحادثة إلى القائمة مع جلب Evolution التالي.
- *
- * مجموعة العرض: المجموعة ‎(@g.us) تُحذف نسخها على كل الخطوط دفعة
+ * مجموعة العرض: المجموعة ‎(@g.us) تُنقل نسخها على كل الخطوط دفعة
  * واحدة (planConversationDelete) حتى لا تنبعث من خطها التوأم؛
- * المحادثة الفردية يُحذف صف خطّها المطلوب فقط.
+ * المحادثة الفردية تُنقل نسخة خطّها المطلوب فقط.
  *
- * التصريح: صلاحية inbox.view + وصول قراءة مثبت على نسخة الخط المطلوب
- * (denyConversation) — ومن يملك فتح المحادثة يملك حذفها، ويُسجَّل
- * الحذف في سجل التدقيق بكل النسخ المحذوفة.
+ * التصريح: صلاحية الدور «inbox.delete» (افتراضياً للمدير الأعلى فقط
+ * — super_only في كتالوج الصلاحيات، وقابلة للمنح من إعدادات الأدوار)
+ * + وصول قراءة مثبت على نسخة الخط المطلوب (denyConversation)،
+ * ويُسجَّل النقل في سجل التدقيق بكل النسخ المنقولة.
  */
 export async function POST(req: NextRequest) {
-  const auth = await requirePermission(req, 'inbox.view');
+  const auth = await requirePermission(req, 'inbox.delete');
   if (auth instanceof NextResponse) return auth;
 
   let body: any;
@@ -77,26 +79,24 @@ export async function POST(req: NextRequest) {
           );
         }
       }
-      // الحذف الفعلي: الرسائل والروابط أولاً ثم صفوف المحادثة نفسها
-      await q(`delete from hub.messages where conversation_id = any($1::uuid[])`, [ids]);
-      await q(`delete from hub.conversation_pins where conversation_id = any($1::uuid[])`, [ids]);
-      await q(`delete from hub.conversation_tags where conversation_id = any($1::uuid[])`, [ids]);
-      await q(`delete from hub.conversations where id = any($1::uuid[])`, [ids]);
+      // لا حذف فعلي إطلاقاً (أمر المالك 19:16): إدخالات السلة أعلاه هي
+      // كل الأثر — الصفوف والرسائل تبقى للاستعادة من وحدة السلة.
     }
 
     await writeAudit(auth.staffId || '', 'conversation.delete', 'conversation', chatJid, {
       chat_jid: chatJid,
       requested_instance: instance,
-      deleted_rows: plan.map((r) => ({ id: r.id, instance: r.instance })),
+      mode: 'trash',
+      trashed_rows: plan.map((r) => ({ id: r.id, instance: r.instance })),
     });
 
     return NextResponse.json({
       success: true,
-      deleted: ids.length,
+      trashed: ids.length,
       instances: plan.map((r) => r.instance),
     });
   } catch (err: any) {
     console.error('[conversation delete]', err?.message);
-    return NextResponse.json({ error: 'تعذّر حذف المحادثة' }, { status: 500 });
+    return NextResponse.json({ error: 'تعذّر نقل المحادثة إلى سلة المحذوفات' }, { status: 500 });
   }
 }

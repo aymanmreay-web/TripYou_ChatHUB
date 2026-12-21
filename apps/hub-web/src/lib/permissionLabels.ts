@@ -20,4 +20,4 @@ export const GROUP_AR: Record<string, string> = {
 };
 
 /** صلاحيات حساسة: يُطلب تأكيد صريح قبل تفعيلها لأي دور */
-export const SENSITIVE_PERMISSIONS = new Set<string>(['contacts.export','campaigns.manage','staff.manage','roles.manage','inbox.view_all','inbox.send_as','audit.view','settings.manage','groups.manage','lines.manage','inbox.revoke','inbox.approve_access','contacts.delete','signature.manage']);
+export const SENSITIVE_PERMISSIONS = new Set<string>(['contacts.export','campaigns.manage','staff.manage','roles.manage','inbox.view_all','inbox.send_as','audit.view','settings.manage','groups.manage','lines.manage','inbox.revoke','inbox.approve_access','contacts.delete','signature.manage','inbox.delete','inbox.cross_line_send']);

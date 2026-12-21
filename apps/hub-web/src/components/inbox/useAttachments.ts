@@ -8,6 +8,7 @@
 import { useRef, useState } from 'react';
 import { toast } from '../common/Toaster';
 import type { ChatMessage, ConversationItem } from '../../types';
+import { composeMediaCaption } from '../../lib/inbox/signatureSend';
 
 export interface UseAttachmentsParams {
   activeConversation: ConversationItem | null;
@@ -18,11 +19,17 @@ export interface UseAttachmentsParams {
   setConversations: React.Dispatch<React.SetStateAction<ConversationItem[]>>;
   setConsecutiveErrors: React.Dispatch<React.SetStateAction<number>>;
   user: any;
+  /** حارس الرد عبر الخطوط (المالك 2026-12-01 21:14) — يُبنى في الصندوق ويُمرَّر */
+  resolveCrossLineSend: (sendInstance: string) => Promise<{ proceed: boolean; confirmed: boolean }>;
+  /** توقيع الوسائط (2026-12-01): بانٍ محلي من خط الأنابيب + مفتاح الموظف */
+  buildSignature?: (lineName: string, isGroup?: boolean) => string;
+  includeSignature?: boolean;
 }
 
 export function useAttachments({
   activeConversation, selectedInstanceName, effectiveSendInstance,
   isBreakerTripped, setMessages, setConversations, setConsecutiveErrors, user,
+  resolveCrossLineSend, buildSignature, includeSignature,
 }: UseAttachmentsParams) {
   // --- مرفقات الوسائط (Media & Attachments) ---
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -170,12 +177,37 @@ export function useAttachments({
   // ─── إرسال الدفعة بالكامل مع إظهار المعاينة الفورية في المحادثة ───
   const handleSendBatchAttachments = async () => {
     if (!activeConversation || batchAttachments.length === 0 || isSendingMedia) return;
+    // حارس الرد عبر الخطوط (21:14): يُحسم مرة واحدة لخط الدفعة كله قبل
+    // أي إرسال — منع للموظف أو تأكيد صارم واحد للمدير عن الدفعة كلها.
+    const batchLine =
+      (effectiveSendInstance && effectiveSendInstance !== 'all' ? effectiveSendInstance : '') ||
+      (selectedInstanceName && selectedInstanceName !== 'all' ? selectedInstanceName : '') ||
+      activeConversation.line_id ||
+      activeConversation.available_lines?.[0] ||
+      '';
+    const crossLine = await resolveCrossLineSend(batchLine);
+    if (!crossLine.proceed) return;
     setIsSendingMedia(true);
 
     try {
       for (let idx = 0; idx < batchAttachments.length; idx++) {
         const item = batchAttachments[idx];
-        const captionToSend = idx === 0 ? batchCaption : '';
+        // توقيع الوسائط (21:40): التعليق على العنصر الأول فقط — يُركَّب
+        // بالتوقيع، وبلا تعليق يصبح التوقيع هو التعليق.
+        let captionToSend = idx === 0 ? batchCaption : '';
+        let mediaSignature: string | undefined;
+        if (idx === 0 && buildSignature) {
+          const composed = await composeMediaCaption({
+            caption: captionToSend,
+            line: batchLine,
+            staffId: user?.id,
+            legacySignature: buildSignature(batchLine, !!activeConversation.is_group),
+            isGroup: !!activeConversation.is_group,
+            staffOptOut: includeSignature === false,
+          });
+          captionToSend = composed.caption;
+          mediaSignature = composed.signature;
+        }
 
         const sendLine =
           (effectiveSendInstance && effectiveSendInstance !== 'all' ? effectiveSendInstance : '') ||
@@ -215,8 +247,11 @@ export function useAttachments({
             mimeType: item.mimeType,
             media: item.base64,
             caption: captionToSend,
+            ...(mediaSignature ? { signature: mediaSignature, staff_id: user?.id } : {}),
             fileName: item.fileName,
             quality: isHdQuality ? 'hd' : 'standard',
+            ...(activeConversation.line_id ? { conversation_instance: activeConversation.line_id } : {}),
+            ...(crossLine.confirmed ? { cross_line_confirmed: true } : {}),
           }),
         });
 
@@ -303,8 +338,27 @@ export function useAttachments({
       return;
     }
 
+    // حارس الرد عبر الخطوط (21:14) — قبل أي إرسال
+    const crossLine = await resolveCrossLineSend(effectiveSendInstance);
+    if (!crossLine.proceed) return;
+
     setIsSendingMedia(true);
     try {
+      // توقيع الوسائط (21:40): التعليق يُركَّب بالتوقيع كالنص تماماً
+      let captionToSend = selectedAttachment.caption;
+      let mediaSignature: string | undefined;
+      if (buildSignature) {
+        const composed = await composeMediaCaption({
+          caption: captionToSend,
+          line: effectiveSendInstance,
+          staffId: user?.id,
+          legacySignature: buildSignature(effectiveSendInstance, !!activeConversation.is_group),
+          isGroup: !!activeConversation.is_group,
+          staffOptOut: includeSignature === false,
+        });
+        captionToSend = composed.caption;
+        mediaSignature = composed.signature;
+      }
       const res = await fetch(`/api/evolution/instances/${effectiveSendInstance}/media`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -313,8 +367,11 @@ export function useAttachments({
           mediaType: selectedAttachment.mediaType,
           mimeType: selectedAttachment.mimeType,
           media: selectedAttachment.base64,
-          caption: selectedAttachment.caption,
+          caption: captionToSend,
+          ...(mediaSignature ? { signature: mediaSignature, staff_id: user?.id } : {}),
           fileName: selectedAttachment.fileName,
+          ...(activeConversation.line_id ? { conversation_instance: activeConversation.line_id } : {}),
+          ...(crossLine.confirmed ? { cross_line_confirmed: true } : {}),
         }),
       });
 
@@ -325,6 +382,7 @@ export function useAttachments({
         const newMsg: ChatMessage = {
           id: sentKeyId || ('media-' + Date.now()),
           msg_key_id: sentKeyId,
+          ts: Date.now(),
           conversation_id: activeConversation.id,
           chat_jid: activeConversation.chat_jid,
           direction: 'out',
@@ -421,6 +479,10 @@ export function useAttachments({
           const rawBase64 = fullBase64.includes(';base64,') ? fullBase64.split(';base64,')[1] : fullBase64;
           if (!rawBase64) return;
 
+          // حارس الرد عبر الخطوط (21:14) — البصمة الصوتية ردٌّ كغيرها
+          const crossLine = await resolveCrossLineSend(selectedInstanceName);
+          if (!crossLine.proceed) return;
+
           setIsSendingMedia(true);
           try {
             const res = await fetch(`/api/evolution/instances/${selectedInstanceName}/media`, {
@@ -432,6 +494,8 @@ export function useAttachments({
                 mimeType: 'audio/ogg; codecs=opus',
                 media: rawBase64,
                 fileName: 'voice_note.ogg',
+                ...(activeConversation.line_id ? { conversation_instance: activeConversation.line_id } : {}),
+                ...(crossLine.confirmed ? { cross_line_confirmed: true } : {}),
               }),
             });
 
@@ -442,6 +506,7 @@ export function useAttachments({
               const newMsg: ChatMessage = {
                 id: sentKeyId || ('voice-' + Date.now()),
                 msg_key_id: sentKeyId,
+                ts: Date.now(),
                 conversation_id: activeConversation.id,
                 chat_jid: activeConversation.chat_jid,
                 direction: 'out',

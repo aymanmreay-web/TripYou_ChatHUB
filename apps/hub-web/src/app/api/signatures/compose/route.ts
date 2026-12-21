@@ -59,7 +59,10 @@ export async function POST(req: NextRequest) {
         text,
       });
     }
-    const signature = resolved.composed.text;
+    // مظهر التوقيع (2026-12-01 21:57): الشريحة المُرسَلة والمخزّنة هي
+    // المغلَّفة بخيارات المدير (فاصل/عريض/مائل/مونوسبيس)؛ بلا خيارات
+    // تساوي styledText النصَّ الخام حرفياً فيبقى السلوك كما هو.
+    const signature = resolved.composed.styledText || resolved.composed.text;
     return NextResponse.json({
       applied: true,
       signature,

@@ -7,10 +7,25 @@
  * لمحادثة لم تعد مفتوحة، ونفس إعادة استخدام كائنات الرسائل غير المتغيرة
  * حتى لا تُعاد رسم فقاعاتها. التحويل الخام نفسه دالة نقية مثبّتة
  * بالاختبارات في lib/inbox/messageMapping.ts.
+ *
+ * إصلاح ازدواج العرض (دليل المالك 2026-12-01 20:03): طبقتا حماية فوق
+ * التحويل النقي —
+ *   (1) ذاكرة سجلّات لكل خط: فشل جلب خطٍّ ما (أو فراغه المفاجئ) لا يمحو
+ *       منظوره من الخيط؛ تُستعاد آخر قائمة ناجحة له في هذه الجلسة
+ *       (resolveEffectiveLineLists)، فلا تنقلب جهات الرسائل ولا تختفي
+ *       رسائل خطٍّ كامل لعطل عابر.
+ *   (2) مصالحة صارمة مع الحالة السابقة (reconcileFetchedMessages):
+ *       المجلوب هو الحقيقة الوحيدة، والإدراجات المحلية المتفائلة وحدها
+ *       تُرحَّل — حتى تُطابَق بهوية واتساب أو بالمحتوى والزمن، وبسقف
+ *       عمر — فلا تبقى فقاعة شبح بجانب نسختها الحقيقية.
  */
 import { useCallback, useRef, useState } from 'react';
 import type { ChatMessage } from '../../types';
-import { mapEvolutionMessages } from '../../lib/inbox/messageMapping';
+import {
+  mapEvolutionMessages,
+  reconcileFetchedMessages,
+  resolveEffectiveLineLists,
+} from '../../lib/inbox/messageMapping';
 
 export function useMessages() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -21,6 +36,8 @@ export function useMessages() {
   const currentMsgChatRef = useRef<string>('');
   const activeChatJidRef = useRef<string>(''); // المحادثة المفتوحة حالياً — لتجاهل ردود الجلب المتأخرة لمحادثة سابقة
   const ownPhoneDigitsRef = useRef<Set<string>>(new Set());
+  // آخر قائمة خام ناجحة لكل خط داخل كل محادثة (حماية المنظور عند فشل جلب)
+  const rawLineCacheRef = useRef<Map<string, Map<string, any[]>>>(new Map());
 
   const fetchMessagesForChat = useCallback(async (chatJid: string, instanceName: string, additionalLines?: string[]) => {
     if (!chatJid || !instanceName) return;
@@ -29,11 +46,14 @@ export function useMessages() {
       if (!isSilentRefresh) setLoadingMessages(true);
       const linesToFetch = Array.from(new Set([instanceName, ...(additionalLines || [])].filter(Boolean)));
 
+      let sawLockedWithhold = false;
       const fetchResults = await Promise.allSettled(
         linesToFetch.map(async (inst) => {
           const res = await fetch(`/api/evolution/instances/${inst}/messages?chatId=${encodeURIComponent(chatJid)}&limit=50`);
           if (res.ok) {
             const rawMsgs = await res.json();
+            // حجب القفل (LOCK-DB): ردّ صريح بالحجب — سلطته مطلقة على الذاكرة
+            if ((rawMsgs as any)?.locked === true) sawLockedWithhold = true;
             const list: any[] = Array.isArray(rawMsgs)
               ? rawMsgs
               : Array.isArray(rawMsgs?.messages?.records)
@@ -45,16 +65,33 @@ export function useMessages() {
               : [];
             return list.map((m: any) => ({ ...m, _originInstance: inst }));
           }
-          return [];
+          return null; // فشل صريح: يُحسَم من الذاكرة لا من الفراغ
         })
       );
 
-      let allRawList: any[] = [];
-      fetchResults.forEach((r) => {
-        if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-          allRawList = allRawList.concat(r.value);
-        }
+      const fresh = new Map<string, any[] | null>();
+      linesToFetch.forEach((inst, i) => {
+        const r = fetchResults[i];
+        fresh.set(inst, r.status === 'fulfilled' ? r.value : null);
       });
+      if (sawLockedWithhold) {
+        if (activeChatJidRef.current && activeChatJidRef.current !== chatJid) return;
+        rawLineCacheRef.current.delete(chatJid);
+        setMessages([]);
+        currentMsgChatRef.current = chatJid;
+        return;
+      }
+      const { effective, nextCache } = resolveEffectiveLineLists(rawLineCacheRef.current.get(chatJid), fresh);
+      rawLineCacheRef.current.set(chatJid, nextCache);
+
+      let allRawList: any[] = [];
+      effective.forEach((list) => {
+        allRawList = allRawList.concat(list);
+      });
+      // كل الخطوط فشلت ولا ذاكرة سابقة: لا تلمس الحالة الحالية إطلاقاً
+      if (allRawList.length === 0 && linesToFetch.length > 0 && fresh.size > 0 && Array.from(fresh.values()).every((v) => v === null)) {
+        return;
+      }
 
       const mapped: ChatMessage[] = mapEvolutionMessages(
         allRawList,
@@ -71,19 +108,7 @@ export function useMessages() {
       const sigOf = (m: ChatMessage) =>
         `${m.id}:${m.status}:${m.is_deleted ? 1 : 0}:${(m.reactions || []).map((r) => `${r.emoji}×${r.count}`).join(',')}`;
       setMessages((prev) => {
-        // الإبقاء على الرسائل المرسلة محلياً للتوّ (أثناء الرفع أو قبل ظهورها في Evolution)
-        const now = Date.now();
-        const mappedKeys = new Set(mapped.flatMap((m) => [m.id, m.msg_key_id].filter(Boolean) as string[]));
-        const pendingLocal = prev.filter((m) => {
-          if (m.chat_jid !== chatJid || m.direction !== 'out') return false;
-          if (mappedKeys.has(m.id) || (m.msg_key_id && mappedKeys.has(m.msg_key_id))) return false;
-          // P10: رسائل طابور الإرسال (queued) محلية متفائلة أيضاً — تبقى ظاهرة حتى تُغسل
-          const isOptimistic = m.status === 'sending' || m.status === 'queued' || m.id.startsWith('sent-batch-') || m.id.startsWith('media-') || m.id.startsWith('msg-') || m.id.startsWith('queued-');
-          const isRecent = typeof m.ts === 'number' && now - m.ts < 20000;
-          return isOptimistic || isRecent;
-        });
-
-        const nextList = pendingLocal.length > 0 ? [...mapped, ...pendingLocal] : mapped;
+        const nextList = reconcileFetchedMessages(prev, mapped, chatJid, Date.now());
         if (prev.length === nextList.length) {
           const prevSig = prev.map(sigOf).join('|');
           const newSig = nextList.map(sigOf).join('|');

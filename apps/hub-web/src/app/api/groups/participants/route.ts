@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 import { evoFetch } from '../../../../lib/evolution';
 import { rebuildGroupMembers, extractParticipants } from '../../../../lib/groupsSync';
+import { mergeGroupMemberRows } from '../../../../lib/inbox/displayGroups';
 
 import { requirePermission } from '../../../../lib/serverAuth';
 export const dynamic = 'force-dynamic';
@@ -61,11 +62,14 @@ export async function GET(req: NextRequest) {
       [jid]
     );
 
+    // مجموعة العرض: السجل يحمل نسخة أعضاء عن كل خط عضو — تُدمج بالهاتف
+    // قبل الإرجاع فلا يتضاعف الأعضاء ولا تتضارب شارات الخطوط.
+    const participants = mergeGroupMemberRows(rows);
     return NextResponse.json({
-      found: liveFetched || rows.length > 0,
+      found: liveFetched || participants.length > 0,
       live: liveFetched,
       instance_used: instance,
-      participants: rows,
+      participants,
     });
   } catch (err: any) {
     console.error('[groups participants]', err?.message);

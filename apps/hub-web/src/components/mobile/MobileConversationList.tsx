@@ -29,11 +29,14 @@ import {
   Search, Plus, Pin, PinOff, Archive, ArchiveRestore,
   BellOff, Bell, MailOpen, Mail, CheckSquare, Trash2, Check, Loader2, CloudOff,
   ShieldAlert, Crosshair, Mic, Image as ImageIcon, FileText, Video, Sticker,
-  BarChart3, CheckCheck, ClipboardList, Lock, MoreHorizontal, Send,
+  BarChart3, CheckCheck, ClipboardList, Lock, MoreHorizontal, Send, UsersRound,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react';
+import { groupTagsByCategory, filterTagsByScope } from '../../lib/tags/grouping';
+import { inboxLineFilterOptions } from '../../lib/inbox/filterMenu';
 import type { ConversationItem } from '../../types';
 import { AR } from '../../lib/i18n/ar';
-import { Avatar } from '../ui';
+import { Avatar, TripYouLoader } from '../ui';
 import { fetchCompany, type CompanyRow } from '../../lib/hubDb';
 import { stripWhatsAppFormatting } from '../../lib/inbox/whatsappPlainText';
 import type { ConversationFilterTab } from '../../lib/inbox/conversationList';
@@ -56,6 +59,16 @@ interface MobileConversationListProps {
   onToggleSelect: (id: string) => void;
   onEnterSelectMode: (id: string) => void;
   onRowAction: (item: ConversationItem, action: MobileRowAction) => void;
+  /** مطابقة واتساب (بنود 5 و9): القوائم المخصصة + قراءة الكل +
+   *  مجموعة جديدة من مستوى القائمة — اختيارية */
+  parity?: {
+    lists: { id: string; name: string; item_count: number; items: string[] }[];
+    activeListId: string | null;
+    onSelectList: (id: string | null) => void;
+    onReadAll: () => void;
+    onNewGroup: () => void;
+    canManageGroups: boolean;
+  };
 }
 
 /** أيقونات نوع آخر رسالة — نفس خريطة صف سطح المكتب */
@@ -98,7 +111,7 @@ const MENU_FILTERS: { key: ChipKey; label: string; countKey?: keyof MobileInboxD
   { key: 'archived', label: AR.select.archivedTab, countKey: 'archived' },
 ];
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 
 /* هوية الشركة — نفس مصدر إعدادات «عام» وسطح المكتب (fetchCompany)،
    تُجلب مرة واحدة لكل جلسة صفحة وتُخزَّن في الذاكرة. */
@@ -112,12 +125,14 @@ function loadCompanyOnce(): Promise<CompanyRow | null> {
 
 export function MobileConversationList({
   data, onOpen, onNewChat, onOpenResolutionQueue, selectMode, selectedIds, onToggleSelect, onEnterSelectMode, onRowAction,
+  parity,
 }: MobileConversationListProps) {
   const {
     user, conversations, loadingChats, chatsLoadError, fetchChats, isStaffWithoutInboxes,
     searchQuery, setSearchQuery, filterTab, setFilterTab, filteredConversations, counts,
     inboxesList, selectedInboxId, setSelectedInboxId, isManager,
     instances, lineFilter, setLineFilter, lineCounts, getLineDisplayTitle, can, getDraft,
+    tagFilter, setTagFilter, dbTags, tagCategories,
   } = data;
 
   // WP12 (ب-8): تمرير صفوف الرقائق بعجلة الفأرة (تابلت بفأرة/سطح مكتب ضيق)
@@ -127,6 +142,18 @@ export function MobileConversationList({
   const [sheetItem, setSheetItem] = useState<ConversationItem | null>(null);
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // بند 4 (2026-12-01): قائمة فرعية لتصنيفات الوسوم داخل قائمة «…»
+  const [tagCatOpen, setTagCatOpen] = useState<string | null>(null);
+  useEffect(() => { if (!menuOpen) setTagCatOpen(null); }, [menuOpen]);
+  const tagGroups = useMemo(
+    () => groupTagsByCategory(filterTagsByScope(dbTags as any[], 'conversation') as any, tagCategories || []),
+    [dbTags, tagCategories]
+  );
+  // «الخطوط»: خطوط الصندوق/الصناديق المحددة حالياً فقط — عدسة فلترة
+  const lineOptions = useMemo(
+    () => inboxLineFilterOptions(inboxesList, selectedInboxId, instances),
+    [inboxesList, selectedInboxId, instances]
+  );
   const [company, setCompany] = useState<CompanyRow | null>(null);
 
   useEffect(() => {
@@ -161,11 +188,17 @@ export function MobileConversationList({
     [filteredConversations]
   );
   const ordered = useMemo(() => {
-    if (pinnedOnly) return pinned;
-    return filterTab !== 'archived' && pinned.length > 0
-      ? [...pinned, ...rest]
-      : filteredConversations;
-  }, [pinnedOnly, pinned, rest, filterTab, filteredConversations]);
+    const base = pinnedOnly
+      ? pinned
+      : filterTab !== 'archived' && pinned.length > 0
+        ? [...pinned, ...rest]
+        : filteredConversations;
+    // بند 5: تصفية القائمة المخصصة النشطة (بهوية المحادثة)
+    const activeList = parity?.lists.find((l) => l.id === parity.activeListId);
+    if (!activeList) return base;
+    const member = new Set(activeList.items);
+    return base.filter((c) => member.has(c.chat_jid));
+  }, [pinnedOnly, pinned, rest, filterTab, filteredConversations, parity]);
   const visible = ordered.slice(0, visibleCount);
 
   const canStart = can('chat.start');
@@ -183,6 +216,7 @@ export function MobileConversationList({
       onToggleSelect={() => onToggleSelect(conv.id)}
       onLongPress={() => setSheetItem(conv)}
       onSwipeAction={(a) => onRowAction(conv, a)}
+      canTrash={can('inbox.delete')}
     />
   );
 
@@ -310,9 +344,12 @@ export function MobileConversationList({
           aria-label="المزيد من الفلاتر"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border border-[var(--border-subtle)] bg-[var(--card-bg)] text-[var(--text-secondary)]"
+          className="relative grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border border-[var(--border-subtle)] bg-[var(--card-bg)] text-[var(--text-secondary)]"
         >
           <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
+          {(tagFilter || lineFilter !== 'all') && (
+            <span className="absolute end-1 top-1 h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+          )}
         </button>
 
         {menuOpen && (
@@ -327,7 +364,7 @@ export function MobileConversationList({
             <div
               role="menu"
               aria-label="المزيد من الفلاتر"
-              className="absolute end-3.5 top-[46px] z-30 min-w-[168px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--card-bg)] p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.35)]"
+              className="absolute end-3.5 top-[46px] z-30 max-h-[calc(100dvh-var(--bottom-inset)-190px)] min-w-[168px] overflow-y-auto overscroll-contain rounded-[14px] border border-[var(--border-subtle)] bg-[var(--card-bg)] p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.35)]"
             >
               {MENU_FILTERS.map((f) => {
                 const selected = activeChip === f.key;
@@ -354,10 +391,90 @@ export function MobileConversationList({
                   </button>
                 );
               })}
-              {instances.length > 1 && (
+              {dbTags.length > 0 && (
                 <>
                   <div className="mx-2 my-1.5 border-t border-[var(--border-subtle)]" aria-hidden="true" />
-                  <div className="px-2.5 pb-1 pt-0.5 text-[11px] font-bold text-[var(--text-muted)]">الخط</div>
+                  <div className="px-2.5 pb-1 pt-0.5 text-[11px] font-bold text-[var(--text-muted)]">الوسوم</div>
+                  {tagCatOpen === null ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setTagFilter(''); setMenuOpen(false); }}
+                        className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 text-[13px] ${
+                          !tagFilter ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-main)]'
+                        }`}
+                      >
+                        <span>كل الوسوم</span>
+                      </button>
+                      {tagGroups.map((g) => (
+                        <button
+                          key={g.category.key}
+                          type="button"
+                          role="menuitem"
+                          aria-haspopup="menu"
+                          onClick={() => setTagCatOpen(g.category.key)}
+                          className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 text-[13px] text-[var(--text-main)]"
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: g.category.color || 'var(--text-muted)' }}
+                              aria-hidden="true"
+                            />
+                            {g.category.name_ar}
+                          </span>
+                          <span className="flex items-center gap-1 text-[var(--text-muted)]">
+                            <bdi className="tabular-nums">{g.tags.length}</bdi>
+                            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                        </button>
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => setTagCatOpen(null)}
+                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[9px] px-2.5 text-[13px] font-bold text-[var(--accent)]"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          كل التصنيفات
+                        </span>
+                      </button>
+                      {(tagGroups.find((g) => g.category.key === tagCatOpen)?.tags || []).map((t: any) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => { setTagFilter(t.name); setMenuOpen(false); }}
+                          className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 text-[13px] ${
+                            tagFilter === t.name ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-main)]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: t.hex_color || 'var(--text-muted)' }}
+                              aria-hidden="true"
+                            />
+                            {t.name}
+                          </span>
+                          {typeof t.count === 'number' && t.count > 0 && (
+                            <span className="tabular-nums text-[var(--text-muted)]"><bdi>{t.count}</bdi></span>
+                          )}
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+              {lineOptions.length > 0 && (
+                <>
+                  <div className="mx-2 my-1.5 border-t border-[var(--border-subtle)]" aria-hidden="true" />
+                  <div className="px-2.5 pb-1 pt-0.5 text-[11px] font-bold text-[var(--text-muted)]">الخطوط</div>
                   <button
                     type="button"
                     role="menuitem"
@@ -371,22 +488,73 @@ export function MobileConversationList({
                       <span className="tabular-nums text-[var(--text-muted)]"><bdi>{counts.all}</bdi></span>
                     )}
                   </button>
-                  {instances.map((inst) => (
+                  {lineOptions.map((opt) => (
                     <button
-                      key={inst.name}
+                      key={opt.name}
                       type="button"
                       role="menuitem"
-                      onClick={() => { setLineFilter(inst.name); setMenuOpen(false); }}
+                      onClick={() => { setLineFilter(opt.name); setMenuOpen(false); }}
                       className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 text-[13px] ${
-                        lineFilter === inst.name ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-main)]'
+                        lineFilter === opt.name ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-main)]'
                       }`}
                     >
-                      <span>{getLineDisplayTitle(inst.name)}</span>
-                      {typeof lineCounts?.[inst.name] === 'number' && (
-                        <span className="tabular-nums text-[var(--text-muted)]"><bdi>{lineCounts[inst.name]}</bdi></span>
+                      <span>{getLineDisplayTitle(opt.name)}</span>
+                      {typeof lineCounts?.[opt.name] === 'number' && (
+                        <span className="tabular-nums text-[var(--text-muted)]"><bdi>{lineCounts[opt.name]}</bdi></span>
                       )}
                     </button>
                   ))}
+                </>
+              )}
+              {parity && (
+                <>
+                  <div className="mx-2 my-1.5 border-t border-[var(--border-subtle)]" aria-hidden="true" />
+                  <div className="px-2.5 pb-1 pt-0.5 text-[11px] font-bold text-[var(--text-muted)]">القوائم المخصصة</div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { parity.onSelectList(null); setMenuOpen(false); }}
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 text-[13px] ${
+                      !parity.activeListId ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-main)]'
+                    }`}
+                  >
+                    <span>كل المحادثات</span>
+                  </button>
+                  {parity.lists.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { parity.onSelectList(l.id); setMenuOpen(false); }}
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 text-[13px] ${
+                        parity.activeListId === l.id ? 'font-bold text-[var(--accent)]' : 'text-[var(--text-main)]'
+                      }`}
+                    >
+                      <span>{l.name}</span>
+                      <span className="tabular-nums text-[var(--text-muted)]"><bdi>{l.item_count}</bdi></span>
+                    </button>
+                  ))}
+                  <div className="mx-2 my-1.5 border-t border-[var(--border-subtle)]" aria-hidden="true" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setMenuOpen(false); parity.onReadAll(); }}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[9px] px-2.5 text-[13px] text-[var(--text-main)]"
+                  >
+                    <CheckCheck className="h-4 w-4" aria-hidden="true" />
+                    <span>قراءة الكل</span>
+                  </button>
+                  {parity.canManageGroups && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { setMenuOpen(false); parity.onNewGroup(); }}
+                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[9px] px-2.5 text-[13px] text-[var(--text-main)]"
+                    >
+                      <UsersRound className="h-4 w-4" aria-hidden="true" />
+                      <span>مجموعة جديدة</span>
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -396,7 +564,7 @@ export function MobileConversationList({
 
       {/* جسم القائمة */}
       <div
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(var(--bottom-inset)+24px)]"
         onScroll={(e) => {
           const t = e.currentTarget;
           if (t.scrollHeight - t.scrollTop - t.clientHeight < 300) {
@@ -406,7 +574,7 @@ export function MobileConversationList({
       >
         {loadingChats && conversations.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 p-10 text-center">
-            <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
+            <TripYouLoader variant="compact" />
             <span className="text-[13px] text-[var(--text-muted)]">{AR.mobile.list.loading}</span>
           </div>
         ) : chatsLoadError && conversations.length === 0 ? (
@@ -515,7 +683,7 @@ export function MobileConversationList({
               label={AR.mobile.list.selectMultiple}
               onClick={() => { onEnterSelectMode(sheetItem.id); setSheetItem(null); }}
             />
-            {data.isSuperAdmin && (
+            {can('inbox.delete') && (
               <SheetAction
                 icon={Trash2}
                 label={AR.mobile.list.trash}
@@ -552,9 +720,9 @@ function SheetAction({
   );
 }
 
-/* ─── صف المحادثة 72px (W-01): سحب يكشف تثبيت/كتم (W-01.2)، ضغط مطوّل للورقة ─── */
+/* ─── صف المحادثة 72px (الحجم الحي المعتمد — تصحيح المالك 19:24: لا تكبير): سحب لليسار يكشف تثبيت/حذف (بصلاحية الحذف) على الجانب الأيمن المكشوف، وسحب لليمين يكشف الأرشفة على الأيسر (قاعدة المالك 20:08)، ضغط مطوّل للورقة ─── */
 function MobileConversationRow({
-  conv, draft, selectMode, isChecked, onOpen, onToggleSelect, onLongPress, onSwipeAction,
+  conv, draft, selectMode, isChecked, onOpen, onToggleSelect, onLongPress, onSwipeAction, canTrash,
 }: {
   conv: ConversationItem;
   draft: string;
@@ -564,6 +732,7 @@ function MobileConversationRow({
   onToggleSelect: () => void;
   onLongPress: () => void;
   onSwipeAction: (a: MobileRowAction) => void;
+  canTrash?: boolean;
 }) {
   const unread = conv.unread_count > 0;
   const [swipeX, setSwipeX] = useState(0);
@@ -585,7 +754,29 @@ function MobileConversationRow({
   preview = stripWhatsAppFormatting(preview);
   const draftText = draft ? stripWhatsAppFormatting(draft) : '';
 
-  const actionsOpen = swipeX <= -48;
+  // منطقتا السحب: لليسار (dx سالب) تثبيت+حذف للمدير العام بعرض 128px
+  // (ولغيره تثبيت+كتم 96px)، ولليمين (dx موجب) أرشفة بعرض 64px — قول
+  // المالك 2026-12-01 20:08: «سلايد نحو اليمين ارشفة».
+  // هندسة الإزاحة: المحتوى المنزاح يساراً يكشف الشريط الأيمن حصراً،
+  // والمنزاح يميناً يكشف الأيسر — منطقة الإجراءات على الجانب المكشوف
+  // فقط. النسخة السابقة وضعت منطقة التثبيت/الحذف على الجانب المغطّى،
+  // فكان سحب المالك يزيح الصف ويُظهر فراغاً بلا أي زر (شكواه 20:08).
+  const zoneW = canTrash ? 128 : 96;
+  const ARCHIVE_W = 64;
+  const actionsOpen = swipeX <= (canTrash ? -56 : -48);
+  const archiveOpen = swipeX >= 40;
+
+  // وضع التحديد (عيب المالك 2026-12-01 21:32): دخول التحديد يعيد الصف
+  // لموضعه فوراً ويخفي الشرائط كلياً — إزاحة سابقة كانت تبقى عالقة
+  // (المعالجات تخرج مبكراً في التحديد فلا تُغلق أبداً) فتظهر الشرائط
+  // من الجانبين فوق نص الصف.
+  useEffect(() => {
+    if (selectMode) {
+      setSwipeX(0);
+      setSwiping(false);
+      startRef.current = null;
+    }
+  }, [selectMode]);
 
   const clearTimers = () => {
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
@@ -609,22 +800,23 @@ function MobileConversationRow({
       movedRef.current = true;
       clearTimers();
     }
-    // في RTL: السحب نحو اليسار (dx سالب) يكشف إجراءات الحافة البعيدة
-    if (Math.abs(dx) > Math.abs(dy) && dx < 0) {
+    // سحب أفقي غالب: لليسار يكشف التثبيت/الحذف، ولليمين يكشف الأرشفة
+    if (Math.abs(dx) > Math.abs(dy)) {
       setSwiping(true);
-      setSwipeX(Math.max(-104, dx));
+      if (dx < 0) setSwipeX(Math.max(-(zoneW + 8), dx));
+      else setSwipeX(Math.min(ARCHIVE_W + 8, dx));
     }
   };
   const endPointer = () => {
     clearTimers();
     if (swiping) {
-      setSwipeX(actionsOpen ? -96 : 0);
+      setSwipeX(archiveOpen ? ARCHIVE_W : actionsOpen ? -zoneW : 0);
       setSwiping(false);
     }
     startRef.current = null;
   };
   const handleClick = () => {
-    if (actionsOpen) {
+    if (actionsOpen || archiveOpen) {
       setSwipeX(0);
       return;
     }
@@ -633,27 +825,58 @@ function MobileConversationRow({
 
   return (
     <div className="relative overflow-hidden border-b border-[var(--border-subtle)]" dir="rtl">
-      {/* إجراءات السحب المكشوفة — تثبيت/كتم (تصميم W-01.2، عرض 96px) */}
-      <div className="absolute inset-y-0 left-0 flex w-[96px]" aria-hidden={!actionsOpen}>
+      {/* منطقة الأرشفة — على الجانب الأيسر، يكشفها السحب نحو اليمين.
+          في وضع التحديد لا تُرسم الشرائط أصلاً (عيب 21:32). */}
+      {!selectMode && (
+      <div className="absolute inset-y-0 left-0 flex w-[64px]" aria-hidden={!archiveOpen}>
+        <button
+          type="button"
+          tabIndex={archiveOpen ? 0 : -1}
+          onClick={() => { setSwipeX(0); onSwipeAction(conv.is_archived ? 'unarchive' : 'archive'); }}
+          className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--warn)] text-[11.5px] font-semibold text-white"
+        >
+          {conv.is_archived ? <ArchiveRestore className="h-[19px] w-[19px]" /> : <Archive className="h-[19px] w-[19px]" />}
+          {conv.is_archived ? 'إلغاء الأرشفة' : 'أرشفة'}
+        </button>
+      </div>
+
+      )}
+      {/* إجراءات السحب المكشوفة — على الجانب الأيمن (المكشوف عند الإزاحة
+          لليسار): تثبيت/حذف للمدير العام (128px)، تثبيت/كتم لغيره (96px) */}
+      {!selectMode && (
+      <div className={`absolute inset-y-0 right-0 flex ${canTrash ? 'w-[128px]' : 'w-[96px]'}`} aria-hidden={!actionsOpen}>
         <button
           type="button"
           tabIndex={actionsOpen ? 0 : -1}
           onClick={() => { setSwipeX(0); onSwipeAction(conv.is_pinned ? 'unpin' : 'pin'); }}
-          className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--accent-d)] text-[10.5px] font-semibold text-white"
+          className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--accent-d)] text-[11.5px] font-semibold text-white"
         >
-          {conv.is_pinned ? <PinOff className="h-[17px] w-[17px]" /> : <Pin className="h-[17px] w-[17px]" />}
+          {conv.is_pinned ? <PinOff className="h-[19px] w-[19px]" /> : <Pin className="h-[19px] w-[19px]" />}
           {conv.is_pinned ? 'إلغاء التثبيت' : 'تثبيت'}
         </button>
-        <button
-          type="button"
-          tabIndex={actionsOpen ? 0 : -1}
-          onClick={() => { setSwipeX(0); onSwipeAction(conv.is_muted ? 'unmute' : 'mute-always'); }}
-          className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--text-main)] text-[10.5px] font-semibold text-[var(--bg-main)]"
-        >
-          {conv.is_muted ? <Bell className="h-[17px] w-[17px]" /> : <BellOff className="h-[17px] w-[17px]" />}
-          {conv.is_muted ? 'إلغاء الكتم' : 'كتم'}
-        </button>
+        {canTrash ? (
+          <button
+            type="button"
+            tabIndex={actionsOpen ? 0 : -1}
+            onClick={() => { setSwipeX(0); onSwipeAction('trash'); }}
+            className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--bad)] text-[11.5px] font-semibold text-white"
+          >
+            <Trash2 className="h-[19px] w-[19px]" />
+            حذف
+          </button>
+        ) : (
+          <button
+            type="button"
+            tabIndex={actionsOpen ? 0 : -1}
+            onClick={() => { setSwipeX(0); onSwipeAction(conv.is_muted ? 'unmute' : 'mute-always'); }}
+            className="flex flex-1 flex-col items-center justify-center gap-[3px] bg-[var(--text-main)] text-[11.5px] font-semibold text-[var(--bg-main)]"
+          >
+            {conv.is_muted ? <Bell className="h-[19px] w-[19px]" /> : <BellOff className="h-[19px] w-[19px]" />}
+            {conv.is_muted ? 'إلغاء الكتم' : 'كتم'}
+          </button>
+        )}
       </div>
+      )}
 
       <div
         role="button"
@@ -672,7 +895,8 @@ function MobileConversationRow({
           selectMode && isChecked ? 'bg-[var(--accent-soft)]' : 'bg-[var(--bg-main)]'
         }`}
         style={{
-          transform: swipeX ? `translateX(${swipeX}px)` : undefined,
+          // وضع التحديد: الصف في موضعه حتماً — لا إزاحة إطلاقاً
+          transform: !selectMode && swipeX ? `translateX(${swipeX}px)` : undefined,
           transition: swiping ? 'none' : 'transform 200ms ease',
         }}
       >
@@ -712,7 +936,7 @@ function MobileConversationRow({
           )}
         </span>
 
-        <span className="flex min-w-0 flex-1 flex-col justify-center">
+        <span className="flex min-w-0 flex-1 flex-col justify-center overflow-hidden">
           <span className="flex w-full min-w-0 items-baseline gap-2">
             <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold leading-snug text-[var(--text-main)]">
               {conv.title}

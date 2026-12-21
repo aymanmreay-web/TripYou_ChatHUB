@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../../../lib/serverAuth';
 import { denyLine } from '../../../../../../lib/access';
 import { MSG_LOCKED_SEND, withheldByJidSafe } from '../../../../../../lib/inbox/locks';
+import { crossLineSendDeny } from '../../../../../../lib/inbox/crossLineGuardServer';
 const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://evo.69.62.122.89.sslip.io';
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || 'bc6075e9f95967407faae5d0fa9ac875a8d88a94782172db';
 
@@ -25,6 +26,9 @@ export async function POST(req: Request, { params }: { params: { name: string } 
     if (await withheldByJidSafe(auth.staffId, String(to), name)) {
       return NextResponse.json({ error: MSG_LOCKED_SEND }, { status: 423 });
     }
+
+    // حارس الرد عبر الخطوط (أمر المالك 2026-12-01 21:14) — كمسار النص تماماً.
+    { const d = await crossLineSendDeny(auth, body, name, String(to)); if (d) return d; }
 
     const cleanNumber = String(to).trim();
 

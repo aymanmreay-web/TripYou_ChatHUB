@@ -32,6 +32,7 @@ import {
   Unlock,
   Moon,
   Info,
+  Pencil,
   FileText,
   Image as ImageIcon,
   Music,
@@ -66,6 +67,11 @@ import {
 } from 'lucide-react';
 import { getProxiedUrl, getFileCardMeta, formatMessageWithLinks } from '../../lib/inbox/messages';
 import { resolveDisplayMessage, parseSignatureLine } from '../../lib/inbox/messageDisplay';
+import {
+  useSignatureAppearance,
+  signatureFontStyle,
+  signatureBoxStyle,
+} from '../../lib/signatures/useAppearance';
 import { renderWhatsAppText } from '../../lib/inbox/whatsappText';
 import { senderAvatarSrc } from '../../lib/inbox/senderAvatar';
 import { AR } from '../../lib/i18n/ar';
@@ -94,6 +100,10 @@ export interface MessageBubbleActions {
   onDeleteForMe?: (m: ChatMessage) => void;
   /** WP6: حذف للجميع عبر واتساب */
   onDeleteForEveryone?: (m: ChatMessage) => void;
+  /** بند 10: تعديل رسالة مرسلة منا (نص/تعليق وسائط) عبر Evolution */
+  onEditMessage?: (m: ChatMessage) => void;
+  /** بند 10: معلومات الرسالة (خط التسليم/القراءة الزمني) */
+  onMessageInfo?: (m: ChatMessage) => void;
   /** PWA: الضغط المطوّل على الجوال يفتح ورقة إجراءات الرسالة
       (نسخ/رد/تحويل/…) بدل منتقي التفاعل — عند غيابه يبقى سلوك
       سطح المكتب (منتقي التفاعل) كما هو. */
@@ -138,6 +148,53 @@ interface MessageBubbleProps {
     showSenderAvatar?: boolean;
     reserveAvatarSpace?: boolean;
   };
+  /** wave-2.3: الرسالة وصلت أثناء فتح الخيط — تدخل بحركة msg-flow-in
+      (التاريخ لا يتحرك أبداً؛ الحساب في MessageList بآلية المعرّفات المرئية) */
+  flowIn?: boolean;
+  /** wave-6.2: كشف نص الرسالة الواردة الجديدة كلمةً كلمة (≤ ~600ms) */
+  streamWords?: boolean;
+  /** spec E: الرسالة الأصلية المقتبَسة محذوفة للجميع — يُعرض مكان
+      نص الاقتباس «الرسالة الأصلية محذوفة» */
+  quotedDeleted?: boolean;
+}
+
+/**
+ * wave-6.2: كشف كلمات رسالة واردة وصلت أثناء فتح الخيط — الكلمات تظهر
+ * بالتتابع (تأخير متدرج بسقف ~600ms إجمالاً) ثم يعود العرض الطبيعي
+ * كامل التنسيق. يُتخطّى تماماً مع تقليل الحركة.
+ */
+function StreamingWords({ text, children }: { text: string; children: React.ReactNode }) {
+  const [done, setDone] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  useEffect(() => {
+    if (done) return;
+    const t = window.setTimeout(() => setDone(true), 950);
+    return () => window.clearTimeout(t);
+  }, [done]);
+  if (done) return <>{children}</>;
+  const parts = text.split(/(\s+)/);
+  const wordCount = Math.max(1, parts.filter((p) => p.trim()).length);
+  const step = Math.min(45, 600 / wordCount);
+  let wi = 0;
+  return (
+    <>
+      {parts.map((p, i) => {
+        if (!p.trim()) return <span key={i}>{p}</span>;
+        const delay = Math.round(wi++ * step);
+        return (
+          <span
+            key={i}
+            style={{ opacity: 0, animation: `msg-flow-in 240ms ease-out ${delay}ms forwards` }}
+          >
+            {p}
+          </span>
+        );
+      })}
+    </>
+  );
 }
 
 /** WP6: رموز التفاعل السريعة (محتوى واتساب نفسه — ليست أيقونات واجهة) */
@@ -165,11 +222,13 @@ function MessageBubbleImpl({
   msg, convTitle, convLineId, convIsGroup, fallbackInstance, isFavorite, selectionMode, isSelected, actions, ownLineLabel,
   groupPosition = 'single',
   isGroupFirst, highlightRanges, reactionPickerRequest, mobileDesign,
+  flowIn, streamWords, quotedDeleted,
 }: MessageBubbleProps) {
   const {
     setReplyingToMessage, setForwardModalMsg, setPinModalMsg, setSenderMenu,
     setLightboxMedia, handleToggleFavorite, toggleMsgSelection, handleVotePoll, handleRetryMessage,
     onReact, onDeleteForMe, onDeleteForEveryone, onLongPressMessage,
+    onEditMessage, onMessageInfo,
   } = actions;
   const isOut = msg.direction === 'out';
   // ضمان وجود معرّف واتساب الحقيقي حتى لو كان مخزناً في id
@@ -184,6 +243,8 @@ function MessageBubbleImpl({
   const display = useMemo(() => resolveDisplayMessage(msg), [msg.body, msg.signature]);
   // WP5: تفكيك التوقيع (اسم + نقطة لون + خط) لسطر التعريف أسفل الفقاعة
   const sigParts = useMemo(() => parseSignatureLine(display.signature), [display.signature]);
+  // مظهر التوقيع (سياسة المدير 2026-12-01): خط/مربع عرض المنصة لكتلة التوقيع
+  const sigAppearance = useSignatureAppearance();
   // داخل المجموعة: اسم المرسل على الأولى فقط، وسطر التعريف على الأخيرة فقط
   const showSenderName = groupPosition === 'single' || groupPosition === 'first';
   const showMeta = groupPosition === 'single' || groupPosition === 'last' || !!mobileDesign?.metaAlways;
@@ -293,10 +354,11 @@ function MessageBubbleImpl({
     [msg.reactions]
   );
 
-  // WP6 (G20): المحذوفة للجميع — شاهدة بلا محتوى وبلا إجراءات محتوى
+  // WP6 (G20) + spec E: المحذوفة للجميع — شاهدة رمادية منقّطة بلا محتوى
+  // وبلا إجراءات محتوى، تحمل وقتها الأصلي (أيقونة الحظر = 🚫 بالنص)
   if (msg.is_deleted) {
     return (
-      <div id={`msg-${msg.id}`} className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative`}>
+      <div id={`msg-${msg.id}`} className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative ${flowIn ? 'msg-flow-in' : ''}`}>
         <div className="max-w-[85%] sm:max-w-xl px-4 py-2.5 text-sm border border-dashed border-[var(--border)] rounded-2xl opacity-75">
           <span className="flex items-center gap-2 text-[var(--text-muted)] italic text-[13px]">
             <Ban className="w-4 h-4 shrink-0" />
@@ -313,7 +375,7 @@ function MessageBubbleImpl({
   return (
                       <div
                         id={`msg-${msg.id}`}
-                        className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative select-none`}
+                        className={`flex flex-col ${isOut ? 'items-end' : 'items-start'} group/msg relative select-none ${flowIn ? 'msg-flow-in' : ''}`}
                         onContextMenu={(e) => {
                           if (onLongPressMessage) return;
                           e.preventDefault();
@@ -406,6 +468,35 @@ function MessageBubbleImpl({
                               <Pin className="w-4 h-4 text-amber-400 shrink-0" />
                               <span>تثبيت الرسالة</span>
                             </Button>
+
+                            {onEditMessage && isOut && hasKeyId && !targetMsg.is_deleted &&
+                              (targetMsg.media_type === 'text' || targetMsg.media_type === 'image' || targetMsg.media_type === 'video') && (
+                              <Button
+                                variant="ghost"
+                                onClick={() => {
+                                  setContextMenuPos(null);
+                                  onEditMessage(targetMsg);
+                                }}
+                                className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
+                              >
+                                <Pencil className="w-4 h-4 text-emerald-400 shrink-0" />
+                                <span>تعديل الرسالة</span>
+                              </Button>
+                            )}
+
+                            {onMessageInfo && hasKeyId && (
+                              <Button
+                                variant="ghost"
+                                onClick={() => {
+                                  setContextMenuPos(null);
+                                  onMessageInfo(targetMsg);
+                                }}
+                                className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
+                              >
+                                <Info className="w-4 h-4 text-slate-300 shrink-0" />
+                                <span>معلومات الرسالة</span>
+                              </Button>
+                            )}
 
                             <Button
                               variant="ghost"
@@ -614,8 +705,9 @@ function MessageBubbleImpl({
                                 const el = document.getElementById(`msg-${targetId}`) || document.getElementById(`msg-${targetId.replace(/^msg-/, '')}`);
                                 if (el) {
                                   el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                  el.classList.add('ring-2', 'ring-purple-400', 'bg-purple-500/10', 'rounded-2xl', 'transition-all');
-                                  setTimeout(() => el.classList.remove('ring-2', 'ring-purple-400', 'bg-purple-500/10'), 1500);
+                                  // spec I: توهّج بنفسجي نابض (msg-quote-glow) بدل حلقة Tailwind اليدوية
+                                  el.classList.add('msg-quote-glow');
+                                  setTimeout(() => el.classList.remove('msg-quote-glow'), 1500);
                                 }
                               }}
                               className="mb-2 p-2 rounded-xl bg-black/30 hover:bg-black/45 border-r-2 border-purple-400 text-xs cursor-pointer transition-colors text-right select-none"
@@ -626,7 +718,7 @@ function MessageBubbleImpl({
                                 <span>{msg.reply_to.sender_name}</span>
                                 <Reply className="w-3 h-3 text-purple-400 opacity-60" />
                               </div>
-                              <div className="text-n-300 truncate text-[10px] mt-0.5">{msg.reply_to.body}</div>
+                              <div className="text-n-300 truncate text-[10px] mt-0.5">{quotedDeleted ? AR.chat.quotedDeleted : msg.reply_to.body}</div>
                             </div>
                           )}
                           {!isOut && convIsGroup && showSenderName && (
@@ -1000,13 +1092,24 @@ function MessageBubbleImpl({
                             <p dir="auto" className={`whitespace-pre-wrap ${mobileDesign ? '' : 'mt-1'}`}>
                               {highlightRanges && highlightRanges.length
                                 ? renderHighlightedBody(display.body, highlightRanges)
-                                : renderWhatsAppText(display.body)}
+                                : streamWords && !isOut && (msg.media_type || 'text') === 'text'
+                                  ? (
+                                    <StreamingWords text={display.body}>
+                                      {renderWhatsAppText(display.body)}
+                                    </StreamingWords>
+                                  )
+                                  : renderWhatsAppText(display.body)}
                             </p>
                           )}
 
-                          {/* التوقيع المنفصل ككتلة مستقلة في المحادثات الفردية الصادرة فقط */}
+                          {/* التوقيع المنفصل ككتلة مستقلة في المحادثات الفردية الصادرة فقط.
+                              مظهر المدير (2026-12-01): الخط والمربع يُطبَّقان على
+                              هذه الكتلة — عرض المنصة فقط، واتساب يفرض خطه عند العميل */}
                           {!convIsGroup && isOut && sigParts && (
-                            <div className="mt-2 px-2.5 py-2 rounded-xl bg-white/15 border-t border-dashed border-white/40 text-[11.5px] leading-snug text-right">
+                            <div
+                              className="mt-2 px-2.5 py-2 rounded-xl bg-white/15 border-t border-dashed border-white/40 text-[11.5px] leading-snug text-right"
+                              style={{ ...signatureFontStyle(sigAppearance), ...signatureBoxStyle(sigAppearance) }}
+                            >
                               <div className="flex items-center gap-1.5 font-bold text-white">
                                 <span>✓</span>
                                 <span>{sigParts.name}</span>
@@ -1025,7 +1128,10 @@ function MessageBubbleImpl({
                             className={`flex items-center justify-end gap-1.5 text-[10px] opacity-75 tabular-nums ${mobileDesign ? 'mt-[2px]' : 'mt-1.5'}`}
                           >
                             {sigParts && (
-                              <span className="flex items-center gap-1.5 text-micro opacity-90 flex-1 min-w-0">
+                              <span
+                                className="flex items-center gap-1.5 text-micro opacity-90 flex-1 min-w-0"
+                                style={signatureFontStyle(sigAppearance)}
+                              >
                                 <Avatar name={sigParts.name} size={18} shape="circle" className="shrink-0" />
                                 <span className="truncate font-medium">{sigParts.name}</span>
                                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--primary)]" aria-hidden />
@@ -1041,6 +1147,7 @@ function MessageBubbleImpl({
                                 {ownLineLabel}
                               </span>
                             )}
+                            {msg.is_edited && <span className="shrink-0 font-medium">معدّلة</span>}
                             <span>{msg.created_at}</span>
                             {isOut && (
                               <MessageStatusTicks

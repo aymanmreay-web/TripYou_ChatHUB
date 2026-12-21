@@ -48,7 +48,7 @@ export function Panel({
         aria-label={ariaLabel}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className={`overlay-panel-in absolute flex flex-col bg-[var(--card-bg)] shadow-2xl outline-none max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:h-[86dvh] max-sm:rounded-t-[var(--r)] sm:inset-y-0 sm:start-0 sm:h-full sm:w-[min(440px,94vw)] ${panelClassName}`}
+        className={`overlay-panel-in absolute flex flex-col bg-[var(--card-bg)] shadow-2xl outline-none max-sm:inset-x-0 max-sm:bottom-[var(--bottom-inset)] max-sm:top-auto max-sm:h-[min(86dvh,calc(100dvh-var(--bottom-inset)))] max-sm:rounded-t-[var(--r)] sm:inset-y-0 sm:start-0 sm:h-full sm:w-[min(440px,94vw)] ${panelClassName}`}
       >
         {title ? (
           <div className="flex items-start justify-between gap-3 p-4 pb-0">

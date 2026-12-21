@@ -22,6 +22,9 @@ import { muteUntilFor, type MuteDuration } from '../../lib/inbox/personalLists';
 import { STATUS_META, statusLabel, getDynamicStatuses } from '../../lib/inbox/uiMaps';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
 import { BulkActionBar } from '../inbox/BulkActionBar';
+import { useConversationLists } from '../inbox/ConversationLists';
+import { CreateGroupModal } from '../groups/CreateGroupModal';
+import { isContactFavorited } from '../../lib/inbox/contactFavorite';
 import { NewChatDialog, type NewChatLineOption, type NewChatStartPayload } from '../inbox/NewChatDialog';
 import { useMobileInboxData } from './useMobileInboxData';
 import { useMobileShell } from './MobileShellContext';
@@ -344,6 +347,90 @@ export function MobileInbox() {
     }
   };
 
+  /* ═══ مطابقة واتساب (بنود 5 و7 و9): مسح/مفضلة جماعيان + قوائم +
+        قراءة الكل + مجموعة جديدة ═══ */
+  const listsApi = useConversationLists();
+  const [activeListId, setActiveListId] = useState<string | null>(null);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+
+  const handleBulkClearMobile = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    const res = await ask({
+      title: 'مسح رسائل المحادثات المحددة؟',
+      body: `سيُحذف محتوى ${targets.length} محادثة نهائياً من المنصة. تبقى المحادثات نفسها كما هي، ولا يمكن التراجع.`,
+      confirmLabel: 'مسح الرسائل',
+      danger: true,
+    });
+    if (!res.confirmed) return;
+    setBulkBusy(true);
+    try {
+      const outcome = await bulk.clearConversations(fetch, targets);
+      notifyBulkResult('مسح الرسائل', outcome);
+      exitSelectMode();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر مسح المحادثات', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkFavoriteMobile = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      // إضافة فقط: ما هو مفضّل أصلاً يُتخطى (لا تبديل عكسي جماعي)
+      let added = 0;
+      for (const t of targets) {
+        const conv = conversations.find((c) => c.chat_jid === t.chat_jid);
+        const already = isContactFavorited(data.favoritesList as any, {
+          chatJid: t.chat_jid,
+          isGroup: !!t.is_group,
+          resolvedPhone: null,
+        });
+        if (already) continue;
+        await data.handleToggleFavorite(
+          {
+            id: t.chat_jid,
+            title: t.title,
+            subtitle: conv?.phone_or_jid || '',
+            meta: { chat_jid: t.chat_jid, instance_name: t.instance, is_group: !!t.is_group },
+          },
+          t.is_group ? 'group' : 'direct_chat'
+        );
+        added += 1;
+      }
+      exitSelectMode();
+      notify({
+        title: added > 0 ? `أُضيفت ${added} محادثة إلى المفضلة` : 'كل المحدد مفضّل من قبل',
+        kind: 'success',
+      });
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر تحديث المفضلة', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleReadAllMobile = async () => {
+    const res = await ask({
+      title: 'تعليم كل المحادثات كمقروءة؟',
+      body: 'ستختفي شارات «غير المقروء» من كل المحادثات التي تراها في صناديقك.',
+      confirmLabel: 'قراءة الكل',
+    });
+    if (!res.confirmed) return;
+    try {
+      const r = await fetch('/api/conversations/read-all', { method: 'POST' });
+      const json = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(json?.error || 'failed');
+      setConversations((prev) => prev.map((c) => ({ ...c, unread_count: 0 })));
+      notify({ title: `عُلّمت ${json.updated ?? 0} محادثة كمقروءة`, kind: 'success' });
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّرت قراءة الكل', kind: 'error' });
+    }
+  };
+
   /* إجراءات صف واحد (سحب/ورقة إجراءات) — نفس عمليات الجماعي على هدف واحد */
   const handleRowAction = useCallback(async (item: ConversationItem, action: MobileRowAction) => {
     const target: bulk.BulkTarget = {
@@ -537,12 +624,20 @@ export function MobileInbox() {
         <MobileConversation data={data} onBack={handleBack} onConversationAction={handleDetailsAction} />
       ) : (
         <>
-          <div className="min-h-0 flex-1" style={{ paddingBottom: selectMode ? 0 : 'calc(52px + env(safe-area-inset-bottom))' }}>
+          <div className="min-h-0 flex-1" style={{ paddingBottom: selectMode ? 0 : 'var(--tabbar-h)' }}>
             <MobileConversationList
               data={data}
               onOpen={openConversation}
               onNewChat={() => setNewChatOpen(true)}
               onOpenResolutionQueue={() => setResolutionOpen(true)}
+              parity={{
+                lists: listsApi.lists,
+                activeListId,
+                onSelectList: setActiveListId,
+                onReadAll: () => void handleReadAllMobile(),
+                onNewGroup: () => setCreateGroupOpen(true),
+                canManageGroups: data.can('groups.manage'),
+              }}
               selectMode={selectMode}
               selectedIds={selectedIds}
               onToggleSelect={toggleSelectId}
@@ -557,6 +652,7 @@ export function MobileInbox() {
                 busy={bulkBusy}
                 isManager={data.isManager}
                 isSuperAdmin={data.isSuperAdmin}
+                canTrash={data.can('inbox.delete')}
                 allPinned={bulkAllPinned}
                 allArchived={bulkAllArchived}
                 statusOptions={bulkStatusOptions}
@@ -585,11 +681,26 @@ export function MobileInbox() {
                 onTask={(title) => void handleBulkTask(title)}
                 onLock={() => void handleBulkLock()}
                 onTrash={() => void handleBulkTrash()}
+                onFavorite={() => void handleBulkFavoriteMobile()}
+                onClearChats={data.can('inbox.delete') ? () => void handleBulkClearMobile() : undefined}
               />
             </div>
           )}
         </>
       )}
+
+      {/* بند 9: مجموعة جديدة من مستوى القائمة (نفس مكوّن الإدارة) */}
+      <CreateGroupModal
+        open={createGroupOpen}
+        lines={data.instances.map((i: any) => ({
+          id: i.name,
+          instance_name: i.name,
+          title_ar: data.getLineDisplayTitle(i.name),
+          status: i.connectionStatus === 'open' ? 'connected' : 'disconnected',
+        }))}
+        onClose={() => setCreateGroupOpen(false)}
+        onCreated={() => { void fetchChats(); }}
+      />
 
       <NewChatDialog
         open={newChatOpen}

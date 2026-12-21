@@ -162,7 +162,9 @@ export function ContactCard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           display_name: fallbackName || displayName,
-          primary_phone: isGroup ? jid : resolvedPhone || phoneOrJid || jid,
+          // الرقم الحقيقي المحلول أو لا رقم إطلاقاً (قرار المالك
+          // 2026-12-01): أرقام المعرّف المشفّر لا تُحفَظ كرقم أبداً.
+          primary_phone: isGroup ? jid : resolvedPhone || (isLid ? undefined : phoneOrJid || undefined),
           wa_jid: jid,
           entity_type: isGroup ? 'group' : 'individual',
           commercial_role: isGroup ? 'b2b' : 'b2c',
@@ -352,12 +354,12 @@ export function ContactCard({
       ) : (
         <div className="flex flex-col gap-3 pt-1">
           {/* الترويسة: الصورة والاسم والرقم */}
-          <div className="flex flex-col items-center text-center gap-1.5">
+          <div className="flex flex-col items-center text-center gap-2">
             <Avatar name={displayName || T.contactFallbackName} src={contact?.avatar_url || avatarUrl || undefined} size={64} />
-            <b className="text-base text-[var(--text-main)] leading-snug">{displayName || T.contactFallbackName}</b>
+            <b className="block w-full min-w-0 break-words px-1 text-base leading-relaxed text-[var(--text-main)]">{displayName || T.contactFallbackName}</b>
             {/* الرقم للعرض فقط — لا نسخ (قاعدة المالك: لا قنوات نسخ) */}
             {displayPhone ? (
-              <span className="flex items-center gap-1 text-list text-[var(--text-muted)]">
+              <span className="mt-0.5 flex items-center gap-1 text-list leading-normal text-[var(--text-muted)]">
                 <bdi dir="ltr" className="font-mono">{displayPhone}</bdi>
               </span>
             ) : (

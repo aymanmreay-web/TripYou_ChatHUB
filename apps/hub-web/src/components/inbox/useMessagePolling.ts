@@ -7,7 +7,7 @@
  * إدارة التمرير (نزول أولي + تتبّع القاع)، وتسجيل القراءة المحلي
  * والخادمي — حرفياً كما كانت.
  */
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { INBOX_NUDGE_CHANNEL, INBOX_NUDGE_EVENT, jidKey } from '../../lib/inboxNudge';
 import type { ChatMessage, ConversationItem } from '../../types';
@@ -191,10 +191,19 @@ export function useMessagePolling({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConvId]);
 
+  // بند 12 (2026-12-01): زر «النزول لآخر رسالة» العائم — يظهر عند
+  // الصعود بعيداً عن الأسفل، وضغطته تنزل بسلاسة لأحدث رسالة.
+  const [showScrollDown, setShowScrollDown] = useState(false);
   const handleMessagesScroll = useCallback(() => {
     const el = messagesContainerRef.current;
     if (!el) return;
-    wasNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    wasNearBottomRef.current = dist < 120;
+    setShowScrollDown(dist > 300);
+  }, []);
+  const scrollToBottomNow = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, []);
 
   useEffect(() => {
@@ -288,5 +297,5 @@ export function useMessagePolling({
   }, [activeConversation?.chat_jid, activeConversation?.unread_count, markAsReadLocallyAndInDb]);
 
 
-  return { handleMessagesScroll, markAsReadLocallyAndInDb, currentInstance };
+  return { handleMessagesScroll, markAsReadLocallyAndInDb, currentInstance, showScrollDown, scrollToBottomNow };
 }

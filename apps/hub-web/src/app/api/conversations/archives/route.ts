@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 import { requireStaff } from '../../../../lib/serverAuth';
 import {
-  findConversationId,
   resolveConversationId,
   validateChatInstanceInput,
 } from '../../../../lib/inbox/pinsArchives';
@@ -58,12 +57,29 @@ export async function POST(req: NextRequest) {
     if (!convId) {
       return NextResponse.json({ error: 'لم يُعثر على الخط لهذه المحادثة' }, { status: 404 });
     }
-    await q(
-      `insert into hub.conversation_archives (staff_id, conversation_id)
-       values ($1, $2)
-       on conflict (staff_id, conversation_id) do nothing`,
-      [auth.staffId, convId]
-    );
+    // نطاق الأرشفة (تصحيح المالك 2026-12-01 21:14: الدمج للمجموعات
+    // فقط): مجموعة العرض (@g.us) تُدرج لكل نسخها على كل الخطوط —
+    // قاعدة الدمج تعتبر المجموعة مؤرشفة فقط إن أُرشفت كل نسخها،
+    // فأرشفة نسخة واحدة كانت تترك المجموعة ظاهرة في الصناديق (شكوى
+    // المالك 20:08). أما الفردية فتُدرج لصفّ خطّها المطلوب وحده
+    // (convId المحسوم أعلاه) — نفس العميل على خط آخر محادثة مستقلة.
+    if (valid.value.chatJid.endsWith('@g.us')) {
+      await q(
+        `insert into hub.conversation_archives (staff_id, conversation_id)
+         select $1, c.id
+           from hub.conversations c
+          where c.chat_jid = $2
+         on conflict (staff_id, conversation_id) do nothing`,
+        [auth.staffId, valid.value.chatJid]
+      );
+    } else {
+      await q(
+        `insert into hub.conversation_archives (staff_id, conversation_id)
+         values ($1, $2)
+         on conflict (staff_id, conversation_id) do nothing`,
+        [auth.staffId, convId]
+      );
+    }
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[conversation archives POST]', err?.message);
@@ -83,14 +99,21 @@ export async function DELETE(req: NextRequest) {
   const valid = validateChatInstanceInput(body);
   if (!valid.ok) return NextResponse.json({ error: valid.error }, { status: 400 });
   try {
-    const convId = await findConversationId(valid.value.chatJid, valid.value.instance);
-    if (convId) {
-      await q(
-        `delete from hub.conversation_archives
-          where staff_id = $1 and conversation_id = $2`,
-        [auth.staffId, convId]
-      );
-    }
+    // نطاق إلغاء الأرشفة (تصحيح المالك 2026-12-01 21:14): المجموعة
+    // عبر كل نسخها بهوية chat_jid (حذف نسخة واحدة كان يترك الأرشفة
+    // حيّة على نسخة الخط الآخر — نمط عطل التثبيت 19:26)، والفردية
+    // على صفّ خطّها المطلوب وحده.
+    await q(
+      `delete from hub.conversation_archives
+        where staff_id = $1
+          and conversation_id in (
+            select c.id from hub.conversations c
+             join hub.lines l on l.id = c.line_id
+            where c.chat_jid = $2
+              and ($2 like '%@g.us' or l.instance_name = $3)
+          )`,
+      [auth.staffId, valid.value.chatJid, valid.value.instance]
+    );
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[conversation archives DELETE]', err?.message);

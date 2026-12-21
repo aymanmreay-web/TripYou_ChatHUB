@@ -194,6 +194,18 @@ export async function trashConversations(
   return { results, okCount, failCount: results.length - okCount };
 }
 
+/* ── مسح محتوى المحادثات (بند 7): نفس مسار المسح الفردي لكل هدف ── */
+
+export function clearConversations(fetchFn: FetchFn, targets: BulkTarget[]): Promise<BulkOutcome> {
+  return runBulk(targets, async (t) => {
+    const res = await fetchFn(
+      '/api/conversations/clear',
+      jsonInit('POST', { chat_jid: t.chat_jid, instance: t.instance })
+    );
+    await ensureOk(res, 'تعذّر مسح المحادثة');
+  });
+}
+
 /* ── مساعدات التحديد النقية ── */
 
 export function toggleSelected(selected: ReadonlySet<string>, id: string): Set<string> {

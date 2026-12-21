@@ -14,8 +14,21 @@ export const INBOX_NUDGE_EVENT = 'msg';
 export const INBOX_TYPING_CHANNEL = 'inbox-typing';
 export const INBOX_TYPING_EVENT = 'cust';
 
-/** WP6: بث حالة «العميل يكتب الآن» لمحادثة — خادم فقط، لا يرمي أخطاء */
-export async function broadcastCustomerTyping(chatJid: string, composing: boolean): Promise<void> {
+/** WP6+: مشارك واحد في حالة حضور (كتابة/تسجيل) — يُبثّ مع إشارة الكتابة */
+export interface TypingParticipant {
+  jid: string;
+  state: 'composing' | 'recording';
+}
+
+/** WP6: بث حالة «العميل يكتب الآن» لمحادثة — خادم فقط، لا يرمي أخطاء.
+ *  الحمولة الموسّعة (wave-2.1/6.3): p = المشاركون الكاتبون/المسجّلون
+ *  بهوياتهم وحالة كلٍّ منهم، وs = الحالة الغالبة ('recording' إن وُجد
+ *  تسجيل وإلا 'composing'). العملاء القدامى يتجاهلون الحقول الجديدة. */
+export async function broadcastCustomerTyping(
+  chatJid: string,
+  composing: boolean,
+  participants: TypingParticipant[] = []
+): Promise<void> {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://aypnxljvudjtasofiuhp.supabase.co';
     const key =
@@ -27,7 +40,17 @@ export async function broadcastCustomerTyping(chatJid: string, composing: boolea
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: [
-          { topic: INBOX_TYPING_CHANNEL, event: INBOX_TYPING_EVENT, payload: { k: jidKey(chatJid), c: composing ? 1 : 0 }, private: false },
+          {
+            topic: INBOX_TYPING_CHANNEL,
+            event: INBOX_TYPING_EVENT,
+            payload: {
+              k: jidKey(chatJid),
+              c: composing ? 1 : 0,
+              p: composing ? participants : [],
+              s: participants.some((x) => x.state === 'recording') ? 'recording' : 'composing',
+            },
+            private: false,
+          },
         ],
       }),
       signal: AbortSignal.timeout(2000),

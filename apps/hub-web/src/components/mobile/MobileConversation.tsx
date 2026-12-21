@@ -30,6 +30,7 @@ import {
   Lock, Unlock, Fingerprint,
   Users, ShieldAlert, UserPlus, CheckCircle2, Pin, Forward, Trash2, Reply, Star,
   FileText, Image as ImageIcon, Video as VideoIcon, Music, ChevronDown, Search, Phone,
+  MapPin, Contact, Sparkles, Camera, BarChart3, Pencil, Info,
 } from 'lucide-react';
 import type { ChatMessage, ConversationItem } from '../../types';
 import { AR } from '../../lib/i18n/ar';
@@ -45,12 +46,16 @@ import { ContactCard } from '../inbox/ContactCard';
 import type { PanelMediaItem } from '../inbox/ConversationInfoPanel';
 import type { MobileInboxData } from './useMobileInboxData';
 import { findMatchesInMessages, findMatchesInText } from '../../lib/inbox/searchNormalize';
+import { nameFromMessages, typingLabelFor } from '../../lib/inbox/typingLabel';
 import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { apiFetch } from '../../lib/apiFetch';
 import { senderNameColor } from '../../lib/inbox/senderColor';
-import { lineHealthMeta } from '../../lib/inbox/lineHealth';
+import { LineHealthDot } from '../inbox/LineHealthDot';
 import { MobileSheet } from './MobileSheet';
+import { EmojiPicker } from '../inbox/EmojiPicker';
 import { MobileConversationDetails } from './MobileConversationDetails';
+import { chatThemeStyle, chatThemeByKey } from '../../lib/inbox/chatThemes';
+import { EditMessageDialog, MessageInfoDialog } from '../inbox/MessageEditInfo';
 
 /* غرفة الاجتماع تُحمَّل كسولاً (LiveKit ثقيل) — تُستخدم لزرَّي
    المكالمة الصوتية/المرئية في الترويسة (W-02): اجتماع فوري عبر
@@ -169,7 +174,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   const { ask } = useOverlay();
   const conv = data.activeConversation;
   const {
-    user, can, isSuperAdmin, messages, loadingMessages, customerTyping, contentAccess,
+    user, can, isSuperAdmin, messages, loadingMessages, customerTyping, customerTypingInfo, contentAccess,
     effectiveSendInstance, getLineDisplayTitle, sendLineStatus, allowedSendInstances,
   } = data;
 
@@ -182,6 +187,12 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   const [cannedList, setCannedList] = useState<CannedQuick[]>([]);
   const [cannedSearch, setCannedSearch] = useState('');
   const [attachOpen, setAttachOpen] = useState(false);
+  // الشريط الأنيق (بند 5): صينية المرفقات المضمّنة + ورقتا الإيموجي/الملصقات
+  const [attachTrayOpen, setAttachTrayOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  // بند 12: زر النزول لآخر رسالة — يظهر عند الصعود في الخيط
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const [stickerOpen, setStickerOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [contactCardOpen, setContactCardOpen] = useState(false);
   /* W-02: مكالمة فورية من زرَّي الترويسة (صوتية/مرئية) — اجتماع
@@ -198,6 +209,110 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
      بالضغط المطوّل — النسخ عبرها حصراً («نسخ النص»)، مع رد/تحويل/
      تثبيت/مفضلة/تفاعل/حذف عبر نفس نقاط سطح المكتب. */
   const [msgSheetMsg, setMsgSheetMsg] = useState<ChatMessage | null>(null);
+  // عقد الأوراق فوق الخيط: حشوة سفلية بارتفاع ورقة الإجراءات فيبقى
+  // آخر الخيط (والرسالة المضغوطة) مرئياً فوق الورقة لا تحتها.
+  const [sheetPad, setSheetPad] = useState(0);
+  /* مطابقة واتساب: سمة المحادثة (بند 3) + تعديل/معلومات الرسالة
+     (بند 10) + استطلاع وكاميرا وشريط وسائط حديثة (بند 6) */
+  const [chatThemeKey, setChatThemeKey] = useState<string>('default');
+  const [editMsg, setEditMsg] = useState<ChatMessage | null>(null);
+  const [infoMsg, setInfoMsg] = useState<ChatMessage | null>(null);
+  const fileCameraRef = useRef<HTMLInputElement>(null);
+  const [pollSheetOpen, setPollSheetOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState<string[]>(['', '']);
+  const [pollMulti, setPollMulti] = useState(false);
+  const [pollSending, setPollSending] = useState(false);
+  const [recentMedia, setRecentMedia] = useState<{ id: string; url: string; kind: string }[]>([]);
+  const recentMediaFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    const jid = conv?.chat_jid;
+    if (!jid) { setChatThemeKey('default'); return; }
+    let alive = true;
+    fetch(`/api/conversations/appearance?chat_jid=${encodeURIComponent(jid)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => { if (alive) setChatThemeKey(chatThemeByKey(json?.theme_key).key); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [conv?.chat_jid]);
+
+  useEffect(() => {
+    if (!attachTrayOpen || !conv) return;
+    if (recentMediaFor.current === conv.chat_jid) return;
+    recentMediaFor.current = conv.chat_jid;
+    fetch(`/api/conversations/media-gallery?chat_jid=${encodeURIComponent(conv.chat_jid)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const items = Array.isArray(json?.gallery?.media) ? json.gallery.media : [];
+        setRecentMedia(items.filter((m: any) => m.url).slice(0, 14));
+      })
+      .catch(() => {});
+  }, [attachTrayOpen, conv]);
+
+  const submitEditMessageMobile = async (newText: string): Promise<boolean> => {
+    if (!editMsg) return false;
+    try {
+      const res = await fetch(
+        `/api/evolution/instances/${encodeURIComponent(editMsg.line_id || conv?.line_id || 'Master')}/edit`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            key: {
+              remoteJid: editMsg.chat_jid,
+              fromMe: true,
+              id: editMsg.msg_key_id || editMsg.id,
+              participant: editMsg.key_participant || undefined,
+            },
+            text: newText,
+          }),
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'تعذّر تعديل الرسالة');
+      data.setMessages((prev) =>
+        prev.map((m) => (m.id === editMsg.id ? { ...m, body: newText, is_edited: true } : m))
+      );
+      notify({ title: 'عُدّلت الرسالة', kind: 'success' });
+      setEditMsg(null);
+      return true;
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر تعديل الرسالة', kind: 'error' });
+      return false;
+    }
+  };
+
+  const sendPollMobile = async () => {
+    const options = pollOptions.map((o) => o.trim()).filter(Boolean);
+    if (!conv || !pollQuestion.trim() || options.length < 2 || pollSending) return;
+    setPollSending(true);
+    try {
+      const res = await fetch('/api/polls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create',
+          instanceName: effectiveSendInstance || conv.line_id || 'Master',
+          chat_jid: conv.chat_jid,
+          question: pollQuestion.trim(),
+          options,
+          selectableCount: pollMulti ? options.length : 1,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'تعذّر إرسال الاستطلاع');
+      notify({ title: 'أُرسل الاستطلاع', kind: 'success' });
+      setPollSheetOpen(false);
+      setPollQuestion('');
+      setPollOptions(['', '']);
+      setPollMulti(false);
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر إرسال الاستطلاع', kind: 'error' });
+    } finally {
+      setPollSending(false);
+    }
+  };
   const [reactionRequest, setReactionRequest] = useState<{ id: string; at: number } | null>(null);
   const [pinValue, setPinValue] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
@@ -226,6 +341,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickBottomRef = useRef(true);
   const fileImageRef = useRef<HTMLInputElement>(null);
+  const fileVideoRef = useRef<HTMLInputElement>(null);
   const fileDocRef = useRef<HTMLInputElement>(null);
   const fileAudioRef = useRef<HTMLInputElement>(null);
   const convIdRef = useRef<string>('');
@@ -494,6 +610,20 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       toggleMsgSelection,
       handleVotePoll: (msgId, optionId) => data.handleVotePoll(msgId, optionId),
       handleRetryMessage: (m) => {
+        // حارس خط الإرسال (نفس قاعدة سطح المكتب): خط معروف وغير متصل
+        // يرفض الإعادة بتنبيه وتبقى الرسالة الفاشلة مكانها
+        const retryLine = effectiveSendInstance || m.line_id || conv?.line_id || '';
+        const retryStatus = retryLine
+          ? data.instances.find((i) => i.name === retryLine)?.connectionStatus
+          : undefined;
+        if (retryStatus !== undefined && retryStatus !== 'open') {
+          notify({
+            title: 'تعذّرت إعادة المحاولة — خط الإرسال غير متصل',
+            body: `الخط «${getLineDisplayTitle(retryLine)}» غير متصل حالياً. أعد المحاولة بعد عودة اتصاله.`,
+            kind: 'error',
+          });
+          return;
+        }
         data.setMessages((prev) => prev.filter((x) => x.id !== m.id));
         if (m.media_type === 'text' && m.body) {
           setComposerText(m.body);
@@ -505,6 +635,8 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       onReact: (m, emoji) => void data.handleReactToMessage(m, emoji),
       onDeleteForMe: (m) => void data.handleDeleteForMe(m),
       onDeleteForEveryone: (m) => void data.handleDeleteForEveryone(m),
+      onEditMessage: (m) => setEditMsg(m),
+      onMessageInfo: (m) => setInfoMsg(m),
       onLongPressMessage: (m) => setMsgSheetMsg(m),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -623,12 +755,88 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
     const cr = container.getBoundingClientRect();
     container.scrollTop += r.top - cr.top - 90;
     setSearchTargetId(messageId);
+    // spec I: توهّج القفز للرسالة (نفس msg-quote-glow في سطح المكتب)
+    el.classList.add('msg-quote-glow');
+    window.setTimeout(() => el.classList.remove('msg-quote-glow'), 1500);
   }, []);
+  useEffect(() => {
+    if (!msgSheetMsg) {
+      setSheetPad(0);
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      const el =
+        document.getElementById(`msg-${msgSheetMsg.id}`) ||
+        document.getElementById(`msg-${String(msgSheetMsg.id).replace(/^msg-/, '')}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [msgSheetMsg]);
+
+  useEffect(() => {
+    if (!msgSheetMsg) {
+      setSheetPad(0);
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      const el =
+        document.getElementById(`msg-${msgSheetMsg.id}`) ||
+        document.getElementById(`msg-${String(msgSheetMsg.id).replace(/^msg-/, '')}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [msgSheetMsg]);
+
+  // wave-2.1/6.3: تسمية الكتابة/التسجيل بالاسم (فردي: اسم المحادثة،
+  // مجموعة: اسم المشارك المحلول من رسائل الخيط أو رقمه)
+  const customerTypingLabel = customerTyping
+    ? typingLabelFor(customerTypingInfo, {
+        isGroup: !!conv.is_group,
+        title: conv.title,
+        resolveName: (jid) => nameFromMessages(jid, messages),
+      })
+    : null;
   const typingLabel = customerTyping
-    ? AR.mobile.chat.typing
+    ? customerTypingLabel || AR.mobile.chat.typing
     : staffTypingNames.length > 0
       ? `${staffTypingNames.join('، ')} يكتب الآن…`
       : null;
+
+  /* wave-2.3/6.2 (الجوال): آلية المعرّفات المرئية نفسها — أول حمولة
+     تاريخ لا يتحرك، وما يصل أثناء الفتح جديد (تدفّق + كشف كلمات) */
+  const seenMsgIdsRef = useRef<Set<string> | null>(null);
+  const flowChatRef = useRef<string | undefined>(undefined);
+  if (flowChatRef.current !== conv.chat_jid) {
+    flowChatRef.current = conv.chat_jid;
+    seenMsgIdsRef.current = null;
+  }
+  const freshMsgIds = useMemo(() => {
+    const seen = seenMsgIdsRef.current;
+    if (!seen) return new Set<string>();
+    return new Set(messages.filter((m) => !seen.has(m.id)).map((m) => m.id));
+  }, [messages]);
+  useEffect(() => {
+    if (messages.length === 0) {
+      if (!loadingMessages && !seenMsgIdsRef.current) seenMsgIdsRef.current = new Set();
+      return;
+    }
+    if (!seenMsgIdsRef.current) {
+      seenMsgIdsRef.current = new Set(messages.map((m) => m.id));
+    } else {
+      const seen = seenMsgIdsRef.current;
+      messages.forEach((m) => seen.add(m.id));
+    }
+  }, [messages, loadingMessages]);
+  // spec E: اقتباس يشير إلى رسالة محذوفة للجميع في هذا الخيط
+  const deletedMsgIds = useMemo(() => {
+    const s = new Set<string>();
+    for (const m of messages) {
+      if (!m.is_deleted) continue;
+      s.add(m.id);
+      if (m.msg_key_id) s.add(m.msg_key_id);
+    }
+    return s;
+  }, [messages]);
 
   const onComposerChange = (text: string) => {
     setComposerText(text);
@@ -642,6 +850,27 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
     stickBottomRef.current = true;
   };
 
+  /** موقعي الحالي من GPS الهاتف — يُرسل عبر مسار /rich (بند 5) */
+  const handleSendLocation = useCallback(async () => {
+    if (!('geolocation' in navigator)) {
+      toast({ title: 'الموقع غير متاح على هذا الجهاز', kind: 'error' });
+      return;
+    }
+    toast({ title: 'جارٍ تحديد موقعك…', kind: 'info' });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        void data.handleSendRich('location', {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          name: 'موقع مُشارك',
+          address: '',
+        });
+      },
+      () => toast({ title: 'تعذّر تحديد الموقع — فعّل إذن الموقع للمتصفح', kind: 'error' }),
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  }, [data]);
+
   const onSendPress = async () => {
     const text = composerText.trim();
     if (!text || data.isSending) return;
@@ -649,11 +878,31 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
     if (result === 'quiet') setQuietPendingText(text);
   };
 
-  const onFilePicked = async (file: File | null) => {
+  // معاينة الوسائط قبل الإرسال — إلزامية (قرار المالك 23:14): اختيار أي
+  // ملف يفتح شاشة المعاينة أولاً، ولا إرسال مباشر من أي مسار.
+  const [pendingMedia, setPendingMedia] = useState<{ file: File; url: string; caption: string } | null>(null);
+  const onFilePicked = (file: File | null) => {
     if (!file) return;
     setAttachOpen(false);
-    const ok = await data.sendMediaFile(file, composerText.trim());
-    if (ok) setComposerText('');
+    setPendingMedia((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return { file, url: URL.createObjectURL(file), caption: composerText.trim() };
+    });
+  };
+  const closePendingMedia = () => {
+    setPendingMedia((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  };
+  const confirmPendingMedia = async () => {
+    if (!pendingMedia) return;
+    const { file, caption } = pendingMedia;
+    const ok = await data.sendMediaFile(file, caption);
+    if (ok) {
+      if (caption === composerText.trim()) setComposerText('');
+      closePendingMedia();
+    }
   };
 
   const submitGateRequest = async (type: 'assignment' | 'read') => {
@@ -758,7 +1007,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
   };
 
   return (
-    <div className="mobile-conv flex h-full flex-col bg-[var(--bg-main)]" dir="rtl">
+    <div className="mobile-conv relative flex h-full flex-col bg-[var(--bg-main)]" dir="rtl">
       {/* الترويسة — W-02 بصيغة التصميم المعتمد: 61px إجمالًا، صورة
           دائرية 40px، اسم 15px عريض، سطر ثانٍ 11px، والنقر على
           الهوية يفتح ورقة التفاصيل (سلوك التصميم: chatIdBtn →
@@ -797,8 +1046,12 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 (conv.is_group
                   ? groupMemberNames
                     ? `مجموعة · ${groupMemberNames}`
-                    : getLineDisplayTitle(conv.line_id)
-                  : `${conv.phone_or_jid} · ${getLineDisplayTitle(conv.line_id)}`)}
+                    : 'مجموعة'
+                  : // الرقم الحقيقي فقط: معرّف مشفّر بلا رقم محلول ←
+                    // لا يُعرَض أي رقم (لا أرقام المعرّف أبداً).
+                    [conv.phone_or_jid, getLineDisplayTitle(conv.line_id)]
+                      .filter(Boolean)
+                      .join(' · '))}
             </span>
           </span>
         </button>
@@ -911,9 +1164,12 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
       ) : (
         <div
           ref={scrollRef}
+          style={{ ...chatThemeStyle(chatThemeKey), paddingBottom: sheetPad ? sheetPad + 8 : undefined }}
           onScroll={(e) => {
             const el = e.currentTarget;
-            stickBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+            const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+            stickBottomRef.current = dist < 140;
+            setShowScrollDown(dist > 300);
           }}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[12px] pb-[8px] pt-[12px] [--bubble-max:min(560px,78%)] [&_.msg-actions]:!hidden"
           id="mobile-chat-messages"
@@ -968,6 +1224,9 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                             selectionMode={msgSelectionMode}
                             isSelected={selectedMsgIds.has(msg.id)}
                             actions={bubbleActions}
+                            flowIn={freshMsgIds.has(msg.id)}
+                            streamWords={freshMsgIds.has(msg.id) && msg.direction === 'in'}
+                            quotedDeleted={!!msg.reply_to?.id && deletedMsgIds.has(msg.reply_to.id)}
                             reactionPickerRequest={reactionRequest}
                             groupPosition={
                               group.messages.length === 1
@@ -1000,11 +1259,24 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 );
               })}
               {customerTyping && (
-                <div className="mt-2 text-[12px] text-[var(--text-muted)]">{AR.mobile.chat.typing}</div>
+                <div className="mt-2 text-[12px] text-[var(--text-muted)]">{customerTypingLabel || AR.mobile.chat.typing}</div>
               )}
             </div>
           )}
         </div>
+      )}
+
+      {/* بند 12: زر النزول لآخر رسالة — عائم فوق أسفل الخيط */}
+      {showScrollDown && (
+        <button
+          type="button"
+          onClick={() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })}
+          aria-label="النزول لآخر رسالة"
+          title="النزول لآخر رسالة"
+          className="absolute bottom-[132px] end-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-lg"
+        >
+          <ChevronDown className="h-5 w-5" aria-hidden="true" />
+        </button>
       )}
 
       {/* شريط تحديد الرسائل */}
@@ -1092,42 +1364,118 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             </div>
           )}
 
-          <div className="flex items-end gap-[6px] px-[10px] pb-[10px] pt-[8px]">
-            {/* منتقي خط الإرسال — حبة التصميم داخل صف المؤلّف نفسه
-                (42px، حدّ كامل، اسم الخط + شيفرون) */}
-            <button
+          <div className="flex flex-col gap-2 px-[10px] pb-[10px] pt-[8px]">
+            {/* بند 6: شريط وسائط المحادثة الحديثة أثناء فتح الصينية */}
+            {attachTrayOpen && recentMedia.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="وسائط المحادثة الحديثة">
+                <span className="shrink-0 text-[10px] font-bold text-[var(--text-muted)]">حديثة:</span>
+                {recentMedia.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    title="معاينة الوسائط"
+                    onClick={() => {
+                      if (m.kind === 'image' || m.kind === 'video') setLightbox({ type: m.kind, src: m.url });
+                    }}
+                    className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)]"
+                  >
+                    {m.kind === 'image' ? (
+                      <img src={m.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center bg-[var(--card-elevated)] text-[var(--text-muted)]">
+                        <VideoIcon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+            {/* الشريط الأنيق (تصميم المالك المعتمد 2026-12-01): المرفقات
+                والإيموجي يميناً، واختيار الخط يساراً — ويختفي الخط تماماً
+                أثناء فتح صينية المرفقات بينما يبقى الإيموجي ظاهراً */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setAttachTrayOpen((v) => !v)}
+                aria-label={AR.mobile.chat.attach}
+                aria-expanded={attachTrayOpen}
+                className={`flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full ${attachTrayOpen ? 'bg-[var(--primary)] text-white' : 'text-[var(--text-muted)]'}`}
+              >
+                <Paperclip className="h-[21px] w-[21px]" aria-hidden="true" />
+              </button>
+              {attachTrayOpen && (
+                <div className="flex items-center gap-0.5 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-1.5 py-1">
+                  <button type="button" onClick={() => { setAttachTrayOpen(false); fileImageRef.current?.click(); }} className="flex flex-col items-center gap-0.5 rounded-xl px-2 py-1">
+                    <ImageIcon className="h-5 w-5 text-emerald-400" aria-hidden="true" /><span className="text-[10px] font-semibold text-[var(--text-main)]">صورة</span>
+                  </button>
+                  <button type="button" onClick={() => { setAttachTrayOpen(false); fileVideoRef.current?.click(); }} className="flex flex-col items-center gap-0.5 rounded-xl px-2 py-1">
+                    <VideoIcon className="h-5 w-5 text-violet-400" aria-hidden="true" /><span className="text-[10px] font-semibold text-[var(--text-main)]">فيديو</span>
+                  </button>
+                  <button type="button" onClick={() => { setAttachTrayOpen(false); fileDocRef.current?.click(); }} className="flex flex-col items-center gap-0.5 rounded-xl px-2 py-1">
+                    <FileText className="h-5 w-5 text-indigo-400" aria-hidden="true" /><span className="text-[10px] font-semibold text-[var(--text-main)]">ملف</span>
+                  </button>
+                  <button type="button" onClick={() => { setAttachTrayOpen(false); void handleSendLocation(); }} className="flex flex-col items-center gap-0.5 rounded-xl px-2 py-1">
+                    <MapPin className="h-5 w-5 text-rose-400" aria-hidden="true" /><span className="text-[10px] font-semibold text-[var(--text-main)]">موقع</span>
+                  </button>
+                  <button type="button" disabled={conv.is_group || !conv.phone_or_jid} onClick={() => { setAttachTrayOpen(false); void data.handleSendRich('contact', { fullName: conv.title, phoneNumber: conv.phone_or_jid, organization: '' }); }} className="flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 disabled:opacity-40">
+                    <Contact className="h-5 w-5 text-sky-400" aria-hidden="true" /><span className="text-[10px] font-semibold text-[var(--text-main)]">جهة اتصال</span>
+                  </button>
+                  <button type="button" onClick={() => { setAttachTrayOpen(false); setStickerOpen(true); }} className="flex flex-col items-center gap-0.5 rounded-xl px-2 py-1">
+                    <Sparkles className="h-5 w-5 text-amber-400" aria-hidden="true" /><span className="text-[10px] font-semibold text-[var(--text-main)]">ملصقات</span>
+                  </button>
+                  <button type="button" onClick={() => { setAttachTrayOpen(false); fileCameraRef.current?.click(); }} className="flex flex-col items-center gap-0.5 rounded-xl px-2 py-1">
+                    <Camera className="h-5 w-5 text-teal-400" aria-hidden="true" /><span className="text-[10px] font-semibold text-[var(--text-main)]">كاميرا</span>
+                  </button>
+                  {can('inbox.polls') && (
+                    <button type="button" onClick={() => { setAttachTrayOpen(false); setPollSheetOpen(true); }} className="flex flex-col items-center gap-0.5 rounded-xl px-2 py-1">
+                      <BarChart3 className="h-5 w-5 text-orange-400" aria-hidden="true" /><span className="text-[10px] font-semibold text-[var(--text-main)]">استطلاع</span>
+                    </button>
+                  )}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setEmojiOpen(true)}
+                aria-label="الإيموجي"
+                title="الإيموجي"
+                className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
+              >
+                <Smile className="h-[22px] w-[22px]" aria-hidden="true" />
+              </button>
+              <div className="flex-1" />
+              {!attachTrayOpen && (
+<button
               type="button"
               onClick={() => setLineSheetOpen(true)}
-              className="flex h-[42px] max-w-[108px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--chat-field-bg,var(--card-surface))] px-[10px] text-[11.5px] font-bold text-[var(--text-main)]"
+              className="flex h-[42px] max-w-[168px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--chat-field-bg,var(--card-surface))] px-[10px] text-[11.5px] font-bold text-[var(--text-main)]"
               aria-label={AR.mobile.chat.sendLine}
             >
-              {/* P10: نقطة صحة خط الإرسال */}
-              <span
-                className={`h-2 w-2 shrink-0 rounded-full ${lineHealthMeta(data.instances.find((i) => i.name === (effectiveSendInstance || conv.line_id))?.connectionStatus).dotClass}`}
-                title={lineHealthMeta(data.instances.find((i) => i.name === (effectiveSendInstance || conv.line_id))?.connectionStatus).label}
-              />
+              {/* P10 + نقطة الصحة المشتركة: نقطة ملوّنة وحالة الاتصال نصاً */}
+              <LineHealthDot state={data.instances.find((i) => i.name === (effectiveSendInstance || conv.line_id))?.connectionStatus} />
               <span className="truncate">{getLineDisplayTitle(effectiveSendInstance || conv.line_id)}</span>
               <ChevronDown className="h-[13px] w-[13px] shrink-0" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={() => setAttachOpen(true)}
-              aria-label={AR.mobile.chat.attach}
-              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
-            >
-              <Paperclip className="h-[22px] w-[22px]" aria-hidden="true" />
-            </button>
-            {/* W-02: صف مؤلّف التصميم = خط + مرفق + حقل + إرسال فقط.
-                زر الردود الجاهزة انتقل إلى ورقة الإرفاق، وزر الإيموجي
-                داخل الحقل حُذف من هذه النافذة (التفاعلات تبقى من
-                الضغط المطوّل على الرسالة). */}
-            <div className="flex min-h-[44px] flex-1 items-center rounded-[22px] bg-[var(--chat-field-bg,var(--card-surface))] py-[9px] pe-3 ps-3.5">
+              )}
+            </div>
+            <div className="flex items-end gap-[6px]">
+<div className="relative flex min-h-[44px] flex-1 items-center rounded-[22px] bg-[var(--chat-field-bg,var(--card-surface))] py-[9px] pe-3 ps-3.5">
+              {/* بند 8 (2026-12-01): الردود المباشرة — زر ⚡ صغير داخل
+                  حقل الكتابة عند جهة الدخول، مقابل زر الإرسال */}
+              <button
+                type="button"
+                onClick={() => setCannedOpen(true)}
+                aria-label="الردود الجاهزة"
+                title="الردود الجاهزة"
+                className="absolute bottom-1 start-1 flex h-8 w-8 items-center justify-center rounded-full text-amber-400"
+              >
+                <Zap className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
               <textarea
                 value={composerText}
                 onChange={(e) => onComposerChange(e.target.value)}
                 placeholder={AR.mobile.chat.messagePlaceholder}
                 rows={1}
-                className="max-h-[120px] min-h-[24px] w-full resize-none bg-transparent text-[13.5px] leading-[1.55] text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]"
+                className="max-h-[120px] min-h-[24px] w-full resize-none bg-transparent ps-8 text-[13.5px] leading-[1.55] text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]"
                 onInput={(e) => {
                   const el = e.currentTarget;
                   el.style.height = 'auto';
@@ -1145,6 +1493,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
             >
               <Send className="h-5 w-5 -scale-x-100" aria-hidden="true" />
             </button>
+            </div>
           </div>
         </div>
       )}
@@ -1154,6 +1503,13 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
         ref={fileImageRef}
         type="file"
         accept="image/*,video/*"
+        className="hidden"
+        onChange={(e) => { void onFilePicked(e.target.files?.[0] || null); e.target.value = ''; }}
+      />
+      <input
+        ref={fileVideoRef}
+        type="file"
+        accept="video/*"
         className="hidden"
         onChange={(e) => { void onFilePicked(e.target.files?.[0] || null); e.target.value = ''; }}
       />
@@ -1168,6 +1524,15 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
         ref={fileAudioRef}
         type="file"
         accept="audio/*"
+        className="hidden"
+        onChange={(e) => { void onFilePicked(e.target.files?.[0] || null); e.target.value = ''; }}
+      />
+      {/* بند 6: إدخال الكاميرا المباشر */}
+      <input
+        ref={fileCameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
         className="hidden"
         onChange={(e) => { void onFilePicked(e.target.files?.[0] || null); e.target.value = ''; }}
       />
@@ -1377,6 +1742,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
         onClose={() => setMsgSheetMsg(null)}
         title="إجراءات الرسالة"
         ariaLabel="إجراءات الرسالة"
+        onHeightChange={setSheetPad}
       >
         {msgSheetMsg && (
           <div className="px-2 pb-5 pt-1" dir="rtl">
@@ -1438,6 +1804,27 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
               >
                 <Smile className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
                 {AR.chat.react}
+              </button>
+            )}
+            {msgSheetMsg.direction === 'out' && (msgSheetMsg.msg_key_id || msgSheetMsg.id) &&
+              (msgSheetMsg.media_type === 'text' || msgSheetMsg.media_type === 'image' || msgSheetMsg.media_type === 'video') && (
+              <button
+                type="button"
+                onClick={() => { setEditMsg(msgSheetMsg); setMsgSheetMsg(null); }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+              >
+                <Pencil className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+                تعديل الرسالة
+              </button>
+            )}
+            {(msgSheetMsg.msg_key_id || msgSheetMsg.id) && (
+              <button
+                type="button"
+                onClick={() => { setInfoMsg(msgSheetMsg); setMsgSheetMsg(null); }}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-semibold text-[var(--text-main)]"
+              >
+                <Info className="h-5 w-5 shrink-0 text-[var(--text-muted)]" />
+                معلومات الرسالة
               </button>
             )}
             <button
@@ -1528,6 +1915,92 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
         </div>
       )}
 
+      {/* ورقة الإيموجي (بند 3/5): المنتقي المشترك نفسه — بياناته محلية
+          الآن فتُبنى الشبكة دائماً؛ الاختيار يُدرج في المسودة */}
+      <MobileSheet open={emojiOpen} onClose={() => setEmojiOpen(false)} title="الإيموجي" ariaLabel="الإيموجي">
+        <div className="px-2 pb-4" dir="ltr">
+          {emojiOpen && (
+            <EmojiPicker
+              onPick={(em) => { onComposerChange(composerText + em); setEmojiOpen(false); }}
+              fallback={
+                <div className="grid grid-cols-8 gap-1.5 p-3 text-xl" dir="ltr">
+                  {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🙄','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯','🇸🇦','🕌','🌙'].map((em) => (
+                    <button key={em} type="button" onClick={() => { onComposerChange(composerText + em); setEmojiOpen(false); }} className="flex h-10 items-center justify-center rounded-lg text-xl">
+                      {em}
+                    </button>
+                  ))}
+                </div>
+              }
+            />
+          )}
+        </div>
+      </MobileSheet>
+
+      {/* ورقة الملصقات (بند 5): مجموعة رموز تُرسل كملصقات عبر /rich —
+          مصادر الملصقات المخصّصة (webp) غير متاحة في الخط حالياً */}
+      <MobileSheet open={stickerOpen} onClose={() => setStickerOpen(false)} title="ملصقات" ariaLabel="ملصقات">
+        <div className="grid grid-cols-5 gap-2 px-4 pb-5 pt-1" dir="rtl">
+          {['🎉','🌟','✈️','🏨','🧳','🌍','🎁','🥳','🚀','💼','👋','🙏','😊','👍','💙'].map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => { setStickerOpen(false); void data.handleSendRich('sticker', { sticker: st }); }}
+              className="flex h-12 items-center justify-center rounded-xl bg-[var(--card-surface)] text-2xl"
+              title="إرسال ملصق"
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+      </MobileSheet>
+
+      {/* شاشة معاينة الوسائط قبل الإرسال (إلزامية): مراجعة + تعليق واحد + إرسال/إلغاء */}
+      <MobileSheet open={pendingMedia !== null} onClose={closePendingMedia} title="معاينة قبل الإرسال" ariaLabel="معاينة الوسائط قبل الإرسال">
+        {pendingMedia && (
+          <div className="flex flex-col gap-3 px-4 pb-5" dir="rtl">
+            <div className="flex items-center justify-center overflow-hidden rounded-2xl bg-[var(--card-elevated)]">
+              {pendingMedia.file.type.startsWith('image/') ? (
+                <img src={pendingMedia.url} alt="" className="max-h-[46dvh] w-full object-contain" />
+              ) : pendingMedia.file.type.startsWith('video/') ? (
+                <video src={pendingMedia.url} controls className="max-h-[46dvh] w-full" />
+              ) : (
+                <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                  <FileText className="h-10 w-10 text-[var(--text-muted)]" aria-hidden="true" />
+                  <span className="break-all text-xs font-semibold text-[var(--text-main)]">{pendingMedia.file.name}</span>
+                  <span className="text-[11px] text-[var(--text-muted)]">{Math.max(1, Math.round(pendingMedia.file.size / 1024))} KB</span>
+                </div>
+              )}
+            </div>
+            <input
+              type="text"
+              value={pendingMedia.caption}
+              onChange={(e) => setPendingMedia((p) => (p ? { ...p, caption: e.target.value } : p))}
+              placeholder="تعليق يُرسل مع الوسائط…"
+              aria-label="تعليق الوسائط"
+              className="w-full min-w-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-3 py-2.5 text-sm text-[var(--text-main)]"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void confirmPendingMedia()}
+                disabled={data.isSending}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
+              >
+                <Send className="h-4 w-4 -scale-x-100" aria-hidden="true" />
+                إرسال
+              </button>
+              <button
+                type="button"
+                onClick={closePendingMedia}
+                className="rounded-xl border border-[var(--border-subtle)] px-4 py-3 text-sm font-semibold text-[var(--text-muted)]"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        )}
+      </MobileSheet>
+
       <MobileSheet open={attachOpen} onClose={() => setAttachOpen(false)} title={AR.mobile.chat.attach} ariaLabel={AR.mobile.chat.attach}>
         <div className="flex flex-col px-2 pb-4" dir="rtl">
           <SheetRow icon={ImageIcon} label="صورة أو فيديو" onClick={() => { setAttachOpen(false); fileImageRef.current?.click(); }} />
@@ -1594,11 +2067,8 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 className="flex min-h-[56px] items-center gap-3 rounded-xl px-3 text-right"
                 aria-pressed={effectiveSendInstance === inst.name}
               >
-                {/* P10: نقطة صحة بجانب اسم الخط في ورقة الاختيار */}
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${lineHealthMeta(data.instances.find((i) => i.name === inst.name)?.connectionStatus).dotClass}`}
-                  title={lineHealthMeta(data.instances.find((i) => i.name === inst.name)?.connectionStatus).label}
-                />
+                {/* P10 + نقطة الصحة المشتركة بجانب اسم الخط في ورقة الاختيار */}
+                <LineHealthDot state={data.instances.find((i) => i.name === inst.name)?.connectionStatus} />
                 <span className="flex-1">
                   <span className="block text-[15px] font-medium text-[var(--text-main)]">
                     {getLineDisplayTitle(inst.name)}
@@ -1960,16 +2430,86 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
         </div>
       </MobileSheet>
 
+      {/* بند 6: ورقة إنشاء استطلاع رأي */}
+      <MobileSheet open={pollSheetOpen} onClose={() => setPollSheetOpen(false)} title="استطلاع رأي جديد" ariaLabel="استطلاع رأي جديد">
+        <div className="space-y-3 px-4 pb-5" dir="rtl">
+          <input
+            value={pollQuestion}
+            onChange={(e) => setPollQuestion(e.target.value)}
+            placeholder="سؤال الاستطلاع"
+            className="min-h-[48px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-3 text-[14px] text-[var(--text-main)] outline-none"
+          />
+          {pollOptions.map((opt, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input
+                value={opt}
+                onChange={(e) => setPollOptions((prev) => prev.map((o, j) => (j === i ? e.target.value : o)))}
+                placeholder={`خيار ${i + 1}`}
+                className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-3 text-[14px] text-[var(--text-main)] outline-none"
+              />
+              {pollOptions.length > 2 && (
+                <button
+                  type="button"
+                  aria-label="حذف الخيار"
+                  onClick={() => setPollOptions((prev) => prev.filter((_, j) => j !== i))}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          ))}
+          {pollOptions.length < 6 && (
+            <button
+              type="button"
+              onClick={() => setPollOptions((prev) => [...prev, ''])}
+              className="text-[13px] font-bold text-[var(--accent)]"
+            >
+              + إضافة خيار
+            </button>
+          )}
+          <label className="flex items-center justify-between gap-2 text-[13px] font-semibold text-[var(--text-main)]">
+            <span>السماح باختيارات متعددة</span>
+            <input
+              type="checkbox"
+              checked={pollMulti}
+              onChange={(e) => setPollMulti(e.target.checked)}
+              className="h-5 w-5 accent-purple-600"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={pollSending || !pollQuestion.trim() || pollOptions.map((o) => o.trim()).filter(Boolean).length < 2}
+            onClick={() => void sendPollMobile()}
+            className="flex min-h-[50px] w-full items-center justify-center rounded-xl bg-[var(--accent)] text-[15px] font-bold text-white disabled:opacity-50"
+          >
+            {pollSending ? 'جارٍ الإرسال…' : 'إرسال الاستطلاع'}
+          </button>
+        </div>
+      </MobileSheet>
+
+      {/* بند 10: تعديل الرسالة / معلوماتها */}
+      <EditMessageDialog msg={editMsg} onClose={() => setEditMsg(null)} onSubmit={submitEditMessageMobile} />
+      <MessageInfoDialog msg={infoMsg} onClose={() => setInfoMsg(null)} />
+
       {/* ورقة التفاصيل/المهام + بطاقة جهة الاتصال + عارض الوسائط */}
       <MobileConversationDetails
         open={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         data={data}
         pinnedCount={pinnedHere.length}
+        chatThemeKey={chatThemeKey}
+        onThemeChange={setChatThemeKey}
         onMediaItemClick={(item: PanelMediaItem) => {
           if (item.url) setLightbox({ type: item.kind === 'video' ? 'video' : 'image', src: item.url });
         }}
         onConversationAction={onConversationAction}
+        onMentionMember={(m) => {
+          if (!m.phone) return;
+          const cur = composerText || '';
+          onComposerChange(`${cur}${cur && !cur.endsWith(' ') ? ' ' : ''}@${m.phone} `);
+          setDetailsOpen(false);
+        }}
       />
       {conv && (
         <ContactCard

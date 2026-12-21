@@ -1048,6 +1048,33 @@ export function useConversationOps({
     }
   };
 
+  /** بند 7 (مطابقة واتساب): مسح جماعي لمحتوى المحادثات المحددة —
+   *  نفس تأكيد ask() ونفس صلاحية inbox.delete في مسار المسح الفردي */
+  const handleBulkClear = async () => {
+    const targets = selectedTargets();
+    if (targets.length === 0 || bulkBusy) return;
+    const res = await ask({
+      title: 'مسح رسائل المحادثات المحددة؟',
+      body: `سيُحذف محتوى ${targets.length} محادثة نهائياً من المنصة. تبقى المحادثات نفسها وجهات الاتصال كما هي، ولا يمكن التراجع.`,
+      confirmLabel: 'مسح الرسائل',
+      danger: true,
+    });
+    if (!res.confirmed) return;
+    setBulkBusy(true);
+    try {
+      const outcome = await bulk.clearConversations(fetch, targets);
+      notifyBulkResult('مسح الرسائل', outcome);
+      if (activeConversation && targets.some((t) => t.chat_jid === activeConversation.chat_jid)) {
+        setMessages([]);
+      }
+      exitSelectMode();
+    } catch (e: any) {
+      notify({ title: e?.message || 'تعذّر مسح المحادثات', kind: 'error' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   // ─── WP9 (G29): بدء محادثة جديدة ───
   /** انتظار ظهور محادثة في مرجع القائمة بعد تحديثها (الحالة تُرطَّب لا تزامنياً) */
   const waitForConversationItem = async (jid: string): Promise<ConversationItem | undefined> => {
@@ -1166,12 +1193,18 @@ export function useConversationOps({
     try {
       const lineName = lockedLinesMap[activeConversation.chat_jid] || selectedInstanceName;
       const isGroup = activeConversation.is_group || activeConversation.chat_jid.includes('@g.us');
+      const isLid = activeConversation.chat_jid.endsWith('@lid');
       const res = await fetch('/api/contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           display_name: activeConversation.title,
-          primary_phone: isGroup ? activeConversation.chat_jid : activeConversation.phone_or_jid,
+          // الرقم الحقيقي المحلول أو لا رقم إطلاقاً (قرار المالك
+          // 2026-12-01): أرقام المعرّف المشفّر لا تُحفَظ كرقم أبداً —
+          // الجهة تُربط بمعرّفها wa_jid حتى يُحلّ رقمها.
+          primary_phone: isGroup
+            ? activeConversation.chat_jid
+            : resolvedPhone || (isLid ? undefined : activeConversation.phone_or_jid || undefined),
           wa_jid: activeConversation.chat_jid,
           entity_type: isGroup ? 'group' : 'individual',
           commercial_role: isGroup ? 'b2b' : 'b2c',
@@ -1355,7 +1388,7 @@ export function useConversationOps({
     exitSelectMode, toggleSelectId, enterSelectModeWith, selectedTargets,
     handleBulkPinToggle, handleBulkArchiveToggle, handleBulkMute, handleBulkMarkRead,
     handleBulkMarkUnread, handleBulkAssign, handleBulkStatus, handleBulkTags, handleBulkTask,
-    handleBulkLock, handleBulkTrash,
+    handleBulkLock, handleBulkTrash, handleBulkClear,
     lockInstanceOf, openPinSetup, openPinUnlock, closePinModal,
     handleLockConversation, handleRelockConversation, handleAdminForceUnlock, handlePinSetupConfirm,
     handlePinUnlockConfirm, handleFingerprintUnlock, handleRemoveLockWithPin, handleRemoveLockWithFingerprint,

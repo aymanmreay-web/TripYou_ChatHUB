@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
 import { requirePermission } from '../../../../lib/serverAuth';
 import { denyConversation } from '../../../../lib/access';
+import { extractMentionedStaff } from '../../../../lib/inbox/mentions';
+import { notifyStaffIds } from '../../../../lib/webhookHandlers/notify';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +75,30 @@ export async function POST(req: NextRequest) {
 
     if (!rows.length) {
       return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+    }
+
+    // wave-4.8: منشن @الاسم داخل الملاحظة الداخلية يُشعر الزميل المذكور —
+    // بنفس مساعد الإشارات المستخدَم في رسائل المجموعات. زينة على الحفظ:
+    // أي خطأ هنا لا يُفشل حفظ الملاحظة أبداً.
+    if (text.includes('@')) {
+      try {
+        const staffRows = await q<{ id: string; full_name: string }>(
+          `select id, full_name from hub.staff where status = 'active'`
+        );
+        const mentioned = extractMentionedStaff(text, staffRows, auth.staffId);
+        if (mentioned.length > 0) {
+          await notifyStaffIds(
+            mentioned.map((s) => s.id),
+            {
+              kind: 'mention',
+              title: `أشار إليك ${auth.fullName || 'زميل'} في ملاحظة داخلية`,
+              body: text.slice(0, 140),
+              chatJid: String(chat_jid),
+              instanceName: String(instance),
+            }
+          );
+        }
+      } catch { /* الإشارات زينة على الحفظ — فشلها صامت بالتصميم */ }
     }
 
     return NextResponse.json({ note: { ...rows[0], author_name: auth.fullName || 'موظف' } });

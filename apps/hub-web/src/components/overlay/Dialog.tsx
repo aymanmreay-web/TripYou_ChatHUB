@@ -30,7 +30,7 @@ export function Dialog({ open, onClose, ariaLabel, title, children, panelClassNa
   return (
     <div
       className={`${contained ? 'absolute' : 'fixed'} inset-0 flex ${placement === 'bottom' ? 'items-end justify-center' : 'items-center justify-center p-4'} overlay-backdrop`}
-      style={{ zIndex: 'var(--z-modal)' }}
+      style={{ zIndex: 'var(--z-modal)', paddingBottom: contained ? undefined : 'var(--bottom-inset)' }}
       onClick={() => onClose('backdrop')}
     >
       <div
@@ -40,7 +40,7 @@ export function Dialog({ open, onClose, ariaLabel, title, children, panelClassNa
         aria-label={ariaLabel}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className={`overlay-dialog-in flex max-h-[88dvh] w-full flex-col overflow-y-auto bg-[var(--card-bg)] shadow-2xl outline-none ${panelClassName}`}
+        className={`overlay-dialog-in flex max-h-[min(88dvh,calc(100dvh-var(--bottom-inset)-16px))] w-full flex-col overflow-y-auto bg-[var(--card-bg)] shadow-2xl outline-none ${panelClassName}`}
       >
         {title ? (
           <div className="flex items-start justify-between gap-3">

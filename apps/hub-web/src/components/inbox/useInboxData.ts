@@ -13,6 +13,8 @@ import { supabase } from '../../lib/supabase';
 import type { ConversationItem, ConversationStatus } from '../../types';
 import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../lib/inbox/personalLists';
+import { personalFlagKey } from '../../lib/inbox/displayGroups';
+import { realPhoneDigitsFromChat } from '../../lib/contacts/phoneMatch';
 import { notify } from '../overlay/notify';
 import {
   resolveChatDeepLink,
@@ -251,6 +253,8 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
             part3: { enabled: g.part3_enabled ?? true, label_ar: g.part3_label_ar, editable_by: g.part3_editable_by, required: g.part3_required },
             separator: g.separator || ' — ',
             send_mode: g.send_mode || 'always',
+            // مظهر التوقيع من سياسة المدير (يقرأه buildSignature)
+            appearance: data.appearance || null,
           });
         }
         if (Array.isArray(data.staff)) setStaffSignaturesList(data.staff);
@@ -371,10 +375,9 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
                 const jid = c.remoteJid || c.id || '';
                 const isGroup = jid.includes('@g.us');
                 const altPhoneJid = c.lastMessage?.key?.remoteJidAlt || c.lastMessage?.key?.participantAlt || '';
-                const rawPhone = altPhoneJid
-                  ? altPhoneJid.replace('@s.whatsapp.net', '')
-                  : jid.replace('@s.whatsapp.net', '').replace('@g.us', '').replace('@lid', '');
-                const cleanPhone = rawPhone.replace(/\D/g, '');
+                // الرقم الحقيقي فقط (قرار المالك 2026-12-01): معرّف مشفّر
+                // @lid بلا بديل حقيقي ← لا رقم إطلاقاً، لا أرقام المعرّف.
+                const cleanPhone = realPhoneDigitsFromChat(jid, altPhoneJid) || '';
                 const groupInfo = groupMap.get(jid);
                 
                 let title = '';
@@ -442,7 +445,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
                   id: `${instanceName}__${jid}`,
                   chat_jid: jid,
                   title: title,
-                  phone_or_jid: isGroup ? jid : `+${cleanPhone}`,
+                  phone_or_jid: isGroup ? jid : cleanPhone ? `+${cleanPhone}` : '',
                   avatar_letter: title.charAt(0) || '؟',
                   avatar_url: groupInfo?.pictureUrl || c.profilePictureUrl || (isGroup ? groupNameBookRef.current.get(jid)?.pictureUrl : undefined) || undefined,
                   avatar_color: isGroup ? 'from-indigo-600 to-purple-600' : 'from-emerald-600 to-teal-600',
@@ -632,11 +635,18 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
         credentials: Array.isArray(locksRes.data.credentials) ? locksRes.data.credentials : [],
       });
     }
+    // مفاتيح هوية الأعلام (تصحيح المالك 2026-12-01 21:14): المجموعات
+    // بمفتاح jid (كل النسخ)، والفردية بمفتاح jid+خطّها — فتثبيت/أرشفة
+    // فردية على خط لا يمسّ فردية نفس العميل على خط آخر أبداً.
     if (Array.isArray(pinsRes?.data)) {
-      pinsRef.current = new Set(pinsRes.data.map((p: any) => p.chat_jid).filter(Boolean));
+      pinsRef.current = new Set(
+        pinsRes.data.map((p: any) => (p.chat_jid ? personalFlagKey(p.chat_jid, p.instance) : '')).filter(Boolean)
+      );
     }
     if (Array.isArray(archRes?.data)) {
-      archivesRef.current = new Set(archRes.data.map((p: any) => p.chat_jid).filter(Boolean));
+      archivesRef.current = new Set(
+        archRes.data.map((p: any) => (p.chat_jid ? personalFlagKey(p.chat_jid, p.instance) : '')).filter(Boolean)
+      );
     }
     if (muteRes?.data && typeof muteRes.data === 'object') {
       mutesRef.current = new Map(Object.entries(muteRes.data as Record<string, string>));
@@ -657,8 +667,12 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
     // للمستخدم إطلاقًا؛ الدمج يكتمل تلقائيًا مع دورة الجلب/اللحظي التالية.
     void failedChunks;
     if (items.length === 0) return;
-    // WP9: أي صف قاعدة مهمل (سلة) لأي خط من خطوط المحادثة يُهمل العنصر كله
-    const trashedJids = new Set(items.filter((x) => x.trashed).map((x) => x.chat_jid));
+    // WP9 + تصحيح المالك 2026-12-01 21:14: السلة بمفتاح الهوية لا
+    // بالـjid وحده — مجموعة مهملة تُهمل عرضها المدمج كله، وفردية مهملة
+    // تُهمل محادثة خطّها فقط (حذف واحدة كان يُخفي توأمها على الخط الآخر).
+    const trashedKeys = new Set(
+      items.filter((x) => x.trashed).map((x) => personalFlagKey(x.chat_jid, x.instance_name))
+    );
     setConversations((prev) => {
       let changed = false;
       const next = prev.map((c) => {
@@ -681,14 +695,16 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
         const newTitle = db.resolved_title || c.title;
         // FIX-INBOX-2: معرّف صف القاعدة الحقيقي لخطّ هذا العنصر — لبطاقة المهام
         const newDbId = pickDbId(items, c.chat_jid, c.line_id) || c.db_id;
-        // WP9: أعلام القوائم الشخصية بمفتاح chat_jid (فلسفة «نفس العميل =
-        // نفس المحادثة» عبر الخطوط كما في الوسوم): تثبيت/أرشفة WP8، كتم
-        // الموظف الحالي، سلة المدير الأعلى، وعلم «غير مقروء» اليدوي.
-        const newIsPinned = pinsRef.current.has(c.chat_jid);
-        const newIsArchived = archivesRef.current.has(c.chat_jid);
+        // WP9 + تصحيح المالك 2026-12-01 21:14: أعلام التثبيت/الأرشفة/
+        // السلة بمفتاح الهوية (personalFlagKey): المجموعة باتحاد نسخها،
+        // والفردية بمحادثة خطّها وحدها. الكتم و«غير مقروء» اليدوي يبقيان
+        // بمفتاح jid كما هما (سلوك واتساب الشخصي — خارج نطاق هذا التصحيح).
+        const flagKey = personalFlagKey(c.chat_jid, c.line_id);
+        const newIsPinned = pinsRef.current.has(flagKey);
+        const newIsArchived = archivesRef.current.has(flagKey);
         const muteUntil = mutesRef.current.get(c.chat_jid);
         const newIsMuted = muteUntil ? isMuteActive(muteUntil, Date.now()) : false;
-        const newIsTrashed = trashedJids.has(c.chat_jid);
+        const newIsTrashed = trashedKeys.has(flagKey);
         const newUnreadCount = unreadFlagsRef.current.has(c.chat_jid)
           ? Math.max(c.unread_count || 0, 1)
           : c.unread_count;

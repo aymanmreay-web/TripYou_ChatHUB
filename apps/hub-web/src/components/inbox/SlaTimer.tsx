@@ -7,7 +7,7 @@
  * compact=true: رمز ⏱ نابض مختصر في الترويسة بلا نص إضافي.
  */
 import React, { useEffect, useState } from 'react';
-import { slaAppliesTo, slaLevelFor, SLA_PILL_CLASS, SlaLevel } from '../../lib/inbox/uiMaps';
+import { slaAppliesTo, slaLevelFor, SLA_PILL_CLASS, SLA_CRITICAL_MIN, SlaLevel } from '../../lib/inbox/uiMaps';
 import { ConversationStatus } from '../../types';
 
 // ─── نبضة واحدة مشتركة لكل العدّادات (بدل setInterval لكل صف) ───
@@ -118,15 +118,44 @@ export function SlaTimer({ since, status, isGroup = false, showLabel = false, cl
 
   const resolvedLabel = level === 'resolved' ? 'تم الحل' : null;
 
+  // spec B: عدّ تنازلي نحو هدف الرد (10 دقائق) للمحادثات الفردية —
+  // قبل الهدف يظهر المتبقّي mm:ss متناقصاً كل ثانية، وبعد تجاوزه يظهر
+  // «متجاوزة +mm:ss» بلون الخطر ونبض هادئ. المجموعات تبقى بعدّها
+  // التصاعدي بالساعات كما هو معتمد (تصفر بعد 48 ساعة).
+  const targetSec = SLA_CRITICAL_MIN * 60;
+  const fmtClock = (sec: number) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  };
+  const countdownActive = !isGroup && level !== 'resolved';
+  const remainingSec = targetSec - totalSec;
+  const breached = countdownActive && remainingSec <= 0;
+  const countdownClock = breached ? fmtClock(-remainingSec) : fmtClock(Math.max(0, remainingSec));
+  const pulseClass = breached ? 'animate-pulse' : '';
+
   if (showLabel) {
     const labelText =
       resolvedLabel ||
-      (level === 'critical' ? `⛔ ${displayClock}` : `⏱ ${displayClock}`);
+      (countdownActive
+        ? breached
+          ? `⛔ متجاوزة +${countdownClock}`
+          : `⏱ ${countdownClock}`
+        : level === 'critical'
+          ? `⛔ ${displayClock}`
+          : `⏱ ${displayClock}`);
 
     return (
       <span
-        className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full border tabular-nums ${SLA_PILL_CLASS[level]} ${className}`}
-        title={`وقت الانتظار: ${displayClock} ${isGroup ? '(ساعات:دقائق - مجموعات)' : '(دقائق:ثواني)'}`}
+        className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full border tabular-nums ${SLA_PILL_CLASS[level]} ${pulseClass} ${className}`}
+        title={
+          countdownActive
+            ? breached
+              ? `تجاوزت مهلة الرد (${SLA_CRITICAL_MIN} دقائق) منذ ${countdownClock}`
+              : `المتبقّي للرد ضمن المهلة: ${countdownClock} (دقائق:ثوانٍ)`
+            : `وقت الانتظار: ${displayClock} ${isGroup ? '(ساعات:دقائق - مجموعات)' : '(دقائق:ثواني)'}`
+        }
       >
         <bdi dir="ltr">{labelText}</bdi>
       </span>
@@ -136,12 +165,17 @@ export function SlaTimer({ since, status, isGroup = false, showLabel = false, cl
   // صفوف القائمة: مختصر جداً
   return (
     <span
-      className={`inline-flex items-center gap-0.5 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-full border ${SLA_PILL_CLASS[level]} ${className}`}
-      title={`انتظار: ${displayClock} ${isGroup ? '(س:د)' : '(د:ث)'}`}
+      className={`inline-flex items-center gap-0.5 text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-full border ${SLA_PILL_CLASS[level]} ${pulseClass} ${className}`}
+      title={
+        countdownActive
+          ? breached
+            ? `متجاوزة مهلة الرد منذ ${countdownClock}`
+            : `المتبقّي للرد: ${countdownClock} (د:ث)`
+          : `انتظار: ${displayClock} ${isGroup ? '(س:د)' : '(د:ث)'}`
+      }
     >
-      {/* WP2: بلا نبض في الحالة الحرجة — سقف الحركة §5-WP2 */}
       <span>⏱</span>
-      <bdi dir="ltr">{displayClock}</bdi>
+      <bdi dir="ltr">{countdownActive ? (breached ? `+${countdownClock}` : countdownClock) : displayClock}</bdi>
     </span>
   );
 }

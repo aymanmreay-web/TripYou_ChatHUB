@@ -80,7 +80,7 @@ export function Menu({
       role="menu"
       aria-label={ariaLabel}
       style={{ zIndex: 'var(--z-menu)', ...style }}
-      className={`overlay-dialog-in ${anchorClass} min-w-[180px] rounded-2xl border border-[var(--border-subtle)] bg-n-900 shadow-2xl ${flush ? '' : 'p-1.5 [&_button]:min-h-[44px]'} ${className}`}
+      className={`overlay-dialog-in ${anchorClass} min-w-[180px] max-h-[calc(100dvh-var(--bottom-inset)-16px)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-n-900 shadow-2xl ${flush ? '' : 'p-1.5 [&_button]:min-h-[44px]'} ${className}`}
     >
       {children}
     </div>

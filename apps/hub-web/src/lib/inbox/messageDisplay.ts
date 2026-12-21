@@ -7,6 +7,7 @@
  * فلا فرق بين رسالة حديثة (بحقل) وقديمة (باستخراج).
  */
 import { extractSignatureFromBody } from '../signatures/composeSignature';
+import { stripSignatureMarkup } from '../signatures/appearance';
 import type { ChatMessage } from '../../types';
 
 export interface DisplayMessage {
@@ -28,7 +29,10 @@ export interface SignatureParts {
  * العرض بنقطة ملوّنة بمتغير الثيم. دالة نقية.
  */
 export function parseSignatureLine(signature?: string): SignatureParts | undefined {
-  const raw = signature?.trim();
+  // مظهر التوقيع (2026-12-01): الشريحة المخزّنة قد تحمل سطر الفاصل
+  // وتغليف واتساب (``` / * / _) — يُفكّ التغليف قبل التفكيك فتبقى
+  // رقائق الاسم/الخط نظيفة كما كانت للتوقيعات العادية حرفياً.
+  const raw = stripSignatureMarkup(signature);
   if (!raw) return undefined;
   const parts = raw
     .split(/\s·\s|\s—\s/)

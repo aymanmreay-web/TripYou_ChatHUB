@@ -4,6 +4,11 @@ import { getSupabaseAdmin } from '../../../lib/supabase';
 import { requireStaff, can, writeAudit } from '../../../lib/serverAuth';
 import { loadPerms, loadPolicy, loadRoles, overlayNewPerms, savePerms } from '../../../lib/signatures/server';
 import { canStaffEditSignature } from '../../../lib/signatures/policyDecision';
+import {
+  appearanceFromPolicy,
+  DEFAULT_APPEARANCE,
+  SignatureAppearance,
+} from '../../../lib/signatures/appearance';
 import { signatureErrorMessage } from '../../../lib/signatures/errors';
 import { SignaturePerms } from '../../../lib/signatures/types';
 export const dynamic = 'force-dynamic';
@@ -102,11 +107,22 @@ export async function GET(req: Request) {
     // غير المدير يتلقى صفه وحده — وهو كل ما تحتاجه «ملفي» والصندوق فعلياً،
     // فيبقى التوافق مع الواجهات الحالية دون كشف تواقيع بقية الموظفين.
     const isManager = can(auth, 'signature.manage');
+    // مظهر التوقيع (2026-12-01 21:57): يقرأه الصندوق ليغلّف التوقيع
+    // المحلي بنفس خيارات المدير، وكتلة التوقيع في الفقاعة لعرضه.
+    // أي فشل قراءة = الافتراضات (بلا مظهر) — المظهر لا يعطّل شيئاً.
+    let appearance: SignatureAppearance = { ...DEFAULT_APPEARANCE };
+    try {
+      const { policy } = await loadPolicy(supabase);
+      appearance = appearanceFromPolicy(policy);
+    } catch {
+      /* الافتراضات آمنة */
+    }
     return NextResponse.json(
       {
         global: globalConfig || null,
         staff: isManager ? formattedStaff : formattedStaff.filter((s: any) => s.id === auth.staffId),
         staffSignaturesAvailable,
+        appearance,
       },
       { headers: { 'Cache-Control': 'no-store, max-age=0' } }
     );

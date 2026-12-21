@@ -110,11 +110,19 @@ export async function POST(req: Request) {
         const d: any = event.data;
         const chatJid: string = d?.id || d?.remoteJid || '';
         if (chatJid && !isIgnorableJid(chatJid)) {
-          const presences = d?.presences && typeof d.presences === 'object' ? Object.values(d.presences) : [];
-          const composing = presences.some((p: any) =>
-            ['composing', 'recording'].includes(p?.lastKnownPresence || p?.presence || '')
-          );
-          void broadcastCustomerTyping(chatJid, composing);
+          // wave-2.1/6.3: نجمع المشاركين الكاتبين/المسجّلين بهوياتهم من
+          // خريطة الحضور (مفتاح الخريطة = JID المشارك) وحالة كلٍّ منهم،
+          // حتى تعرض الواجهة الاسم والحالة (يكتب/يسجّل) لا علماً أعمى.
+          const presencesMap =
+            d?.presences && typeof d.presences === 'object' ? d.presences : {};
+          const participants: { jid: string; state: 'composing' | 'recording' }[] = [];
+          for (const [jid, p] of Object.entries<any>(presencesMap)) {
+            const st = String(p?.lastKnownPresence || p?.presence || p?.status || '');
+            if (st === 'composing' || st === 'recording') {
+              participants.push({ jid, state: st });
+            }
+          }
+          void broadcastCustomerTyping(chatJid, participants.length > 0, participants);
         }
       } catch { /* غير حرج */ }
     } else if (eventName === 'messages.update' && instance && Array.isArray(event?.data)) {

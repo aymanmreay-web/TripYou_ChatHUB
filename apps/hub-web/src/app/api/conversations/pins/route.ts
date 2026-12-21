@@ -5,7 +5,6 @@ import { requireStaff } from '../../../../lib/serverAuth';
 import {
   PIN_LIMIT,
   PIN_LIMIT_MESSAGE,
-  findConversationId,
   isPinLimitError,
   resolveConversationId,
   validateChatInstanceInput,
@@ -99,14 +98,23 @@ export async function DELETE(req: NextRequest) {
   const valid = validateChatInstanceInput(body);
   if (!valid.ok) return NextResponse.json({ error: valid.error }, { status: 400 });
   try {
-    const convId = await findConversationId(valid.value.chatJid, valid.value.instance);
-    if (convId) {
-      await q(
-        `delete from hub.conversation_pins
-          where staff_id = $1 and conversation_id = $2`,
-        [auth.staffId, convId]
-      );
-    }
+    // نطاق إلغاء التثبيت (تصحيح المالك 2026-12-01 21:14: الدمج
+    // للمجموعات فقط): مجموعة العرض (@g.us) يمسح التثبيت عن كل نسخها
+    // على كل الخطوط — التثبيت قد يكون مسجلاً على نسخة خطّ آخر، وحذف
+    // نسخة واحدة كان يترك التثبيت حياً فيعود الصف مثبّتاً بعد التحديث
+    // (شكوى المالك 19:26). أما الفردية فمحادثة خطّها وحدها: نفس العميل
+    // على خط آخر محادثة مستقلة وتثبيتها لا يُمسّ.
+    await q(
+      `delete from hub.conversation_pins
+        where staff_id = $1
+          and conversation_id in (
+            select c.id from hub.conversations c
+             join hub.lines l on l.id = c.line_id
+            where c.chat_jid = $2
+              and ($2 like '%@g.us' or l.instance_name = $3)
+          )`,
+      [auth.staffId, valid.value.chatJid, valid.value.instance]
+    );
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error('[conversation pins DELETE]', err?.message);

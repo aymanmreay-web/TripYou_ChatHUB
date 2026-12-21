@@ -51,8 +51,30 @@ export async function POST(req: NextRequest) {
     return bad('جسم الطلب غير صالح');
   }
 
-  const { action, staff_id, instance, group_jid } = body;
+  const { action, staff_id, group_jid } = body;
   if (!action) return bad('action مطلوب');
+  let instance = body.instance ? String(body.instance) : '';
+  // إدارة المجموعة من داخل المحادثة (بند 8): بلا نسخة صريحة تُحسَم
+  // النسخة خادمياً — خطّنا العضو في المجموعة، والمشرف منها أولاً.
+  // أسماء الخطوط لا تظهر في واجهة القراءة؛ الحسم هنا تنفيذي فقط.
+  if (!instance && group_jid && action !== 'create') {
+    try {
+      const rows = await q<{ instance_name: string; is_admin: boolean }>(
+        `select m.instance_name,
+                bool_or(m.is_admin or m.is_super_admin) as is_admin
+           from hub.whatsapp_group_members m
+           join hub.lines l on l.instance_name = m.instance_name
+            and l.phone_e164 is not null
+            and m.phone_number = regexp_replace(l.phone_e164, '[^0-9]', '', 'g')
+          where m.group_jid = $1
+          group by m.instance_name
+          order by is_admin desc
+          limit 1`,
+        [group_jid]
+      );
+      instance = rows[0]?.instance_name || '';
+    } catch { /* يبقى فارغاً فيفشل بالرسالة القياسية */ }
+  }
   if (!instance) return bad('مطلوب تحديد الخط (instance)');
   const enc = encodeURIComponent;
 
@@ -206,6 +228,28 @@ export async function POST(req: NextRequest) {
         }
         await auditGroup(`group.setting.${evoAction}`, group_jid, staff_id || null, { instance, on });
         return NextResponse.json({ success: true, setting, on });
+      }
+
+      case 'ephemeral': {
+        // رسائل ذاتية الاختفاء للمجموعات — Evolution 2.3.7 يعرّضها عبر
+        // groupToggleEphemeral (مُتحقق حياً: المسار موجود). للمحادثات
+        // الفردية لا يوجد مكافئ في هذه النسخة فلا يُستدعى إلا للمجموعات.
+        if (!group_jid) return bad('group_jid مطلوب');
+        const allowed = [0, 86400, 604800, 7776000];
+        const expiration = Number((body as any).expiration);
+        if (!allowed.includes(expiration)) {
+          return bad('مدة اختفاء غير مدعومة (0 إيقاف، 86400 يوم، 604800 أسبوع، 7776000 تسعون يوماً)');
+        }
+        await evoFetch(`/group/toggleEphemeral/${enc(instance)}`, {
+          method: 'POST',
+          body: { groupJid: group_jid, expiration },
+        });
+        await q(`update hub.whatsapp_groups set ephemeral_expiration = $2, synced_at = now() where group_jid = $1`, [
+          group_jid,
+          expiration,
+        ]);
+        await auditGroup('group.ephemeral', group_jid, staff_id || null, { instance, expiration });
+        return NextResponse.json({ success: true, expiration });
       }
 
       case 'invite_code': {

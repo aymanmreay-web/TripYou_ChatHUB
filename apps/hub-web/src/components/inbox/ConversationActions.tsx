@@ -8,7 +8,7 @@
  * Menu الموحّد — إغلاق بـEscape/النقر خارجاً وسلّم طبقات موحّد؛ صفوف
  * المنتقي تخضع لقاعدة القوائم القياسية (هدف ≥44px).
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2, Lock, RefreshCw, Star, Tags, Unlock, UserPlus,
 } from 'lucide-react';
@@ -78,6 +78,24 @@ export function ConversationActions({
 }: ConversationActionsProps) {
   // P11: عدّاد «الوسوم» يخصّ وسومنا فقط — تسميات واتساب لها قسمها أدناه
   const ourTagCount = Math.max(0, activeConvTagIds.length - (waTags?.length ?? 0));
+  // حمولة الفريق في منتقي الإسناد المباشر (محاكاة المالك): «الاسم · حمولة N»
+  const [workload, setWorkload] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/staff/workload')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive || !Array.isArray(d?.workload)) return;
+        const map: Record<string, number> = {};
+        for (const row of d.workload) {
+          if (row.staff_id) map[row.staff_id] = row.load;
+          if (row.full_name) map[row.full_name] = row.load;
+        }
+        setWorkload(map);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
   return (
     <>
                   <div className="flex items-center gap-1.5 text-xs bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-2 py-1">
@@ -90,7 +108,7 @@ export function ConversationActions({
                       >
                         {availableStaff.map((s) => (
                           <option key={s.id || 'unassigned'} value={s.name} className="bg-[var(--card-bg)] text-[var(--text-main)]">
-                            {s.name} ({s.role.split(' ')[0]})
+                            {s.name} ({s.role.split(' ')[0]}){(s.id && workload[s.id] != null) || workload[s.name] != null ? ` · حمولة ${workload[s.id || ''] ?? workload[s.name]}` : ''}
                           </option>
                         ))}
                       </select>
@@ -287,50 +305,18 @@ export function ConversationActions({
                     </div>
                   )}
 
-                  {/* ⭐ زر تمييز المحادثة الحالية كمفضلة (Star Conversation) */}
-                  {activeConversation && (() => {
-                    const isStarred = favoritesList.some((f) => f.id === activeConversation.id);
-                    return (
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          onClick={() => {
-                            handleToggleFavorite(
-                              {
-                                id: activeConversation.id,
-                                title: activeConversation.title,
-                                subtitle: activeConversation.phone_or_jid,
-                                meta: {
-                                  chat_jid: activeConversation.chat_jid,
-                                  instance_name: activeConversation.line_id || selectedInstanceName,
-                                  is_group: activeConversation.is_group,
-                                }
-                              },
-                              activeConversation.is_group ? 'group' : 'direct_chat'
-                            );
-                          }}
-                          className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold shadow-sm ${
-                            isStarred
-                              ? 'bg-amber-500/25 text-amber-300 border-amber-500/50 shadow-amber-950/40'
-                              : 'bg-n-800/80 hover:bg-n-700/80 text-n-300 border-n-700'
-                          }`}
-                          title={isStarred ? 'إزالة هذه المحادثة من المفضلة' : 'تمييز هذه المحادثة بنجمة صفراء وإضافتها للمفضلة'}
-                        >
-                          <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-amber-400 text-amber-400 animate-pulse' : 'text-n-400'}`} />
-                          <span>{isStarred ? 'محادثة مفضلة' : 'إضافة للمفضلة'}</span>
-                        </Button>
-
-                          <Button
-                            variant="ghost"
-                            onClick={() => setFavoritesDrawerOpen(true)}
-                          className="h-auto px-2 py-1.5 bg-purple-950/40 hover:bg-purple-900/60 hover:text-white border border-purple-800/50 text-purple-300 text-xs font-mono font-bold"
-                          title="عرض أرشيف المفضلات للموظف"
-                        >
-                          {favoritesList.length}
-                        </Button>
-                      </div>
-                    );
-                  })()}
+                  {/* فصل الخصائص (2026-12-01): زرّ نجمة المحادثة أُزيل —
+                      المفضلة خاصية جهة الاتصال وتبديلها من تبويب
+                      «جهة الاتصال» في لوحة التفاصيل. يبقى زرّ عدّاد
+                      أرشيف المفضلات وحده هنا. */}
+                  <Button
+                    variant="ghost"
+                    onClick={() => setFavoritesDrawerOpen(true)}
+                    className="h-auto px-2 py-1.5 bg-purple-950/40 hover:bg-purple-900/60 hover:text-white border border-purple-800/50 text-purple-300 text-xs font-mono font-bold"
+                    title="عرض أرشيف المفضلات للموظف"
+                  >
+                    {favoritesList.length}
+                  </Button>
 
                   {/* 🔒 زر قفل / فك قفل المحادثة — LOCK-DB: حالة خادمية لكل موظف */}
                   {activeConversation && (() => {

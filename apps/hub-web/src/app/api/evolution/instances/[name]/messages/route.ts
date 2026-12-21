@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../../../lib/serverAuth';
 import { denyLine, denyConversation } from '../../../../../../lib/access';
 import { MSG_LOCKED_SEND, withheldByJidSafe } from '../../../../../../lib/inbox/locks';
+import { crossLineSendDeny } from '../../../../../../lib/inbox/crossLineGuardServer';
 const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://evo.69.62.122.89.sslip.io';
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || 'bc6075e9f95967407faae5d0fa9ac875a8d88a94782172db';
 
@@ -76,6 +77,11 @@ export async function POST(req: Request, { params }: { params: { name: string } 
     if (await withheldByJidSafe(auth.staffId, to, name)) {
       return NextResponse.json({ error: MSG_LOCKED_SEND }, { status: 423 });
     }
+
+    // حارس الرد عبر الخطوط (أمر المالك 2026-12-01 21:14): الفردية لا
+    // يُردّ عليها من غير خطّها بصمت — منع للموظف، وتنبيه صارم مؤكَّد
+    // لحامل صلاحية inbox.cross_line_send، والمجموعات معفاة.
+    { const d = await crossLineSendDeny(auth, body, name, String(to)); if (d) return d; }
 
     // P8: حارس الإرسال الخادمي — كان تجاوز الـAPI المباشر ممكناً لأن الفحص
     // كله كان في الواجهة. (1) ساعات الهدوء الموحّدة من سياسة الحماية
@@ -156,6 +162,24 @@ export async function POST(req: Request, { params }: { params: { name: string } 
           conversation: body.quoted_body || '',
         },
       };
+    }
+
+    // إشارات @ داخل المجموعات: «@رقم» في النص يُطابَق مع أعضاء
+    // المجموعة المخزّنين ويُمرَّر mentioned لـ Evolution فيُعرض
+    // كإشارة واتساب حقيقية (قائمة عضو المجموعة «إشارة @ في المؤلّف»).
+    if (to.endsWith('@g.us') && typeof text === 'string' && text.includes('@')) {
+      try {
+        const digits = Array.from(new Set(Array.from(text.matchAll(/@(\d{7,15})/g)).map((m) => m[1])));
+        if (digits.length > 0) {
+          const { q } = await import('../../../../../../lib/pg');
+          const members = await q<{ participant_jid: string }>(
+            `select participant_jid from hub.whatsapp_group_members
+              where group_jid = $1 and phone_number = any($2::text[])`,
+            [to, digits]
+          );
+          if (members.length > 0) payload.mentioned = members.map((m) => m.participant_jid);
+        }
+      } catch { /* الإشارات تحسين — لا تُفشل الإرسال */ }
     }
 
     const res = await fetch(`${EVOLUTION_URL}/message/sendText/${name}`, {

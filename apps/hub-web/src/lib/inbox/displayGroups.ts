@@ -136,6 +136,60 @@ export function planConversationDelete(
   return mine.filter((r) => r.instance === instance);
 }
 
+/** صف عضو مجموعة كما يرجع من استعلام الأعضاء (نسخة عن كل خط عضو) */
+export interface GroupMemberRow {
+  participant_jid?: string | null;
+  phone_number?: string | null;
+  participant_name?: string | null;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  is_admin?: boolean | string | null;
+  is_super_admin?: boolean | string | null;
+  is_our_line?: boolean | string | null;
+  our_line_title?: string | null;
+  instance_name?: string | null;
+  [key: string]: unknown;
+}
+
+/**
+ * دمج أعضاء مجموعة العرض: السجل يخزّن الأعضاء نسخةً عن كل خط عضو في
+ * المجموعة، فتظهر كل شخصية مرتين بشارتَي خط متضاربتين (دليل المالك
+ * 19:11: أعضاء test5 ظهروا 6 وهم 3). الدمج بمفتاح رقم الهاتف المُسوّى
+ * (أرقام فقط)، وعند غيابه بهوية المشارك: شخص واحد = صف واحد، رتبة
+ * المشرف/المشرف العام تُحفظ إن حملتها أي نسخة، وشارة «خطّنا» تُحسم من
+ * النسخة التي أثبتتها فعلاً فلا تتضارب الشارات. الترتيب = أول ظهور.
+ */
+export function mergeGroupMemberRows<T extends GroupMemberRow>(rows: T[]): T[] {
+  const byKey = new Map<string, T>();
+  const order: string[] = [];
+  for (const row of rows || []) {
+    const phone = String(row.phone_number || '').replace(/\D/g, '');
+    const key = phone || String(row.participant_jid || '');
+    if (!key) continue;
+    const kept = byKey.get(key);
+    if (!kept) {
+      byKey.set(key, { ...row });
+      order.push(key);
+      continue;
+    }
+    const truthy = (v: unknown) => v === true || v === 'true';
+    if (truthy(row.is_admin)) (kept as GroupMemberRow).is_admin = true;
+    if (truthy(row.is_super_admin)) (kept as GroupMemberRow).is_super_admin = true;
+    if (!kept.display_name && row.display_name) kept.display_name = row.display_name;
+    if (!kept.participant_name && row.participant_name) kept.participant_name = row.participant_name;
+    if (!kept.avatar_url && row.avatar_url) kept.avatar_url = row.avatar_url;
+    if (!kept.phone_number && row.phone_number) kept.phone_number = row.phone_number;
+    // شارة خطّنا: تُؤخذ من النسخة المُثبتة (is_our_line) — لا من نسخة عشوائية
+    if (truthy(row.is_our_line) && !truthy(kept.is_our_line)) {
+      (kept as GroupMemberRow).is_our_line = true;
+      if (row.our_line_title) kept.our_line_title = row.our_line_title;
+    } else if (!kept.our_line_title && row.our_line_title && truthy(kept.is_our_line)) {
+      kept.our_line_title = row.our_line_title;
+    }
+  }
+  return order.map((k) => byKey.get(k) as T);
+}
+
 /** أرقام خطوطنا بصيغة أرقام فقط — للمقارنة مع هوية المرسل في الرسائل */
 export function ownLineDigitSet(phones: (string | null | undefined)[]): Set<string> {
   const out = new Set<string>();
@@ -144,4 +198,25 @@ export function ownLineDigitSet(phones: (string | null | undefined)[]): Set<stri
     if (d) out.add(d);
   }
   return out;
+}
+
+/**
+ * مفتاح هوية الأعلام الشخصية/الحالات (تثبيت/أرشفة/سلة) عند تطبيقها على
+ * عناصر القائمة — تصحيح المالك 2026-12-01 21:14: الدمج للمجموعات فقط.
+ * - المجموعة (@g.us): مفتاحها الـjid وحده — العلم على أي نسخة يسري على
+ *   العرض المدمج كله (سلوك الحزم السابقة المعتمد).
+ * - الفردية: مفتاحها jid + خطّها — نفس العميل على خطين محادثتان
+ *   منفصلتان تماماً، فعلم إحداهما لا يمسّ الأخرى أبداً (حذف واحدة كان
+ *   يُخفي الثانية لأن الأعلام تُبنى بمفتاح jid وحده).
+ * تُبنى المجموعات المرجعية (تثبيتات/أرشيفات الموظف، ومهملات الدفعة)
+ * بهذا المفتاح من صفوف تحمل (chat_jid + instance)، وتُفحص عناصر
+ * القائمة بالمفتاح نفسه من (chat_jid + line_id).
+ */
+export function personalFlagKey(
+  chatJid: string | null | undefined,
+  instance?: string | null
+): string {
+  const jid = String(chatJid || '');
+  if (jid.endsWith('@g.us')) return `jid:${jid}`;
+  return `dm:${jid}|${String(instance || '')}`;
 }

@@ -19,8 +19,10 @@
  * - غير المقروء بلا دائرة عدد خضراء: نقطة بلون التمييز + وقت ومعاينة
  *   بخط عريض ملوّن؛ العدد نفسه يعيش في تبويب «غير المقروءة» فقط.
  */
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
+  ArchiveRestore,
   BarChart3,
   BellOff,
   Check,
@@ -30,7 +32,9 @@ import {
   Lock,
   Mic,
   Pin,
+  PinOff,
   Sticker,
+  Trash2,
   Video,
 } from 'lucide-react';
 import { ConversationItem } from '../../types';
@@ -84,6 +88,8 @@ interface ConversationRowProps {
    * خياراً داخل القائمة نفسها).
    */
   onLongPressMenu?: (conv: ConversationItem, pos: { x: number; y: number }) => void;
+  // قرار المالك 2026-12-02 00:06: السحب يميناً/يساراً مهمة جوال فقط —
+  // صف سطح المكتب بلا سحب إطلاقاً؛ إجراءاته من قائمة الصف (نقر أيمن/⋮).
 }
 
 export function ConversationRow({
@@ -124,10 +130,15 @@ export function ConversationRow({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!pressStart.current) return;
-    const dx = Math.abs(e.clientX - pressStart.current.x);
-    const dy = Math.abs(e.clientY - pressStart.current.y);
-    if (dx > 8 || dy > 8) cancelPress();
+    if (pressStart.current) {
+      const dx = Math.abs(e.clientX - pressStart.current.x);
+      const dy = Math.abs(e.clientY - pressStart.current.y);
+      if (dx > 8 || dy > 8) cancelPress();
+    }
+  };
+
+  const endPointer = () => {
+    cancelPress();
   };
 
   const handleClick = () => {
@@ -171,13 +182,14 @@ export function ConversationRow({
   const avatarSrc = conv.avatar_url || proxySrc;
 
   return (
+    <div className="relative overflow-hidden rounded-2xl" dir="rtl">
     <Button
       variant="ghost"
       onClick={handleClick}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={cancelPress}
-      onPointerLeave={cancelPress}
+      onPointerUp={endPointer}
+      onPointerLeave={endPointer}
       onContextMenu={
         selectMode
           ? (e) => e.preventDefault()
@@ -190,11 +202,11 @@ export function ConversationRow({
       }
       aria-current={isSelected || undefined}
       aria-pressed={selectMode ? isChecked : undefined}
-      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:min-h-[var(--row-h)] [@media(hover:none)]:py-3 w-full justify-start gap-3 overflow-hidden rounded-2xl border px-3.5 py-0 text-right font-normal transition-all duration-150 ${
+      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:min-h-[var(--row-h)] [@media(hover:none)]:py-3 w-full touch-pan-y justify-start gap-3 overflow-hidden rounded-2xl border px-3.5 py-0 text-right font-normal transition-all duration-150 bg-[var(--card-bg)] ${
         isSelected
-          ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] shadow-[0_6px_20px_-10px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
-          : 'border-transparent hover:bg-[var(--card-elevated)]/70 hover:border-[var(--border-subtle)]'
-      } ${selectMode && isChecked ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40' : ''}`}
+          ? 'bg-[color-mix(in_srgb,var(--accent)_12%,var(--card-bg))] border-[var(--border-glow)] shadow-[0_6px_20px_-10px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
+          : 'border-transparent hover:bg-[var(--card-elevated)] hover:border-[var(--border-subtle)]'
+      } ${selectMode && isChecked ? 'bg-[color-mix(in_srgb,var(--accent)_15%,var(--card-bg))] border-[var(--accent)]/40' : ''}`}
     >
       {isSelected && (
         <span
@@ -214,7 +226,9 @@ export function ConversationRow({
           {isChecked && <Check className="h-3.5 w-3.5" strokeWidth={3.5} />}
         </span>
       )}
-      <span className="row-avatar relative shrink-0" title={conv.line_title}>
+      {/* مجموعة عرض على خطين: لا شارة خط ولا تلميح باسم خط (قاعدة المالك:
+          لا خطّ في أسطح القراءة) — تُكتم نقطة اللون وتلميح الصورة معاً */}
+      <span className="row-avatar relative shrink-0" title={conv.available_lines && conv.available_lines.length > 1 ? undefined : conv.line_title}>
         {/* FIX-INBOX-2 (بند 13، قرار المالك 2026-11-24): محادثة فردية غير
             مقروءة = حلقة غوغل المتحركة حول الصورة (عميل يتحدث/ينتظر الآن)؛
             تختفي فور القراءة، والمجموعات لا تأخذها (إشارتها النقطة + العريض).
@@ -228,7 +242,7 @@ export function ConversationRow({
               size={44}
               src={avatarSrc}
               fallbackSrc={conv.avatar_url ? proxySrc : undefined}
-              presenceColor={lineBadgeColor}
+              presenceColor={conv.available_lines && conv.available_lines.length > 1 ? undefined : lineBadgeColor}
             />
           </span>
         ) : (
@@ -238,7 +252,7 @@ export function ConversationRow({
             size={44}
             src={avatarSrc}
             fallbackSrc={conv.avatar_url ? proxySrc : undefined}
-            presenceColor={lineBadgeColor}
+            presenceColor={conv.available_lines && conv.available_lines.length > 1 ? undefined : lineBadgeColor}
           />
         )}
       </span>
@@ -294,5 +308,6 @@ export function ConversationRow({
         />
       )}
     </Button>
+    </div>
   );
 }

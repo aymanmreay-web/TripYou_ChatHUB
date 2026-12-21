@@ -4,6 +4,7 @@ import { requirePermission } from '../../../../lib/serverAuth';
 import {
   digitsOnly,
   formatE164,
+  isAltIdDigits,
   isLidJid,
   phoneDigitsFromJid,
   phoneVariants,
@@ -42,8 +43,10 @@ const CONTACT_COLS = `id, display_name, entity_type, primary_phone_e164, primary
  * كذباً (الحالة الأولى: رقم المالك السوري 963962128616 في محادثة
  * بمعرّف مشفّر، وهو عضو في مجموعة test5). سلسلة الحلّ الآن:
  * 1) حلّ الـ @lid إلى رقم من بيانات الأعضاء (hub.whatsapp_group_members:
- *    participant_jid المشفّر ↔ phone_number)، وإلا من صفّ جهة محفوظ
- *    بالمعرّف نفسه ويحمل رقماً.
+ *    participant_jid المشفّر ↔ phone_number)، وإلا من sender_jid
+ *    لرسائل المحادثة الواردة (participantAlt المخزّن)، وإلا من صفّ جهة
+ *    محفوظ بالمعرّف نفسه ويحمل رقماً. ورقم مخزّن يساوي أرقام المعرّف
+ *    المشفّر نفسه (حفظ قديم مزيّف) يُحجَب عن الردّ دائماً.
  * 2) مطابقة هاتفية متعددة الصيغ (دولية/محلية: 09… ↔ +963…،
  *    05… ↔ +966…) عبر lib/contacts/phoneMatch على primary_phone_e164
  *    وprimary_phone وجزء الرقم من wa_jid.
@@ -82,6 +85,25 @@ export async function GET(req: NextRequest) {
       if (member[0]?.phone_number) {
         resolvedPhone = member[0].phone_number;
         via = 'lid_members';
+      }
+      if (!resolvedPhone) {
+        // 1ب) رسائل المحادثة نفسها: storeMessage خزّن sender_jid من
+        // participantAlt — للرسائل الواردة في محادثة @lid هو المعرّف
+        // الحقيقي @s.whatsapp.net للطرف الآخر (إصلاح 2026-12-01:
+        // جهات بلا مجموعة مشتركة كانت تبقى بلا رقم رغم أن رسائلها
+        // تحمل الرقم الحقيقي).
+        const msg = await q<{ sender_jid: string }>(
+          `select sender_jid from hub.messages
+            where chat_jid = $1 and direction = 'in'
+              and sender_jid like '%@s.whatsapp.net'
+            order by created_at desc
+            limit 1`,
+          [jid]
+        ).catch(() => [] as { sender_jid: string }[]);
+        if (msg[0]?.sender_jid) {
+          resolvedPhone = msg[0].sender_jid;
+          via = 'lid_messages';
+        }
       }
       if (!resolvedPhone) {
         const own = await q<{ primary_phone_e164: string }>(
@@ -142,6 +164,13 @@ export async function GET(req: NextRequest) {
         : byPhone.some((r) => r.id === contact.id)
           ? 'phone'
           : 'jid';
+    }
+    // حارس الرقم المزيّف (2026-12-01): صفّ حُفظ قبل الإصلاح قد يحمل
+    // أرقام المعرّف المشفّر نفسه في حقل الهاتف — لا تُعرَض ولا تُحلّ
+    // كرقم أبداً (الحجب في الردّ فقط؛ البيانات المخزّنة لا تُمسّ).
+    if (contact && isAltIdDigits(contact.primary_phone_e164, jid)) {
+      contact.primary_phone_e164 = null;
+      if (isAltIdDigits(contact.primary_phone, jid)) contact.primary_phone = null;
     }
     if (!resolvedPhone && contact?.primary_phone_e164) {
       resolvedPhone = contact.primary_phone_e164;

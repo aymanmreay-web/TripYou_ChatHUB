@@ -43,5 +43,11 @@ export function formatTabBadge(count: number): string | null {
 
 /** ارتفاع الورقة السفلية: قصيرة ~55%، طويلة (تفاصيل/بطاقة) ~92% */
 export function sheetHeightClass(variant: 'short' | 'tall'): string {
-  return variant === 'tall' ? 'h-[92dvh]' : 'h-[55dvh]';
+  // عقد الشريط السفلي: الورقة تُرسى فوق الشريط (bottom: var(--bottom-inset)
+  // في MobileSheet) وارتفاعها محدود بما فوقه دائماً. القصيرة بحجم محتواها
+  // (لا أطول من اللازم — كانت 55dvh ثابتة فتحجب الخيط)، والطويلة 92dvh
+  // بسقف ما فوق الشريط.
+  return variant === 'tall'
+    ? 'h-[92dvh] max-h-[calc(100dvh-var(--bottom-inset)-8px)]'
+    : 'max-h-[min(55dvh,calc(100dvh-var(--bottom-inset)-8px))]';
 }

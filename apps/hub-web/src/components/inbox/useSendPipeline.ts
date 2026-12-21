@@ -10,6 +10,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isQuietHoursNow } from '../../lib/inbox/time';
 import { attemptTextSend, MemorySendQueue } from '../../lib/inbox/sendQueue';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
+import {
+  hasTextStyling,
+  styleSignatureText,
+  type SignatureAppearance,
+} from '../../lib/signatures/appearance';
 import { AR } from '../../lib/i18n/ar';
 import type { NewChatStartPayload } from './NewChatDialog';
 import { toast } from '../common/Toaster';
@@ -53,6 +58,8 @@ export interface UseSendPipelineParams {
   selectConvRef: React.MutableRefObject<(id: string) => void>;
   setLockedLinesMap: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   isQuietHoursActive: boolean;
+  /** حارس الرد عبر الخطوط (المالك 2026-12-01 21:14) — يُبنى في الصندوق ويُمرَّر */
+  resolveCrossLineSend: (sendInstance: string) => Promise<{ proceed: boolean; confirmed: boolean }>;
 }
 
 export function useSendPipeline({
@@ -66,6 +73,7 @@ export function useSendPipeline({
   lockedLinesMap, fetchChats, waitForConversationItem, setActiveConvId,
   fetchMessagesForChat, setSendingLineInstance, includeSignature,
   selectConvRef, setLockedLinesMap, isQuietHoursActive,
+  resolveCrossLineSend,
 }: UseSendPipelineParams) {
   const handleStartNewConversation = async (payload: NewChatStartPayload) => {
     if (isBreakerTripped) throw new Error(AR.newChat.breakerBlocked);
@@ -130,9 +138,18 @@ export function useSendPipeline({
   // المالك): تُرسل طلباً إلى المشرف، وعند اعتماده فقط تُحلّ المحادثة
   // ويُرسل نموذج رضا العميل. الحالة المحلية لا تتغير قبل الاعتماد. ---
   const buildSignature = useCallback((lineName: string, isGroup = false): string => {
-    // قاعدة المالك المطلقة: لا توقيع في المجموعات أبداً
+    // المجموعات: الحاكم هو سياسة الخادم (P14 — policy.inGroups بقرار
+    // المدير، 2026-12-01) عبر مسار التركيب الخادمي في resolveSendText؛
+    // التراجع المحلي لا يركّب للمجموعات شيئاً حتى لا يتسلل توقيع لم
+    // تقرّره السياسة عبر أي مسار جانبي.
     if (isGroup) return '';
     if (!includeSignature) return '';
+    // مظهر التوقيع (قرار المالك 2026-12-01 21:57): يصله الصندوق من
+    // GET /api/signatures (سياسة المدير). عند تفعيل أي تحويل نصي
+    // يُبنى الاسم بلا نجومه الافتراضية حتى لا يتضاعف التغليف، ثم
+    // يُغلَّف السطر كاملاً بخيارات المدير. بلا مظهر: ناتج اليوم حرفياً.
+    const appearance = (signatureConfig as any)?.appearance as SignatureAppearance | undefined;
+    const styling = !!appearance && hasTextStyling(appearance);
     if (signatureConfig && signatureConfig.send_mode !== 'disabled') {
       const parts: string[] = [];
       const staffSig = staffSignaturesList.find(
@@ -140,7 +157,10 @@ export function useSendPipeline({
       );
       // قرار المالك: التوقيع ثلاثي — اسم الموظف / القسم الذي يعمل به / الخط المُرسل منه
       if (signatureConfig.part1?.enabled) {
-        parts.push(staffSig?.custom_part1 || `*${user?.full_name || 'خدمة العملاء'}*`);
+        parts.push(
+          staffSig?.custom_part1 ||
+            (styling ? `${user?.full_name || 'خدمة العملاء'}` : `*${user?.full_name || 'خدمة العملاء'}*`)
+        );
       }
       if (signatureConfig.part2?.enabled) {
         parts.push(staffSig?.custom_part2 || (staffSig as any)?.department || 'قسم خدمة العملاء');
@@ -150,7 +170,8 @@ export function useSendPipeline({
         parts.push(`واتساب ${getLineDisplayTitle(lineName)}`);
       }
       if (parts.length > 0) {
-        return `\n\n${parts.join(signatureConfig.separator || ' — ')}`;
+        const joined = parts.join(signatureConfig.separator || ' — ');
+        return styling ? `\n\n${styleSignatureText(joined, appearance!)}` : `\n\n${joined}`;
       }
       return '';
     }
@@ -168,7 +189,7 @@ export function useSendPipeline({
         const attempt = await attemptTextSend(fetch as any, item.url, item.body);
         if (attempt.kind === 'ok') {
           sendQueueRef.current.remove(item.id);
-          setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'sent' as const } : m)));
+          setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'sent' as const, msg_key_id: attempt.waId || m.msg_key_id } : m)));
         } else if (attempt.kind === 'rejected') {
           // ردّ خادمي نهائي: failed (إعادة المحاولة القائمة من الفقاعة)
           sendQueueRef.current.remove(item.id);
@@ -208,6 +229,13 @@ export function useSendPipeline({
       return;
     }
 
+    // حارس الرد عبر الخطوط (أمر المالك 2026-12-01 21:14): فردية تُردّ
+    // من غير خطّها — منعٌ للموظف بتنبيه، وتأكيد صارم للمدير، يُختم في
+    // الجسم أدناه (conversation_instance + cross_line_confirmed) فيفرضه
+    // الخادم أيضاً. المجموعات معفاة داخل الحارس نفسه.
+    const crossLine = await resolveCrossLineSend(effectiveSendInstance);
+    if (!crossLine.proceed) return;
+
     // تدقيق قاطع الدائرة
     if (isBreakerTripped) {
       toast({ title: 'قاطع الدائرة مفعل! تم تعليق الإرسال التلقائي لحماية الخط من الحظر. يرجى إعادة الضبط يدوياً بعد التأكد من صحة الرقم والاتصال.', kind: 'error', durationMs: 8000 });
@@ -239,6 +267,10 @@ export function useSendPipeline({
     const sendBody: Record<string, any> = {
       to: activeConversation.chat_jid,
       text: fullMessage,
+      // حارس الرد عبر الخطوط: تصريح بخط المحادثة وتأكيد المدير عند
+      // العبور — الخادم يعيد الحسم نفسه قبل أي إرسال (21:14)
+      ...(activeConversation.line_id ? { conversation_instance: activeConversation.line_id } : {}),
+      ...(crossLine.confirmed ? { cross_line_confirmed: true } : {}),
       // P8: التجاوز الصريح بعد ورقة تأكيد الهدوء — الحارس الخادمي يرفض بدونه
       ...(opts?.quietOverride ? { override_quiet: true } : {}),
       // تركيب الخادم مطبّق فقط: يملأ الخادم عمود messages.signature القائم.
@@ -270,6 +302,10 @@ export function useSendPipeline({
 
         const newMsg: ChatMessage = {
           id: `msg-${Date.now()}`,
+          // هوية واتساب الحقيقية من ردّ الإرسال — بها تُطابَق الفقاعة عند
+          // الجلب التالي فلا تبقى نسخة شبح بجانب الحقيقية (ازدواج 20:03)
+          msg_key_id: attempt.waId,
+          ts: Date.now(),
           conversation_id: activeConversation.id,
           chat_jid: activeConversation.chat_jid,
           direction: 'out',
@@ -328,6 +364,7 @@ export function useSendPipeline({
         // الطابور الذاكري، وتُغسل تلقائياً عند عودة الاتصال بنفس الجسم.
         const queuedMsg: ChatMessage = {
           id: `queued-${Date.now()}`,
+          ts: Date.now(),
           conversation_id: activeConversation.id,
           chat_jid: activeConversation.chat_jid,
           direction: 'out',

@@ -46,7 +46,7 @@ export function MobileScreen({
       </header>
       <div
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-        style={hideTabBarSpace ? undefined : { paddingBottom: 'calc(52px + env(safe-area-inset-bottom))' }}
+        style={hideTabBarSpace ? undefined : { paddingBottom: 'var(--tabbar-h)' }}
       >
         {children}
       </div>

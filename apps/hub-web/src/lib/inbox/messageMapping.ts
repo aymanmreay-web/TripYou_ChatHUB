@@ -8,6 +8,7 @@
  * واتساب)، مرتبة زمنياً تصاعدياً، ومحوّلة إلى شكل العرض.
  */
 import type { ChatMessage, MessageReactionChip, MessageStatus } from '../../types';
+import { extractSignatureFromBody } from '../signatures/composeSignature';
 
 /**
  * P3: تحويل حالة Evolution الخام لرسالة صادرة إلى حالة العرض.
@@ -129,6 +130,21 @@ export function rawSenderIsOwnLine(m: any, ownPhoneDigits?: Set<string>): boolea
   return candidates.some((d) => d && ownPhoneDigits.has(d));
 }
 
+/** فكّ أغلفة واتساب (عرض لمرة واحدة/مؤقتة/مستند بتعليق) عن رسالة خام */
+export function unwrapRawMessage(m: any): any {
+  return (
+    m?.message?.viewOnceMessageV2?.message ||
+    m?.message?.viewOnceMessageV2Extension?.message ||
+    m?.message?.viewOnceMessage?.message ||
+    m?.message?.ephemeralMessage?.message ||
+    m?.message?.documentWithCaptionMessage?.message ||
+    m?.message ||
+    null
+  );
+}
+
+const MEDIA_KINDS = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'] as const;
+
 /**
  * بصمة محتوى قوية لرسالة خام — لإزالة تكرار نفس الرسالة الواصلة عبر
  * خطين بمعرّفات واتساب مختلفة (دليل المالك 2026-12-01: صورة ResvBAR
@@ -138,18 +154,17 @@ export function rawSenderIsOwnLine(m: any, ownPhoneDigits?: Set<string>): boolea
  * لرسالتين مختلفتين في الثانية نفسها.
  */
 export function rawMessageContentSignature(m: any): string | null {
-  const msgObj =
-    m?.message?.viewOnceMessageV2?.message ||
-    m?.message?.viewOnceMessageV2Extension?.message ||
-    m?.message?.viewOnceMessage?.message ||
-    m?.message?.ephemeralMessage?.message ||
-    m?.message?.documentWithCaptionMessage?.message ||
-    m?.message;
+  const msgObj = unwrapRawMessage(m);
   if (!msgObj) return null;
   const text = msgObj.conversation || msgObj.extendedTextMessage?.text;
-  if (typeof text === 'string' && text) return `t:${text}`;
-  const mediaKinds = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'] as const;
-  for (const kind of mediaKinds) {
+  if (typeof text === 'string' && text) {
+    // التطبيع: التوقيع الملصوق بذيل إحدى النسختين لا يكسر تطابق التوأم —
+    // تُقارن الرسائل بنصّها بعد فصل التوقيع بنفس مستخرج العرض المعتمد
+    // (دليل المالك 19:06: توأم «m» بقي لأن نسخة حملت التوقيع وأخرى لا).
+    const ex = extractSignatureFromBody(text);
+    return `t:${ex ? ex.body : text}`;
+  }
+  for (const kind of MEDIA_KINDS) {
     const media = msgObj[kind];
     if (!media) continue;
     const strong = media.mediaKey || media.fileSha256 || media.fileEncSha256;
@@ -163,6 +178,84 @@ export function rawMessageContentSignature(m: any): string | null {
   return null;
 }
 
+/** نوع الوسائط في رسالة خام (أول نوع حاضر)، أو null إن لم تكن وسائط */
+export function rawMediaKind(m: any): string | null {
+  const msgObj = unwrapRawMessage(m);
+  if (!msgObj) return null;
+  for (const kind of MEDIA_KINDS) {
+    if (msgObj[kind]) return kind;
+  }
+  return null;
+}
+
+/**
+ * حالة وسائط رسالة خام: ‎'content'‎ إن حملت ما يُعرَض فعلاً (رابط أو مفتاح
+ * وسائط أو بصمة ملف أو تعليق أو اسم مستند)، و‎'shell'‎ إن كان كائن الوسائط
+ * حاضراً بلا أيٍّ من ذلك — قشرة فارغة تصل أحياناً عبر الخط الثاني فتُرسم
+ * فقاعة بيضاء خالية (شبح صورة 02:18). ‎null‎ لغير الوسائط.
+ */
+export function rawMediaState(m: any): 'content' | 'shell' | null {
+  const msgObj = unwrapRawMessage(m);
+  if (!msgObj) return null;
+  for (const kind of MEDIA_KINDS) {
+    const media = msgObj[kind];
+    if (!media) continue;
+    const hasContent =
+      media.url ||
+      media.directPath ||
+      media.mediaKey ||
+      media.fileSha256 ||
+      media.fileEncSha256 ||
+      (typeof media.caption === 'string' && media.caption) ||
+      (kind === 'documentMessage' && media.fileName);
+    return hasContent ? 'content' : 'shell';
+  }
+  return null;
+}
+
+/**
+ * مفتاح تجميع «التوأم القشري»: الثانية + نوع الوسائط داخل الخيط المدمج
+ * نفسه. يُستخدم فقط مع قاعدة صارمة (نسخة محتوى واحدة بالضبط وباقي
+ * المجموعة قشرات متوافقة المُرسل) — انظر تمريرة القشرة في
+ * mapEvolutionMessages.
+ */
+export function rawShellTwinKey(m: any): string | null {
+  const ts = Number(m?.messageTimestamp || 0);
+  if (!ts) return null;
+  const kind = rawMediaKind(m);
+  if (!kind) return null;
+  return `${ts}|${kind}`;
+}
+
+/**
+ * توافق مُرسل القشرة مع مُرسل نسخة المحتوى: نفس الرقم، أو القشرة نفسها
+ * من خطّ من خطوطنا (توأمها نسخة المحتوى الصادرة/الواصلة عبر خطّنا
+ * الآخر)، أو هوية ‎@lid‎ غير قابلة للحسم. قشرة مشارك أجنبي بجانب وسائط
+ * غيره في الثانية نفسها لا تتوافق — فلا تُحذف.
+ */
+function shellSenderCompatible(shell: any, content: any, ownPhoneDigits?: Set<string>): boolean {
+  const sDigits = digitsOf(shell?.key?.participant) || digitsOf((shell?.key as any)?.participantAlt);
+  const cDigits = digitsOf(content?.key?.participant) || digitsOf((content?.key as any)?.participantAlt);
+  if (sDigits && cDigits && sDigits === cDigits) return true;
+  if (rawSenderIsOwnLine(shell, ownPhoneDigits)) return true;
+  if (String(shell?.key?.participant || '').includes('@lid')) return true;
+  return false;
+}
+
+/**
+ * رمز مُرسل موحّد لمفاتيح إزالة التكرار: خطّنا = ‎'me'‎ دائماً. للمشارك
+ * ‎@lid‎ يُفضَّل رقم البديل الهاتفي على أرقام الـ lid نفسها — فنسخة تصل
+ * بهوية lid ونسخة تصل برقم الهاتف تحصّلان الرمز نفسه.
+ */
+export function rawDedupSenderToken(m: any, ownPhoneDigits?: Set<string>): string {
+  if (rawSenderIsOwnLine(m, ownPhoneDigits)) return 'me';
+  const participant = String(m?.key?.participant || '');
+  if (participant.includes('@lid')) {
+    return digitsOf((m?.key as any)?.participantAlt) || digitsOf(participant) || 'peer';
+  }
+  return digitsOf(participant) || digitsOf((m?.key as any)?.participantAlt) || 'peer';
+}
+
 /**
  * مفتاح إزالة التكرار الاحتياطي بين الخطوط: المرسل (مُسوّى: خطّنا = me)
  * + الطابع الزمني بالثانية + بصمة المحتوى القوية. null = لا مفتاح آمن.
@@ -172,10 +265,47 @@ export function rawCrossLineDedupKey(m: any, ownPhoneDigits?: Set<string>): stri
   if (!ts) return null;
   const sig = rawMessageContentSignature(m);
   if (!sig) return null;
-  const sender = rawSenderIsOwnLine(m, ownPhoneDigits)
-    ? 'me'
-    : digitsOf(m?.key?.participant) || digitsOf((m?.key as any)?.participantAlt) || 'peer';
-  return `${sender}|${ts}|${sig}`;
+  return `${rawDedupSenderToken(m, ownPhoneDigits)}|${ts}|${sig}`;
+}
+
+/** نص الرسالة الخام الحرفي (محادثة أو نص ممتد) أو null */
+function rawPlainText(m: any): string | null {
+  const msgObj = unwrapRawMessage(m);
+  const t = msgObj?.conversation || msgObj?.extendedTextMessage?.text;
+  return typeof t === 'string' && t ? t : null;
+}
+
+/** نص الرسالة إن كان يحمل توقيعاً ملصوقاً بذيله، وإلا null */
+function rawTextCarryingSignature(m: any): string | null {
+  const t = rawPlainText(m);
+  if (!t) return null;
+  return extractSignatureFromBody(t) ? t : null;
+}
+
+/** استبدال نص رسالة خام (للحقول المباشرة فقط — المغلفات تُترك كما هي) */
+function withRawPlainText(m: any, newText: string): any {
+  const msg = m?.message;
+  if (!msg) return m;
+  if (typeof msg.conversation === 'string') {
+    return { ...m, message: { ...msg, conversation: newText } };
+  }
+  if (typeof msg.extendedTextMessage?.text === 'string') {
+    return { ...m, message: { ...msg, extendedTextMessage: { ...msg.extendedTextMessage, text: newText } } };
+  }
+  return m;
+}
+
+/**
+ * أغنى الحقول عند دمج توأمين: إن حملت النسخة المحذوفة التوقيع في نصّها
+ * ونصّ الناجية بلا توقيع، يرث الناجي نصّ المحذوفة كاملاً — فلا يضيع
+ * التوقيع من العرض لأن نسخة الفوز اختيرت لسبب آخر (fromMe/الأسبقية).
+ * دالة العرض نفسها سليمة: لا توقيع في body = لا ما يُستخرج.
+ */
+function enrichRawSignature(survivor: any, donor: any): any {
+  const donorText = rawTextCarryingSignature(donor);
+  if (!donorText) return survivor;
+  if (rawTextCarryingSignature(survivor)) return survivor;
+  return withRawPlainText(survivor, donorText);
 }
 
 export function mapEvolutionMessages(
@@ -226,7 +356,96 @@ export function mapEvolutionMessages(
     }
     const kept = dedupedRawMsgs[at];
     if (m.key?.fromMe && !kept.key?.fromMe) {
-      dedupedRawMsgs[at] = { ...m, key: m.key ? { ...m.key } : undefined };
+      dedupedRawMsgs[at] = enrichRawSignature({ ...m, key: m.key ? { ...m.key } : undefined }, kept);
+    } else {
+      dedupedRawMsgs[at] = enrichRawSignature(kept, m);
+    }
+  }
+
+  // فرصة ثانية لتوأم ‎@lid‎ (دليل المالك 19:06): نسخة تصل بهوية ‎@lid‎
+  // بلا بديل هاتفي لا يمكن إثبات خطّها، فرمز مرسلها لا يساوي ‎'me'‎ ولو
+  // كانت رسالة خطّنا فعلياً. إن تطابقت مع نسخة ‎'me'‎ في (الثانية +
+  // النص المُطبَّع) وكانتا نسختين فقط، تُدمج فيها — فالنص نفسه في
+  // الثانية نفسها من خطّنا ومن هوية مجهولة داخل مجموعة خطّنا عضو فيها
+  // هو التوأم لا رسالة أجنبية.
+  {
+    const byTextKey = new Map<string, number[]>();
+    dedupedRawMsgs.forEach((m, i) => {
+      const sig = rawMessageContentSignature(m);
+      if (!sig || !sig.startsWith('t:')) return;
+      const ts = Number(m?.messageTimestamp || 0);
+      if (!ts) return;
+      const k = `${ts}|${sig}`;
+      const arr = byTextKey.get(k) || [];
+      arr.push(i);
+      byTextKey.set(k, arr);
+    });
+    const dropIdx = new Set<number>();
+    byTextKey.forEach((idxs: number[]) => {
+      if (idxs.length !== 2) return;
+      const aMe = rawDedupSenderToken(dedupedRawMsgs[idxs[0]], ownPhoneDigits) === 'me';
+      const bMe = rawDedupSenderToken(dedupedRawMsgs[idxs[1]], ownPhoneDigits) === 'me';
+      if (aMe === bMe) return;
+      const meIdx = aMe ? idxs[0] : idxs[1];
+      const otherIdx = aMe ? idxs[1] : idxs[0];
+      const other = dedupedRawMsgs[otherIdx];
+      const participant = String(other?.key?.participant || '');
+      if (!participant.includes('@lid') || (other?.key as any)?.participantAlt) return;
+      dedupedRawMsgs[meIdx] = enrichRawSignature(dedupedRawMsgs[meIdx], other);
+      dropIdx.add(otherIdx);
+    });
+    if (dropIdx.size > 0) {
+      const afterLid = dedupedRawMsgs.filter((_, i) => !dropIdx.has(i));
+      dedupedRawMsgs.length = 0;
+      dedupedRawMsgs.push(...afterLid);
+    }
+  }
+
+  // تمريرة «التوأم القشري» (دليل المالك 2026-12-01 19:03): نسخة الخط
+  // الثاني من وسائط قد تصل قشرةً فارغة — بلا رابط ولا mediaKey ولا بصمة —
+  // فتعجز البصمة القوية عن دمجها وتبقى فقاعة شبحية فارغة بجانب النسخة
+  // الكاملة. القاعدة الصارمة: داخل (ثانية + نوع وسائط) واحدة، إن وُجدت
+  // نسخة محتوى واحدة بالضبط وبقية المجموعة قشرات فارغة متوافقة المُرسل،
+  // تُحذف القشرات وتبقى نسخة المحتوى. نسختا محتوى مختلفتان لا تُدمجان
+  // أبداً هنا، وقشرة بلا توأم محتوى تبقى كما هي (قد تكون وسائط فشل
+  // تحميلها فعلاً ولا دليل على ازدواجها).
+  {
+    const twinGroups = new Map<string, number[]>();
+    dedupedRawMsgs.forEach((m, i) => {
+      const k = rawShellTwinKey(m);
+      if (!k) return;
+      const arr = twinGroups.get(k) || [];
+      arr.push(i);
+      twinGroups.set(k, arr);
+    });
+    const dropIdx = new Set<number>();
+    twinGroups.forEach((idxs: number[]) => {
+      if (idxs.length < 2) return;
+      const contentIdxs = idxs.filter((i: number) => rawMediaState(dedupedRawMsgs[i]) === 'content');
+      if (contentIdxs.length !== 1) return;
+      const keepIdx = contentIdxs[0];
+      const shellIdxs = idxs.filter((i: number) => i !== keepIdx && rawMediaState(dedupedRawMsgs[i]) === 'shell');
+      if (shellIdxs.length !== idxs.length - 1) return;
+      const keptMsg = dedupedRawMsgs[keepIdx];
+      if (!shellIdxs.every((i: number) => shellSenderCompatible(dedupedRawMsgs[i], keptMsg, ownPhoneDigits))) return;
+      // ملكية العمليات: إن حملت قشرةٌ محذوفة fromMe والنسخة المحفوظة لا
+      // تحمله، يُنقل إليها (خطّ القشرة هو المالك الفعلي للرسالة).
+      for (const i of shellIdxs) {
+        const shell = dedupedRawMsgs[i];
+        if (shell.key?.fromMe && !keptMsg.key?.fromMe) {
+          dedupedRawMsgs[keepIdx] = {
+            ...keptMsg,
+            key: keptMsg.key ? { ...keptMsg.key, fromMe: true } : keptMsg.key,
+            _originInstance: shell._originInstance || keptMsg._originInstance,
+          };
+        }
+        dropIdx.add(i);
+      }
+    });
+    if (dropIdx.size > 0) {
+      const afterShell = dedupedRawMsgs.filter((_, i) => !dropIdx.has(i));
+      dedupedRawMsgs.length = 0;
+      dedupedRawMsgs.push(...afterShell);
     }
   }
   uniqueRawMsgs.length = 0;
@@ -238,6 +457,8 @@ export function mapEvolutionMessages(
   // WP6: حقائق التفاعلات ومعرّفات المحذوفة للجميع تُجمع أثناء التحويل ثم تُطوى
   const reactionFacts: ReactionFact[] = [];
   const revokedTargetIds = new Set<string>();
+  // بند 10: نصوص التعديلات بهدفها (مفتاح واتساب للرسالة الأصلية)
+  const editedTextsByTargetId = new Map<string, string>();
 
   const mappedAll = uniqueRawMsgs.map((m: any, msgIdx: number) => {
     const participantDigits = digitsOf(m.key?.participant || m.participant || '');
@@ -282,6 +503,21 @@ export function mapEvolutionMessages(
       if (msgObj.protocolMessage && Number(msgObj.protocolMessage.type) === 0) {
         const targetId = msgObj.protocolMessage.key?.id;
         if (targetId) revokedTargetIds.add(targetId);
+        return null;
+      }
+      // بند 10: بروتوكول تعديل رسالة (MESSAGE_EDIT = 14) — يُطبَّق
+      // على الهدف في التمريرة الأخيرة ويُعلَّم «معدّلة»، ولا يُرسم فقاعة
+      if (msgObj.protocolMessage && Number(msgObj.protocolMessage.type) === 14) {
+        const targetId = msgObj.protocolMessage.key?.id;
+        const em = msgObj.protocolMessage.editedMessage;
+        const editedText =
+          em?.conversation ||
+          em?.extendedTextMessage?.text ||
+          em?.imageMessage?.caption ||
+          em?.videoMessage?.caption ||
+          em?.documentMessage?.caption ||
+          '';
+        if (targetId) editedTextsByTargetId.set(targetId, editedText);
         return null;
       }
       isForwarded = extractIsForwarded(msgObj);
@@ -404,8 +640,130 @@ export function mapEvolutionMessages(
       // WP6: المحذوفة للجميع تبقى شاهدة بلا محتوى (كواتساب تماماً)
       return { ...m, is_deleted: true, body: '', media_url: undefined };
     }
+    if (m.msg_key_id && editedTextsByTargetId.has(m.msg_key_id)) {
+      // بند 10: التعديل الواصل من واتساب يحدّث نص الهدف ويعلّمه
+      const editedText = editedTextsByTargetId.get(m.msg_key_id) || '';
+      return { ...m, is_edited: true, body: editedText || m.body };
+    }
     return m;
   });
 
   return foldReactions(mapped, reactionFacts);
+}
+
+/* ═══════════════ مصالحة الجلب مع الحالة السابقة (إصلاح ازدواج العرض) ═══════════════
+ *
+ * دليل المالك الحي (2026-12-01 20:03، test5): رسالة مخزّنة مرة واحدة ظهرت
+ * مرتين في الخيط. التحقيق أثبت أن mapEvolutionMessages نفسه سليم على
+ * البيانات الحقيقية (مفتاح واتساب واحد لكل نسخ الخطوط)، وأن الازدواج
+ * يدخل من طبقة الحالة في useMessages:
+ *   (1) الفقاعة المحلية المتفائلة للإرسال (msg-/queued-/media-/sent-batch-)
+ *       كانت تُحفَظ في كل تحديث بلا أي مطابقة مع النسخة الحقيقية الواصلة
+ *       من الجلب — لأن معرّفها المحلي لا يساوي مفتاح واتساب أبداً، وشرط
+ *       «متفائلة» كان يكفي وحده لإبقائها إلى الأبد.
+ *   (2) شرط «حديثة (<20s)» كان يُبقي حتى الرسائل المجلوبة الحقيقية إن
+ *       غابت عن نافذة الجلب الجديد (اختلاف نافذة آخر 50 بين الخطين أو
+ *       تغيّر منظور الجلب) — فتُعرَض بجانب نسختها الجديدة.
+ * القواعد هنا: القائمة المجلوبة هي الحقيقة الوحيدة للرسائل غير المحلية؛
+ * والمحلية تبقى فقط حتى تُطابَق (بهوية واتساب إن عُرفت، أو بالمحتوى
+ * والزمن) أو حتى ينقضي سقف عمر قصير — و«في الطابور/تُرسَل» تبقى حتى
+ * تُغسَل فعلاً.
+ */
+
+const LOCAL_ID_PREFIXES = ['msg-', 'queued-', 'media-', 'sent-batch-', 'voice-'] as const;
+
+/** هل الرسالة إدراج محلي متفائل (أُنشئ في الواجهة قبل/أثناء الإرسال)؟ */
+export function isLocalInsertMessage(m: ChatMessage): boolean {
+  if (typeof m?.id === 'string' && LOCAL_ID_PREFIXES.some((p) => m.id.startsWith(p))) return true;
+  // حالة إرسال معلّقة بلا مفتاح واتساب = محلية؛ المجلوبة تحمل مفتاحها دائماً
+  // (حالة PENDING الخام تُرسم 'sending' أيضاً فلا تكفي وحدها دليلاً).
+  return (m?.status === 'sending' || m?.status === 'queued') && !m?.msg_key_id;
+}
+
+/** نص مُطبَّع للمطابقة: الجسم بعد فصل أي ذيل توقيع ملصوق */
+function normalizedMatchBody(m: ChatMessage): string {
+  const raw = String(m?.body || '');
+  const ex = extractSignatureFromBody(raw);
+  return (ex ? ex.body : raw).trim();
+}
+
+/** هل تُطابِع رسالةٌ مجلوبة رسالةً محلية (النسخة الحقيقية للإدراج المحلي)؟ */
+function mappedMatchesLocal(local: ChatMessage, cand: ChatMessage): boolean {
+  if (cand.direction !== 'out') return false;
+  if (local.msg_key_id && (cand.id === local.msg_key_id || cand.msg_key_id === local.msg_key_id)) return true;
+  const lt = typeof local.ts === 'number' ? local.ts : null;
+  const ct = typeof cand.ts === 'number' ? cand.ts : null;
+  if ((local.media_type || 'text') === 'text' && (cand.media_type || 'text') === 'text') {
+    const lb = normalizedMatchBody(local);
+    if (!lb || lb !== normalizedMatchBody(cand)) return false;
+    if (lt === null || ct === null) return true;
+    return Math.abs(ct - lt) <= 120_000;
+  }
+  // وسائط: نفس النوع ونافذة زمنية ضيقة (الإرسال المتسلسل يجعل الالتباس شبه مستحيل)
+  if (local.media_type !== cand.media_type) return false;
+  if (lt === null || ct === null) return false;
+  return Math.abs(ct - lt) <= 15_000;
+}
+
+/** سقف بقاء إدراج محلي غير مُطابَق بحالة «أُرسلت» — بعدها يُحذف (وصلت نسخته أو لم تصل) */
+const LOCAL_SENT_MAX_AGE_MS = 180_000;
+
+/**
+ * دمج نتيجة جلب جديدة مع الحالة السابقة: المجلوب يحكم، والمحلي غير
+ * المُطابَق وحده يُرحَّل. لا تُرحَّل أي رسالة مجلوبة سابقة غير موجودة في
+ * الجلب الجديد — غيابها يعني خروجها من النافذة أو تغيّر منظورها، وإبقاؤها
+ * هو ما رسم النسخة الثانية بجانب الجديدة.
+ */
+export function reconcileFetchedMessages(
+  prev: ChatMessage[],
+  mapped: ChatMessage[],
+  chatJid: string,
+  now: number
+): ChatMessage[] {
+  const mappedKeys = new Set(mapped.flatMap((m) => [m.id, m.msg_key_id].filter(Boolean) as string[]));
+  const keptLocals = prev.filter((m) => {
+    if (m.chat_jid !== chatJid || m.direction !== 'out') return false;
+    if (!isLocalInsertMessage(m)) return false;
+    if (mappedKeys.has(m.id) || (m.msg_key_id && mappedKeys.has(m.msg_key_id))) return false;
+    if (mapped.some((cand) => mappedMatchesLocal(m, cand))) return false;
+    if (m.status === 'sending' || m.status === 'queued') return true;
+    const age = typeof m.ts === 'number' ? now - m.ts : Number.POSITIVE_INFINITY;
+    return age < LOCAL_SENT_MAX_AGE_MS;
+  });
+  if (keptLocals.length === 0) return mapped;
+  const combined = [...mapped, ...keptLocals];
+  combined.sort((a, b) => {
+    const ta = typeof a.ts === 'number' ? a.ts : Number.MAX_SAFE_INTEGER;
+    const tb = typeof b.ts === 'number' ? b.ts : Number.MAX_SAFE_INTEGER;
+    return ta - tb;
+  });
+  return combined;
+}
+
+/**
+ * حسم قوائم الخطوط الفعّالة عند فشل جلب خطٍّ ما: فشل/فراغ مفاجئ لخطٍّ له
+ * سجلّات معروفة في هذه الجلسة لا يمحو منظوره — تُستعاد آخر قائمة ناجحة
+ * له، فلا تنقلب جهات الرسائل ولا تختفي رسائل خطٍّ كامل بسبب عطل عابر في
+ * Evolution. النجاح بسجلّات يُحدِّث الذاكرة دائماً.
+ */
+export function resolveEffectiveLineLists(
+  cached: Map<string, any[]> | undefined,
+  fresh: Map<string, any[] | null>
+): { effective: Map<string, any[]>; nextCache: Map<string, any[]> } {
+  const effective = new Map<string, any[]>();
+  const nextCache = new Map<string, any[]>(cached);
+  fresh.forEach((list, inst) => {
+    if (list && list.length > 0) {
+      effective.set(inst, list);
+      nextCache.set(inst, list);
+      return;
+    }
+    const prevList = cached?.get(inst);
+    if (prevList && prevList.length > 0) {
+      effective.set(inst, prevList);
+      return;
+    }
+    if (list) effective.set(inst, list);
+  });
+  return { effective, nextCache };
 }

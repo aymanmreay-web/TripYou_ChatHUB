@@ -36,15 +36,24 @@ import {
   DEEP_LINK_OUT_OF_SCOPE_MESSAGE,
 } from '../../lib/inbox/deepLink';
 import { isMuteActive } from '../../lib/inbox/personalLists';
+import { personalFlagKey } from '../../lib/inbox/displayGroups';
+import { planContactFavoriteToggle } from '../../lib/inbox/contactFavorite';
+import { realPhoneDigitsFromChat } from '../../lib/contacts/phoneMatch';
 import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { isQuietHoursNow, ensureQuietHoursPolicy } from '../../lib/inbox/time';
 import { attemptTextSend, MemorySendQueue } from '../../lib/inbox/sendQueue';
-import { resolveSendText } from '../../lib/inbox/signatureSend';
+import { resolveSendText, composeMediaCaption } from '../../lib/inbox/signatureSend';
+import {
+  hasTextStyling,
+  styleSignatureText,
+  type SignatureAppearance,
+} from '../../lib/signatures/appearance';
 import { setDynamicStatuses, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
 import type { TagCategoryDef } from '../../lib/tags/grouping';
 import { useConversationList } from '../inbox/useConversationList';
 import { useMessages } from '../inbox/useMessages';
 import { INBOX_NUDGE_CHANNEL, INBOX_NUDGE_EVENT, INBOX_TYPING_CHANNEL, INBOX_TYPING_EVENT, jidKey } from '../../lib/inboxNudge';
+import { IDLE_TYPING, parseTypingPayload, type TypingInfo } from '../../lib/inbox/typingLabel';
 import type { ConversationFilterTab } from '../../lib/inbox/conversationList';
 
 export interface EvolutionInstanceSummary {
@@ -86,7 +95,7 @@ export function useMobileInboxData() {
   const [inboxesList, setInboxesList] = useState<{ id: string; name_ar: string; color_hex: string; filter_type: string; line_ids: string[] }[]>([]);
   const [selectedInboxId, setSelectedInboxId] = useState<string>('all');
   const [lineFilter, setLineFilter] = useState<string>('all');
-  const [tagFilter] = useState<string>('');
+  const [tagFilter, setTagFilter] = useState<string>('');
 
   const readChatsSet = useRef<Set<string>>(new Set());
   const lastReadAtRef = useRef<Map<string, number>>(new Map());
@@ -155,7 +164,21 @@ export function useMobileInboxData() {
     credentials: { id: string; device_label: string }[];
   }>({ pin_set: false, credentials: [] });
 
-  const { messages, setMessages, loadingMessages, fetchMessagesForChat } = useMessages();
+  const { messages, setMessages, loadingMessages, fetchMessagesForChat, ownPhoneDigitsRef } = useMessages();
+  const [linePhoneDigits, setLinePhoneDigits] = useState<string[]>([]);
+
+  // قاعدة مجموعة العرض (نفس سطح المكتب): مجموعة «خطوطنا» = أرقام
+  // hub.lines + أرقام مالكي نسخ Evolution — بها تُحسَم جهة أي رسالة من
+  // خطوطنا ولو وصلت عبر الخط الآخر. غيابها هنا كان يجعل نسخة الخط
+  // الآخر تُرسم واردة بيضاء باسم الخط (دليل المالك 20:03).
+  useEffect(() => {
+    const digits = new Set<string>(linePhoneDigits);
+    for (const inst of instances) {
+      const d = (inst.ownerJid || '').replace(/[:@].*$/, '').replace(/\D/g, '');
+      if (d) digits.add(d);
+    }
+    ownPhoneDigitsRef.current = digits;
+  }, [instances, linePhoneDigits, ownPhoneDigitsRef]);
 
   /* ─── الهوية والصلاحيات (نفس اشتقاقات NativeChatInbox) ─── */
   const currentInbox = useMemo(
@@ -268,6 +291,8 @@ export function useMobileInboxData() {
             part3: { enabled: g.part3_enabled ?? true, label_ar: g.part3_label_ar, editable_by: g.part3_editable_by, required: g.part3_required },
             separator: g.separator || ' — ',
             send_mode: g.send_mode || 'always',
+            // مظهر التوقيع من سياسة المدير (يقرأه buildSignature)
+            appearance: data.appearance || null,
           });
         }
         if (Array.isArray(data.staff)) setStaffSignaturesList(data.staff);
@@ -383,10 +408,14 @@ export function useMobileInboxData() {
         const linesData = await resLines.value.json();
         if (linesData.lines && Array.isArray(linesData.lines)) {
           const map: Record<string, string> = {};
+          const phones: string[] = [];
           linesData.lines.forEach((l: any) => {
             if (l.instance_name && l.title_ar) map[l.instance_name] = l.title_ar;
+            const d = String(l.phone_e164 || '').replace(/\D/g, '');
+            if (d) phones.push(d);
           });
           setCustomLineTitles(map);
+          setLinePhoneDigits(phones);
         }
       }
       if (resInst.status === 'fulfilled' && resInst.value.ok) {
@@ -435,11 +464,17 @@ export function useMobileInboxData() {
         credentials: Array.isArray(locksRes.data.credentials) ? locksRes.data.credentials : [],
       });
     }
+    // مفاتيح هوية الأعلام (تصحيح المالك 2026-12-01 21:14): المجموعات
+    // بمفتاح jid (كل النسخ)، والفردية بمفتاح jid+خطّها — كما في سطح المكتب.
     if (Array.isArray(pinsRes?.data)) {
-      pinsRef.current = new Set(pinsRes.data.map((p: any) => p.chat_jid).filter(Boolean));
+      pinsRef.current = new Set(
+        pinsRes.data.map((p: any) => (p.chat_jid ? personalFlagKey(p.chat_jid, p.instance) : '')).filter(Boolean)
+      );
     }
     if (Array.isArray(archRes?.data)) {
-      archivesRef.current = new Set(archRes.data.map((p: any) => p.chat_jid).filter(Boolean));
+      archivesRef.current = new Set(
+        archRes.data.map((p: any) => (p.chat_jid ? personalFlagKey(p.chat_jid, p.instance) : '')).filter(Boolean)
+      );
     }
     if (muteRes?.data && typeof muteRes.data === 'object') {
       mutesRef.current = new Map(Object.entries(muteRes.data as Record<string, string>));
@@ -460,7 +495,10 @@ export function useMobileInboxData() {
     // للمستخدم إطلاقًا؛ الدمج يكتمل تلقائيًا مع دورة الجلب/اللحظي التالية.
     void failedChunks;
     if (items.length === 0) return;
-    const trashedJids = new Set(items.filter((x) => x.trashed).map((x) => x.chat_jid));
+    // السلة بمفتاح الهوية لا بالـjid وحده (تصحيح المالك 2026-12-01 21:14)
+    const trashedKeys = new Set(
+      items.filter((x) => x.trashed).map((x) => personalFlagKey(x.chat_jid, x.instance_name))
+    );
     setConversations((prev) => {
       let changed = false;
       const next = prev.map((c) => {
@@ -479,11 +517,12 @@ export function useMobileInboxData() {
         const newAvatar = db.avatar_url || c.avatar_url || undefined;
         const newTitle = db.resolved_title || c.title;
         const newDbId = pickDbId(items, c.chat_jid, c.line_id) || c.db_id;
-        const newIsPinned = pinsRef.current.has(c.chat_jid);
-        const newIsArchived = archivesRef.current.has(c.chat_jid);
+        const flagKey = personalFlagKey(c.chat_jid, c.line_id);
+        const newIsPinned = pinsRef.current.has(flagKey);
+        const newIsArchived = archivesRef.current.has(flagKey);
         const muteUntil = mutesRef.current.get(c.chat_jid);
         const newIsMuted = muteUntil ? isMuteActive(muteUntil, Date.now()) : false;
-        const newIsTrashed = trashedJids.has(c.chat_jid);
+        const newIsTrashed = trashedKeys.has(flagKey);
         const newUnreadCount = unreadFlagsRef.current.has(c.chat_jid)
           ? Math.max(c.unread_count || 0, 1)
           : c.unread_count;
@@ -592,10 +631,9 @@ export function useMobileInboxData() {
                 const jid = c.remoteJid || c.id || '';
                 const isGroup = jid.includes('@g.us');
                 const altPhoneJid = c.lastMessage?.key?.remoteJidAlt || c.lastMessage?.key?.participantAlt || '';
-                const rawPhone = altPhoneJid
-                  ? altPhoneJid.replace('@s.whatsapp.net', '')
-                  : jid.replace('@s.whatsapp.net', '').replace('@g.us', '').replace('@lid', '');
-                const cleanPhone = rawPhone.replace(/\D/g, '');
+                // الرقم الحقيقي فقط (قرار المالك 2026-12-01): معرّف مشفّر
+                // @lid بلا بديل حقيقي ← لا رقم إطلاقاً، لا أرقام المعرّف.
+                const cleanPhone = realPhoneDigitsFromChat(jid, altPhoneJid) || '';
                 const groupInfo = groupMap.get(jid);
 
                 let title = '';
@@ -659,7 +697,7 @@ export function useMobileInboxData() {
                   id: `${instanceName}__${jid}`,
                   chat_jid: jid,
                   title: title,
-                  phone_or_jid: isGroup ? jid : `+${cleanPhone}`,
+                  phone_or_jid: isGroup ? jid : cleanPhone ? `+${cleanPhone}` : '',
                   avatar_letter: title.charAt(0) || '؟',
                   avatar_url: groupInfo?.pictureUrl || c.profilePictureUrl || (isGroup ? groupNameBookRef.current.get(jid)?.pictureUrl : undefined) || undefined,
                   avatar_color: isGroup ? 'from-indigo-600 to-purple-600' : 'from-emerald-600 to-teal-600',
@@ -1090,10 +1128,12 @@ export function useMobileInboxData() {
   }, []);
 
   // كتابة العميل (presence من الويب هوك — نفس قناة سطح المكتب)
-  const [customerTyping, setCustomerTyping] = useState(false);
+  // wave-2.1/6.3: الحالة الموسّعة (من يكتب/يسجّل + هوياتهم) بجانب العلم
+  const [customerTypingInfo, setCustomerTypingInfo] = useState<TypingInfo>(IDLE_TYPING);
+  const customerTyping = customerTypingInfo.active;
   const customerTypingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    setCustomerTyping(false);
+    setCustomerTypingInfo(IDLE_TYPING);
     const channel = supabase
       .channel(INBOX_TYPING_CHANNEL)
       .on('broadcast', { event: INBOX_TYPING_EVENT }, (msg: any) => {
@@ -1102,10 +1142,10 @@ export function useMobileInboxData() {
         if (msg.payload.k !== jidKey(jid)) return;
         if (customerTypingTimerRef.current) clearTimeout(customerTypingTimerRef.current);
         if (msg.payload.c === 1) {
-          setCustomerTyping(true);
-          customerTypingTimerRef.current = setTimeout(() => setCustomerTyping(false), 6000);
+          setCustomerTypingInfo(parseTypingPayload(msg.payload));
+          customerTypingTimerRef.current = setTimeout(() => setCustomerTypingInfo(IDLE_TYPING), 6000);
         } else {
-          setCustomerTyping(false);
+          setCustomerTypingInfo(IDLE_TYPING);
         }
       })
       .subscribe();
@@ -1237,13 +1277,20 @@ export function useMobileInboxData() {
     // قاعدة المالك المطلقة: لا توقيع في المجموعات أبداً
     if (isGroup) return '';
     if (!includeSignature) return '';
+    // مظهر التوقيع (قرار المالك 2026-12-01 21:57): نفس منطق سطح
+    // المكتب حرفياً — انظر useSendPipeline.buildSignature.
+    const appearance = (signatureConfig as any)?.appearance as SignatureAppearance | undefined;
+    const styling = !!appearance && hasTextStyling(appearance);
     if (signatureConfig && signatureConfig.send_mode !== 'disabled') {
       const parts: string[] = [];
       const staffSig = staffSignaturesList.find(
         (s) => s.id === user?.id || s.name === user?.full_name
       );
       if (signatureConfig.part1?.enabled) {
-        parts.push(staffSig?.custom_part1 || `*${user?.full_name || 'خدمة العملاء'}*`);
+        parts.push(
+          staffSig?.custom_part1 ||
+            (styling ? `${user?.full_name || 'خدمة العملاء'}` : `*${user?.full_name || 'خدمة العملاء'}*`)
+        );
       }
       if (signatureConfig.part2?.enabled) {
         parts.push(staffSig?.custom_part2 || (staffSig as any)?.department || 'قسم خدمة العملاء');
@@ -1252,7 +1299,8 @@ export function useMobileInboxData() {
         parts.push(`واتساب ${getLineDisplayTitle(lineName)}`);
       }
       if (parts.length > 0) {
-        return `\n\n${parts.join(signatureConfig.separator || ' — ')}`;
+        const joined = parts.join(signatureConfig.separator || ' — ');
+        return styling ? `\n\n${styleSignatureText(joined, appearance!)}` : `\n\n${joined}`;
       }
       return '';
     }
@@ -1389,6 +1437,50 @@ export function useMobileInboxData() {
     item: { id: string; title: string; subtitle?: string; meta?: any },
     category: 'message' | 'file' | 'media' | 'direct_chat' | 'group' | 'contact'
   ) => {
+    // مفضلة جهة الاتصال (قرار المالك 2026-12-01): هوية موحّدة عبر
+    // الخطوط كما في سطح المكتب — انظر useFavorites.
+    if ((category === 'direct_chat' || category === 'group') && item.meta?.chat_jid) {
+      const plan = planContactFavoriteToggle(favoritesList, {
+        chatJid: item.meta.chat_jid,
+        isGroup: category === 'group',
+        resolvedPhone: item.meta.resolved_phone || null,
+      });
+      if (plan.add) {
+        const newFav = {
+          id: plan.add.id,
+          category: plan.add.category as typeof category,
+          title: item.title,
+          subtitle: item.subtitle,
+          meta: { ...item.meta, ...plan.add.meta },
+          createdAt: new Date().toLocaleDateString('ar-SA'),
+        };
+        const updated = [newFav, ...favoritesList];
+        setFavoritesList(updated);
+        try { localStorage.setItem('hub_favorites_v1', JSON.stringify(updated)); } catch { /* صامت */ }
+        try {
+          await fetch('/api/favorites', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ category: plan.add.category, title: item.title, subtitle: item.subtitle, item_id: plan.add.id, meta: newFav.meta }),
+          });
+        } catch (err) {
+          console.warn('Failed to save favorite to server:', err);
+        }
+      } else {
+        const removeKeys = new Set(plan.remove.map((r) => `${r.category}:${r.id}`));
+        const updated = favoritesList.filter((f) => !removeKeys.has(`${f.category}:${f.id}`));
+        setFavoritesList(updated);
+        try { localStorage.setItem('hub_favorites_v1', JSON.stringify(updated)); } catch { /* صامت */ }
+        for (const r of plan.remove) {
+          try {
+            await fetch(`/api/favorites?item_id=${encodeURIComponent(r.id)}&category=${r.category}`, { method: 'DELETE' });
+          } catch (err) {
+            console.warn('Failed to delete favorite from server:', err);
+          }
+        }
+      }
+      return;
+    }
     const exists = favoritesList.some((f) => f.id === item.id && f.category === category);
     if (exists) {
       const updated = favoritesList.filter((f) => !(f.id === item.id && f.category === category));
@@ -1553,6 +1645,39 @@ export function useMobileInboxData() {
     return {};
   }, [sendLineStatus, isSuperAdmin, getLineDisplayTitle]);
 
+  // حارس الرد عبر الخطوط (أمر المالك 2026-12-01 21:14) — مرآة سطح
+  // المكتب حرفياً: فردية من غير خطّها ⇒ منع للموظف بتنبيه واضح،
+  // وتأكيد التنبيه الصارم عبر ask() لحامل inbox.cross_line_send،
+  // والختم يُمرَّر في جسم الإرسال فيفرضه الخادم أيضاً. المجموعات معفاة.
+  const resolveCrossLineSend = useCallback(async (
+    conv: ConversationItem | null,
+    sendInstance: string
+  ): Promise<{ proceed: boolean; confirmed: boolean }> => {
+    if (!conv || conv.is_group || !conv.line_id || !sendInstance || sendInstance === conv.line_id) {
+      return { proceed: true, confirmed: false };
+    }
+    const convLineTitle = getLineDisplayTitle(conv.line_id);
+    const sendLineTitle = getLineDisplayTitle(sendInstance);
+    if (!can('inbox.cross_line_send')) {
+      notify({
+        title: '⛔ تنبيه صارم: الرد من خط آخر يحتاج إذن المدير',
+        body: `هذه المحادثة الفردية على خط «${convLineTitle}» وأنت تحاول الرد عليها من خط «${sendLineTitle}». الرد على العميل من غير خط محادثته ممنوع — أعد اختيار خط المحادثة نفسه، أو اطلب إذن المدير.`,
+        kind: 'error',
+        durationMs: 8000,
+      });
+      return { proceed: false, confirmed: false };
+    }
+    const res = await ask({
+      title: '⚠️ تنبيه صارم — الرد من خط آخر',
+      body: `أنت ترد على هذا العميل من خط «${sendLineTitle}» بينما محادثته قائمة على خط «${convLineTitle}». الرسالة ستصله من الرقم الآخر، وستُحفظ في محادثة ذلك الخط لا في هذه المحادثة. هذا الإجراء بصلاحيتك كمدير وسيُسجَّل في سجل التدقيق باسمك. هل أنت متأكد؟`,
+      confirmLabel: 'أرسل من الخط الآخر',
+      danger: true,
+    });
+    return res?.confirmed
+      ? { proceed: true, confirmed: true }
+      : { proceed: false, confirmed: false };
+  }, [can, ask, getLineDisplayTitle]);
+
   /** التنفيذ الفعلي — يُستدعى بعد بوابة ساعات الهدوء (أو تأكيدها) */
   // ─── P10: طابور الإرسال الذاكري (كما في سطح المكتب) ───
   const sendQueueRef = useRef(new MemorySendQueue());
@@ -1565,7 +1690,7 @@ export function useMobileInboxData() {
         const attempt = await attemptTextSend(fetch as any, item.url, item.body);
         if (attempt.kind === 'ok') {
           sendQueueRef.current.remove(item.id);
-          setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'sent' as const } : m)));
+          setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'sent' as const, msg_key_id: attempt.waId || m.msg_key_id } : m)));
         } else if (attempt.kind === 'rejected') {
           sendQueueRef.current.remove(item.id);
           setMessages((prev) => prev.map((m) => (m.id === item.id ? { ...m, status: 'failed' as const } : m)));
@@ -1611,6 +1736,9 @@ export function useMobileInboxData() {
       });
       return false;
     }
+    // حارس الرد عبر الخطوط (21:14) — منع للموظف، تأكيد صارم للمدير
+    const crossLine = await resolveCrossLineSend(conv, effectiveLine);
+    if (!crossLine.proceed) return false;
     // تدقيق قاطع الدائرة
     if (isBreakerTripped) {
       toast({ title: 'قاطع الدائرة مفعل! تم تعليق الإرسال التلقائي لحماية الخط من الحظر. يرجى إعادة الضبط يدوياً بعد التأكد من صحة الرقم والاتصال.', kind: 'error', durationMs: 8000 });
@@ -1635,6 +1763,9 @@ export function useMobileInboxData() {
       const sendBody: Record<string, any> = {
         to: conv.chat_jid,
         text: resolvedSend.textToSend,
+        // حارس الرد عبر الخطوط (21:14): تصريح خط المحادثة + تأكيد العبور
+        ...(conv.line_id ? { conversation_instance: conv.line_id } : {}),
+        ...(crossLine.confirmed ? { cross_line_confirmed: true } : {}),
         // P8: التجاوز الصريح بعد ورقة تأكيد الهدوء — الحارس الخادمي يرفض بدونه
         ...(opts?.quietOverride ? { override_quiet: true } : {}),
         ...(resolvedSend.storedSignature ? { signature: resolvedSend.storedSignature, staff_id: user?.id } : {}),
@@ -1656,6 +1787,7 @@ export function useMobileInboxData() {
         // P10: انقطاع شبكة — متفائلة queued في الطابور، تُغسل عند عودة الاتصال
         const queuedMsg: ChatMessage = {
           id: `queued-${Date.now()}`,
+          ts: Date.now(),
           conversation_id: conv.id,
           chat_jid: conv.chat_jid,
           direction: 'out',
@@ -1698,6 +1830,10 @@ export function useMobileInboxData() {
         setConsecutiveErrors(0);
         const newMsg: ChatMessage = {
           id: `msg-${Date.now()}`,
+          // هوية واتساب الحقيقية من ردّ الإرسال — مطابقة الهوية عند الجلب
+          // التالي حتى لا تبقى الفقاعة شبحاً مكرراً (ازدواج 20:03)
+          msg_key_id: attempt.waId,
+          ts: Date.now(),
           conversation_id: conv.id,
           chat_jid: conv.chat_jid,
           direction: 'out',
@@ -1755,6 +1891,43 @@ export function useMobileInboxData() {
     }
   }, [isSending, effectiveSendInstance, selectedInstanceName, isSuperAdmin, sendLineStatus, isBreakerTripped, buildSignature, user, consecutiveErrors, persistDraft, setMessages]);
 
+  /** إرسال غني (ملصق/موقع/جهة اتصال) — نفس مسار سطح المكتب /rich،
+      يُستخدم من صينية مرفقات مؤلّف الجوال (بند 5، 2026-12-01) */
+  const handleSendRich = useCallback(async (kind: 'sticker' | 'location' | 'contact', payload: Record<string, any>): Promise<boolean> => {
+    const conv = activeConvRef.current;
+    if (!conv || isBreakerTripped) return false;
+    const effectiveLine = effectiveSendInstance || conv.line_id || selectedInstanceName;
+    const crossLine = await resolveCrossLineSend(conv, effectiveLine);
+    if (!crossLine.proceed) return false;
+    try {
+      const res = await fetch(`/api/evolution/instances/${encodeURIComponent(effectiveLine)}/rich`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: conv.chat_jid,
+          kind,
+          ...payload,
+          ...(conv.line_id ? { conversation_instance: conv.line_id } : {}),
+          ...(crossLine.confirmed ? { cross_line_confirmed: true } : {}),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast({ title: err.error || 'تعذر الإرسال عبر واتساب', kind: 'error' });
+        return false;
+      }
+      toast({
+        title: kind === 'location' ? 'تم إرسال الموقع الجغرافي' : kind === 'contact' ? 'تم إرسال جهة الاتصال' : 'تم إرسال الملصق',
+        kind: 'success',
+      });
+      await fetchMessagesForChat(conv.chat_jid, conv.line_id || effectiveLine, conv.available_lines);
+      return true;
+    } catch {
+      toast({ title: 'فشل الاتصال بالخادم', kind: 'error' });
+      return false;
+    }
+  }, [isBreakerTripped, effectiveSendInstance, selectedInstanceName, resolveCrossLineSend, fetchMessagesForChat]);
+
   /** بوابة الإرسال: القاطع ثم ساعات الهدوء ثم التنفيذ (ترتيب سطح المكتب) */
   const requestSendMessage = useCallback(async (
     text: string,
@@ -1778,6 +1951,9 @@ export function useMobileInboxData() {
       return false;
     }
     const effectiveLine = effectiveSendInstance || conv.line_id || selectedInstanceName;
+    // حارس الرد عبر الخطوط (21:14) — قبل القراءة والإرسال
+    const crossLine = await resolveCrossLineSend(conv, effectiveLine);
+    if (!crossLine.proceed) return false;
     const mediaType = file.type.startsWith('image/')
       ? 'image'
       : file.type.startsWith('video/')
@@ -1791,6 +1967,22 @@ export function useMobileInboxData() {
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
+    // توقيع الوسائط (21:40): التعليق يُركَّب بالتوقيع كالنص تماماً —
+    // وبلا تعليق يصبح التوقيع هو التعليق (سياسة الخادم تحكم المجموعات)
+    let captionToSend = caption;
+    let mediaSignature: string | undefined;
+    if (mediaType !== 'audio') {
+      const composed = await composeMediaCaption({
+        caption: caption || '',
+        line: effectiveLine,
+        staffId: user?.id,
+        legacySignature: buildSignature(effectiveLine, !!conv.is_group),
+        isGroup: !!conv.is_group,
+        staffOptOut: !includeSignature,
+      });
+      captionToSend = composed.caption;
+      mediaSignature = composed.signature;
+    }
     try {
       const res = await fetch(`/api/evolution/instances/${effectiveLine}/media`, {
         method: 'POST',
@@ -1800,8 +1992,11 @@ export function useMobileInboxData() {
           mediaType,
           mimeType: file.type,
           media: base64,
-          caption,
+          caption: captionToSend,
+          ...(mediaSignature ? { signature: mediaSignature, staff_id: user?.id } : {}),
           fileName: file.name,
+          ...(conv.line_id ? { conversation_instance: conv.line_id } : {}),
+          ...(crossLine.confirmed ? { cross_line_confirmed: true } : {}),
         }),
       });
       if (!res.ok) {
@@ -1815,10 +2010,12 @@ export function useMobileInboxData() {
       const newMsg: ChatMessage = {
         id: sentKeyId || `media-${Date.now()}`,
         msg_key_id: sentKeyId,
+        ts: Date.now(),
         conversation_id: conv.id,
         chat_jid: conv.chat_jid,
         direction: 'out',
-        body: caption || (mediaType === 'image' ? '📷 صورة' : `📄 ${file.name}`),
+        body: captionToSend || (mediaType === 'image' ? '📷 صورة' : `📄 ${file.name}`),
+        signature: mediaSignature,
         media_type: mediaType as ChatMessage['media_type'],
         // بلا معرّف خادمي بعد: معاينة محلية فورية من الملف نفسه (كما في سطح المكتب)
         media_url: sentKeyId ? undefined : URL.createObjectURL(file),
@@ -2039,16 +2236,17 @@ export function useMobileInboxData() {
     instances, loadingInstances, selectedInstanceName, getLineDisplayTitle, lineKindMap, lineIdMap,
     inboxesList, selectedInboxId, setSelectedInboxId, currentInbox,
     lineFilter, setLineFilter,
+    tagFilter, setTagFilter,
     conversations, setConversations, loadingChats, chatsLoadError, fetchChats,
     searchQuery, setSearchQuery, filterTab, setFilterTab,
     filteredConversations, counts, lineCounts, sourceList,
     activeConvId, activeConversation, selectConversation, closeConversation, setActiveConvId,
-    messages: visibleMessages, setMessages, loadingMessages, customerTyping,
+    messages: visibleMessages, setMessages, loadingMessages, customerTyping, customerTypingInfo,
     contentAccess, sendLineStatus, effectiveSendInstance, allowedSendInstances,
     sendingLineInstance, chooseSendLine,
     includeSignature, setIncludeSignature, buildSignature,
     isBreakerTripped, consecutiveErrors, resetBreaker, isQuietHoursActive,
-    requestSendMessage, executeSendMessage, sendMediaFile, isSending,
+    requestSendMessage, executeSendMessage, sendMediaFile, handleSendRich, isSending,
     handleReactToMessage, handleDeleteForMe, handleDeleteForEveryone, handleVotePoll,
     handleToggleFavorite, favoritesList,
     dbTags, tagCategories, statusDefs, activeConvTagIds, activeWaTags, toggleConversationTag,

@@ -7,8 +7,8 @@
  */
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowRight, CheckCircle2, CheckSquare, ChevronDown, Contact, Search,
-  SlidersHorizontal, Star, Tags, UserPlus, Users, Video, Volume2,
+  ArrowRight, CheckCircle2, CheckSquare, ChevronDown, Contact, Download, Eraser, Palette, Search,
+  Share2, SlidersHorizontal, Star, Tags, UserPlus, Users, Video, Volume2,
 } from 'lucide-react';
 import type { ConversationItem } from '../../types';
 import { initialsOrLetter } from '../../lib/nameUtils';
@@ -46,6 +46,15 @@ export interface ConversationHeaderProps {
    * الإرسال نفسه الذي يستخدمه المؤلّف.
    */
   onClientMeeting?: (mode: 'video' | 'audio') => void;
+  /** بندا 10/11 (2026-12-01): تصدير المحادثة ملفاً / مسح رسائلها — اختياريان */
+  onExportChat?: () => void;
+  onClearChat?: () => void;
+  /** الرسائل المنجّمة: فتح العرض العالمي للرسائل المميزة بنجمة (نفس درج
+   *  زر InboxTopRow — تبويب الرسائل في FavoritesDrawer) — اختياري */
+  onOpenStarred?: () => void;
+  /** مطابقة واتساب بندا 3 و4: سمة المحادثة / إضافة اختصار — اختياريان */
+  onOpenTheme?: () => void;
+  onAddShortcut?: () => void;
   /** P6: فتح درج إدارة المجموعة (الدرج نفسه من وحدة الإدارة) — اختياري؛
       يمرّره الأب لمحادثات المجموعات فقط وبصلاحية groups.view */
   onOpenGroupManage?: () => void;
@@ -56,7 +65,7 @@ export function ConversationHeader({
   handleQuickSaveContact, handleToggleFavorite, selectedInstanceName,
   msgSelectionMode, setMsgSelectionMode, setSelectedMsgIds, infoPanelOpen,
   setInfoPanelOpen, setShowMobileChat, setTagMenuOpen, onOpenContactCard, typingLabel, onOpenSearch,
-  onClientMeeting, onOpenGroupManage,
+  onClientMeeting, onOpenGroupManage, onExportChat, onClearChat, onOpenTheme, onAddShortcut, onOpenStarred,
 }: ConversationHeaderProps) {
   // VO-2: قائمة نوع اجتماع العميل — Menu الموحدة وموضعها من مستطيل
   // الزر (نفس نمط قائمة خيارات الجهة في WP10).
@@ -207,6 +216,71 @@ export function ConversationHeader({
                       <Star className="w-3.5 h-3.5" />
                       إضافة للمفضلة
                     </Button>
+                    {onOpenStarred && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setContactMenuOpen(false);
+                          onOpenStarred();
+                        }}
+                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-amber-300"
+                      >
+                        <Star className="w-3.5 h-3.5" />
+                        الرسائل المنجّمة
+                      </Button>
+                    )}
+                    {onOpenTheme && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setContactMenuOpen(false);
+                          onOpenTheme();
+                        }}
+                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
+                      >
+                        <Palette className="w-3.5 h-3.5" />
+                        سمة المحادثة
+                      </Button>
+                    )}
+                    {onAddShortcut && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setContactMenuOpen(false);
+                          onAddShortcut();
+                        }}
+                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        إضافة اختصار
+                      </Button>
+                    )}
+                    {onExportChat && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setContactMenuOpen(false);
+                          onExportChat();
+                        }}
+                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        تصدير المحادثة
+                      </Button>
+                    )}
+                    {onClearChat && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setContactMenuOpen(false);
+                          onClearChat();
+                        }}
+                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-rose-300"
+                      >
+                        <Eraser className="w-3.5 h-3.5" />
+                        مسح المحادثة
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       onClick={() => {

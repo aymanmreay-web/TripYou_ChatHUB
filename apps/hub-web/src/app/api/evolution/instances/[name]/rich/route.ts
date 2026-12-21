@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../../../lib/serverAuth';
 import { denyLine, denyConversation } from '../../../../../../lib/access';
 import { MSG_LOCKED_SEND, withheldByJidSafe } from '../../../../../../lib/inbox/locks';
+import { crossLineSendDeny } from '../../../../../../lib/inbox/crossLineGuardServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,9 @@ export async function POST(req: Request, { params }: { params: { name: string } 
     if (await withheldByJidSafe(auth.staffId, String(to), name)) {
       return NextResponse.json({ error: MSG_LOCKED_SEND }, { status: 423 });
     }
+
+    // حارس الرد عبر الخطوط (أمر المالك 2026-12-01 21:14) — كمسار النص تماماً.
+    { const d = await crossLineSendDeny(auth, body, name, String(to)); if (d) return d; }
 
     const cleanNumber = String(to).trim();
     let endpoint = '';

@@ -86,3 +86,45 @@ export function formatE164(raw: string | null | undefined): string | null {
   if (!d) return null;
   return `+${d}`;
 }
+
+/**
+ * الرقم الحقيقي لمحادثة من حمولة Evolution (قاعدة المالك 2026-12-01
+ * 21:16: أرقام المعرّف المشفّر ليست رقماً ولا تُعرَض ولا تُحفَظ أبداً):
+ * - مجموعة ← null (لا رقم هاتف لجهة مجموعة).
+ * - معرّف هاتف حقيقي (@s.whatsapp.net) ← أرقامه.
+ * - معرّف مشفّر (@lid) ← أرقام المعرّف البديل (remoteJidAlt /
+ *   participantAlt) إن كان معرّف هاتف حقيقياً، وإلا null — الغياب
+ *   الصادق خير من رقم مختلَق.
+ * يعيد الأرقام فقط (بلا +) أو null.
+ */
+export function realPhoneDigitsFromChat(
+  jid: string | null | undefined,
+  altJid?: string | null | undefined
+): string | null {
+  if (!jid || isGroupJid(jid)) return null;
+  if (!isLidJid(jid)) {
+    const d = phoneDigitsFromJid(jid);
+    return d || null;
+  }
+  const alt = (altJid || '').trim();
+  if (alt && !isLidJid(alt) && !isGroupJid(alt)) {
+    const d = phoneDigitsFromJid(alt);
+    if (d) return d;
+  }
+  return null;
+}
+
+/**
+ * هل «رقم» مخزّن ما هو في الحقيقة أرقام معرّف مشفّر؟ (صف جهة حُفظ
+ * قبل إصلاح الرقم الحقيقي: primary_phone_e164 يساوي أرقام wa_jid
+ * المشفّر). تُستخدَم لحجب الرقم المزيّف عن العرض/الحلّ دون مسح بيانات.
+ */
+export function isAltIdDigits(
+  phone: string | null | undefined,
+  jid: string | null | undefined
+): boolean {
+  if (!isLidJid(jid)) return false;
+  const pd = digitsOnly(phone);
+  if (!pd) return false;
+  return pd === digitsOnly((jid || '').split('@')[0]);
+}

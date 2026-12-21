@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '../../../../lib/pg';
-import { requirePermission } from '../../../../lib/serverAuth';
+import { requirePermission, writeAudit } from '../../../../lib/serverAuth';
 import { denyConversation } from '../../../../lib/access';
 import { isSlaBreached } from '../../../../lib/inbox/slaBreach';
 import { notifyStaffIds } from '../../../../lib/webhookHandlers/notify';
@@ -76,6 +76,13 @@ export async function POST(req: NextRequest) {
       [conv.id]
     );
     if (claimed.length === 0) return NextResponse.json({ ok: true, escalated: false });
+
+    // spec B: أثر تدقيقي للتجاوز يظهر في سجل نشاط المحادثة — writeAudit
+    // معزول الفشل داخلياً فلا يكسر التصعيد أبداً.
+    await writeAudit(auth.staffId, 'conversation.sla_breach', 'conversation', chatJid, {
+      chat_jid: chatJid,
+      instance,
+    });
 
     const supervisors = await q<{ id: string }>(
       `select distinct s.id from hub.staff s

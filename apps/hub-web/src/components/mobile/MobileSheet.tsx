@@ -17,6 +17,9 @@ export interface MobileSheetProps {
   variant?: 'short' | 'tall';
   ariaLabel: string;
   children: React.ReactNode;
+  /** يُستدعى بارتفاع اللوحة عند فتحها (لحشو الخيط أسفلها فيبقى آخر
+   * محتواه مرئياً فوقها — عقد الشريط السفلي/الأوراق). */
+  onHeightChange?: (heightPx: number) => void;
 }
 
 export function MobileSheet({
@@ -26,13 +29,28 @@ export function MobileSheet({
   variant = 'short',
   ariaLabel,
   children,
+  onHeightChange,
 }: MobileSheetProps) {
   const [dragY, setDragY] = useState(0);
   const dragStart = useRef<number | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) setDragY(0);
   }, [open ]);
+
+  useEffect(() => {
+    if (!open || !onHeightChange) return;
+    const measure = () => {
+      if (panelRef.current) onHeightChange(panelRef.current.offsetHeight);
+    };
+    const raf = requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', measure);
+    };
+  }, [open, onHeightChange, children]);
 
   if (!open) return null;
 
@@ -60,8 +78,11 @@ export function MobileSheet({
         className="absolute inset-0 h-full w-full cursor-default bg-black/45"
       />
       <div
-        className={`absolute inset-x-0 bottom-0 flex ${sheetHeightClass(variant)} flex-col rounded-t-[26px] border-t border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl`}
+        ref={panelRef}
+        className={`absolute inset-x-0 flex ${sheetHeightClass(variant)} flex-col rounded-t-[26px] border-t border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl`}
         style={{
+          // عقد الشريط السفلي: الإرساء فوق الشريط دائماً (0 داخله محادثة)
+          bottom: 'var(--bottom-inset)',
           transform: dragY ? `translateY(${dragY}px)` : undefined,
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}

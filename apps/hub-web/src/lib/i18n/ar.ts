@@ -151,7 +151,9 @@ export const AR = {
     reactionBy: 'تفاعل',
     deleteForMe: 'حذف عندي',
     deleteForEveryone: 'حذف للجميع',
-    deletedMessage: 'تم حذف هذه الرسالة',
+    deletedMessage: 'حُذفت هذه الرسالة',
+    /** spec E: نص اقتباس يشير إلى رسالة أصلية محذوفة للجميع */
+    quotedDeleted: 'الرسالة الأصلية محذوفة',
     deletedForMeDone: 'حُذفت الرسالة عندك وسُجّلت في سلة المحذوفات',
     deletedForEveryoneDone: 'حُذفت الرسالة للجميع',
     deleteForEveryoneFailed: 'تعذّر الحذف للجميع — قد تكون المهلة انتهت أو الرسالة ليست لك',
@@ -171,6 +173,8 @@ export const AR = {
     typingStaff: 'يكتب الآن…',
     draftRestored: 'مسودة محفوظة',
     reactionSendFailed: 'تعذّر إرسال التفاعل',
+    /** FIX-INBOX-2: فشل دمج حالات/إسناد القاعدة في القائمة يُعلَن ولا يمرّ بصمت */
+    mergeSyncFailed: 'تعذّرت مزامنة حالات المحادثات من قاعدة البيانات — ستُعاد المحاولة تلقائياً',
     hideFailed: 'تعذّر إخفاء الرسالة',
     you: 'أنت',
     deleteForEveryoneTitle: 'حذف الرسالة للجميع؟',

@@ -33,6 +33,7 @@ import {
   DEFAULT_PERMS,
 } from './types';
 import { isMissingNameArColumn, mapRoleRows, RoleDbRow, SignatureRole } from './roles';
+import { normalizeSignatureStyle } from './appearance';
 import { throwSignatureError } from './errors';
 import { canStaffEditSignature } from './policyDecision';
 
@@ -48,6 +49,15 @@ export function isMissingRelation(error: any, name?: string): boolean {
 /** أعمدة حوكمة P14 على signature_policy — تُرحَّل في db/migrations/0020 */
 export const P14_POLICY_COLUMNS = ['in_groups', 'allow_staff_edit', 'allow_staff_optout'] as const;
 
+/** أعمدة مظهر التوقيع (قرار المالك 2026-12-01 21:57) — db/migrations/0022 */
+export const APPEARANCE_POLICY_COLUMNS = [
+  'sig_separator',
+  'sig_style',
+  'sig_bold',
+  'sig_italic',
+  'sig_font',
+] as const;
+
 /**
  * هل الخطأ سببه غياب أحد أعمدة P14 قبل تطبيق ترحيل 0020؟
  * (رسالة PostgREST: Could not find the 'in_groups' column of
@@ -58,6 +68,13 @@ export const P14_POLICY_COLUMNS = ['in_groups', 'allow_staff_edit', 'allow_staff
 export function isMissingP14Column(error: any): boolean {
   const msg = String(error?.message || error || '');
   if (!P14_POLICY_COLUMNS.some((c) => msg.includes(c))) return false;
+  return /does not exist|schema cache|Could not find|42703/i.test(msg) || error?.code === '42703';
+}
+
+/** نفس منطق P14 لأعمدة المظهر قبل تطبيق ترحيل 0022 */
+export function isMissingAppearanceColumn(error: any): boolean {
+  const msg = String(error?.message || error || '');
+  if (!APPEARANCE_POLICY_COLUMNS.some((c) => msg.includes(c))) return false;
   return /does not exist|schema cache|Could not find|42703/i.test(msg) || error?.code === '42703';
 }
 
@@ -126,11 +143,18 @@ export async function loadPolicy(sb: SupabaseLike): Promise<LoadedPolicy> {
         allowColorChange: data.allow_color_change ?? true,
         showLineDefault: data.show_line_default ?? true,
         roleEnforcement: (data.role_enforcement as SignaturePolicy['roleEnforcement']) || {},
-        // P14: غياب الأعمدة قبل ترحيل 0020 = الافتراضات حافظة السلوك
-        // (المجموعات مُطفأة كما في P1، التعديل والإيقاف الذاتيان مسموحان)
-        inGroups: data.in_groups ?? false,
+        // غياب القيمة = افتراضي التسليم المُفعَّل للمجموعات (قرار
+        // المالك 2026-12-01 19:15)؛ التعديل والإيقاف الذاتيان مسموحان
+        inGroups: data.in_groups ?? true,
         allowStaffEdit: data.allow_staff_edit ?? true,
         allowStaffOptOut: data.allow_staff_optout ?? true,
+        // مظهر التوقيع (2026-12-01 21:57): غياب الأعمدة قبل ترحيل
+        // 0022 = كل شيء مطفأ/عادي — نص اليوم حرفياً
+        sigSeparator: data.sig_separator ?? false,
+        sigStyle: normalizeSignatureStyle(data.sig_style),
+        sigBold: data.sig_bold ?? false,
+        sigItalic: data.sig_italic ?? false,
+        sigFont: data.sig_font ?? '',
       },
     };
   }
@@ -166,20 +190,41 @@ export async function savePolicy(
     updated_at: new Date().toISOString(),
   };
   // P14: أعمدة الحوكمة (ترحيل 0020) — تُكتب مع الصف متى وُجدت
-  const row = {
-    ...baseRow,
+  const p14Row = {
     in_groups: policy.inGroups,
     allow_staff_edit: policy.allowStaffEdit,
     allow_staff_optout: policy.allowStaffOptOut,
   };
+  // مظهر التوقيع (ترحيل 0022) — نفس معاملة P14 عند غياب الأعمدة
+  const appearanceRow = {
+    sig_separator: policy.sigSeparator,
+    sig_style: policy.sigStyle,
+    sig_bold: policy.sigBold,
+    sig_italic: policy.sigItalic,
+    sig_font: policy.sigFont,
+  };
+  const row = { ...baseRow, ...p14Row, ...appearanceRow };
   const { error } = await sb.from('signature_policy').upsert(row, { onConflict: 'scope' });
   if (!error) return { storage: 'signature_policy', pending: [] };
-  if (isMissingP14Column(error)) {
+  const missingP14 = isMissingP14Column(error);
+  const missingAppearance = isMissingAppearanceColumn(error);
+  if (missingP14 || missingAppearance) {
     // الأعمدة لم تُرحَّل بعد: تُحفظ بقية السياسة وتُبلَّغ الأعمدة
-    // الثلاثة في pending (تُخزَّن فعلياً بعد تطبيق ترحيل 0020)
-    const retry = await sb.from('signature_policy').upsert(baseRow, { onConflict: 'scope' });
+    // الغائبة في pending (تُخزَّن فعلياً بعد تطبيق ترحيلها)
+    const retryRow = {
+      ...baseRow,
+      ...(missingP14 ? {} : p14Row),
+      ...(missingAppearance ? {} : appearanceRow),
+    };
+    const retry = await sb.from('signature_policy').upsert(retryRow, { onConflict: 'scope' });
     if (!retry.error) {
-      return { storage: 'signature_policy', pending: [...P14_POLICY_COLUMNS] };
+      return {
+        storage: 'signature_policy',
+        pending: [
+          ...(missingP14 ? [...P14_POLICY_COLUMNS] : []),
+          ...(missingAppearance ? [...APPEARANCE_POLICY_COLUMNS] : []),
+        ],
+      };
     }
     if (!isMissingRelation(retry.error, 'signature_policy')) {
       throwSignatureError('policySave', retry.error);
@@ -200,10 +245,11 @@ export async function savePolicy(
       { onConflict: 'scope_type,scope_id' }
     );
   if (legacy.error) throwSignatureError('policySave', legacy.error);
-  // في التخزين القديم لا موضع لإلزام الأدوار ولا لأعمدة حوكمة P14
+  // في التخزين القديم لا موضع لإلزام الأدوار ولا لأعمدة حوكمة P14 ولا للمظهر
   const pending = [
     ...(policy.enforcement === 'by_role' ? ['role_enforcement'] : []),
     ...P14_POLICY_COLUMNS,
+    ...APPEARANCE_POLICY_COLUMNS,
   ];
   return { storage: 'legacy', pending };
 }
