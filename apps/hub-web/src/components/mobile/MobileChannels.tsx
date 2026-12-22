@@ -18,6 +18,7 @@ import { notify } from '../overlay/notify';
 import { MobileScreen } from './MobileScreen';
 import { MobileSheet } from './MobileSheet';
 import { CsChip, LoadNote, PrimaryBlock } from './adminKit';
+import { AddWhatsAppLine } from '../settings/lines/AddWhatsAppLine';
 
 interface LineRow {
   instance_name: string;
@@ -99,6 +100,10 @@ export function MobileChannels() {
           </div>
         </div>
 
+        <div className="mb-2.5 flex justify-start">
+          <AddWhatsAppLine />
+        </div>
+
         {/* قنوات التصميم غير المرتبطة بعد */}
         {OTHER_CHANNELS.map((ch) => (
           <div key={ch.key} className="mb-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] px-3.5 py-[13px]">
@@ -138,7 +143,7 @@ export function MobileChannels() {
             <PrimaryBlock>
               <button
                 type="button"
-                className="min-h-[52px] w-full px-4 text-white"
+                className="min-h-[52px] w-full px-4 text-[var(--ds-on-accent)]"
                 onClick={() => {
                   setConnecting(null);
                   notify({

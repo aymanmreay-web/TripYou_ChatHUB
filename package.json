@@ -13,7 +13,8 @@
     "visual:capture": "node scripts/visual/capture.mjs",
     "design:gate": "node scripts/design-gate/check.mjs",
     "test:design-system": "node tests/design-system/test.mjs",
-    "prebuild": "npm run design:gate"
+    "prebuild": "npm run design:gate",
+    "test:lines": "node tests/lines/run.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",

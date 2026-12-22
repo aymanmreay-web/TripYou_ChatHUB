@@ -12,6 +12,7 @@ import { PhoneSwitch } from '../../../components/mobile/PhoneSwitch';
 import { MobileChannels } from '../../../components/mobile/MobileChannels';
 import { SectionPage } from '../../../components/admin/SectionPage';
 import { LinesPanel } from '../../../components/settings/LinesPanel';
+import { AddWhatsAppLine } from '../../../components/settings/lines/AddWhatsAppLine';
 import { CampaignProtectionSettings } from '../../../components/settings/CampaignProtectionSettings';
 import { useUrlParam } from '../../../lib/navigation/urlParams';
 
@@ -38,7 +39,14 @@ function ChannelsBranches() {
   const coming = COMING[branch];
   return (
     <div className="space-y-4">
-      {branch === 'whatsapp' && <LinesPanel />}
+      {branch === 'whatsapp' && (
+        <>
+          <div className="flex justify-start">
+            <AddWhatsAppLine />
+          </div>
+          <LinesPanel />
+        </>
+      )}
       {branch === 'protect' && <CampaignProtectionSettings />}
       {coming && (
         <section aria-label={coming.title} className="rounded-3xl bg-[var(--card-bg)] p-4 shadow-sm">
