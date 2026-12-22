@@ -46,7 +46,7 @@ export function MobileSystemHealth() {
       setLines(Array.isArray(j.data) ? j.data : []);
       setError(null);
       setCheckedAt(
-        new Date().toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })
+        new Date().toLocaleTimeString('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' })
       );
     } catch (e: any) {
       setError(e?.message || 'تعذر فحص النظام');

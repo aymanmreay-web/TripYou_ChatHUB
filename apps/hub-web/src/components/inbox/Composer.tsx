@@ -203,27 +203,6 @@ export function Composer({
       {/* WP5 (G24): سطر حالة النظام وحارس المخاطر — موطنه النهائي هنا
           بعد نقله من أسفل الشريط الجانبي (حالة الاتصال + التسخين +
           ساعات الهدوء عند نشاطها) في صف واحد نحيف */}
-      <div className="flex items-center gap-1.5 flex-wrap" data-composer-status>
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[var(--text-muted)]" title={AR.chat.systemOnline}>
-          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-          {AR.chat.systemOnline}
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]" title={AR.chat.warmupChip}>
-          <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-purple-400" />
-          {AR.chat.warmupChip}
-        </span>
-        {isQuietHoursActive && (
-          <span
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold"
-            style={{ background: 'color-mix(in srgb, var(--warn) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--warn) 40%, transparent)', color: 'var(--warn)' }}
-            title={AR.chat.quietHoursChip}
-          >
-            <Moon className="w-3.5 h-3.5 shrink-0" />
-            {AR.chat.quietHoursChip}
-          </span>
-        )}
-      </div>
-
       {/* م8: شريط إجراءات التحديد المتعدد */}
       {msgSelectionMode && selectedMsgIds.size > 0 && (
         <div className="rounded-2xl border border-[var(--border-glow)] bg-[var(--accent-soft)] px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap" dir="rtl">

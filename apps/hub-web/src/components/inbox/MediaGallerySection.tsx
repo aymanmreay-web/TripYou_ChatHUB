@@ -136,7 +136,7 @@ export function MediaGallerySection({
                             <bdi dir="ltr">{mediaFileName(d.url)}</bdi>
                           </span>
                           <span className="block text-meta text-[var(--text-muted)]">
-                            {d.senderName || ''} · {new Date(d.createdAt).toLocaleDateString('ar')}
+                            {d.senderName || ''} · {new Date(d.createdAt).toLocaleDateString('ar-SY-u-nu-latn')}
                           </span>
                         </span>
                       </a>

@@ -158,7 +158,7 @@ export function LineDiagnosticsPanel() {
                   {d.recent_events.map((ev, i) => (
                     <div key={i} className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-n-600 dark:text-n-300">{ev.event}</span>
-                      <span className="text-n-400">{new Date(ev.at).toLocaleString('ar')}</span>
+                      <span className="text-n-400">{new Date(ev.at).toLocaleString('ar-SY-u-nu-latn')}</span>
                     </div>
                   ))}
                 </div>

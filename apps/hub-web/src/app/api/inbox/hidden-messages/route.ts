@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { q } from '../../../../lib/pg';
+import { q, withClient } from '../../../../lib/pg';
 import { requireStaff, writeAudit } from '../../../../lib/serverAuth';
 import { computeConversationAccess } from '../../../../lib/conversationAccess';
 
@@ -41,7 +41,8 @@ export async function GET(req: NextRequest) {
         where r.chat_jid = $1`,
       [chatJid]
     );
-    return NextResponse.json({ data: rows.map((r) => r.message_id) });
+    const ids = rows.map((r) => r.message_id);
+    return NextResponse.json({ data: ids, hidden: ids });
   } catch (err: any) {
     console.error('[hidden-messages GET]', err?.message);
     return NextResponse.json({ error: 'تعذّر تحميل الرسائل المخفية' }, { status: 500 });
@@ -63,27 +64,46 @@ export async function POST(req: NextRequest) {
   }
   const auth = await requireFullAccess(req, chatJid);
   if (auth instanceof NextResponse) return auth;
-  const snapshot = typeof body?.snapshot === 'string' ? body.snapshot.slice(0, 200) : null;
+  const snapshot =
+    typeof body?.snapshot === 'string'
+      ? body.snapshot.slice(0, 200)
+      : body?.snapshot && typeof body.snapshot === 'object'
+        ? String(body.snapshot.body || '').slice(0, 200) || null
+        : null;
   try {
-    await q(
-      `insert into hub.trash_message_hidden (message_id) values ($1)
-       on conflict (message_id) do nothing`,
-      [messageId]
-    );
-    await q(
-      `insert into hub.trash_registry
-         (entity_type, entity_id, chat_jid, title_snapshot, summary, deleted_by, delete_reason, state)
-       values ('message', $1, $2, $3, $4::jsonb, $5, 'hide_for_me', 'trashed')`,
-      [
-        messageId,
-        chatJid,
-        snapshot,
-        JSON.stringify({ source: 'inbox_hide_for_me' }),
-        auth.staffId,
-      ]
-    );
-    await writeAudit(auth.staffId, 'message.hide_for_me', 'message', messageId, { chat_jid: chatJid });
-    return NextResponse.json({ success: true });
+    // معاملة واحدة وإدخال متسامح مع التكرار: إعادة الحذف أو نسخ المجموعة
+    // المدمجة لا تفشل ولا تترك صف إخفاء بلا سجل سلة.
+    const inserted = await withClient(async (client: any) => {
+      await client.query('begin');
+      try {
+        await client.query(
+          `insert into hub.trash_message_hidden (message_id) values ($1)
+           on conflict (message_id) do nothing`,
+          [messageId]
+        );
+        const reg = await client.query(
+          `insert into hub.trash_registry
+             (entity_type, entity_id, chat_jid, title_snapshot, summary, deleted_by, delete_reason, state)
+           select 'message', $1, $2, $3, $4::jsonb, $5, 'hide_for_me', 'trashed'
+            where not exists (
+              select 1 from hub.trash_registry
+               where entity_type = 'message' and entity_id = $1 and state = 'trashed'
+            )
+           on conflict do nothing
+           returning entity_id`,
+          [messageId, chatJid, snapshot, JSON.stringify({ source: 'inbox_hide_for_me' }), auth.staffId]
+        );
+        await client.query('commit');
+        return reg.rows.length > 0;
+      } catch (e) {
+        await client.query('rollback');
+        throw e;
+      }
+    });
+    if (inserted) {
+      await writeAudit(auth.staffId, 'message.hide_for_me', 'message', messageId, { chat_jid: chatJid });
+    }
+    return NextResponse.json({ success: true, already_hidden: !inserted });
   } catch (err: any) {
     console.error('[hidden-messages POST]', err?.message);
     return NextResponse.json({ error: 'تعذّر إخفاء الرسالة' }, { status: 500 });

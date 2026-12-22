@@ -162,7 +162,7 @@ export function ResolutionQueue({ open, onClose, canApprove }: Props) {
                   </b>
                   <small className="text-[var(--text-muted)]">
                     طلبها {item.requester_name || 'موظف'} ·{' '}
-                    {new Date(item.created_at).toLocaleString('ar-SA', {
+                    {new Date(item.created_at).toLocaleString('ar-SY-u-nu-latn', {
                       hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short',
                     })}
                     {item.instance_name ? ` · ${item.instance_name}` : ''}

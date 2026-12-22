@@ -356,7 +356,7 @@ export function useMobileInboxData() {
               category: f.category,
               title: f.title,
               subtitle: f.subtitle,
-              createdAt: f.created_at ? new Date(f.created_at).toLocaleDateString('ar-SA') : 'سابقاً',
+              createdAt: f.created_at ? new Date(f.created_at).toLocaleDateString('ar-SY-u-nu-latn') : 'سابقاً',
               meta: f.meta,
             }))
           );
@@ -1452,7 +1452,7 @@ export function useMobileInboxData() {
           title: item.title,
           subtitle: item.subtitle,
           meta: { ...item.meta, ...plan.add.meta },
-          createdAt: new Date().toLocaleDateString('ar-SA'),
+          createdAt: new Date().toLocaleDateString('ar-SY-u-nu-latn'),
         };
         const updated = [newFav, ...favoritesList];
         setFavoritesList(updated);
@@ -1498,7 +1498,7 @@ export function useMobileInboxData() {
         title: item.title,
         subtitle: item.subtitle,
         meta: item.meta,
-        createdAt: new Date().toLocaleDateString('ar-SA'),
+        createdAt: new Date().toLocaleDateString('ar-SY-u-nu-latn'),
       };
       const updated = [newFav, ...favoritesList];
       setFavoritesList(updated);
@@ -2159,7 +2159,7 @@ export function useMobileInboxData() {
   }, [setMessages]);
 
   const visibleMessages = useMemo(
-    () => messages.filter((m) => !(m.msg_key_id && hiddenMsgIds.has(m.msg_key_id))),
+    () => messages.map((m) => (m.msg_key_id && hiddenMsgIds.has(m.msg_key_id) ? { ...m, is_deleted: true, deleted_kind: 'for_me' as const, body: '', media_url: undefined } : m)),
     [messages, hiddenMsgIds]
   );
 

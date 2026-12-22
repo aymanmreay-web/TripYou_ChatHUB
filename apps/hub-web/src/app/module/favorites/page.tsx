@@ -310,7 +310,7 @@ function FavoritesPageContent() {
                   {/* Footer */}
                   <div className="mt-4 pt-3 border-t border-purple-900/20 flex items-center justify-between text-[11px] text-n-500">
                     <span className="font-mono">
-                      {new Date(fav.created_at).toLocaleDateString('ar-SA')}
+                      {new Date(fav.created_at).toLocaleDateString('ar-SY-u-nu-latn')}
                     </span>
 
                     <div className="flex items-center gap-2">

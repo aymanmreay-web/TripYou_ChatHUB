@@ -87,6 +87,8 @@ export interface ChatMessage {
   is_forwarded?: boolean;
   /** WP6: حُذفت للجميع (protocolMessage REVOKE) — تُعرض كشاهدة حذف لا كنص */
   is_deleted?: boolean;
+  /** نوع شاهد الحذف: عندي أو للجميع */
+  deleted_kind?: 'for_me' | 'for_everyone';
   /** بند 10 (مطابقة واتساب): الرسالة عُدّلت بعد إرسالها — شارة «معدّلة» */
   is_edited?: boolean;
   /** معرف تجميع ألبوم الصور (للعرض كشبكة واحدة في الفقاعة) */

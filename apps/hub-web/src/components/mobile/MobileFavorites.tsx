@@ -157,7 +157,7 @@ export function MobileFavorites() {
                     <span className="block truncate text-[15px] font-semibold text-[var(--text-main)]">{fav.title}</span>
                     {fav.subtitle && <span className="mt-0.5 block truncate text-[13px] text-[var(--text-muted)]">{fav.subtitle}</span>}
                     <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
-                      {new Date(fav.created_at).toLocaleDateString('ar', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {new Date(fav.created_at).toLocaleDateString('ar-SY-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </span>
                   </span>
                 </button>

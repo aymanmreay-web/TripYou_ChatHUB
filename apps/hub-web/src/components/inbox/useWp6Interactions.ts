@@ -57,7 +57,7 @@ export function useWp6Interactions({
 
   // الرسائل المعروضة = الخام ناقص المخفية «عندي»
   const visibleMessages = useMemo(
-    () => (hiddenMsgIds.size ? messages.filter((m) => !m.msg_key_id || !hiddenMsgIds.has(m.msg_key_id)) : messages),
+    () => (hiddenMsgIds.size ? messages.map((m) => (m.msg_key_id && hiddenMsgIds.has(m.msg_key_id) ? { ...m, is_deleted: true, deleted_kind: 'for_me' as const, body: '', media_url: undefined } : m)) : messages),
     [messages, hiddenMsgIds]
   );
 
@@ -303,7 +303,7 @@ export function useWp6Interactions({
         notify({ title: AR.chat.deleteForEveryoneFailed, body: data.error || undefined, kind: 'error' });
         return;
       }
-      setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, is_deleted: true, body: '', media_url: undefined } : m)));
+      setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, is_deleted: true, deleted_kind: 'for_everyone' as const, body: '', media_url: undefined } : m)));
       notify({ title: AR.chat.deletedForEveryoneDone, kind: 'success' });
     } catch {
       notify({ title: AR.chat.deleteForEveryoneFailed, kind: 'error' });

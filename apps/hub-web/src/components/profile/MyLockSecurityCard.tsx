@@ -162,7 +162,7 @@ export function MyLockSecurityCard() {
   };
 
   const fmtDate = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleDateString('ar-SY', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+    iso ? new Date(iso).toLocaleDateString('ar-SY-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
 
   return (
     <section

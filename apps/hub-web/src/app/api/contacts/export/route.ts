@@ -195,8 +195,8 @@ export async function GET(req: NextRequest) {
       c.district || '',
       c.notes || '',
       c.is_favorite ? 'نعم' : 'لا',
-      c.created_at ? new Date(c.created_at).toLocaleDateString('ar-SA') : '',
-      c.last_activity_at ? new Date(c.last_activity_at).toLocaleDateString('ar-SA') : '',
+      c.created_at ? new Date(c.created_at).toLocaleDateString('ar-SY-u-nu-latn') : '',
+      c.last_activity_at ? new Date(c.last_activity_at).toLocaleDateString('ar-SY-u-nu-latn') : '',
     ].map(escCsv).join(','));
 
     const csvContent = BOM + [headers.join(','), ...rows].join('\n');

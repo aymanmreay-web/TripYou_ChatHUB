@@ -732,8 +732,8 @@ function CampaignsPageContent() {
                   </div>
                   <p className="mt-1 line-clamp-2 text-xs text-n-500">{c.text}</p>
                   <p className="mt-1 text-[11px] text-n-400">
-                    الخطوط: {lineSet.join('، ') || '—'} · أُنشئت {new Date(c.created_at).toLocaleString('ar')}
-                    {c.scheduled_at && <> · مجدولة {new Date(c.scheduled_at).toLocaleString('ar')}</>}
+                    الخطوط: {lineSet.join('، ') || '—'} · أُنشئت {new Date(c.created_at).toLocaleString('ar-SY-u-nu-latn')}
+                    {c.scheduled_at && <> · مجدولة {new Date(c.scheduled_at).toLocaleString('ar-SY-u-nu-latn')}</>}
                   </p>
                   <div className="mt-3">
                     <div className="mb-1 flex justify-between text-[11px] text-n-500">
@@ -816,7 +816,7 @@ function CampaignsPageContent() {
                       <td className="py-1.5 pe-2">{r.status}</td>
                       <td className="py-1.5 pe-2">{r.line_instance || '—'}</td>
                       <td className="py-1.5 pe-2">{r.variant || '—'}</td>
-                      <td className="py-1.5 text-n-500">{r.skip_reason || r.error || (r.sent_at ? new Date(r.sent_at).toLocaleString('ar') : '—')}</td>
+                      <td className="py-1.5 text-n-500">{r.skip_reason || r.error || (r.sent_at ? new Date(r.sent_at).toLocaleString('ar-SY-u-nu-latn') : '—')}</td>
                     </tr>
                   ))}
                 </tbody>

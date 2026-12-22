@@ -41,7 +41,7 @@ function relativeTime(iso: string): string {
   if (hr < 24) return `قبل ${hr} ساعة`;
   const day = Math.floor(hr / 24);
   if (day < 30) return `قبل ${day} يوم`;
-  return new Date(iso).toLocaleDateString('ar');
+  return new Date(iso).toLocaleDateString('ar-SY-u-nu-latn');
 }
 
 export function MobileAuditModule() {

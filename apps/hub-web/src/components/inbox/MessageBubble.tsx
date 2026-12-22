@@ -362,7 +362,7 @@ function MessageBubbleImpl({
         <div className="max-w-[85%] sm:max-w-xl px-4 py-2.5 text-sm border border-dashed border-[var(--border)] rounded-2xl opacity-75">
           <span className="flex items-center gap-2 text-[var(--text-muted)] italic text-[13px]">
             <Ban className="w-4 h-4 shrink-0" />
-            {AR.chat.deletedMessage}
+            {msg.deleted_kind === 'for_me' ? AR.chat.deletedForMeTombstone : msg.deleted_kind === 'for_everyone' ? AR.chat.deletedForEveryoneTombstone : AR.chat.deletedMessage}
           </span>
           <div className="flex items-center justify-end gap-1.5 text-[10px] mt-1 opacity-75 tabular-nums">
             <span>{msg.created_at}</span>
@@ -403,7 +403,7 @@ function MessageBubbleImpl({
                                   ? Math.max(12, Math.min(contextMenuPos.y, window.innerHeight - 330))
                                   : contextMenuPos.y,
                             }}
-                            className="overlay-dialog-in fixed w-56 rounded-2xl border border-[var(--border-glow)] bg-n-900 p-1.5 shadow-2xl"
+                            className="overlay-dialog-in fixed w-56 max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-[var(--border-glow)] bg-n-900 p-1.5 shadow-2xl"
                           >
                             {onReact && hasKeyId && (
                               <div className="mb-1 flex items-center justify-between gap-0.5 border-b border-[var(--border-subtle)] px-1 pb-1.5">
@@ -599,7 +599,7 @@ function MessageBubbleImpl({
                                   ? Math.max(12, Math.min(fullPickerPos.y, window.innerHeight - 380))
                                   : fullPickerPos.y,
                             }}
-                            className="overlay-dialog-in fixed w-[320px] max-w-[92vw] rounded-2xl border border-[var(--border-glow)] bg-[var(--card-bg)] shadow-2xl overflow-hidden"
+                            className="overlay-dialog-in fixed w-[320px] max-w-[92vw] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-[var(--border-glow)] bg-[var(--card-bg)] shadow-2xl"
                           >
                             <EmojiPicker
                               height={300}

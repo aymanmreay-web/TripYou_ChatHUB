@@ -223,7 +223,7 @@ export function MobileCampaigns() {
             </KvRow>
             {detail.scheduled_at && (
               <KvRow k="الجدولة">
-                <bdi>{new Date(detail.scheduled_at).toLocaleString('ar')}</bdi>
+                <bdi>{new Date(detail.scheduled_at).toLocaleString('ar-SY-u-nu-latn')}</bdi>
               </KvRow>
             )}
             <div className="mt-3 rounded-xl bg-[var(--card-surface)] px-3 py-2.5 text-[13px] leading-[1.9] text-[var(--text-main)]">

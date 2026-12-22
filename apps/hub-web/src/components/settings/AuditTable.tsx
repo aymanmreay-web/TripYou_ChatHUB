@@ -65,7 +65,7 @@ export function AuditTable() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b border-[var(--border-subtle)]">
-                    <td className="px-3 py-2">{new Date(r.at).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                    <td className="px-3 py-2">{new Date(r.at).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })}</td>
                     <td className="px-3 py-2">{r.actor_name || '—'}</td>
                     <td className="px-3 py-2">{auditActionLabel(r.action)}</td>
                     <td className="max-w-[200px] truncate px-3 py-2" title={r.target_id || ''}>

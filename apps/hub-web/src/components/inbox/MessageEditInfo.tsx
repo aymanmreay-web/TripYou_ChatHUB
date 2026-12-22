@@ -87,7 +87,7 @@ const STATUS_STEPS: { key: string; label: string; icon: React.ReactNode }[] = [
 function fmtTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
+    return new Date(iso).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
   } catch {
     return iso;
   }

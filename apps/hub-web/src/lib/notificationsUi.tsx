@@ -95,5 +95,5 @@ export function timeAgo(iso: string): string {
   if (m < 60) return `قبل ${m} د`;
   const h = Math.floor(m / 60);
   if (h < 24) return `قبل ${h} س`;
-  return new Date(iso).toLocaleDateString('ar-SA', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString('ar-SY-u-nu-latn', { day: 'numeric', month: 'short' });
 }

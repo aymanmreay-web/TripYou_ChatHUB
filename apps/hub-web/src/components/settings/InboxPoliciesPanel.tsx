@@ -338,7 +338,7 @@ function InboxPolicyCard({ inbox, staffList, isSuper }: { inbox: any; staffList:
               {events.map((e: any) => (
                 <li key={e.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--text-muted)]">
                   <span className="font-bold text-[var(--text-main)]">{ACTION_LABELS[e.action] || e.action}</span>
-                  <span>{new Date(e.created_at).toLocaleString('ar-SY')}</span>
+                  <span>{new Date(e.created_at).toLocaleString('ar-SY-u-nu-latn')}</span>
                   {e.chat_jid && <span dir="ltr">{e.chat_jid}</span>}
                   {e.actor && <span>بواسطة: {e.actor === 'system' ? 'النظام' : memberName(e.actor)}</span>}
                 </li>

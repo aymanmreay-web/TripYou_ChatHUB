@@ -161,7 +161,7 @@ function LineGrantRequestsCard() {
                 {r.staff_name} ← خط «{r.line_title}»
               </div>
               <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
-                المحادثة: {r.chat_name || r.contact_name || r.chat_jid} • {new Date(r.created_at).toLocaleString('ar-SA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                المحادثة: {r.chat_name || r.contact_name || r.chat_jid} • {new Date(r.created_at).toLocaleString('ar-SY-u-nu-latn', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -221,7 +221,7 @@ function AdminDashboardContent() {
           <div>
             <h1 className="text-xl font-black text-[var(--text-main)]">لوحة مؤشرات الإدارة</h1>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              أداء حقيقي من الرسائل المخزنة بالقاعدة — {kpis ? `آخر تحديث ${new Date(kpis.generated_at).toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}` : 'جاري التحميل...'} (تحديث تلقائي كل دقيقة)
+              أداء حقيقي من الرسائل المخزنة بالقاعدة — {kpis ? `آخر تحديث ${new Date(kpis.generated_at).toLocaleTimeString('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}` : 'جاري التحميل...'} (تحديث تلقائي كل دقيقة)
             </p>
           </div>
         </div>

@@ -44,7 +44,7 @@ export function useFavorites({ pendingChatDeepLink, setDeepLinkTick, routerPush 
             category: f.category,
             title: f.title,
             subtitle: f.subtitle,
-            createdAt: f.created_at ? new Date(f.created_at).toLocaleDateString('ar-SA') : 'سابقاً',
+            createdAt: f.created_at ? new Date(f.created_at).toLocaleDateString('ar-SY-u-nu-latn') : 'سابقاً',
             meta: f.meta,
           }));
           setFavoritesList(mapped);
@@ -88,7 +88,7 @@ export function useFavorites({ pendingChatDeepLink, setDeepLinkTick, routerPush 
           title: item.title,
           subtitle: item.subtitle,
           meta: { ...item.meta, ...plan.add.meta },
-          createdAt: new Date().toLocaleDateString('ar-SA'),
+          createdAt: new Date().toLocaleDateString('ar-SY-u-nu-latn'),
         };
         const updated = [newFav, ...favoritesList];
         setFavoritesList(updated);
@@ -146,7 +146,7 @@ export function useFavorites({ pendingChatDeepLink, setDeepLinkTick, routerPush 
         title: item.title,
         subtitle: item.subtitle,
         meta: item.meta,
-        createdAt: new Date().toLocaleDateString('ar-SA'),
+        createdAt: new Date().toLocaleDateString('ar-SY-u-nu-latn'),
       };
       const updated = [newFav, ...favoritesList];
       setFavoritesList(updated);

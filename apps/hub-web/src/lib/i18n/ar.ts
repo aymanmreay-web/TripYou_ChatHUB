@@ -151,7 +151,7 @@ export const AR = {
     reactionBy: 'تفاعل',
     deleteForMe: 'حذف عندي',
     deleteForEveryone: 'حذف للجميع',
-    deletedMessage: 'حُذفت هذه الرسالة',
+    deletedMessage: 'حُذفت هذه الرسالة', deletedForMeTombstone: 'حذفتَ هذه الرسالة عندك', deletedForEveryoneTombstone: 'حُذفت هذه الرسالة للجميع',
     /** spec E: نص اقتباس يشير إلى رسالة أصلية محذوفة للجميع */
     quotedDeleted: 'الرسالة الأصلية محذوفة',
     deletedForMeDone: 'حُذفت الرسالة عندك وسُجّلت في سلة المحذوفات',

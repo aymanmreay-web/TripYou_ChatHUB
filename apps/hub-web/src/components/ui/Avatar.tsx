@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { initials, shortName } from '../../lib/nameUtils';
+import { initialsOrLetter, shortName } from '../../lib/nameUtils';
+import { User } from 'lucide-react';
 
 /* WP3: ألوان Google من متغيرات الثيم (--g1..--g4) لا قيماً ثابتة */
 const TONES = ['var(--g1)', 'var(--g2)', 'var(--g3)', 'var(--g4)'];
@@ -27,7 +28,7 @@ export interface AvatarProps {
 }
 
 /** أفاتار بالحرفين الأولين. الحلقة تُستخدم للمحادثات غير المقروءة أو الملف الشخصي. */
-export function Avatar({ name, seed, size = 44, ring = false, presenceColor, shape = 'squircle', className = '', src, fallbackSrc }: AvatarProps) {
+export function Avatar({ name, seed, size = 44, ring = false, presenceColor, shape = 'circle', className = '', src, fallbackSrc }: AvatarProps) {
   const c = tone(seed ?? name);
   const radius = shape === 'circle' ? 'rounded-full' : 'rounded-[34%]';
   const ringRadius = shape === 'circle' ? 'rounded-full' : 'rounded-[38%]';
@@ -53,7 +54,7 @@ export function Avatar({ name, seed, size = 44, ring = false, presenceColor, sha
           fontFamily: 'var(--font-head)',
         }}
       >
-        {initials(name)}
+        {initialsOrLetter(name, '') || <User size={size * 0.52} strokeWidth={1.75} aria-hidden />}
       </span>
       {imgSrc && (
         <img

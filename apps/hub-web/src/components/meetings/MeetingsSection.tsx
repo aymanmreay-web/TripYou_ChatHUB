@@ -336,7 +336,7 @@ export function MeetingsSection({ canCreate, previewData }: { canCreate: boolean
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 text-base font-bold text-[var(--text-main)]">
                 <CalendarDays className="h-5 w-5" aria-hidden />
-                {AR.meetings.calendar} — {cursor.toLocaleDateString('ar', { month: 'long', year: 'numeric' })}
+                {AR.meetings.calendar} — {cursor.toLocaleDateString('ar-SY-u-nu-latn', { month: 'long', year: 'numeric' })}
               </h2>
               <div className="flex items-center gap-2">
                 <div className="flex overflow-hidden rounded-full border border-[var(--border-subtle)]">
@@ -421,7 +421,7 @@ export function MeetingsSection({ canCreate, previewData }: { canCreate: boolean
             </div>
             <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
               <h3 className="mb-1 text-sm font-bold text-[var(--text-main)]">
-                {AR.meetings.dayMeetings} — {selectedDay.toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' })}
+                {AR.meetings.dayMeetings} — {selectedDay.toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' })}
               </h3>
               {dayMeetings.length === 0 ? (
                 <p className="py-2 text-xs text-[var(--text-muted)]">{AR.meetings.noDay}</p>

@@ -229,7 +229,7 @@ function GroupsPageContent() {
         </select>
         <span className="text-[10px] text-[var(--text-muted)]">
           {filtered.length} مجموعة
-          {lastSync ? ` • آخر مزامنة ${new Date(lastSync).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' })}` : ' • لم تتم مزامنة بعد'}
+          {lastSync ? ` • آخر مزامنة ${new Date(lastSync).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' })}` : ' • لم تتم مزامنة بعد'}
         </span>
       </div>
 

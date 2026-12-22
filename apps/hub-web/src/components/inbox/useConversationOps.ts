@@ -1171,7 +1171,7 @@ export function useConversationOps({
                   media_type: 'text',
                   status: 'delivered',
                   line_id: activeConversation.line_id || selectedInstanceName,
-                  created_at: p.pinned_at ? new Date(p.pinned_at).toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }) : '',
+                  created_at: p.pinned_at ? new Date(p.pinned_at).toLocaleTimeString('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' }) : '',
                   timestamp: p.pinned_at,
                   is_pinned: true,
                   pinned_duration: p.duration,

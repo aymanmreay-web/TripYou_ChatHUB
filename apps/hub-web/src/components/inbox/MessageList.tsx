@@ -231,7 +231,7 @@ export function MessageList({
           </div>
           {isSuperAdmin && onAdminForceUnlock && (
             <p className="max-w-md text-[11px] text-[var(--text-muted)]">
-              بصفتك مديراً أعلى يمكنك فتح القفل نهائياً دون الرمز — يُسجَّل الإجراء في سجل التدقيق.
+              بصفتك مديراً أعلى يمكنك فتح القفل نهائياً دون الرمز.
             </p>
           )}
         </div>

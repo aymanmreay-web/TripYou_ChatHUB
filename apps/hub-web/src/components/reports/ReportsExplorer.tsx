@@ -402,7 +402,7 @@ export function ReportsExplorer({ mode }: { mode: 'admin' | 'mine' }) {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-n-500">
                   <span>{result.code} · {result.title} — {result.familyTitle}</span>
                   <span>{result.rangeLabel}</span>
-                  <span>{T.generatedAt}: {new Date(result.generatedAt).toLocaleString('ar-SY', { timeZone: result.timezone })}</span>
+                  <span>{T.generatedAt}: {new Date(result.generatedAt).toLocaleString('ar-SY-u-nu-latn', { timeZone: result.timezone })}</span>
                   <span>{T.timezoneNote}</span>
                 </div>
                 {result.kpis.length > 0 && (

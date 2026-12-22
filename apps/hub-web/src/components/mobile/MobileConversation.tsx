@@ -81,7 +81,7 @@ function dayLabel(ts: number | undefined): string | null {
   const diffDays = Math.round((startOf(now) - startOf(d)) / 86400000);
   if (diffDays === 0) return 'اليوم';
   if (diffDays === 1) return 'أمس';
-  return d.toLocaleDateString('ar-SA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 /**
@@ -456,7 +456,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                 media_type: 'text',
                 status: 'delivered',
                 line_id: conv.line_id || 'Master',
-                created_at: p.pinned_at ? new Date(p.pinned_at).toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }) : '',
+                created_at: p.pinned_at ? new Date(p.pinned_at).toLocaleTimeString('ar-SY-u-nu-latn', { hour: '2-digit', minute: '2-digit' }) : '',
                 ts: p.pinned_at ? new Date(p.pinned_at).getTime() : undefined,
                 is_pinned: true,
                 pinned_duration: p.duration,
@@ -1903,7 +1903,7 @@ export function MobileConversation({ data, onBack, onConversationAction }: Mobil
                     >
                       <span className="block truncate text-[13.5px] leading-relaxed text-[var(--text-main)]">{snippet}</span>
                       <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
-                        {new Date(msg.ts ?? Date.parse(msg.created_at)).toLocaleString('ar', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                        {new Date(msg.ts ?? Date.parse(msg.created_at)).toLocaleString('ar-SY-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                         {msg.direction === 'out' ? ' • أنت' : ''}
                       </span>
                     </button>

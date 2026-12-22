@@ -313,7 +313,7 @@ function CampaignsAdminContent() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-n-800 dark:text-n-100">{c.title}</h3>
                   <span className="rounded-full bg-n-100 px-2 py-0.5 text-[11px] font-semibold text-n-600 dark:bg-n-800 dark:text-n-300">{c.recipients_count} مستلم</span>
-                  <span className="text-[11px] text-n-400">{new Date(c.created_at).toLocaleString('ar')}</span>
+                  <span className="text-[11px] text-n-400">{new Date(c.created_at).toLocaleString('ar-SY-u-nu-latn')}</span>
                 </div>
                 {(c.approval.reasons ?? []).length > 0 && (
                   <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">سبب طلب الموافقة: {(c.approval.reasons ?? []).join('؛ ')}</p>

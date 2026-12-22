@@ -85,7 +85,7 @@ function currentWeek(): DayCell[] {
     const d = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + i);
     cells.push({
       key: localDayKey(d),
-      name: d.toLocaleDateString('ar', { weekday: 'long' }),
+      name: d.toLocaleDateString('ar-SY-u-nu-latn', { weekday: 'long' }),
       num: d.getDate(),
       isToday: d.toDateString() === now.toDateString(),
     });

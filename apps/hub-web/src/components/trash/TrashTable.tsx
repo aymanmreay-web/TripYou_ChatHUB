@@ -20,7 +20,7 @@ interface Props {
 
 function fmtDate(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 /** جدول سلة المحذوفات (16-ج): النوع، العنصر، حذفه، متى، يُمسح بعد + إجراءات */

@@ -815,7 +815,7 @@ export function ConversationInfoPanel({
                           <span className="text-list font-medium text-[var(--text-main)]">{pt.full_name}</span>
                           <span className="text-meta text-[var(--text-muted)]">
                             مشاركة — قراءة + رد
-                            {pt.created_at ? ` · منذ ${new Date(pt.created_at).toLocaleDateString('ar', { dateStyle: 'medium' })}` : ''}
+                            {pt.created_at ? ` · منذ ${new Date(pt.created_at).toLocaleDateString('ar-SY-u-nu-latn', { dateStyle: 'medium' })}` : ''}
                           </span>
                         </div>
                       ))}
@@ -865,7 +865,7 @@ export function ConversationInfoPanel({
                                     ? 'مرفوض'
                                     : 'معلّق'}
                               {' · '}
-                              {new Date(r.created_at).toLocaleDateString('ar', { dateStyle: 'medium' })}
+                              {new Date(r.created_at).toLocaleDateString('ar-SY-u-nu-latn', { dateStyle: 'medium' })}
                             </span>
                           </div>
                         ))
@@ -890,14 +890,14 @@ export function ConversationInfoPanel({
                         >
                           <span className="text-list text-[var(--text-main)]">{activityEventLabel(ev)}</span>
                           <span className="shrink-0 text-meta text-[var(--text-muted)]">
-                            {new Date(ev.at).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}
+                            {new Date(ev.at).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })}
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
                     <span className="text-meta text-[var(--text-muted)]">
-                      لا أحداث مسجلة بعد — يُسجَّل الإسناد والحالة والحلّ من اليوم فصاعداً.
+                      لا أحداث مسجلة بعد.
                     </span>
                   )}
                 </SectionCard>
@@ -968,7 +968,7 @@ export function ConversationInfoPanel({
                               <span className="text-[var(--text-muted)]"> · NPS: {csatLast.nps_category}</span>
                             )}
                             <span className="block text-meta text-[var(--text-muted)] mt-0.5">
-                              {new Date(csatLast.created_at).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}
+                              {new Date(csatLast.created_at).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })}
                             </span>
                           </span>
                         ) : (
@@ -986,7 +986,7 @@ export function ConversationInfoPanel({
                     <h3 className="flex items-center gap-1.5 text-list font-bold text-[var(--text-main)]">
                       <span className="text-[var(--text-muted)]"><Users className="w-4 h-4" /></span>
                       {T.tabMembers}
-                      {members ? ` (${members.length})` : conv.participant_count ? ` (${conv.participant_count})` : ''}
+                      {conv.participant_count ? ` (${conv.participant_count})` : members ? ` (${members.length})` : ''}
                     </h3>
                   </div>
                   <div className="pb-2">
