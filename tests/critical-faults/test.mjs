@@ -1,7 +1,8 @@
 /** @task اختبارات منع عودة أعطال الحزمة الثالثة الحرجة */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-const R = new URL('../..', import.meta.url).pathname;
+import { fileURLToPath } from 'node:url';
+const R = fileURLToPath(new URL('../..', import.meta.url));
 const read = (p) => readFileSync(join(R, p), 'utf8');
 let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) { pass++; } else { fail++; console.error('FAIL', name); } };

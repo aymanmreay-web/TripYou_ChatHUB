@@ -3,7 +3,7 @@ import { q } from '../../../lib/pg';
 import { requirePermission, denyUnless, can } from '../../../lib/serverAuth';
 import { insertNotification } from '../../../lib/webhookHandlers/notify';
 
-import { denyConversation, readableInstances } from '../../../lib/access';
+import { denyConversation, readableInstances } from '../../../lib/access'; import { resolveTenantForStaff, tenantClause } from '../../../lib/tenant';
 import { computeAccessForJids } from '../../../lib/conversationAccess';
 import { writeAssignmentHistory } from '../../../lib/requests/engine';
 import {
@@ -12,7 +12,6 @@ import {
 } from '../../../lib/reports/conversationEvents';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-
 /**
  * م3 — وسيط المحادثات: الحالة والإسناد والوسوم من قاعدة البيانات الحقيقية.
  * (hub.* جداول حقيقية — public.* واجهات عرض)
@@ -78,6 +77,7 @@ export async function GET(req: NextRequest) {
       }
       // FIX-INBOX-2: كل عنصر يحمل db_id (معرّف صف المحادثة) وinstance_name
       // حتى تربط الواجهة بطاقة المهام بالصف الحقيقي على خطّ المحادثة نفسه.
+      const tenant = tenantClause(await resolveTenantForStaff(auth.staffId), 'c.tenant_id', 3);
       const items = await q(
         `select c.id as db_id, l.instance_name, c.chat_jid, c.status, c.updated_at, s.full_name as assigned_staff_name, c.assigned_staff_id,
                 coalesce(nullif(k.display_name, ''), nullif(k.full_name, ''), nullif(g.subject, ''), c.title) as resolved_title,
@@ -112,9 +112,9 @@ export async function GET(req: NextRequest) {
          left join hub.whatsapp_groups g on (g.group_jid = c.chat_jid or g.id = c.group_id)
          left join hub.conversation_tags ct on ct.conversation_id = c.id
          left join hub.hub_tags t on t.id = ct.tag_id
-         where c.chat_jid = any($1::text[]) and l.instance_name = any($2::text[])
+         where c.chat_jid = any($1::text[]) and l.instance_name = any($2::text[])${tenant.sql}
          group by c.id, l.instance_name, c.chat_jid, c.status, c.updated_at, s.full_name, c.assigned_staff_id, k.display_name, k.full_name, g.subject, k.wa_jid, g.group_jid, k.avatar_url, g.picture_url`,
-        [jids, instances]
+        [jids, instances, ...tenant.params]
       );
       // ASSIGN-FIX: مستوى الوصول لكل محادثة من نموذج الرؤية الواحد على
       // الخادم — الواجهة تستهلكه ولا تعيد حساب الرؤية محلياً.
