@@ -19,6 +19,10 @@ html {
   --ds-danger: var(--bad);
   --ds-success: var(--ok);
   --ds-warning: var(--warn);
+  /* قيمتا المحاكاة المعتمدة (الجولة 15) بلا مقابل دلالي قائم:
+     خلفية نافذة المحادثة والفقاعة الصادرة الخضراء الفاتحة. */
+  --ds-chat-bg: #e9e4da;
+  --ds-bubble-out: #d9f3d2;
 }
 
 /* الوضع الفاتح: لون التمييز مشبّع، فيحمل نصاً أبيض فوقه. */
@@ -32,6 +36,10 @@ html.light {
 /* الوضع الداكن: لون التمييز باستيل فاتح (globals.css: --accent-d)،
    فالنص فوقه بلون خلفية الثيم الداكنة نفسها ليبقى مقروءاً. */
 html.dark {
+  /* في الداكن تشتق خلفية المحادثة والفقاعة الصادرة من الثيم نفسه
+     حتى تبقى الواجهة محكومة بالمظهر والثيمات لا بقيم فاتحة ثابتة. */
+  --ds-chat-bg: color-mix(in srgb, var(--ds-surface) 55%, var(--ds-bg));
+  --ds-bubble-out: color-mix(in srgb, var(--ds-success) 30%, var(--ds-surface));
   --ds-on-accent: var(--bg-main);
   --ds-danger: var(--bad, #f28b82);
   --ds-success: var(--ok, #81c995);
