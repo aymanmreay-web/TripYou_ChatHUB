@@ -138,5 +138,54 @@ const api = read('apps/hub-web/src/lib/inbox-v2/api.ts');
 ok(api.includes('/chats') && api.includes('fetchConversationsBatch') && api.includes('mapEligibleLines'),
   'list wired to chats + db batch + eligible lines');
 
+
+// ربط الواجهة الجديدة ببقية أقسام المنصة (منع عودة الكسور)
+const ws = read('apps/hub-web/src/components/inbox-v2/InboxV2Workspace.tsx');
+ok(ws.includes('useMobileShell') && ws.includes('setInConversation') && ws.includes('setChatsUnreadTotal'),
+  'mobile shell bridge published (tab bar hides in conversation, unread badge)');
+ok(!ws.includes('MOBILE_NAV') && !ws.includes("aria-label=\"التنقل السفلي\""),
+  'no duplicate mobile bottom nav inside workspace');
+ok(ws.includes("permissions?.includes('inbox.delete')") && ws.includes('currentUserId'),
+  'trash permission + current user passed to list');
+const list = read('apps/hub-web/src/components/inbox-v2/V2ConversationList.tsx');
+ok(list.includes('c.assigneeId !== props.currentUserId'), 'mine filter is assignee is me');
+ok(list.includes("'trash'") && list.includes('سلة المحذوفات'), 'trash row action present');
+ok(api.includes('/api/conversations/trash'), 'trash wired to server registry route');
+ok(api.includes('resolveSendText') && api.includes('composeMediaCaption'),
+  'signature policy compose wired for text and media');
+ok(api.includes('override_quiet') && api.includes('cross_line_confirmed'),
+  'guard confirm flags wired');
+const guard = read('apps/hub-web/src/components/inbox-v2/useGuardConfirm.ts');
+ok(hook.includes('withGuardConfirm') && guard.includes("code === 'quiet_hours'") &&
+   guard.includes('cross_line_confirm_required') && guard.includes('useOverlay'),
+  'guard confirm sheet via unified ask');
+ok(hook.includes("rowActionApi(conv, 'read')"), 'opening conversation marks read server-side');
+const deep = read('apps/hub-web/src/lib/inbox/deepLink.ts');
+ok(deep.includes("params.get('phone')") && deep.includes("delete('phone')"),
+  'contacts ?phone= deep link consumed');
+const favMobile = read('apps/hub-web/src/components/mobile/MobileFavorites.tsx');
+ok(favMobile.includes('/inbox?chat='), 'mobile favorites opens the conversation itself');
+const details = read('apps/hub-web/src/components/inbox-v2/V2DetailsPane.tsx');
+ok(details.includes('fetchStaffOptions') && details.includes('/api/statuses') &&
+   details.includes("patchConv({ staff_id:") && details.includes("patchConv({ status:"),
+  'assign + dynamic status wired in details');
+ok(details.includes("can('inbox.assign')") && details.includes("can('inbox.change_status')"),
+  'assign/status permission gated in UI, server final guard');
+const tabs = read('apps/hub-web/src/components/inbox-v2/V2DetailsTabs.tsx');
+ok(tabs.includes('statusLabel(conv.statusLabel'), 'status shown with arabic label not raw code');
+// لا مرجع استيراد لملف واجهة محذوف في كل src
+let deletedRefs = 0;
+for (const f of walk(join(R, 'apps/hub-web/src'))) {
+  const src = readFileSync(f, 'utf8');
+  if (/from\s+['"][^'"]*components\/inbox\/|from\s+['"][^'"]*MobileConversation|from\s+['"][^'"]*useMobileInboxData/.test(src)) deletedRefs++;
+}
+ok(deletedRefs === 0, 'no import references deleted conversation UI');
+// مسارات الأقسام التي تربطها الواجهة موجودة صفحاتها
+const sectionRoutes = ['module/contacts', 'module/tasks', 'module/favorites', 'module/meetings',
+  'module/notifications', 'module/campaigns', 'admin/channels', 'admin/tags', 'admin/signatures',
+  'admin/system', 'settings/appearance', 'profile', 'inbox'];
+ok(sectionRoutes.every((r) => existsSync(join(R, 'apps/hub-web/src/app', r, 'page.tsx'))),
+  'all linked platform section routes exist');
+
 console.log(`inbox-v2: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -20,7 +20,10 @@ export const DEEP_LINK_OUT_OF_SCOPE_MESSAGE =
 export function readChatDeepLinkParam(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return new URLSearchParams(window.location.search).get('chat');
+    const params = new URLSearchParams(window.location.search);
+    // جهات الاتصال تربط بـ ?phone=<رقم أو jid> — نفس عقد الفتح، والمطابقة
+    // الرقمية في findDeepLinkTarget تحسمه للمحادثة الصحيحة.
+    return params.get('chat') || params.get('phone');
   } catch {
     return null;
   }
@@ -32,6 +35,7 @@ export function stripChatDeepLinkParam(): void {
   try {
     const url = new URL(window.location.href);
     url.searchParams.delete('chat');
+    url.searchParams.delete('phone');
     window.history.replaceState({}, '', url.toString());
   } catch { /* صامت */ }
 }

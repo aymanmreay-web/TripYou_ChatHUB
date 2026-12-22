@@ -25,6 +25,8 @@ interface Props {
   onRetry: () => void;
   pinnedOpen: boolean;
   onTogglePinned: () => void;
+  currentUserId?: string;
+  canTrash?: boolean;
   onHideList: () => void;
   isMobile?: boolean;
 }
@@ -53,12 +55,12 @@ export function V2ConversationList(props: Props) {
       if (tab === 'archived' && !c.isArchived) return false;
       if (tab === 'unread' && (c.unreadCount === 0 || c.isMuted)) return false;
       if (tab === 'pinned' && !c.isPinned) return false;
-      if (tab === 'mine' && !c.assigneeId && !c.assigneeName) return false;
+      if (tab === 'mine' && c.assigneeId !== props.currentUserId) return false;
       if (lineFilter && c.lineId !== lineFilter) return false;
       if (q && !c.title.toLowerCase().includes(q) && !(c.phone || '').includes(q)) return false;
       return true;
     });
-  }, [conversations, channelConvs, tab, search, lineFilter]);
+  }, [conversations, channelConvs, tab, search, lineFilter, props.currentUserId]);
 
   const rowTouch = (conv: V2ConvItem) => isMobile ? {
     onTouchStart: (e: React.TouchEvent) => {
@@ -83,6 +85,7 @@ export function V2ConversationList(props: Props) {
     { action: 'mute', label: sheetConv.isMuted ? 'إلغاء الكتم' : 'كتم' },
     { action: 'favorite', label: sheetConv.isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة' },
     { action: 'read', label: 'تعليم كمقروءة' },
+    ...(props.canTrash ? [{ action: 'trash' as V2RowAction, label: 'نقل إلى سلة المحذوفات' }] : []),
   ] : [];
 
   return (

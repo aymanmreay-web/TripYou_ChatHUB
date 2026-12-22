@@ -186,8 +186,8 @@ check('التبويبات: شارة العدد (لا شارة عند الصفر�
 });
 
 check('الأوراق: ارتفاعا الورقة من FOUNDATIONS (55% / 92%)', () => {
-  assert.equal(sheetHeightClass('short'), 'h-[55dvh]');
-  assert.equal(sheetHeightClass('tall'), 'h-[92dvh]');
+  assert.equal(sheetHeightClass('short'), 'max-h-[min(55dvh,calc(100dvh-var(--bottom-inset)-8px))]');
+  assert.equal(sheetHeightClass('tall'), 'h-[92dvh] max-h-[calc(100dvh-var(--bottom-inset)-8px)]');
 });
 
 /* ─── 4) عقود الهيكل المصدرية ─── */
@@ -290,7 +290,7 @@ check('المهام والجهات والمفضلة والردود: نفس مس�
 });
 
 check('عمق الوارد: بحث وقفل خادمي في الواجهة الجديدة', () => {
-  const pane = read('apps/hub-web/src/components/inbox-v2/V2ChatPane.tsx');
+  const pane = read('apps/hub-web/src/components/inbox-v2/V2ChatHeader.tsx');
   assert.ok(pane.includes('ابحث داخل الرسائل'), 'بحث داخل المحادثة');
   const details = read('apps/hub-web/src/components/inbox-v2/V2DetailsPane.tsx');
   assert.ok(details.includes('/api/conversations/locks'), 'القفل عبر المسار الخادمي');

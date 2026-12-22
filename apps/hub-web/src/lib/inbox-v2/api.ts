@@ -8,6 +8,19 @@ import type { LineScopeUser } from '../inbox/lineEligibility';
 import type { V2ConvItem, V2LineOption, V2Message, V2RowAction } from '../../components/inbox-v2/types';
 import { dedupeDisplay, groupMapOf, mapChat, mapEligibleLines, mergeDbAndPersonal, splitChannels } from './mapList';
 import { mapMessages } from './mapMessages';
+import { composeMediaCaption, resolveSendText } from '../inbox/signatureSend';
+
+/** أعلام تأكيد الحارس الخادمي: ساعات الهدوء والرد عبر الخطوط. */
+export interface SendConfirmFlags { overrideQuiet?: boolean; crossLineConfirmed?: boolean }
+const confirmBody = (f?: SendConfirmFlags) => ({
+  ...(f?.overrideQuiet ? { override_quiet: true } : {}),
+  ...(f?.crossLineConfirmed ? { cross_line_confirmed: true } : {}),
+});
+/** رسالة الخادم ورمزه من رد فاشل — الحارس يسمي سببه فلا رسالة عامة. */
+export async function sendErrorOf(res: Response): Promise<{ code?: string; error?: string }> {
+  try { const j = await res.clone().json(); return { code: j?.code, error: j?.error }; }
+  catch { return {}; }
+}
 
 const getJson = async (url: string) => {
   const res = await fetch(url, { cache: 'no-store' });
@@ -79,11 +92,17 @@ export async function fetchMessages(conv: V2ConvItem, ownDigits: Set<string>): P
   return mapMessages(records, conv, hidden, ownDigits);
 }
 
-export const sendText = (conv: V2ConvItem, line: string, text: string) =>
-  postJson(`/api/evolution/instances/${encodeURIComponent(line)}/messages`,
-    { to: conv.chatJid, text, conversation_instance: conv.lineId });
+export async function sendText(conv: V2ConvItem, line: string, text: string, flags?: SendConfirmFlags) {
+  // التوقيع بسياسة قسم التواقيع: تركيب الخادم وحده يحسم (مجموعات/مفاتيح مدير)
+  const resolved = await resolveSendText({ text, line, legacySignature: '', isGroup: conv.isGroup });
+  return postJson(`/api/evolution/instances/${encodeURIComponent(line)}/messages`, {
+    to: conv.chatJid, text: resolved.textToSend, conversation_instance: conv.lineId,
+    ...(resolved.storedSignature ? { signature: resolved.storedSignature } : {}),
+    ...confirmBody(flags),
+  });
+}
 
-export async function sendMedia(conv: V2ConvItem, line: string, file: File, caption: string) {
+export async function sendMedia(conv: V2ConvItem, line: string, file: File, caption: string, flags?: SendConfirmFlags) {
   const base64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
@@ -92,21 +111,26 @@ export async function sendMedia(conv: V2ConvItem, line: string, file: File, capt
   });
   const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/')
     ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'document';
+  const signed = await composeMediaCaption({ caption, line, legacySignature: '', isGroup: conv.isGroup });
   return postJson(`/api/evolution/instances/${encodeURIComponent(line)}/media`, {
     to: conv.chatJid, mediaType, mimeType: file.type, media: base64,
-    caption, fileName: file.name, conversation_instance: conv.lineId,
+    caption: signed.caption, fileName: file.name, conversation_instance: conv.lineId,
+    ...(signed.signature ? { signature: signed.signature } : {}),
+    ...confirmBody(flags),
   });
 }
 
-export async function sendSticker(conv: V2ConvItem, line: string, blob: Blob) {
+export async function sendSticker(conv: V2ConvItem, line: string, blob: Blob, flags?: SendConfirmFlags) {
   const base64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || '').split(';base64,')[1] || '');
     reader.onerror = () => reject(new Error('read'));
     reader.readAsDataURL(blob);
   });
-  return postJson(`/api/evolution/instances/${encodeURIComponent(line)}/rich`,
-    { to: conv.chatJid, kind: 'sticker', sticker: base64, conversation_instance: conv.lineId });
+  return postJson(`/api/evolution/instances/${encodeURIComponent(line)}/rich`, {
+    to: conv.chatJid, kind: 'sticker', sticker: base64, conversation_instance: conv.lineId,
+    ...confirmBody(flags),
+  });
 }
 
 export const sendReaction = (conv: V2ConvItem, msg: V2Message, emoji: string) =>
@@ -135,6 +159,14 @@ export async function rowActionApi(conv: V2ConvItem, action: V2RowAction): Promi
       return res.ok;
     }
     return (await postJson('/api/favorites', { category: 'conversation', item_id: conv.chatJid, title: conv.title })).ok;
+  }
+  if (action === 'trash') {
+    // سلة المحذوفات: تسجيل فقط بصلاحية inbox.delete خادمياً، لا حذف صفوف
+    const res = await postJson('/api/conversations/trash',
+      { items: [{ chat_jid: conv.chatJid, instance: conv.lineId, title: conv.title }] });
+    if (!res.ok) return false;
+    const j = await res.json().catch(() => null);
+    return Array.isArray(j?.results) ? j.results.some((r: any) => r.ok) : true;
   }
   return (await postJson('/api/conversations', { ...body, mark_read: true }, 'PATCH')).ok;
 }

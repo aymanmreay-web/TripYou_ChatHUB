@@ -1,28 +1,24 @@
 /**
  * @task حاوية واجهة المحادثات الجديدة: سطح مكتب ثلاثي الأعمدة وموبايل مخصص
- * بتنقل سفلي حقيقي لمسارات المنصة القائمة (جهات/مهام/ملفي) وكتم صوت ومبدّل عرض.
+ * مربوط بهيكل المنصة: شريط تبويبات الجوال في AppShell هو التنقل السفلي
+ * الوحيد (يختفي داخل المحادثة وشارة غير المقروء من هنا)، وكتم صوت ومبدّل عرض.
  */
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { CheckSquare, Menu, MessageSquare, Monitor, Smartphone, Users, Volume2, VolumeX } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Monitor, Smartphone, Volume2, VolumeX } from 'lucide-react';
 import { useInboxV2Data } from './useInboxV2Data';
 import { V2ConversationList } from './V2ConversationList';
 import { V2ChatPane } from './V2ChatPane';
 import { V2DetailsPane } from './V2DetailsPane';
-import type { V2MobileNav } from './types';
 import { isSoundMuted, toggleSoundMuted } from '../../design-system/services/soundService';
+import { useApp } from '../../context/AppContext';
+import { useMobileShell } from '../mobile/MobileShellContext';
 
-const MOBILE_NAV: Array<{ key: V2MobileNav; label: string; icon: typeof MessageSquare; href?: string }> = [
-  { key: 'chats', label: 'المحادثات', icon: MessageSquare },
-  { key: 'contacts', label: 'جهات الاتصال', icon: Users, href: '/module/contacts' },
-  { key: 'tasks', label: 'المهام', icon: CheckSquare, href: '/module/tasks' },
-  { key: 'more', label: 'المزيد', icon: Menu, href: '/profile' },
-];
 
 export function InboxV2Workspace() {
-  const router = useRouter();
+  const { user } = useApp();
+  const shell = useMobileShell();
   const data = useInboxV2Data();
   const [showDetails, setShowDetails] = useState(false);
   const [listHidden, setListHidden] = useState(false);
@@ -30,6 +26,16 @@ export function InboxV2Workspace() {
   const [mobileView, setMobileView] = useState<'list' | 'chat' | 'details'>('list');
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [muted, setMuted] = useState(() => isSoundMuted());
+
+  // جسر هيكل الجوال: داخل محادثة/تفاصيل يختفي شريط تبويبات المنصة
+  // ويحل المؤلف محله، وشارة غير المقروء من مجموع القائمة الحقيقي.
+  const { setInConversation, setChatsUnreadTotal } = shell;
+  const unreadTotal = data.conversations.reduce((sum, c) => sum + (c.isArchived ? 0 : c.unreadCount), 0);
+  useEffect(() => {
+    setInConversation(mobileView !== 'list');
+    return () => setInConversation(false);
+  }, [mobileView, setInConversation]);
+  useEffect(() => { setChatsUnreadTotal(unreadTotal); }, [unreadTotal, setChatsUnreadTotal]);
 
   const selectConv = (id: string) => { data.selectConv(id); setMobileView('chat'); };
   const openDetails = () => {
@@ -44,6 +50,8 @@ export function InboxV2Workspace() {
     selectedId: data.selectedId, loading: data.loadingList, error: data.listError,
     onSelect: selectConv, onRowAction: data.rowAction, onRetry: data.reloadList,
     pinnedOpen, onTogglePinned: () => setPinnedOpen((v) => !v),
+    currentUserId: user?.id,
+    canTrash: user?.role === 'super_admin' || Boolean(user?.permissions?.includes('inbox.delete')),
   };
   const chatProps = {
     conv: data.activeConv, messages: data.messages, lines: data.lines, loading: data.loadingChat,
@@ -62,40 +70,13 @@ export function InboxV2Workspace() {
         ? 'mx-auto flex h-full w-full max-w-[400px] flex-col overflow-hidden rounded-[28px] border-4 p-2 shadow-2xl'
         : 'flex h-full flex-col'}
       style={{ borderColor: inFrame ? 'var(--ds-border)' : 'transparent', background: 'var(--ds-bg)' }}>
-      <div className="min-h-0 flex-1">
+      <div className={mobileView === 'list' && !inFrame ? 'min-h-0 flex-1 pb-[calc(52px+env(safe-area-inset-bottom))]' : 'min-h-0 flex-1'}>
         {mobileView === 'list' && <V2ConversationList {...listProps} onHideList={() => {}} isMobile />}
         {mobileView === 'chat' && (
           <V2ChatPane {...chatProps} onBack={() => setMobileView('list')} onCloseChat={() => setMobileView('list')} />
         )}
         {mobileView === 'details' && <V2DetailsPane {...detailsProps} onClose={() => setMobileView('chat')} />}
       </div>
-      {mobileView === 'list' && (
-        <nav aria-label="التنقل السفلي" className="mt-2 grid grid-cols-4 gap-1 rounded-2xl border p-1.5"
-          style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)' }}>
-          {MOBILE_NAV.map((item) => {
-            const Icon = item.icon;
-            const active = item.key === 'chats';
-            return (
-              <button key={item.key} type="button"
-                onClick={() => { if (item.href) router.push(item.href); }}
-                className="relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-bold transition-opacity duration-200 hover:opacity-80"
-                style={{
-                  color: active ? 'var(--ds-accent)' : 'var(--ds-text-muted)',
-                  background: active ? 'var(--ds-accent-soft)' : 'transparent',
-                }}>
-                <Icon className="h-5 w-5" strokeWidth={1.75} />
-                <span>{item.label}</span>
-                {item.key === 'chats' && data.counts.unread > 0 && (
-                  <span className="absolute left-2 top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold tabular-nums"
-                    style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
-                    <bdi dir="ltr">{data.counts.unread}</bdi>
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      )}
     </div>
   );
 

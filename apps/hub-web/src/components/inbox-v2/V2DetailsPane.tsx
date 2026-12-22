@@ -12,6 +12,9 @@ import { V2DetailsTabs } from './V2DetailsTabs';
 import { memberCountLabel } from '../../lib/inbox-v2/mapList';
 import { downloadTextFile, formatChatTranscript } from '../../lib/inbox/exportChat';
 import { notify } from '../overlay/notify';
+import { useApp } from '../../context/AppContext';
+import { fetchStaffOptions, type StaffOption } from '../settings/inboxes/inboxAdminShared';
+import { setDynamicStatuses, statusLabel, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
 
 interface Props {
   conv: V2ConvItem | null;
@@ -22,15 +25,27 @@ interface Props {
 }
 
 export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload }: Props) {
+  const { user } = useApp();
   const [tab, setTab] = useState<V2InfoTab>('chat');
   const [allTags, setAllTags] = useState<V2Tag[]>([]);
   const [tagPick, setTagPick] = useState('');
+  const [staff, setStaff] = useState<StaffOption[]>([]);
+  const [statuses, setStatuses] = useState<DynamicStatusDef[]>([]);
 
   useEffect(() => {
     fetch('/api/tags', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => setAllTags(Array.isArray(j?.tags)
         ? j.tags.map((t: any) => ({ id: t.id, name: t.name_ar || t.name, color: t.color, kind: t.kind })) : []))
+      .catch(() => {});
+    fetchStaffOptions().then(setStaff).catch(() => {});
+    fetch('/api/statuses', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const defs = Array.isArray(j?.statuses) ? j.statuses : [];
+        setDynamicStatuses(defs);
+        setStatuses(defs);
+      })
       .catch(() => {});
   }, []);
 
@@ -50,6 +65,20 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload }
     });
     if (res.ok) onReload();
     else notify({ kind: 'error', title: 'تعذّر تحديث الوسم.' });
+  };
+
+  const can = (perm: string) => user?.role === 'super_admin' || Boolean(user?.permissions?.includes(perm));
+  const patchConv = async (body: Record<string, unknown>, failTitle: string) => {
+    if (!conv.lineId) return;
+    const res = await fetch('/api/conversations', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_jid: conv.chatJid, instance: conv.lineId, ...body }),
+    });
+    if (res.ok) onReload();
+    else {
+      const j = await res.json().catch(() => null);
+      notify({ kind: 'error', title: j?.error || failTitle });
+    }
   };
 
   const exportChat = () => {
@@ -155,6 +184,34 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload }
                   className="min-h-[40px] rounded-xl px-4 text-xs font-bold"
                   style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>إضافة</button>
               </div>
+            </div>
+            <div className="space-y-2 rounded-2xl border p-3"
+              style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
+              <label className="block text-xs font-extrabold">الإسناد
+                <select dir="rtl" aria-label="إسناد المحادثة"
+                  value={conv.assigneeId || ''}
+                  disabled={!can('inbox.assign') && Boolean(conv.assigneeId)}
+                  onChange={(e) => void patchConv({ staff_id: e.target.value || null }, 'تعذّر تغيير الإسناد.')}
+                  className="mt-1 min-h-[40px] w-full rounded-xl border px-2 text-xs"
+                  style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
+                  <option value="">غير مسندة</option>
+                  {staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+                </select>
+              </label>
+              <label className="block text-xs font-extrabold">الحالة
+                <select dir="rtl" aria-label="حالة المحادثة"
+                  value={(conv.statusLabel || '').toLowerCase()}
+                  disabled={!can('inbox.change_status') && conv.assigneeId !== user?.id}
+                  onChange={(e) => void patchConv({ status: e.target.value }, 'تعذّر تغيير الحالة.')}
+                  className="mt-1 min-h-[40px] w-full rounded-xl border px-2 text-xs"
+                  style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
+                  {!conv.statusLabel && <option value="">بلا حالة</option>}
+                  {statuses.length > 0
+                    ? statuses.map((s) => <option key={s.key} value={s.key}>{s.title_ar}</option>)
+                    : ['open', 'in_progress', 'pending', 'resolved', 'snoozed', 'escalated']
+                        .map((k) => <option key={k} value={k}>{statusLabel(k as never)}</option>)}
+                </select>
+              </label>
             </div>
             <V2DetailsTabs conv={conv} tab="chat" />
             <div className="grid grid-cols-2 gap-2">

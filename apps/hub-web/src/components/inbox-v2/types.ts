@@ -7,8 +7,7 @@ import type { ChatKind } from '../../lib/inbox/chatKind';
 
 export type V2FilterTab = 'all' | 'unread' | 'mine' | 'pinned' | 'archived' | 'channels';
 export type V2InfoTab = 'chat' | 'group' | 'tasks' | 'activity';
-export type V2MobileNav = 'chats' | 'contacts' | 'tasks' | 'more';
-export type V2RowAction = 'pin' | 'archive' | 'mute' | 'favorite' | 'read';
+export type V2RowAction = 'pin' | 'archive' | 'mute' | 'favorite' | 'read' | 'trash';
 
 export interface V2Tag { id: string; name: string; color?: string; kind?: string }
 

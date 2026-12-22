@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, ShieldCheck, User, Users } from 'lucide-react';
 import type { V2ConvItem, V2InfoTab } from './types';
 import { notify } from '../overlay/notify';
+import { statusLabel } from '../../lib/inbox/uiMaps';
 
 const getJson = (url: string) => fetch(url, { cache: 'no-store' })
   .then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -86,7 +87,7 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
             <div className="font-bold">{conv.title}</div>
             {conv.phone && <div className="mt-1 tabular-nums" style={muted}><bdi dir="ltr">{conv.phone}</bdi></div>}
             {conv.assigneeName && <div className="mt-1" style={muted}>المسند إليه: {conv.assigneeName}</div>}
-            {conv.statusLabel && <div className="mt-1" style={muted}>الحالة: {conv.statusLabel}</div>}
+            {conv.statusLabel && <div className="mt-1" style={muted}>الحالة: {statusLabel(conv.statusLabel as never)}</div>}
           </div>
         </div>
       );
