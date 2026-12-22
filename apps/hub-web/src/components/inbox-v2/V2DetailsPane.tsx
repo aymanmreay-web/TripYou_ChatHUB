@@ -6,15 +6,17 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Download, Lock, Star, Tag, User, Users, X } from 'lucide-react';
+import { Download, Star, Tag, User, Users, X } from 'lucide-react';
 import type { V2ConvItem, V2InfoTab, V2Message, V2RowAction, V2Tag } from './types';
 import { V2DetailsTabs } from './V2DetailsTabs';
+import { V2DetailsActions } from './V2DetailsActions';
+import { V2ResolutionQueue } from './V2ResolutionQueue';
+import { fetchTagCategories } from '../../lib/inbox-v2/actions';
+import { V2DetailsAssign } from './V2DetailsAssign';
 import { memberCountLabel } from '../../lib/inbox-v2/mapList';
 import { downloadTextFile, formatChatTranscript } from '../../lib/inbox/exportChat';
 import { notify } from '../overlay/notify';
 import { useApp } from '../../context/AppContext';
-import { fetchStaffOptions, type StaffOption } from '../settings/inboxes/inboxAdminShared';
-import { setDynamicStatuses, statusLabel, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
 
 interface Props {
   conv: V2ConvItem | null;
@@ -22,30 +24,22 @@ interface Props {
   onClose: () => void;
   onRowAction: (conv: V2ConvItem, action: V2RowAction) => void;
   onReload: () => void;
+  onSendText?: (text: string) => Promise<boolean>;
 }
 
-export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload }: Props) {
+export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, onSendText }: Props) {
   const { user } = useApp();
   const [tab, setTab] = useState<V2InfoTab>('chat');
   const [allTags, setAllTags] = useState<V2Tag[]>([]);
   const [tagPick, setTagPick] = useState('');
-  const [staff, setStaff] = useState<StaffOption[]>([]);
-  const [statuses, setStatuses] = useState<DynamicStatusDef[]>([]);
+  const [tagCats, setTagCats] = useState<any[]>([]);
+  const [openCat, setOpenCat] = useState('');
 
   useEffect(() => {
     fetch('/api/tags', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => setAllTags(Array.isArray(j?.tags)
-        ? j.tags.map((t: any) => ({ id: t.id, name: t.name_ar || t.name, color: t.color, kind: t.kind })) : []))
-      .catch(() => {});
-    fetchStaffOptions().then(setStaff).catch(() => {});
-    fetch('/api/statuses', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        const defs = Array.isArray(j?.statuses) ? j.statuses : [];
-        setDynamicStatuses(defs);
-        setStatuses(defs);
-      })
+        ? j.tags.map((t: any) => ({ id: t.id, name: t.name_ar || t.name, color: t.color, kind: t.kind, category_key: t.category_key })) : []))
       .catch(() => {});
   }, []);
 
@@ -67,36 +61,12 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload }
     else notify({ kind: 'error', title: 'تعذّر تحديث الوسم.' });
   };
 
-  const can = (perm: string) => user?.role === 'super_admin' || Boolean(user?.permissions?.includes(perm));
-  const patchConv = async (body: Record<string, unknown>, failTitle: string) => {
-    if (!conv.lineId) return;
-    const res = await fetch('/api/conversations', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_jid: conv.chatJid, instance: conv.lineId, ...body }),
-    });
-    if (res.ok) onReload();
-    else {
-      const j = await res.json().catch(() => null);
-      notify({ kind: 'error', title: j?.error || failTitle });
-    }
-  };
-
   const exportChat = () => {
     const text = formatChatTranscript(conv.title, messages.map((m) => ({
       ts: m.ts, sender_name: m.senderName, direction: m.fromMe ? 'out' : 'in',
       body: m.body, media_type: m.mediaType, media_url: m.mediaUrl, is_deleted: m.isDeleted,
     })));
     downloadTextFile(`${conv.title}.txt`, text);
-  };
-
-  const lockChat = async () => {
-    const res = await fetch('/api/conversations/locks', {
-      method: conv.isLocked ? 'DELETE' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_jid: conv.chatJid, instance: conv.lineId }),
-    });
-    if (res.ok) onReload();
-    else notify({ kind: 'error', title: 'تعذّر تغيير قفل المحادثة.' });
   };
 
   return (
@@ -145,7 +115,7 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload }
             <div className="space-y-2 rounded-2xl border p-3"
               style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
               <div className="flex items-center gap-1.5 text-xs font-extrabold">
-                <Tag className="h-3.5 w-3.5" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} /> الوسوم
+                <Tag className="h-3.5 w-3.5" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} /> وسوم - قوائم المحادثة:
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {conv.tags.length === 0 && <span className="text-xs" style={{ color: 'var(--ds-text-muted)' }}>لا وسوم بعد</span>}
@@ -172,60 +142,64 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload }
                   </div>
                 </div>
               )}
-              <div className="flex gap-2">
-                <select dir="rtl" value={tagPick} onChange={(e) => setTagPick(e.target.value)} aria-label="اختيار وسم"
-                  className="min-h-[40px] min-w-0 flex-1 rounded-xl border px-2 text-xs"
-                  style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
-                  <option value="">اختر وسماً للإضافة</option>
-                  {allTags.filter((t) => !conv.tags.some((c) => c.id === t.id))
-                    .map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select>
-                <button type="button" onClick={() => changeTag(tagPick, 'add')}
-                  className="min-h-[40px] rounded-xl px-4 text-xs font-bold"
-                  style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>إضافة</button>
-              </div>
+              {tagCats.length > 0 ? (
+                <div className="space-y-1.5">
+                  {tagCats.map((c) => {
+                    const key = c.key || c.id;
+                    const catTags = allTags.filter((t: any) => (t as any).category_key === key || (t as any).category === key);
+                    return (
+                      <div key={key}>
+                        <button type="button" onClick={() => setOpenCat(openCat === key ? '' : key)}
+                          className="min-h-[40px] w-full rounded-xl border px-3 text-right text-xs font-bold"
+                          style={{ borderColor: openCat === key ? 'var(--ds-accent)' : 'var(--ds-border)', background: 'var(--ds-surface)' }}>
+                          {c.name_ar || c.name || key}
+                        </button>
+                        {openCat === key && (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {catTags.length === 0 && <span className="text-[11px]" style={{ color: 'var(--ds-text-muted)' }}>لا وسوم في هذا التصنيف</span>}
+                            {catTags.map((t) => {
+                              const current = conv.tags.some((x) => x.id === t.id);
+                              return (
+                                <button key={t.id} type="button"
+                                  onClick={() => changeTag(t.id, current ? 'remove' : 'add')}
+                                  className="min-h-[36px] rounded-full border px-3 py-1 text-[11px] font-bold"
+                                  style={{
+                                    borderColor: current ? 'var(--ds-accent)' : 'var(--ds-border)',
+                                    background: current ? 'var(--ds-accent-soft)' : 'var(--ds-surface)',
+                                    color: current ? 'var(--ds-accent)' : 'var(--ds-text)',
+                                  }}>{t.name}{current ? ' ✓' : ''}</button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <select dir="rtl" value={tagPick} onChange={(e) => setTagPick(e.target.value)} aria-label="اختيار وسم"
+                    className="min-h-[40px] min-w-0 flex-1 rounded-xl border px-2 text-xs"
+                    style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
+                    <option value="">اختر وسماً للإضافة</option>
+                    {allTags.filter((t) => !conv.tags.some((c) => c.id === t.id))
+                      .map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                  <button type="button" onClick={() => changeTag(tagPick, 'add')}
+                    className="min-h-[40px] rounded-xl px-4 text-xs font-bold"
+                    style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>إضافة</button>
+                </div>
+              )}
             </div>
-            <div className="space-y-2 rounded-2xl border p-3"
-              style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
-              <label className="block text-xs font-extrabold">الإسناد
-                <select dir="rtl" aria-label="إسناد المحادثة"
-                  value={conv.assigneeId || ''}
-                  disabled={!can('inbox.assign') && Boolean(conv.assigneeId)}
-                  onChange={(e) => void patchConv({ staff_id: e.target.value || null }, 'تعذّر تغيير الإسناد.')}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border px-2 text-xs"
-                  style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
-                  <option value="">غير مسندة</option>
-                  {staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
-                </select>
-              </label>
-              <label className="block text-xs font-extrabold">الحالة
-                <select dir="rtl" aria-label="حالة المحادثة"
-                  value={(conv.statusLabel || '').toLowerCase()}
-                  disabled={!can('inbox.change_status') && conv.assigneeId !== user?.id}
-                  onChange={(e) => void patchConv({ status: e.target.value }, 'تعذّر تغيير الحالة.')}
-                  className="mt-1 min-h-[40px] w-full rounded-xl border px-2 text-xs"
-                  style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
-                  {!conv.statusLabel && <option value="">بلا حالة</option>}
-                  {statuses.length > 0
-                    ? statuses.map((s) => <option key={s.key} value={s.key}>{s.title_ar}</option>)
-                    : ['open', 'in_progress', 'pending', 'resolved', 'snoozed', 'escalated']
-                        .map((k) => <option key={k} value={k}>{statusLabel(k as never)}</option>)}
-                </select>
-              </label>
-            </div>
+            <V2DetailsAssign conv={conv} onReload={onReload} />
             <V2DetailsTabs conv={conv} tab="chat" />
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={exportChat}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold"
-                style={{ borderColor: 'var(--ds-border)' }}>
-                <Download className="h-3.5 w-3.5" strokeWidth={1.75} /> تصدير
-              </button>
-              <button type="button" onClick={lockChat}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold"
-                style={{ borderColor: 'var(--ds-border)' }}>
-                <Lock className="h-3.5 w-3.5" strokeWidth={1.75} /> {conv.isLocked ? 'إزالة القفل' : 'قفل المحادثة'}
-              </button>
-            </div>
+            <button type="button" onClick={exportChat}
+              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold"
+              style={{ borderColor: 'var(--ds-border)' }}>
+              <Download className="h-3.5 w-3.5" strokeWidth={1.75} /> تصدير
+            </button>
+            <V2DetailsActions conv={conv} onRowAction={onRowAction} onReload={onReload} onSendText={onSendText} />
+            <V2ResolutionQueue conv={conv} onReload={onReload} />
           </>
         )}
         {tab !== 'chat' && <V2DetailsTabs conv={conv} tab={tab} />}

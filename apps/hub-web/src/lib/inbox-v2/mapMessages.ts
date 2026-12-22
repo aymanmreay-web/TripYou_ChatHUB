@@ -30,7 +30,8 @@ export function mapMessages(
       isDeleted: deleted,
       deletedKind: hidden ? 'for_me' : m.is_deleted ? (m.deleted_kind || 'for_everyone') : undefined,
       isEdited: Boolean(m.is_edited), isForwarded: Boolean(m.is_forwarded),
-      reactions: m.reactions?.map((r) => ({ emoji: r.emoji, count: r.count, mine: r.mine })),
+      reactions: m.reactions?.map((r) => ({ emoji: r.emoji, count: r.count, mine: r.mine, names: r.names })),
+      quoted: !deleted && m.reply_to ? { id: m.reply_to.id, senderName: m.reply_to.sender_name, body: m.reply_to.body } : undefined,
     };
   }).sort((a, b) => (a.ts || 0) - (b.ts || 0));
 }

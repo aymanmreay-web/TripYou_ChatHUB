@@ -9,12 +9,13 @@ import { useApp } from '../../context/AppContext';
 import { notify } from '../overlay/notify';
 import { useOverlay } from '../overlay/OverlayProvider';
 import { useGuardConfirm } from './useGuardConfirm';
+import { useInboxRealtime } from './useInboxRealtime';
+import { useMessageActionsV2 } from './useMessageActionsV2';
+import { playReceiveSound, playSendSound } from '../../design-system/services/soundService';
 import type { V2ConvItem, V2LineOption, V2Message, V2RowAction } from './types';
 import {
-  deleteForEveryoneApi, deleteForMeApi, fetchInboxList, fetchMessages,
-  rowActionApi, sendMedia, sendReaction, sendSticker, sendText,
+  fetchInboxList, fetchMessages, rowActionApi, sendMedia, sendSticker, sendText,
 } from '../../lib/inbox-v2/api';
-import { DELETE_DENIED_MESSAGE, DELETE_FOR_ME_FAILED_MESSAGE } from '../../lib/inbox-v2/mapMessages';
 import {
   DEEP_LINK_OUT_OF_SCOPE_MESSAGE, readChatDeepLinkParam, resolveChatDeepLink, stripChatDeepLinkParam,
 } from '../../lib/inbox/deepLink';
@@ -84,6 +85,17 @@ export function useInboxV2Data() {
   const activeRef = useRef<V2ConvItem | null>(null);
   activeRef.current = activeConv;
 
+  const typing = useInboxRealtime({
+    activeChatJid: activeConv?.chatJid,
+    onNudge: (isActive) => {
+      void loadList();
+      if (isActive && activeRef.current) {
+        void playReceiveSound();
+        void fetchMessages(activeRef.current, ownDigits.current).then(setMessages).catch(() => {});
+      }
+    },
+  });
+
   const loadMessages = useCallback(async (conv: V2ConvItem | null) => {
     if (!conv) { setMessages([]); return; }
     setLoadingChat(true);
@@ -96,7 +108,11 @@ export function useInboxV2Data() {
     }
   }, []);
 
-  useEffect(() => { void loadMessages(activeConv); }, [activeConv?.id, loadMessages]); // eslint-disable-line react-hooks/exhaustive-deps
+  const activeLocked = Boolean(activeConv?.isLocked && !activeConv?.lockUnlocked);
+  useEffect(() => {
+    if (activeLocked) { setMessages([]); return; }
+    void loadMessages(activeConv);
+  }, [activeConv?.id, activeLocked, loadMessages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectConv = useCallback((id: string) => setSelectedId(id), []);
 
@@ -111,11 +127,11 @@ export function useInboxV2Data() {
 
   const eligible = useCallback((line: string) => lines.some((l) => l.instanceName === line), [lines]);
 
-  const sendMessage = useCallback(async (text: string, line: string) => {
+  const sendMessage = useCallback(async (text: string, line: string, quoted?: V2Message | null) => {
     const conv = activeRef.current;
     if (!conv || !text.trim() || !eligible(line)) return false;
-    const res = await withGuardConfirm((flags) => sendText(conv, line, text.trim(), flags));
-    if (res.ok) { await loadMessages(conv); void loadList(); return true; }
+    const res = await withGuardConfirm((flags) => sendText(conv, line, text.trim(), flags, quoted));
+    if (res.ok) { void playSendSound(); await loadMessages(conv); void loadList(); return true; }
     await sendFailed(res, 'تعذّر إرسال الرسالة.');
     return false;
   }, [eligible, loadMessages, loadList, withGuardConfirm, sendFailed]);
@@ -138,38 +154,17 @@ export function useInboxV2Data() {
     return false;
   }, [eligible, loadMessages, withGuardConfirm, sendFailed]);
 
-  const react = useCallback(async (msg: V2Message, emoji: string) => {
-    const conv = activeRef.current;
-    if (!conv || !msg.keyId) return false;
-    const res = await sendReaction(conv, msg, emoji);
-    if (res.ok) { await loadMessages(conv); return true; }
-    notify({ kind: 'error', title: 'تعذّر إرسال التفاعل.' });
-    return false;
-  }, [loadMessages]);
-
-  const tombstone = (msg: V2Message, kind: 'for_me' | 'for_everyone') =>
-    setMessages((prev) => prev.map((m) => (m.id === msg.id
-      ? { ...m, isDeleted: true, deletedKind: kind, body: '', mediaUrl: undefined } : m)));
-
-  const deleteForMe = useCallback(async (msg: V2Message) => {
-    const conv = activeRef.current;
-    if (!conv || !msg.keyId) return false;
-    const res = await deleteForMeApi(conv, msg);
-    if (res.ok) { tombstone(msg, 'for_me'); return true; }
-    notify({ kind: 'error', title: DELETE_FOR_ME_FAILED_MESSAGE });
-    return false;
-  }, []);
-
-  const deleteForEveryone = useCallback(async (msg: V2Message) => {
-    const conv = activeRef.current;
-    if (!conv || !msg.keyId) return false;
-    const res = await deleteForEveryoneApi(conv, msg);
-    if (res.ok) { tombstone(msg, 'for_everyone'); return true; }
-    notify({ kind: 'error', title: DELETE_DENIED_MESSAGE });
-    return false;
-  }, []);
+  const { react, deleteForMe, deleteForEveryone } = useMessageActionsV2({ activeRef, setMessages, loadMessages });
 
   const rowAction = useCallback(async (conv: V2ConvItem, action: V2RowAction) => {
+    if (action === 'leave') {
+      const verdict = await ask({
+        title: 'مغادرة المجموعة؟',
+        body: 'سيغادر خطّنا هذه المجموعة على واتساب، ولن تصل رسائلها بعدها.',
+        confirmLabel: 'مغادرة', danger: true,
+      });
+      if (!verdict.confirmed) return false;
+    }
     if (action === 'trash') {
       const verdict = await ask({
         title: 'نقل المحادثة إلى سلة المحذوفات؟',
@@ -179,7 +174,7 @@ export function useInboxV2Data() {
       if (!verdict.confirmed) return false;
     }
     const ok = await rowActionApi(conv, action).catch(() => false);
-    if (ok && action === 'trash' && activeRef.current?.id === conv.id) setSelectedId(null);
+    if (ok && (action === 'trash' || action === 'leave') && activeRef.current?.id === conv.id) setSelectedId(null);
     if (ok) { await loadList(); return true; }
     notify({ kind: 'error', title: 'تعذّر تنفيذ الإجراء على المحادثة.' });
     return false;
@@ -192,7 +187,7 @@ export function useInboxV2Data() {
   }), [conversations]);
 
   return {
-    conversations, channelConvs, lines, activeConv, selectedId, selectConv,
+    conversations, channelConvs, lines, activeConv, selectedId, selectConv, typing,
     setSelectedId, messages, loadingList, listError, loadingChat, counts,
     sendMessage, sendMediaFile, sendStickerBlob, react,
     deleteForMe, deleteForEveryone, rowAction, reloadList: loadList,

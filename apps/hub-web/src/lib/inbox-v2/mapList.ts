@@ -111,6 +111,10 @@ export function dedupeDisplay(items: V2ConvItem[]): V2ConvItem[] {
 export interface PersonalLists {
   pins: Set<string>; archives: Set<string>;
   mutes: Record<string, string>; favorites: Set<string>;
+  /** أقفال قاعدة البيانات لكل موظف: مفتاح العلم الشخصي -> منحة فك سارية */
+  locks?: Map<string, boolean>;
+  lockPinSet?: boolean;
+  lockHasFingerprint?: boolean;
 }
 
 export function mergeDbAndPersonal(
@@ -136,6 +140,10 @@ export function mergeDbAndPersonal(
       isArchived: personal.archives.has(flagKey),
       isMuted: muteUntil ? isMuteActive(muteUntil, Date.now()) : false,
       isFavorite: personal.favorites.has(item.chatJid),
+      isLocked: personal.locks ? personal.locks.has(flagKey) : item.isLocked,
+      lockUnlocked: personal.locks?.get(flagKey) === true,
+      lockPinSet: personal.lockPinSet,
+      lockHasFingerprint: personal.lockHasFingerprint,
     };
   }).filter((i) => !i.isTrashed);
 }

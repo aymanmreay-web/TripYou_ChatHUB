@@ -5,7 +5,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, Info, ListChecks, Phone, Search, User, Users, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Info, ListChecks, Lock, Phone, Search, User, Users, X } from 'lucide-react';
 import type { V2ConvItem } from './types';
 import { CallMenuPopover } from './CallMenuPopover';
 import { memberCountLabel } from '../../lib/inbox-v2/mapList';
@@ -16,6 +16,7 @@ interface Props {
   searchOpen: boolean;
   searchQuery: string;
   matchLabel: string;
+  typingLabel?: string | null;
   onBack?: () => void;
   onOpenDetails: () => void;
   onCloseChat: () => void;
@@ -35,6 +36,7 @@ export function V2ChatHeader(props: Props) {
   const actions = [
     { label: 'بحث داخل المحادثة', icon: Search, fn: props.onToggleSearch },
     { label: 'تحديد الرسائل', icon: ListChecks, fn: props.onToggleSelect },
+    { label: 'قفل المحادثة', icon: Lock, fn: props.onOpenDetails },
     { label: 'خيارات الاتصال', icon: Phone, fn: props.onToggleCall },
     { label: 'التفاصيل', icon: Info, fn: props.onOpenDetails },
     { label: 'إغلاق المحادثة', icon: X, fn: props.onCloseChat },
@@ -58,8 +60,9 @@ export function V2ChatHeader(props: Props) {
               </span>}
           <div className="min-w-0">
             <h2 className="truncate text-sm font-extrabold">{conv.title}</h2>
-            <p className="truncate text-xs tabular-nums" style={{ color: 'var(--ds-text-muted)' }}>
-              {memberCountLabel(conv) || (conv.phone ? <bdi dir="ltr">{conv.phone}</bdi> : 'محادثة')}
+            <p className="truncate text-xs tabular-nums"
+              style={{ color: props.typingLabel ? 'var(--ds-accent)' : 'var(--ds-text-muted)' }}>
+              {props.typingLabel || memberCountLabel(conv) || (conv.phone ? <bdi dir="ltr">{conv.phone}</bdi> : 'محادثة')}
             </p>
           </div>
         </div>

@@ -7,9 +7,9 @@ import type { ChatKind } from '../../lib/inbox/chatKind';
 
 export type V2FilterTab = 'all' | 'unread' | 'mine' | 'pinned' | 'archived' | 'channels';
 export type V2InfoTab = 'chat' | 'group' | 'tasks' | 'activity';
-export type V2RowAction = 'pin' | 'archive' | 'mute' | 'favorite' | 'read' | 'trash';
+export type V2RowAction = 'pin' | 'archive' | 'mute' | 'favorite' | 'read' | 'unread' | 'trash' | 'leave' | 'mute8h' | 'muteWeek';
 
-export interface V2Tag { id: string; name: string; color?: string; kind?: string }
+export interface V2Tag { id: string; name: string; color?: string; kind?: string; category_key?: string | null }
 
 export interface V2ConvItem {
   id: string;
@@ -32,6 +32,9 @@ export interface V2ConvItem {
   isFavorite: boolean;
   isMuted: boolean;
   isLocked: boolean;
+  lockUnlocked?: boolean;
+  lockPinSet?: boolean;
+  lockHasFingerprint?: boolean;
   isTrashed?: boolean;
   lineId?: string;
   avatarUrl?: string;
@@ -63,7 +66,8 @@ export interface V2Message {
   deletedKind?: 'for_me' | 'for_everyone';
   isEdited?: boolean;
   isForwarded?: boolean;
-  reactions?: Array<{ emoji: string; count: number; mine?: boolean }>;
+  reactions?: Array<{ emoji: string; count: number; mine?: boolean; names?: string[] }>;
+  quoted?: { id: string; senderName: string; body: string };
 }
 
 export interface V2LineOption {

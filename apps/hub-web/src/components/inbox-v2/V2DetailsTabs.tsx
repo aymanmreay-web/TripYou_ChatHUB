@@ -5,10 +5,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, ShieldCheck, User, Users } from 'lucide-react';
+import { Plus, ShieldCheck, User, UserPlus, Users } from 'lucide-react';
 import type { V2ConvItem, V2InfoTab } from './types';
 import { notify } from '../overlay/notify';
 import { statusLabel } from '../../lib/inbox/uiMaps';
+import { addSenderToContactsApi } from '../../lib/inbox-v2/actions';
 
 const getJson = (url: string) => fetch(url, { cache: 'no-store' })
   .then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -21,6 +22,7 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
   const [notes, setNotes] = useState<any[]>([]);
   const [gallery, setGallery] = useState<any>(null);
   const [taskTitle, setTaskTitle] = useState('');
+  const [taskDue, setTaskDue] = useState('');
   const [noteBody, setNoteBody] = useState('');
   const [sub, setSub] = useState<'log' | 'team'>('log');
 
@@ -111,6 +113,20 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
               </span>
             )}
             {m.is_our_line && <span className="text-[11px]" style={muted}>{m.our_line_title}</span>}
+            {!m.is_our_line && m.participant_jid && (
+              <button type="button" aria-label="إضافة العضو إلى جهات الاتصال"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border"
+                style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-accent)' }}
+                onClick={async () => {
+                  const { ok, json } = await addSenderToContactsApi(
+                    m.participant_jid, m.display_name || m.participant_name || '');
+                  notify(ok
+                    ? { kind: 'success', title: 'أُضيف العضو إلى جهات الاتصال.' }
+                    : { kind: 'error', title: json?.error || 'تعذّرت إضافة العضو.' });
+                }}>
+                <UserPlus className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -122,10 +138,10 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
       if (!taskTitle.trim() || !conv.dbId) return;
       const res = await fetch('/api/tasks', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: taskTitle.trim(), conversation_id: conv.dbId }),
+        body: JSON.stringify({ title: taskTitle.trim(), conversation_id: conv.dbId, due_at: taskDue || undefined }),
       });
       if (res.ok) {
-        setTaskTitle('');
+        setTaskTitle(''); setTaskDue('');
         const j = await getJson(`/api/tasks?conversation_id=${encodeURIComponent(conv.dbId)}`);
         setTasks(Array.isArray(j?.data) ? j.data : []);
       } else notify({ kind: 'error', title: 'تعذّر إنشاء المهمة.' });
@@ -139,6 +155,12 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
             <div className="mt-0.5" style={muted}>{t.status}{t.assignee_name ? ` · ${t.assignee_name}` : ''}</div>
           </div>
         ))}
+        <label className="block text-[11px] font-extrabold">موعد المهمة
+          <input dir="ltr" type="datetime-local" value={taskDue} onChange={(e) => setTaskDue(e.target.value)}
+            aria-label="اختيار تاريخ المهمة"
+            className="mt-1 min-h-[44px] w-full rounded-xl border px-3 text-xs tabular-nums"
+            style={{ ...boxStyle, color: 'var(--ds-text)' }} />
+        </label>
         <div className="flex gap-2">
           <input dir="rtl" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)}
             placeholder="مهمة جديدة مرتبطة بالمحادثة"

@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { Calendar, X } from 'lucide-react';
 import { MEETING_PROVIDERS_LIST } from '../../lib/inbox/callMenuSpec';
+import { notify } from '../overlay/notify';
 
 interface Props {
   mode: 'schedule_whatsapp' | 'schedule_meeting';
@@ -25,7 +26,9 @@ export function V2ScheduleCallModal({ mode, convTitle, onClose, onConfirm }: Pro
     e.preventDefault();
     setSaving(true);
     try {
-      let url = 'https://call.whatsapp.com/voice/' + Math.random().toString(36).slice(2, 10);
+      // لا رابط مخترع أبداً: مكالمة واتساب المجدولة بطاقة موعد،
+      // والاجتماع الخارجي رابطه من عقد المزودين وحده وخطؤه يظهر كما هو.
+      let url = '';
       if (mode === 'schedule_meeting') {
         const r = await fetch('/api/meetings/instant-link', {
           method: 'POST',
@@ -33,10 +36,14 @@ export function V2ScheduleCallModal({ mode, convTitle, onClose, onConfirm }: Pro
           body: JSON.stringify({ provider_key: provider, title }),
         });
         const j = await r.json().catch(() => ({}));
-        url = j.url || url;
+        if (!j.url) {
+          notify({ kind: 'error', title: j.error || 'تعذّر إنشاء رابط الاجتماع المجدول.' });
+          return;
+        }
+        url = j.url;
       }
       const label = mode === 'schedule_whatsapp' ? 'دعوة مكالمة واتساب مجدولة' : `دعوة اجتماع مجدول (${provider})`;
-      await onConfirm(`${label}\nالعنوان: ${title}\nالموعد: ${date} الساعة ${time}\nالرابط: ${url}`);
+      await onConfirm(`${label}\nالعنوان: ${title}\nالموعد: ${date} الساعة ${time}${url ? `\nالرابط: ${url}` : ''}`);
       onClose();
     } finally {
       setSaving(false);

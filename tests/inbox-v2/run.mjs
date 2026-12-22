@@ -16,11 +16,13 @@ writeFileSync(join(tmp, 'entry.ts'), [
   `export * from ${JSON.stringify(join(R, 'apps/hub-web/src/lib/inbox-v2/mapList.ts'))};`,
   `export * from ${JSON.stringify(join(R, 'apps/hub-web/src/lib/inbox-v2/mapMessages.ts'))};`,
   `export { placeMenu } from ${JSON.stringify(join(R, 'apps/hub-web/src/lib/inbox/menuPlacement.ts'))};`,
+  `export * from ${JSON.stringify(join(R, 'apps/hub-web/src/lib/inbox-v2/gif.ts'))};`,
 ].join('\n'));
 await build({ entryPoints: [join(tmp, 'entry.ts')], outfile: join(tmp, 'bundle.mjs'),
   bundle: true, format: 'esm', platform: 'node', logLevel: 'error' });
 const { mapEligibleLines, mapChat, groupMapOf, mergeDbAndPersonal, splitChannels,
-  memberCountLabel, dedupeDisplay, mapMessages, canDeleteForEveryone, placeMenu } =
+  memberCountLabel, dedupeDisplay, mapMessages, canDeleteForEveryone, placeMenu,
+  gifProviderStates, mapGiphyResults, mapTenorResults, mergeGifResults } =
   await import(pathToFileURL(join(tmp, 'bundle.mjs')).href);
 
 // عقد الخطوط: مصفوفة مباشرة من المسار، open فقط، بصلاحيات الموظف والمدير الأعلى
@@ -149,7 +151,8 @@ ok(ws.includes("permissions?.includes('inbox.delete')") && ws.includes('currentU
   'trash permission + current user passed to list');
 const list = read('apps/hub-web/src/components/inbox-v2/V2ConversationList.tsx');
 ok(list.includes('c.assigneeId !== props.currentUserId'), 'mine filter is assignee is me');
-ok(list.includes("'trash'") && list.includes('سلة المحذوفات'), 'trash row action present');
+ok(read('apps/hub-web/src/components/inbox-v2/V2ListMenus.tsx').includes("'trash'") &&
+   read('apps/hub-web/src/components/inbox-v2/V2ListMenus.tsx').includes('سلة المحذوفات'), 'trash row action present');
 ok(api.includes('/api/conversations/trash'), 'trash wired to server registry route');
 ok(api.includes('resolveSendText') && api.includes('composeMediaCaption'),
   'signature policy compose wired for text and media');
@@ -166,10 +169,11 @@ ok(deep.includes("params.get('phone')") && deep.includes("delete('phone')"),
 const favMobile = read('apps/hub-web/src/components/mobile/MobileFavorites.tsx');
 ok(favMobile.includes('/inbox?chat='), 'mobile favorites opens the conversation itself');
 const details = read('apps/hub-web/src/components/inbox-v2/V2DetailsPane.tsx');
-ok(details.includes('fetchStaffOptions') && details.includes('/api/statuses') &&
-   details.includes("patchConv({ staff_id:") && details.includes("patchConv({ status:"),
+const assign = read('apps/hub-web/src/components/inbox-v2/V2DetailsAssign.tsx');
+ok(assign.includes('fetchStaffOptions') && assign.includes('/api/statuses') &&
+   assign.includes('patchConv({ staff_id:') && assign.includes('patchConv({ status:'),
   'assign + dynamic status wired in details');
-ok(details.includes("can('inbox.assign')") && details.includes("can('inbox.change_status')"),
+ok(assign.includes("can('inbox.assign')") && assign.includes("can('inbox.change_status')"),
   'assign/status permission gated in UI, server final guard');
 const tabs = read('apps/hub-web/src/components/inbox-v2/V2DetailsTabs.tsx');
 ok(tabs.includes('statusLabel(conv.statusLabel'), 'status shown with arabic label not raw code');
@@ -186,6 +190,92 @@ const sectionRoutes = ['module/contacts', 'module/tasks', 'module/favorites', 'm
   'admin/system', 'settings/appearance', 'profile', 'inbox'];
 ok(sectionRoutes.every((r) => existsSync(join(R, 'apps/hub-web/src/app', r, 'page.tsx'))),
   'all linked platform section routes exist');
+
+// إكمال تفاصيل الجولة 15: GIF بمصدرين، اقتباس، أقفال، اجتماع عميل،
+// مرسل مجموعة، طابور حل، لحظي، محادثة جديدة، إبلاغ، قوائم وفلاتر
+const gifStates = gifProviderStates({});
+ok(gifStates.every((p) => !p.configured), 'gif unconfigured state explicit without keys');
+ok(gifProviderStates({ GIPHY_API_KEY: 'x' }).filter((p) => p.configured).length === 1,
+  'one gif provider can work alone');
+const giphy = mapGiphyResults({ data: [{ id: 'g1', title: 'فرح',
+  images: { fixed_height_small: { url: 'https://g/p.gif' }, original: { mp4: 'https://g/o.mp4', width: '480', height: '270' } } }] });
+const tenor = mapTenorResults({ results: [{ id: 't1', content_description: 'ضحك',
+  media_formats: { tinygif: { url: 'https://t/p.gif' }, mp4: { url: 'https://t/o.mp4' }, gif: { url: 'https://t/o.gif', dims: [320, 240] } } }] });
+ok(giphy[0].source === 'giphy' && giphy[0].sendUrl.endsWith('.mp4'), 'giphy mapped with mp4 send url');
+ok(tenor[0].source === 'tenor' && tenor[0].width === 320, 'tenor mapped with dims');
+ok(mergeGifResults(giphy, tenor).map((i) => i.source).join() === 'giphy,tenor', 'gif sources merged interleaved');
+const gifRoute = read('apps/hub-web/src/app/api/inbox/gif-search/route.ts');
+ok(gifRoute.includes('GIPHY_API_KEY') && gifRoute.includes('TENOR_API_KEY') &&
+   gifRoute.includes('configured: false') && gifRoute.includes("requirePermission(req, 'inbox.view')"),
+  'gif search server contract with env keys and setup state');
+const picker = read('apps/hub-web/src/components/inbox-v2/V2UnifiedPicker.tsx');
+ok(picker.includes('searchGifApi') && !picker.includes('media.giphy.com/...'),
+  'picker searches both gif sources, no fake url field');
+
+const quotedMsgs = mapMessages([
+  { key: { id: 'q1', fromMe: false, remoteJid: grp.chatJid, participant: '9639@s.whatsapp.net' },
+    messageTimestamp: 1766400200, pushName: 'عضو',
+    message: { extendedTextMessage: { text: 'ردي', contextInfo: {
+      stanzaId: 'm1', participant: '9639@s.whatsapp.net',
+      quotedMessage: { conversation: 'الأصل' } } } } },
+], conv, new Set());
+ok(quotedMsgs[0].quoted && quotedMsgs[0].quoted.body === 'الأصل', 'quoted reply mapped into bubble contract');
+ok(api.includes('quoted_message_id') && api.includes('quoted_participant'), 'quoted send wired to server contract');
+const composer = read('apps/hub-web/src/components/inbox-v2/V2Composer.tsx');
+ok(composer.includes('إلغاء الرد المقتبس') && composer.includes('استطلاع رأي') &&
+   composer.includes('جهة اتصال') && composer.includes('كاميرا'), 'composer quoted bar + full attach menu');
+const bubble = read('apps/hub-web/src/components/inbox-v2/V2MessageBubble.tsx');
+ok(bubble.includes('msg.quoted') && bubble.includes('showReactors'), 'bubble quoted block + reactors list');
+
+const lockMerged = mergeDbAndPersonal([dm], [], {
+  pins: new Set(), archives: new Set(), mutes: {}, favorites: new Set(),
+  locks: new Map([[`dm:${dm.chatJid}|MasterNew`, false]]), lockPinSet: true, lockHasFingerprint: true,
+});
+ok(lockMerged[0].isLocked === true && lockMerged[0].lockUnlocked === false &&
+   lockMerged[0].lockPinSet === true, 'db lock merged into list item');
+const lockGate = read('apps/hub-web/src/components/inbox-v2/V2LockGate.tsx');
+ok(lockGate.includes('unlockWithPin') && lockGate.includes('unlockWithFingerprint') &&
+   lockGate.includes('لا رمز ولا بصمة'), 'lock gate pin + fingerprint + setup state');
+ok(api.includes('/api/conversations/locks'), 'locks snapshot fetched with list');
+
+const actions = read('apps/hub-web/src/lib/inbox-v2/actions.ts');
+for (const route of ['/api/conversations/start', '/api/conversations/report',
+  '/api/resolution-requests', '/api/meetings/client', '/api/meetings/client/report',
+  '/api/contacts', '/api/conversation-lists', '/forward', '/api/pins', '/api/polls']) {
+  ok(actions.includes(route), `action contract wired: ${route}`);
+}
+const reportRoute = read('apps/hub-web/src/app/api/conversations/report/route.ts');
+ok(reportRoute.includes('hub.conversation_reports') && reportRoute.includes('denyConversation') &&
+   reportRoute.includes('resolveTenantForStaff'), 'report contract db + access + tenant');
+ok(existsSync(join(R, 'db/migrations/0027_conversation_reports.sql')), 'report migration present');
+const realtime = read('apps/hub-web/src/components/inbox-v2/useInboxRealtime.ts');
+ok(realtime.includes('INBOX_NUDGE_CHANNEL') && realtime.includes('INBOX_TYPING_CHANNEL') &&
+   realtime.includes('removeChannel'), 'realtime nudge + typing subscription with cleanup');
+ok(hook.includes('useInboxRealtime') && hook.includes('playReceiveSound'), 'hook consumes realtime');
+const newChat = read('apps/hub-web/src/components/inbox-v2/V2NewChatDialog.tsx');
+ok(newChat.includes('startConversationApi') && list.includes('V2NewChatDialog'),
+  'new conversation from list wired');
+const menu2 = read('apps/hub-web/src/components/inbox-v2/V2MessageMenu.tsx');
+ok(menu2.includes('إضافة المرسل إلى جهات الاتصال') && menu2.includes('رد مقتبس') &&
+   menu2.includes('تحويل') && menu2.includes('تثبيت الرسالة'), 'message menu sender + reply + forward + pin');
+const queue = read('apps/hub-web/src/components/inbox-v2/V2ResolutionQueue.tsx');
+ok(queue.includes('requestResolutionApi') && queue.includes('decideResolutionApi'),
+  'resolution queue request + decide wired');
+const dActions = read('apps/hub-web/src/components/inbox-v2/V2DetailsActions.tsx');
+ok(dActions.includes('اجتماع العميل') && dActions.includes('إبلاغ') &&
+   dActions.includes('منطقة الخطر') && dActions.includes('إضافة إلى قائمة'),
+  'details client meeting + report + danger + lists');
+const listMenus = read('apps/hub-web/src/components/inbox-v2/V2ListMenus.tsx');
+ok(listMenus.includes('حسب الوسوم') && listMenus.includes('حسب الصندوق') &&
+   listMenus.includes('مغادرة المجموعة') && listMenus.includes('تعليم كغير مقروءة'),
+  'more filters tags/inboxes + full row actions');
+const schedule = read('apps/hub-web/src/components/inbox-v2/V2ScheduleCallModal.tsx');
+ok(!schedule.includes('call.whatsapp.com/voice/') && !schedule.includes('Math.random'),
+  'no invented whatsapp call link');
+const chatPane = read('apps/hub-web/src/components/inbox-v2/V2ChatPane.tsx');
+ok(chatPane.includes('V2LockGate') && chatPane.includes('MEETING_PROVIDERS_LIST') &&
+   chatPane.includes('V2PinnedBar'), 'chat pane lock gate + provider choice + pinned bar');
+
 
 console.log(`inbox-v2: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -4,7 +4,7 @@
  */
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Ban, Check, CheckCheck, FileText, Forward, MapPin, UserRound } from 'lucide-react';
 import type { V2Message } from './types';
 
@@ -28,6 +28,7 @@ function StatusIcon({ msg }: { msg: V2Message }) {
 export function V2MessageBubble({ msg, isGroup, highlighted, onMenu }: Props) {
   const openMenu = (x: number, y: number) => { if (!msg.isDeleted) onMenu(msg, x, y); };
   const pressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [showReactors, setShowReactors] = useState(false);
 
   if (msg.isDeleted) {
     return (
@@ -57,15 +58,26 @@ export function V2MessageBubble({ msg, isGroup, highlighted, onMenu }: Props) {
       }}
       onTouchEnd={() => { if (pressTimer.current) clearTimeout(pressTimer.current); }}
       onTouchMove={() => { if (pressTimer.current) clearTimeout(pressTimer.current); }}
-      className="relative w-[340px] max-w-[82%] select-none rounded-2xl border px-3.5 py-2.5 shadow-sm"
-      style={{
+      className={msg.mediaType === 'sticker'
+        ? 'relative max-w-[82%] select-none'
+        : 'relative w-[340px] max-w-[82%] select-none rounded-2xl border px-3.5 py-2.5 shadow-sm'}
+      style={msg.mediaType === 'sticker' ? { color: 'var(--ds-text)' } : {
         background: highlighted ? 'var(--ds-accent-soft)' : msg.fromMe ? 'var(--ds-accent-soft)' : 'var(--ds-surface)',
         borderColor: highlighted ? 'var(--ds-accent)' : 'var(--ds-border)',
         color: 'var(--ds-text)',
       }}
     >
       {isGroup && !msg.fromMe && (
-        <div className="mb-1 truncate text-xs font-bold" style={{ color: 'var(--ds-accent)' }}>{msg.senderName}</div>
+        <button type="button" className="mb-1 block max-w-full truncate text-right text-xs font-bold"
+          style={{ color: 'var(--ds-accent)' }}
+          onClick={(e) => openMenu(e.clientX, e.clientY)}>{msg.senderName}</button>
+      )}
+      {msg.quoted && (
+        <div className="mb-1.5 rounded-xl border-r-4 px-2.5 py-1.5 text-[11px]"
+          style={{ borderColor: 'var(--ds-accent)', background: 'var(--ds-surface-muted)', color: 'var(--ds-text-muted)' }}>
+          <div className="truncate font-bold" style={{ color: 'var(--ds-accent)' }}>{msg.quoted.senderName}</div>
+          <div className="line-clamp-2 break-words">{msg.quoted.body}</div>
+        </div>
       )}
       {msg.isForwarded && (
         <div className="mb-1 flex items-center gap-1 text-[11px] italic" style={{ color: 'var(--ds-text-muted)' }}>
@@ -112,16 +124,30 @@ export function V2MessageBubble({ msg, isGroup, highlighted, onMenu }: Props) {
         <div className="mt-1 text-[11px]" style={{ color: 'var(--ds-text-muted)' }}>{msg.signature}</div>
       )}
       {!!msg.reactions?.length && (
-        <div className="mt-1.5 flex flex-wrap gap-1">
-          {msg.reactions.map((r) => (
-            <span key={r.emoji} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
-              style={{ borderColor: r.mine ? 'var(--ds-accent)' : 'var(--ds-border)', background: 'var(--ds-surface)' }}>
-              <span>{r.emoji}</span><bdi dir="ltr" className="tabular-nums">{r.count}</bdi>
-            </span>
-          ))}
+        <div className="mt-1.5">
+          <div className="flex flex-wrap gap-1">
+            {msg.reactions.map((r) => (
+              <button key={r.emoji} type="button" onClick={() => setShowReactors((v) => !v)}
+                title={r.names?.join('، ') || undefined}
+                className="inline-flex min-h-[28px] items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
+                style={{ borderColor: r.mine ? 'var(--ds-accent)' : 'var(--ds-border)', background: 'var(--ds-surface)' }}>
+                <span>{r.emoji}</span><bdi dir="ltr" className="tabular-nums">{r.count}</bdi>
+              </button>
+            ))}
+          </div>
+          {showReactors && (
+            <div className="mt-1 space-y-0.5 text-[11px]" style={{ color: 'var(--ds-text-muted)' }}>
+              {msg.reactions.map((r) => (
+                <div key={r.emoji}>{r.emoji} {r.names?.length ? r.names.join('، ') : 'تفاعل'}</div>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      <div className="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] tabular-nums" style={{ color: 'var(--ds-text-muted)' }}>
+      <div className={msg.mediaType === 'sticker'
+        ? 'mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] tabular-nums'
+        : 'mt-1.5 flex items-center justify-end gap-1.5 text-[10px] tabular-nums'}
+        style={{ color: 'var(--ds-text-muted)', borderColor: 'var(--ds-border)', background: 'var(--ds-surface)' }}>
         {msg.isEdited && <span>معدّلة</span>}
         <bdi dir="ltr">{msg.timeLabel}</bdi>
         <StatusIcon msg={msg} />

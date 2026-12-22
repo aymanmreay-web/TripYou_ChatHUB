@@ -37,13 +37,22 @@ export function InboxV2Workspace() {
   }, [mobileView, setInConversation]);
   useEffect(() => { setChatsUnreadTotal(unreadTotal); }, [unreadTotal, setChatsUnreadTotal]);
 
-  const selectConv = (id: string) => { data.selectConv(id); setMobileView('chat'); };
+  const selectConv = (id: string) => {
+    data.selectConv(id); setMobileView('chat');
+    if (!pinnedOpen) setTimeout(() => setListHidden(true), 2000);
+  };
+  const startedChat = async (chatJid: string) => {
+    await data.reloadList();
+    const target = [...data.conversations, ...data.channelConvs].find((c) => c.chatJid === chatJid);
+    if (target) selectConv(target.id);
+  };
   const openDetails = () => {
     setShowDetails(true);
     if (!pinnedOpen) setListHidden(true);
     setMobileView('details');
   };
   const closeDetails = () => { setShowDetails(false); setListHidden(false); setMobileView('chat'); };
+  const openDetailsFor = (conv: { id: string }) => { selectConv(conv.id); openDetails(); };
 
   const listProps = {
     conversations: data.conversations, channelConvs: data.channelConvs, lines: data.lines,
@@ -52,9 +61,12 @@ export function InboxV2Workspace() {
     pinnedOpen, onTogglePinned: () => setPinnedOpen((v) => !v),
     currentUserId: user?.id,
     canTrash: user?.role === 'super_admin' || Boolean(user?.permissions?.includes('inbox.delete')),
+    onOpenDetails: openDetailsFor, onStartedChat: startedChat,
   };
   const chatProps = {
     conv: data.activeConv, messages: data.messages, lines: data.lines, loading: data.loadingChat,
+    conversations: data.conversations, typingLabel: data.typing?.label || null,
+    onUnlocked: () => { void data.reloadList(); },
     onSend: data.sendMessage, onSendMedia: data.sendMediaFile, onSendSticker: data.sendStickerBlob,
     onReact: data.react, onDeleteForMe: data.deleteForMe, onDeleteForEveryone: data.deleteForEveryone,
     onOpenDetails: openDetails,
@@ -62,6 +74,10 @@ export function InboxV2Workspace() {
   const detailsProps = {
     conv: data.activeConv, messages: data.messages,
     onRowAction: data.rowAction, onReload: data.reloadList,
+    onSendText: async (text: string) => {
+      const line = data.activeConv?.lineId || data.lines[0]?.instanceName || '';
+      return line ? data.sendMessage(text, line) : false;
+    },
   };
 
   const renderMobile = (inFrame: boolean) => (

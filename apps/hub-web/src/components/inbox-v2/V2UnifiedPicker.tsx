@@ -6,6 +6,8 @@
 import React, { useState } from 'react';
 import { Image as ImageIcon, Plus, Smile, Sticker, X } from 'lucide-react';
 import { renderStickerWebp } from '../../lib/inbox/imageCanvas';
+import { searchGifApi } from '../../lib/inbox-v2/actions';
+import type { GifItem } from '../../lib/inbox-v2/gif';
 
 interface Props {
   onPickEmoji: (emoji: string) => void;
@@ -18,10 +20,23 @@ const PRESET_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥',
 
 export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onClose }: Props) {
   const [tab, setTab] = useState<'emoji' | 'stickers' | 'gif'>('emoji');
-  const [gifUrlInput, setGifUrlInput] = useState('');
+  const [gifQuery, setGifQuery] = useState('');
+  const [gifItems, setGifItems] = useState<GifItem[]>([]);
+  const [gifState, setGifState] = useState<'idle' | 'loading' | 'ready' | 'unconfigured' | 'error'>('idle');
+  const [gifError, setGifError] = useState('');
   const [stickerShape, setStickerShape] = useState<'square' | 'circle'>('square');
   const [creating, setCreating] = useState(false);
   const [msg, setMsg] = useState('');
+
+  const searchGif = async () => {
+    if (!gifQuery.trim()) return;
+    setGifState('loading');
+    const r = await searchGifApi(gifQuery.trim());
+    if (!r.configured) { setGifState('unconfigured'); setGifError(r.error || ''); setGifItems([]); return; }
+    setGifItems(r.items);
+    setGifState(r.items.length ? 'ready' : 'error');
+    setGifError(r.items.length ? '' : 'لا نتائج مطابقة في Giphy وTenor.');
+  };
 
   const handleStickerFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -129,22 +144,41 @@ export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onCl
         <div className="space-y-2 text-xs">
           <div className="flex gap-1.5">
             <input
-              dir="ltr"
-              value={gifUrlInput}
-              onChange={(e) => setGifUrlInput(e.target.value)}
-              placeholder="https://media.giphy.com/.../giphy.mp4"
-              className="min-w-0 flex-1 rounded-xl border px-2.5 py-1.5 text-left"
-              style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}
+              dir="rtl"
+              value={gifQuery}
+              onChange={(e) => setGifQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void searchGif(); } }}
+              placeholder="ابحث في Giphy وTenor..."
+              className="min-h-[44px] min-w-0 flex-1 rounded-xl border px-3 text-right"
+              style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
             />
-            <button
-              type="button"
-              onClick={() => { if (gifUrlInput.trim()) { onPickGifUrl(gifUrlInput.trim()); onClose(); } }}
-              className="rounded-xl px-3 font-bold"
-              style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}
-            >
-              إرسال
+            <button type="button" onClick={() => void searchGif()} disabled={gifState === 'loading'}
+              className="min-h-[44px] rounded-xl px-4 font-bold disabled:opacity-50"
+              style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
+              {gifState === 'loading' ? 'جارٍ البحث...' : 'بحث'}
             </button>
           </div>
+          {gifState === 'unconfigured' && (
+            <p className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}>
+              {gifError || 'بحث الصور المتحركة غير مهيأ على الخادم بعد.'}
+            </p>
+          )}
+          {gifState === 'error' && <p style={{ color: 'var(--ds-text-muted)' }}>{gifError}</p>}
+          {gifItems.length > 0 && (
+            <div className="grid max-h-72 grid-cols-3 gap-1.5 overflow-y-auto">
+              {gifItems.map((g) => (
+                <button key={`${g.source}-${g.id}`} type="button" title={`${g.title} (${g.source})`}
+                  onClick={() => { onPickGifUrl(g.sendUrl); onClose(); }}
+                  className="relative overflow-hidden rounded-xl border" style={{ borderColor: 'var(--ds-border)' }}>
+                  <img src={g.previewUrl} alt={g.title} className="h-20 w-full object-cover" loading="lazy" />
+                  <span className="absolute bottom-1 left-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold"
+                    style={{ background: 'var(--ds-surface)', color: 'var(--ds-accent)' }}>
+                    {g.source === 'giphy' ? 'Giphy' : 'Tenor'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
