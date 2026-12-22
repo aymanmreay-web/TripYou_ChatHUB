@@ -9,6 +9,7 @@
  */
 import type { ChatMessage, MessageReactionChip, MessageStatus } from '../../types';
 import { extractSignatureFromBody } from '../signatures/composeSignature';
+import { preserveRevokedOnReconcile } from './revokedHelper';
 
 /**
  * P3: تحويل حالة Evolution الخام لرسالة صادرة إلى حالة العرض.
@@ -500,11 +501,11 @@ export function mapEvolutionMessages(
         return null;
       }
       // WP6 (G20): بروتوكول حذف للجميع (REVOKE = 0) — شاهدة على الهدف لا فقاعة
-      if (msgObj.protocolMessage && Number(msgObj.protocolMessage.type) === 0) {
-        const targetId = msgObj.protocolMessage.key?.id;
-        if (targetId) revokedTargetIds.add(targetId);
+      if (msgObj.protocolMessage && (Number(msgObj.protocolMessage.type) === 0 || String(msgObj.protocolMessage.type).toUpperCase() === 'REVOKE')) {
+        if (msgObj.protocolMessage.key?.id) revokedTargetIds.add(msgObj.protocolMessage.key.id);
         return null;
       }
+      if ((m.is_revoked || m.messageStubType === 'REVOKE' || Number(m.messageStubType) === 1) && msgKeyId) revokedTargetIds.add(msgKeyId);
       // بند 10: بروتوكول تعديل رسالة (MESSAGE_EDIT = 14) — يُطبَّق
       // على الهدف في التمريرة الأخيرة ويُعلَّم «معدّلة»، ولا يُرسم فقاعة
       if (msgObj.protocolMessage && Number(msgObj.protocolMessage.type) === 14) {
@@ -636,12 +637,8 @@ export function mapEvolutionMessages(
   });
 
   const mapped = (mappedAll.filter(Boolean) as ChatMessage[]).map((m) => {
-    if (m.msg_key_id && revokedTargetIds.has(m.msg_key_id)) {
-      // WP6: المحذوفة للجميع تبقى شاهدة بلا محتوى (كواتساب تماماً)
-      return { ...m, is_deleted: true, body: '', media_url: undefined };
-    }
+    if (m.msg_key_id && revokedTargetIds.has(m.msg_key_id)) return { ...m, is_deleted: true, deleted_kind: 'for_everyone' as const, body: '', media_url: undefined };
     if (m.msg_key_id && editedTextsByTargetId.has(m.msg_key_id)) {
-      // بند 10: التعديل الواصل من واتساب يحدّث نص الهدف ويعلّمه
       const editedText = editedTextsByTargetId.get(m.msg_key_id) || '';
       return { ...m, is_edited: true, body: editedText || m.body };
     }
@@ -720,18 +717,19 @@ export function reconcileFetchedMessages(
   chatJid: string,
   now: number
 ): ChatMessage[] {
-  const mappedKeys = new Set(mapped.flatMap((m) => [m.id, m.msg_key_id].filter(Boolean) as string[]));
+  const nextMapped = preserveRevokedOnReconcile(prev, mapped);
+  const mappedKeys = new Set(nextMapped.flatMap((m) => [m.id, m.msg_key_id].filter(Boolean) as string[]));
   const keptLocals = prev.filter((m) => {
     if (m.chat_jid !== chatJid || m.direction !== 'out') return false;
     if (!isLocalInsertMessage(m)) return false;
     if (mappedKeys.has(m.id) || (m.msg_key_id && mappedKeys.has(m.msg_key_id))) return false;
-    if (mapped.some((cand) => mappedMatchesLocal(m, cand))) return false;
+    if (nextMapped.some((cand) => mappedMatchesLocal(m, cand))) return false;
     if (m.status === 'sending' || m.status === 'queued') return true;
     const age = typeof m.ts === 'number' ? now - m.ts : Number.POSITIVE_INFINITY;
     return age < LOCAL_SENT_MAX_AGE_MS;
   });
-  if (keptLocals.length === 0) return mapped;
-  const combined = [...mapped, ...keptLocals];
+  if (keptLocals.length === 0) return nextMapped;
+  const combined = [...nextMapped, ...keptLocals];
   combined.sort((a, b) => {
     const ta = typeof a.ts === 'number' ? a.ts : Number.MAX_SAFE_INTEGER;
     const tb = typeof b.ts === 'number' ? b.ts : Number.MAX_SAFE_INTEGER;

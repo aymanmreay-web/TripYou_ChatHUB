@@ -88,6 +88,9 @@ ok(!/select ip\.visibility #>> '\{learning,enabled\}'[\s\S]{0,160}where il\.line
 ok(!/EVOLUTION_URL|deleteMessageForEveryone|WAHA/i.test(hideRoute), 'delete-for-me stays local to Hub and never calls WhatsApp');
 const revokeRoute = read('apps/hub-web/src/app/api/evolution/instances/[name]/revoke/route.ts');
 ok(revokeRoute.includes('deleteMessageForEveryone'), 'delete-for-everyone reflects on real WhatsApp');
+ok(bubble.includes('نسخ النص'), 'copy text button in message context menu');
+const msgMap = read('apps/hub-web/src/lib/inbox/messageMapping.ts');
+ok(msgMap.includes("String(msgObj.protocolMessage.type).toUpperCase() === 'REVOKE'") && msgMap.includes('m.is_revoked'), 'revoked messages stay tombstones, never fallback to (رسالة)');
 
 console.log(`critical-faults: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

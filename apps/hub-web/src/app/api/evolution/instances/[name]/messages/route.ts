@@ -47,6 +47,8 @@ export async function GET(req: Request, { params }: { params: { name: string } }
       return NextResponse.json({ error: `Evolution API error: ${res.status}`, detail: text }, { status: res.status });
     }
     const data = await res.json();
+    const { markDbRevokedRecords } = await import('../../../../../../lib/inbox/revokedHelper');
+    await markDbRevokedRecords(chatId, data);
     return NextResponse.json(data);
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

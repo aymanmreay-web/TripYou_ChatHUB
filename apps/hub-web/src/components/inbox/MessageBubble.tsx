@@ -12,6 +12,7 @@ import {
   Paperclip,
   Phone,
   MoreVertical,
+  Copy,
   Users,
   User,
   ArrowRight,
@@ -364,7 +365,7 @@ function MessageBubbleImpl({
             <Ban className="w-4 h-4 shrink-0" />
             {msg.deleted_kind === 'for_me' ? AR.chat.deletedForMeTombstone : msg.deleted_kind === 'for_everyone' ? AR.chat.deletedForEveryoneTombstone : AR.chat.deletedMessage}
           </span>
-          <div className="flex items-center justify-end gap-1.5 text-[10px] mt-1 opacity-75 tabular-nums">
+          <div className="flex items-center justify-end gap-1.5 text-[10px] mt-1 text-[var(--text-muted)] tabular-nums">
             <span>{msg.created_at}</span>
           </div>
         </div>
@@ -439,6 +440,13 @@ function MessageBubbleImpl({
                               <Reply className="w-4 h-4 text-purple-400 shrink-0" />
                               <span>رد باقتباس</span>
                             </Button>
+
+                            {Boolean(targetMsg.body && targetMsg.body.trim()) && (
+                              <Button variant="ghost" onClick={() => { setContextMenuPos(null); navigator.clipboard?.writeText(targetMsg.body).catch(() => {}); }} className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]">
+                                <Copy className="w-4 h-4 text-cyan-400 shrink-0" />
+                                <span>نسخ النص</span>
+                              </Button>
+                            )}
 
                             <Button
                               variant="ghost"
