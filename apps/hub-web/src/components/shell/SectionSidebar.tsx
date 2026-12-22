@@ -16,6 +16,7 @@ import { ArrowRight } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useShell } from './ShellContext';
 import { SectionIcon } from './sectionIcons';
+import { fetchLiveLineStates, resolveSidebarLineStatus, type LiveLineState } from './liveLineStates';
 import {
   sectionBranches,
   sectionName,
@@ -58,6 +59,7 @@ export function SectionSidebar({ section }: { section: SectionMeta }) {
 
   const [inboxes, setInboxes] = useState<InboxAdminItem[]>([]);
   const [staff, setStaff] = useState<StaffOption[]>([]);
+  const [liveLineStates, setLiveLineStates] = useState<Record<string, LiveLineState>>({});
 
   const loadQuick = useCallback(async () => {
     try {
@@ -69,7 +71,9 @@ export function SectionSidebar({ section }: { section: SectionMeta }) {
         setInboxes(ibs);
         setStaff(st);
       } else if (section.quick === 'staff') {
-        setStaff(await fetchStaffOptions());
+        setStaff(await fetchStaffOptions().catch(() => [] as StaffOption[]));
+      } else if (section.quick === 'lines') {
+        setLiveLineStates(await fetchLiveLineStates());
       }
     } catch { /* تبقى القائمة السريعة على آخر حالة معروفة */ }
   }, [section.quick]);
@@ -96,16 +100,9 @@ export function SectionSidebar({ section }: { section: SectionMeta }) {
 
   const summaryRows: [string, string][] =
     section.key === 'inboxes' && inboxes.length > 0
-      ? [
-          ['الصناديق', String(inboxes.length)],
-          ['خطوط مرتبطة', String(linkedLines)],
-          ['صناديق بلا مشرف', String(withoutSupervisor)],
-        ]
+      ? [['الصناديق', String(inboxes.length)], ['خطوط مرتبطة', String(linkedLines)], ['صناديق بلا مشرف', String(withoutSupervisor)]]
       : section.key === 'channels' && lines.length > 0
-        ? [
-            ['خطوط واتس', String(lines.length)],
-            ['متصلة الآن', String(lines.filter((l) => l.status === 'online').length)],
-          ]
+        ? [['خطوط واتس', String(lines.length)], ['متصلة الآن', String(lines.filter((l) => resolveSidebarLineStatus(l, liveLineStates) === 'online').length)]]
         : section.key === 'staff' && staff.length > 0
           ? [['الموظفون', String(staff.length)]]
           : [];
@@ -217,21 +214,16 @@ export function SectionSidebar({ section }: { section: SectionMeta }) {
           <>
             <div className="px-2.5 pb-[7px] pt-[18px] text-[11.5px] font-extrabold text-[var(--text-muted)]">خطوط واتس</div>
             <div className="flex flex-col gap-0.5">
-              {lines.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => void switchBranch('whatsapp')}
-                  className="flex min-h-[34px] w-full items-center gap-2.5 rounded-[9px] px-2.5 text-[13px] font-semibold text-[var(--text-muted)] transition-colors hover:bg-[var(--card-surface)] hover:text-[var(--text-main)]"
-                >
-                  <span
-                    className={`h-[9px] w-[9px] flex-none rounded-full ${l.status === 'online' ? 'bg-[var(--ok,#34a853)]' : 'bg-[var(--text-muted)]'}`}
-                    aria-hidden
-                  />
+              {lines.map((l) => {
+                const st = resolveSidebarLineStatus(l, liveLineStates);
+                return (
+                <button key={l.id} type="button" onClick={() => void switchBranch('whatsapp')} className="flex min-h-[34px] w-full items-center gap-2.5 rounded-[9px] px-2.5 text-[13px] font-semibold text-[var(--text-muted)] transition-colors hover:bg-[var(--card-surface)] hover:text-[var(--text-main)]">
+                  <span className="h-[9px] w-[9px] flex-none rounded-full" style={{ background: st === 'online' ? 'var(--ok,#34a853)' : st === 'warning' ? 'var(--ds-warning,#f59e0b)' : 'var(--text-muted)' }} aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-start">{l.title_ar}</span>
                   <bdi dir="ltr" className="flex-none text-[11px] text-[var(--text-muted)]">{l.phone_masked}</bdi>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </>
         )}
