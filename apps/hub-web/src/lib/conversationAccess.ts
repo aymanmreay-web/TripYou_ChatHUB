@@ -168,7 +168,7 @@ const POLICY_FACTS_SQL = `
     max((
       select ip.visibility #>> '{learning,enabled}'
         from hub.inbox_lines il join hub.inbox_policies ip on ip.inbox_id = il.inbox_id
-       where il.line_id = c.line_id
+       where il.line_id = c.line_id order by ip.updated_at desc limit 1
     )) as pol_learning_explicit,
     coalesce(bool_or((
       select (ip.visibility #> '{learning,staff_ids}') @> jsonb_build_array($2::text)
