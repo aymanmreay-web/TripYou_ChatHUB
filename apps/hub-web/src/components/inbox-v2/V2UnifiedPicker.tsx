@@ -3,7 +3,7 @@
  */
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon, Plus, Smile, Sticker, X } from 'lucide-react';
 import { renderStickerWebp } from '../../lib/inbox/imageCanvas';
 import { searchGifApi } from '../../lib/inbox-v2/actions';
@@ -27,6 +27,27 @@ export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onCl
   const [stickerShape, setStickerShape] = useState<'square' | 'circle'>('square');
   const [creating, setCreating] = useState(false);
   const [msg, setMsg] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // نافذة موحدة أصغر من الصفحة: تغلق خارجياً وبمفتاح هروب.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        onClose();
+        // ابتلع نقرة الإغلاق نفسها حتى لا يعيد زر الفتح فتح المنتقي فوراً.
+        const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+        document.addEventListener('click', swallow, { capture: true, once: true });
+        window.setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 350);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+    };
+  }, [onClose]);
 
   const searchGif = async () => {
     if (!gifQuery.trim()) return;
@@ -56,9 +77,12 @@ export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onCl
 
   return (
     <div
+      ref={rootRef}
       dir="rtl"
-      className="w-80 max-w-[92vw] rounded-2xl border p-3 shadow-2xl"
-      style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
+      role="dialog"
+      aria-label="منتقي الإيموجي والملصقات والصور المتحركة"
+      className="max-h-[calc(100dvh-24px)] w-80 max-w-[92vw] overflow-y-auto rounded-[12px] border p-3"
+      style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)', boxShadow: 'var(--ds-shadow-md)' }}
     >
       <div className="mb-2 flex items-center justify-between gap-2 border-b pb-2" style={{ borderColor: 'var(--ds-border)' }}>
         <div className="flex gap-1">
@@ -74,7 +98,7 @@ export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onCl
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className="flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold transition-colors"
+                className="flex h-[46px] items-center gap-1 rounded-[10px] px-2.5 text-[14.5px] font-bold transition-colors lg:h-[38px] lg:text-[11.9px]"
                 style={{
                   background: active ? 'var(--ds-accent)' : 'transparent',
                   color: active ? 'var(--ds-on-accent)' : 'var(--ds-text-muted)',
@@ -86,7 +110,7 @@ export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onCl
             );
           })}
         </div>
-        <button type="button" onClick={onClose} aria-label="إغلاق المنتقي" className="p-1" style={{ color: 'var(--ds-text-muted)' }}>
+        <button type="button" onClick={onClose} aria-label="إغلاق المنتقي" className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full" style={{ color: 'var(--ds-text-muted)' }}>
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -149,11 +173,11 @@ export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onCl
               onChange={(e) => setGifQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void searchGif(); } }}
               placeholder="ابحث في Giphy وTenor..."
-              className="min-h-[44px] min-w-0 flex-1 rounded-xl border px-3 text-right"
+              className="h-[52px] min-w-0 flex-1 rounded-[14px] border px-3 text-right lg:h-[42px] lg:rounded-[10px]"
               style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
             />
             <button type="button" onClick={() => void searchGif()} disabled={gifState === 'loading'}
-              className="min-h-[44px] rounded-xl px-4 font-bold disabled:opacity-50"
+              className="h-[52px] rounded-[14px] px-4 font-bold disabled:opacity-50 lg:h-[42px] lg:rounded-[10px]"
               style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
               {gifState === 'loading' ? 'جارٍ البحث...' : 'بحث'}
             </button>

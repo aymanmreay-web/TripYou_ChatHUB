@@ -1,19 +1,44 @@
 /**
- * @task فقاعة رسالة الواجهة الجديدة: نص ووسائط وصوت وملصق وتفاعلات وحالة إيصال
- * وشاهد حذف بنوعه ووقته. العرض ثابت لا يهتز بطول الاسم أو الكلمة.
+ * @task فقاعة رسالة بمقياس المحاكاة المعتمدة (الجولة 15) حرفياً:
+ * عرض موحد min(500px,70%) سطحاً و86% جوالاً، واردة مجموعة تنقص
+ * 38/36px لصورة مرسل 28/30px بجانبها واسم ملون لا يتكرر متتالياً،
+ * حشوة 7px 11px 5px وزوايا 12px وجهة المرسل 3px، خط 13.4/15.5px
+ * بارتفاع سطر 1.65، واردة بيضاء وصادرة خضراء فاتحة، وقت وصحّان
+ * أسفلها، وشاهد حذف بنوعه ووقته. الرسالة بلا نص تعرض نوعها الحقيقي
+ * (صورة/فيديو/صوت/مستند/ملصق/موقع/جهة/استطلاع) لا كلمة «رسالة».
  */
 'use client';
 
 import React, { useState } from 'react';
-import { Ban, Check, CheckCheck, FileText, Forward, MapPin, UserRound } from 'lucide-react';
+import {
+  Ban, BarChart3, Check, CheckCheck, FileText, Forward, Image as ImageIcon,
+  MapPin, Mic, Sticker, UserRound, Video,
+} from 'lucide-react';
 import type { V2Message } from './types';
 
 interface Props {
   msg: V2Message;
   isGroup: boolean;
+  compact: boolean;
+  showSender: boolean;
   highlighted: boolean;
   onMenu: (msg: V2Message, x: number, y: number) => void;
 }
+
+const SENDER_COLORS = ['var(--ds-accent)', 'var(--ds-success)', 'var(--ds-warning)', 'var(--ds-danger)'];
+export const senderColor = (key: string) =>
+  SENDER_COLORS[key.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % SENDER_COLORS.length];
+
+const TYPE_LABEL: Record<string, { label: string; icon: typeof FileText }> = {
+  image: { label: 'صورة', icon: ImageIcon },
+  video: { label: 'فيديو', icon: Video },
+  audio: { label: 'رسالة صوتية', icon: Mic },
+  document: { label: 'مستند', icon: FileText },
+  sticker: { label: 'ملصق', icon: Sticker },
+  location: { label: 'موقع', icon: MapPin },
+  contact: { label: 'جهة اتصال', icon: UserRound },
+  poll: { label: 'استطلاع رأي', icon: BarChart3 },
+};
 
 function StatusIcon({ msg }: { msg: V2Message }) {
   if (!msg.fromMe) return null;
@@ -25,132 +50,163 @@ function StatusIcon({ msg }: { msg: V2Message }) {
   return <Check className="h-3.5 w-3.5" strokeWidth={1.75} />;
 }
 
-export function V2MessageBubble({ msg, isGroup, highlighted, onMenu }: Props) {
+export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted, onMenu }: Props) {
   const openMenu = (x: number, y: number) => { if (!msg.isDeleted) onMenu(msg, x, y); };
   const pressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showReactors, setShowReactors] = useState(false);
+  const groupIn = isGroup && !msg.fromMe;
+  const avatar = compact ? 30 : 28;
+  const fontSize = compact ? 15.5 : 13.4;
+  const senderKey = msg.participant || msg.senderName;
+  const color = senderColor(senderKey);
+
+  const timeRow = (
+    <div className="mt-0.5 flex items-center justify-end gap-1 text-[10.5px] leading-none tabular-nums"
+      style={{ color: 'var(--ds-text-muted)' }}>
+      {msg.isEdited && <span>معدّلة</span>}
+      <bdi dir="ltr">{msg.timeLabel}</bdi>
+      <StatusIcon msg={msg} />
+    </div>
+  );
 
   if (msg.isDeleted) {
     return (
-      <div
-        data-deleted-kind={msg.deletedKind}
-        className="max-w-[82%] rounded-2xl border border-dashed px-3.5 py-2 text-xs italic"
-        style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)', background: 'var(--ds-surface-muted)' }}
-      >
-        <span className="flex items-center gap-1.5">
-          <Ban className="h-3.5 w-3.5" strokeWidth={1.75} />
-          {msg.deletedKind === 'for_me' ? 'حذفتَ هذه الرسالة عندك' : 'حُذفت هذه الرسالة لدى الجميع'}
-        </span>
-        <div className="mt-1 text-left text-[10px] tabular-nums"><bdi dir="ltr">{msg.timeLabel}</bdi></div>
+      <div className="flex items-end" style={{ gap: compact ? 6 : 10, width: compact ? '86%' : 'min(500px, 70%)' }}>
+        {groupIn && <span className="shrink-0" style={{ width: avatar }} />}
+        <div data-deleted-kind={msg.deletedKind} className="min-w-0 flex-1 border border-dashed italic"
+          style={{
+            padding: '7px 11px 5px', fontSize, lineHeight: 1.65,
+            borderRadius: msg.fromMe ? '12px 12px 12px 3px' : '3px 12px 12px 12px',
+            borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)', background: 'var(--ds-surface)',
+          }}>
+          <span className="flex items-center gap-1.5">
+            <Ban className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            {msg.deletedKind === 'for_me' ? 'حذفتَ هذه الرسالة عندك' : 'حُذفت هذه الرسالة لدى الجميع'}
+          </span>
+          {timeRow}
+        </div>
       </div>
     );
   }
 
-  const trimmed = msg.body.trim();
-  const jumbo = trimmed.length > 0 && trimmed.length <= 8 && !/[\w\u0600-\u06FF]/.test(trimmed);
+  const raw = msg.body.trim();
+  const placeholder = raw === '' || raw === 'رسالة' || raw === '(رسالة)';
+  const body = placeholder ? '' : msg.body;
+  const type = TYPE_LABEL[msg.mediaType || 'text'];
+  const jumbo = body.trim().length > 0 && body.trim().length <= 8 && !/[\w\u0600-\u06FF]/.test(body.trim());
+  const sticker = msg.mediaType === 'sticker' && msg.mediaUrl;
 
   return (
-    <div
-      onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY); }}
-      onTouchStart={(e) => {
-        const t = e.touches[0];
-        pressTimer.current = setTimeout(() => openMenu(t.clientX, t.clientY), 550);
-      }}
-      onTouchEnd={() => { if (pressTimer.current) clearTimeout(pressTimer.current); }}
-      onTouchMove={() => { if (pressTimer.current) clearTimeout(pressTimer.current); }}
-      className={msg.mediaType === 'sticker'
-        ? 'relative max-w-[82%] select-none'
-        : 'relative w-[340px] max-w-[82%] select-none rounded-2xl border px-3.5 py-2.5 shadow-sm'}
-      style={msg.mediaType === 'sticker' ? { color: 'var(--ds-text)' } : {
-        background: highlighted ? 'var(--ds-accent-soft)' : msg.fromMe ? 'var(--ds-accent-soft)' : 'var(--ds-surface)',
-        borderColor: highlighted ? 'var(--ds-accent)' : 'var(--ds-border)',
-        color: 'var(--ds-text)',
-      }}
-    >
-      {isGroup && !msg.fromMe && (
-        <button type="button" className="mb-1 block max-w-full truncate text-right text-xs font-bold"
-          style={{ color: 'var(--ds-accent)' }}
-          onClick={(e) => openMenu(e.clientX, e.clientY)}>{msg.senderName}</button>
+    <div className="flex items-end" style={{ gap: compact ? 6 : 10, width: compact ? '86%' : 'min(500px, 70%)' }}>
+      {groupIn && (
+        <span aria-hidden className="grid shrink-0 select-none place-items-center rounded-full font-bold"
+          style={{
+            width: avatar, height: avatar, fontSize: compact ? 13 : 12,
+            background: 'var(--ds-accent-soft)', color,
+          }}>
+          {(msg.senderName || '؟').trim().charAt(0)}
+        </span>
       )}
-      {msg.quoted && (
-        <div className="mb-1.5 rounded-xl border-r-4 px-2.5 py-1.5 text-[11px]"
-          style={{ borderColor: 'var(--ds-accent)', background: 'var(--ds-surface-muted)', color: 'var(--ds-text-muted)' }}>
-          <div className="truncate font-bold" style={{ color: 'var(--ds-accent)' }}>{msg.quoted.senderName}</div>
-          <div className="line-clamp-2 break-words">{msg.quoted.body}</div>
-        </div>
-      )}
-      {msg.isForwarded && (
-        <div className="mb-1 flex items-center gap-1 text-[11px] italic" style={{ color: 'var(--ds-text-muted)' }}>
-          <Forward className="h-3 w-3" strokeWidth={1.75} /> محوّلة
-        </div>
-      )}
-      {msg.mediaType === 'sticker' && msg.mediaUrl && (
-        <img src={msg.mediaUrl} alt="ملصق" className="h-[140px] w-[140px] object-contain" />
-      )}
-      {msg.mediaType === 'image' && msg.mediaUrl && (
-        <img src={msg.mediaUrl} alt={msg.body || 'صورة'} className="mb-1.5 max-h-72 w-full rounded-xl object-cover" />
-      )}
-      {msg.mediaType === 'video' && msg.mediaUrl && (
-        <video src={msg.mediaUrl} controls className="mb-1.5 max-h-72 w-full rounded-xl" />
-      )}
-      {msg.mediaType === 'audio' && msg.mediaUrl && (
-        <audio src={msg.mediaUrl} controls className="mb-1.5 w-full" />
-      )}
-      {msg.mediaType === 'document' && (
-        <a href={msg.mediaUrl || undefined} target="_blank" rel="noreferrer"
-          className="mb-1.5 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold"
-          style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-surface-muted)' }}>
-          <FileText className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-          <span className="truncate">{msg.fileName || msg.body || 'مستند'}</span>
-        </a>
-      )}
-      {msg.mediaType === 'location' && (
-        <div className="mb-1 flex items-center gap-1.5 text-xs font-bold">
-          <MapPin className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} /> موقع مُشارك
-        </div>
-      )}
-      {msg.mediaType === 'contact' && (
-        <div className="mb-1 flex items-center gap-1.5 text-xs font-bold">
-          <UserRound className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} /> جهة اتصال مُشاركة
-        </div>
-      )}
-      {msg.body && (
-        <p className={`whitespace-pre-wrap break-words leading-relaxed ${jumbo ? 'text-4xl' : 'text-sm'}`}>{msg.body}</p>
-      )}
-      {!msg.body && !msg.mediaUrl && msg.mediaType !== 'document' && (
-        <p className="text-sm" style={{ color: 'var(--ds-text-muted)' }}>رسالة</p>
-      )}
-      {msg.signature && (
-        <div className="mt-1 text-[11px]" style={{ color: 'var(--ds-text-muted)' }}>{msg.signature}</div>
-      )}
-      {!!msg.reactions?.length && (
-        <div className="mt-1.5">
-          <div className="flex flex-wrap gap-1">
-            {msg.reactions.map((r) => (
-              <button key={r.emoji} type="button" onClick={() => setShowReactors((v) => !v)}
-                title={r.names?.join('، ') || undefined}
-                className="inline-flex min-h-[28px] items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
-                style={{ borderColor: r.mine ? 'var(--ds-accent)' : 'var(--ds-border)', background: 'var(--ds-surface)' }}>
-                <span>{r.emoji}</span><bdi dir="ltr" className="tabular-nums">{r.count}</bdi>
-              </button>
-            ))}
+      <div
+        onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY); }}
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          pressTimer.current = setTimeout(() => openMenu(t.clientX, t.clientY), 550);
+        }}
+        onTouchEnd={() => { if (pressTimer.current) clearTimeout(pressTimer.current); }}
+        onTouchMove={() => { if (pressTimer.current) clearTimeout(pressTimer.current); }}
+        className="relative min-w-0 select-none"
+        style={{
+          width: groupIn ? undefined : '100%', flex: groupIn ? '1 1 auto' : undefined,
+          padding: sticker ? 0 : '7px 11px 5px', fontSize, lineHeight: 1.65,
+          borderRadius: msg.fromMe ? '12px 12px 12px 3px' : '3px 12px 12px 12px',
+          background: sticker ? 'transparent'
+            : highlighted ? 'var(--ds-accent-soft)'
+            : msg.fromMe ? 'var(--ds-bubble-out)' : 'var(--ds-surface)',
+          boxShadow: sticker ? 'none' : highlighted ? 'inset 0 0 0 1.5px var(--ds-accent)' : '0 1px 1px color-mix(in srgb, var(--ds-text) 14%, transparent)',
+          color: 'var(--ds-text)',
+        }}
+      >
+        {groupIn && showSender && (
+          <button type="button" className="block max-w-full truncate text-right font-bold leading-tight"
+            style={{ color, fontSize: compact ? 13.5 : 12.5 }}
+            onClick={(e) => openMenu(e.clientX, e.clientY)}>{msg.senderName}</button>
+        )}
+        {msg.quoted && (
+          <div className="mb-1 rounded-lg border-r-4 px-2 py-1 text-[11.5px] leading-snug"
+            style={{ borderColor: 'var(--ds-accent)', background: 'var(--ds-surface-muted)', color: 'var(--ds-text-muted)' }}>
+            <div className="truncate font-bold" style={{ color: 'var(--ds-accent)' }}>{msg.quoted.senderName}</div>
+            <div className="line-clamp-2 break-words">{msg.quoted.body}</div>
           </div>
-          {showReactors && (
-            <div className="mt-1 space-y-0.5 text-[11px]" style={{ color: 'var(--ds-text-muted)' }}>
+        )}
+        {msg.isForwarded && (
+          <div className="flex items-center gap-1 text-[11px] italic leading-snug" style={{ color: 'var(--ds-text-muted)' }}>
+            <Forward className="h-3 w-3" strokeWidth={1.75} /> محوّلة
+          </div>
+        )}
+        {sticker && <img src={msg.mediaUrl} alt="ملصق" className="h-[140px] w-[140px] object-contain" />}
+        {msg.mediaType === 'image' && msg.mediaUrl && (
+          <img src={msg.mediaUrl} alt={body || 'صورة'} className="mb-1 max-h-72 w-full rounded-lg object-cover" />
+        )}
+        {msg.mediaType === 'video' && msg.mediaUrl && (
+          <video src={msg.mediaUrl} controls className="mb-1 max-h-72 w-full rounded-lg" />
+        )}
+        {msg.mediaType === 'audio' && msg.mediaUrl && (
+          <audio src={msg.mediaUrl} controls className="mb-1 w-full" />
+        )}
+        {msg.mediaType === 'document' && (
+          <a href={msg.mediaUrl || undefined} target="_blank" rel="noreferrer"
+            className="mb-1 flex items-center gap-2 rounded-lg px-2.5 py-2 font-bold"
+            style={{ background: 'var(--ds-surface-muted)' }}>
+            <FileText className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{msg.fileName || body || 'مستند'}</span>
+          </a>
+        )}
+        {(msg.mediaType === 'location' || msg.mediaType === 'contact' || msg.mediaType === 'poll') && (
+          <div className="flex items-center gap-1.5 font-bold">
+            {type && <type.icon className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} />}
+            <span className="min-w-0 break-words">{body || type?.label}</span>
+          </div>
+        )}
+        {body && msg.mediaType !== 'document' && msg.mediaType !== 'location'
+          && msg.mediaType !== 'contact' && msg.mediaType !== 'poll' && (
+          <p className={`whitespace-pre-wrap break-words ${jumbo ? 'text-4xl leading-tight' : ''}`}>{body}</p>
+        )}
+        {!body && !msg.mediaUrl && msg.mediaType !== 'document'
+          && msg.mediaType !== 'location' && msg.mediaType !== 'contact' && msg.mediaType !== 'poll' && (
+          <p className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--ds-text-muted)' }}>
+            {type
+              ? <><type.icon className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} />{type.label}</>
+              : 'محتوى غير مدعوم'}
+          </p>
+        )}
+        {msg.signature && (
+          <div className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--ds-text-muted)' }}>{msg.signature}</div>
+        )}
+        {!!msg.reactions?.length && (
+          <div className="mt-1">
+            <div className="flex flex-wrap gap-1">
               {msg.reactions.map((r) => (
-                <div key={r.emoji}>{r.emoji} {r.names?.length ? r.names.join('، ') : 'تفاعل'}</div>
+                <button key={r.emoji} type="button" onClick={() => setShowReactors((v) => !v)}
+                  title={r.names?.join('، ') || undefined}
+                  className="inline-flex min-h-[26px] items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] leading-none"
+                  style={{ borderColor: r.mine ? 'var(--ds-accent)' : 'var(--ds-border)', background: 'var(--ds-surface)' }}>
+                  <span>{r.emoji}</span><bdi dir="ltr" className="tabular-nums">{r.count}</bdi>
+                </button>
               ))}
             </div>
-          )}
-        </div>
-      )}
-      <div className={msg.mediaType === 'sticker'
-        ? 'mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] tabular-nums'
-        : 'mt-1.5 flex items-center justify-end gap-1.5 text-[10px] tabular-nums'}
-        style={{ color: 'var(--ds-text-muted)', borderColor: 'var(--ds-border)', background: 'var(--ds-surface)' }}>
-        {msg.isEdited && <span>معدّلة</span>}
-        <bdi dir="ltr">{msg.timeLabel}</bdi>
-        <StatusIcon msg={msg} />
+            {showReactors && (
+              <div className="mt-1 space-y-0.5 text-[11px] leading-snug" style={{ color: 'var(--ds-text-muted)' }}>
+                {msg.reactions.map((r) => (
+                  <div key={r.emoji}>{r.emoji} {r.names?.length ? r.names.join('، ') : 'تفاعل'}</div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {sticker ? (
+          <div className="mt-1 inline-flex rounded-full px-2 py-1" style={{ background: 'var(--ds-surface)' }}>{timeRow}</div>
+        ) : timeRow}
       </div>
     </div>
   );

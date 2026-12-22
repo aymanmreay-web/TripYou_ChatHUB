@@ -68,7 +68,7 @@ export function V2MessageMenu(props: Props) {
       <div className="flex items-center justify-between px-2 py-1">
         {REACTIONS.map((emoji) => (
           <button key={emoji} type="button" aria-label={`تفاعل ${emoji}`}
-            className="grid h-10 w-10 place-items-center rounded-full text-lg transition-opacity duration-200 hover:opacity-70"
+            className="grid h-[44px] w-[44px] place-items-center rounded-full text-lg transition-opacity duration-200 hover:opacity-70"
             onClick={async () => { await props.onReact(msg, emoji); props.onClose(); }}>{emoji}</button>
         ))}
       </div>

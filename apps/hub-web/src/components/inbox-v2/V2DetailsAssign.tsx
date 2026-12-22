@@ -42,10 +42,11 @@ export function V2DetailsAssign({ conv, onReload }: { conv: V2ConvItem; onReload
       notify({ kind: 'error', title: j?.error || failTitle });
     }
   };
-  const selectCls = 'mt-1 min-h-[40px] w-full rounded-xl border px-2 text-xs';
+  const selectCls = 'mt-1 h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-2 text-xs';
   const selectStyle = { background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' };
 
   return (
+    <>
     <div className="space-y-2 rounded-2xl border p-3"
       style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
       <label className="block text-xs font-extrabold">الإسناد
@@ -70,5 +71,7 @@ export function V2DetailsAssign({ conv, onReload }: { conv: V2ConvItem; onReload
         </select>
       </label>
     </div>
+    <div aria-hidden className="-mt-2 border-b" style={{ borderColor: 'var(--ds-border)' }} />
+    </>
   );
 }

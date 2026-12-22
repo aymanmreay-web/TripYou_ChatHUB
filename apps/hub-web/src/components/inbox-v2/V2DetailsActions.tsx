@@ -22,9 +22,11 @@ interface Props {
   onRowAction: (conv: V2ConvItem, action: V2RowAction) => void;
   onReload: () => void;
   onSendText?: (text: string) => Promise<boolean>;
+  /** lists: قسم القوائم وحده تحت إضافة الوسم؛ actions: بقية الأفعال. */
+  section?: 'lists' | 'actions';
 }
 
-export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Props) {
+export function V2DetailsActions({ conv, onRowAction, onReload, onSendText, section }: Props) {
   const { user } = useApp();
   const { ask } = useOverlay();
   const [lists, setLists] = useState<any[]>([]);
@@ -37,6 +39,7 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Pr
   const canMeeting = user?.role === 'super_admin' || Boolean(user?.permissions?.includes('meetings.create'));
 
   useEffect(() => {
+    if (section === 'actions') return;
     let alive = true;
     fetchConversationLists().then(async ({ ok, json }) => {
       if (!alive || !ok) return;
@@ -49,7 +52,7 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Pr
       if (alive) setMemberOf(new Set(memberships.filter(Boolean)));
     }).catch(() => {});
     return () => { alive = false; };
-  }, [conv.chatJid]);
+  }, [conv.chatJid, section]);
 
   const toggleList = async (listId: string) => {
     const add = !memberOf.has(listId);
@@ -112,9 +115,12 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Pr
     } finally { setBusy(false); }
   };
 
-  const btn = 'flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold';
+  const btn = 'flex h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] items-center justify-center gap-1.5 border text-xs font-semibold';
+  const showLists = section !== 'actions';
+  const showActions = section !== 'lists';
   return (
     <div className="space-y-3">
+      {showLists && (
       <div className="space-y-2 rounded-2xl border p-3"
         style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
         <div className="flex items-center gap-1.5 text-xs font-extrabold">
@@ -127,7 +133,7 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Pr
             <div className="flex flex-wrap gap-1.5">
               {lists.map((l) => (
                 <button key={l.id} type="button" onClick={() => toggleList(l.id)}
-                  className="min-h-[36px] rounded-full border px-3 py-1 text-[11px] font-bold"
+                  className="min-h-[38px] rounded-full border px-3 py-1 text-[11px] font-bold"
                   style={{
                     borderColor: memberOf.has(l.id) ? 'var(--ds-accent)' : 'var(--ds-border)',
                     background: memberOf.has(l.id) ? 'var(--ds-accent-soft)' : 'var(--ds-surface)',
@@ -137,7 +143,9 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Pr
             </div>
           )}
       </div>
+      )}
 
+      {showActions && (<>
       <div className="grid grid-cols-2 gap-2">
         {canMeeting && onSendText && (
           <button type="button" onClick={clientMeeting} disabled={busy} className={btn} style={{ borderColor: 'var(--ds-border)' }}>
@@ -156,7 +164,7 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Pr
       {reportOpen && (
         <div className="space-y-2 rounded-2xl border p-3" style={{ borderColor: 'var(--ds-border)' }}>
           <select dir="rtl" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="سبب الإبلاغ"
-            className="min-h-[44px] w-full rounded-xl border px-3 text-xs"
+            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-3 text-xs"
             style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
             <option value="spam">رسائل مزعجة</option>
             <option value="abuse">إساءة</option>
@@ -164,10 +172,10 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Pr
             <option value="other">أخرى</option>
           </select>
           <input dir="rtl" value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة للمشرف (اختياري)"
-            className="min-h-[44px] w-full rounded-xl border px-3 text-right text-xs"
+            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-3 text-right text-xs"
             style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }} />
           <button type="button" onClick={submitReport} disabled={busy}
-            className="min-h-[44px] w-full rounded-xl text-xs font-bold disabled:opacity-50"
+            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full text-xs font-bold disabled:opacity-50"
             style={{ background: 'var(--ds-danger)', color: 'var(--ds-on-accent)' }}>إرسال الإبلاغ</button>
         </div>
       )}
@@ -181,6 +189,7 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText }: Pr
           </button>
         </div>
       )}
+      </>)}
     </div>
   );
 }

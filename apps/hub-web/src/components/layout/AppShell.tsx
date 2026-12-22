@@ -72,6 +72,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // الجوالة المصممة)، وشريط التبويبات يبقى للتنقّل الرئيسي.
   const drillSection = sectionForPath(pathname);
 
+  // مسار المحادثات يحمل حشوته بنفسه (12px سطح مكتب وملء الشاشة جوالاً
+  // بقياسات المحاكاة)، فلا حشوة محتوى من الهيكل فوقه حتى لا تتضاعف.
+  const isConversations = pathname === '/' || pathname === '/inbox'
+    || Boolean(pathname?.startsWith('/inbox/'));
+
   useEffect(() => {
     if (authStatus === 'anonymous') {
       router.replace('/login');
@@ -112,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className={`flex-1 min-h-0 flex flex-col transition-[margin] duration-300 ${drillSection ? 'lg:mr-[280px]' : railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
-        <main className="flex-1 min-h-0 p-2 sm:p-3 overflow-hidden flex flex-col">{children}</main>
+        <main className={`flex-1 min-h-0 overflow-hidden flex flex-col ${isConversations ? 'p-0' : 'p-2 sm:p-3'}`}>{children}</main>
       </div>
 
       {/* PWA-1: شريط تبويبات الجوال (FOUNDATIONS) يحل محل MobileNav —

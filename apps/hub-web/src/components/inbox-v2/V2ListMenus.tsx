@@ -6,7 +6,7 @@
  */
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { V2ConvItem, V2LineOption, V2RowAction } from './types';
 import { V2MenuItem, V2SmartMenu } from './V2SmartMenu';
 import { fetchConversationLists, fetchInboxes, fetchTagCategories, toggleListItemApi } from '../../lib/inbox-v2/actions';
@@ -117,6 +117,24 @@ export function V2RowSheet({ conv, canTrash, onAction, onOpenDetails, onClose }:
 }) {
   const [lists, setLists] = useState<any[]>([]);
   const [showLists, setShowLists] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    sheetRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const onNavKey = (e: React.KeyboardEvent) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = Array.from(sheetRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || []);
+    if (items.length === 0) return;
+    e.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
+      : e.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+    items[next].focus();
+  };
   useEffect(() => {
     fetchConversationLists().then(({ ok, json }) => {
       if (ok) setLists(Array.isArray(json.lists) ? json.lists : []);
@@ -142,9 +160,11 @@ export function V2RowSheet({ conv, canTrash, onAction, onOpenDetails, onClose }:
     <div className="fixed inset-0 z-50 flex items-end"
       style={{ background: 'color-mix(in srgb, var(--ds-bg) 70%, transparent)' }}
       onClick={onClose} role="presentation">
-      <div dir="rtl" onClick={(e) => e.stopPropagation()}
-        className="max-h-[calc(100dvh-24px)] w-full space-y-1 overflow-y-auto rounded-t-3xl border p-3 shadow-2xl sm:mx-auto sm:mb-6 sm:max-w-md sm:rounded-3xl"
-        style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
+      <div ref={sheetRef} dir="rtl" role="menu" onClick={(e) => e.stopPropagation()} onKeyDown={onNavKey}
+        className="max-h-[calc(100dvh-24px)] w-full space-y-1 overflow-y-auto rounded-t-[26px] border p-3 [container-type:inline-size] sm:mx-auto sm:mb-6 sm:max-w-[340px] sm:rounded-[12px]"
+        style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)', boxShadow: 'var(--ds-shadow-md)', paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
+        <div aria-hidden className="mx-auto mb-2 h-[5px] w-[44px] rounded-full sm:hidden"
+          style={{ background: 'var(--ds-border)' }} />
         <div className="px-2 py-1 text-sm font-extrabold">{conv.title}</div>
         {items.map((a) => (
           <V2MenuItem key={a.action} label={a.label} danger={a.danger} onClick={() => act(a.action)} />

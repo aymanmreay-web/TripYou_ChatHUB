@@ -1,5 +1,9 @@
 /**
- * @task عمود تفاصيل المحادثة: ترويسة 76px ونجمة مفضلة حقيقية و4 تابات مربوطة
+ * @task عمود تفاصيل المحادثة بقياسات المحاكاة: سطح 340px/صورة 92px/اسم 16px
+ * وجوال شاشة كاملة/صورة 94px/اسم 20px، نجمة دائرة 38px يمين الاسم، تابات
+ * حشوة 8px 10px 0 وارتفاع 38/46px وخط 11.9/14.5px وتمييز سفلي 2.5px.
+ * التمييز باستعلام حاوية: عمود السطح 340px فيقع تحت 350px حتى داخل إطار
+ * معاينة الجوال، والافتراضي قياسات الجوال. 4 تابات مربوطة ونجمة حقيقية.
  * الوسوم من دمج القاعدة وتُدار بمسارها، والتصدير من رسائل الخيط المعروض،
  * والقفل بمسار الأقفال الخادمي — لا زر بلا معالج.
  */
@@ -36,12 +40,23 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
   const [openCat, setOpenCat] = useState('');
 
   useEffect(() => {
+    fetchTagCategories()
+      .then(({ json }) => setTagCats(Array.isArray(json.categories) ? json.categories : []))
+      .catch(() => {});
     fetch('/api/tags', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => setAllTags(Array.isArray(j?.tags)
         ? j.tags.map((t: any) => ({ id: t.id, name: t.name_ar || t.name, color: t.color, kind: t.kind, category_key: t.category_key })) : []))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('[role="menu"],[role="dialog"]')) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   if (!conv) return null;
   const tabs: Array<{ key: V2InfoTab; label: string }> = [
@@ -71,45 +86,47 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
 
   return (
     <aside dir="rtl" aria-label="تفاصيل المحادثة"
-      className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border"
+      className="flex h-full min-h-0 w-full flex-col overflow-hidden border [container-type:inline-size] lg:rounded-2xl"
       style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
       <header className="relative border-b p-4 text-center" style={{ borderColor: 'var(--ds-border)' }}>
         <button type="button" onClick={onClose} aria-label="إغلاق التفاصيل"
-          className="absolute left-3 top-3 grid h-9 w-9 place-items-center rounded-lg border"
+          className="absolute left-3 top-3 grid h-[38px] w-[38px] place-items-center rounded-full border"
           style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}>
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
         {conv.avatarUrl
-          ? <img src={conv.avatarUrl} alt="" className="mx-auto mb-2 h-[76px] w-[76px] rounded-full object-cover" />
-          : <div className="mx-auto mb-2 grid h-[76px] w-[76px] place-items-center rounded-full border"
+          ? <img src={conv.avatarUrl} alt="" className="mx-auto mb-2 h-[94px] w-[94px] rounded-full object-cover [@container(max-width:350px)]:h-[92px] [@container(max-width:350px)]:w-[92px]" />
+          : <div className="mx-auto mb-2 grid h-[94px] w-[94px] place-items-center rounded-full border [@container(max-width:350px)]:h-[92px] [@container(max-width:350px)]:w-[92px]"
               style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}>
               {conv.isGroup ? <Users className="h-8 w-8" strokeWidth={1.75} /> : <User className="h-8 w-8" strokeWidth={1.75} />}
             </div>}
         <div className="flex items-center justify-center gap-1.5">
-          <button type="button" onClick={() => onRowAction(conv, 'favorite')} aria-label="المفضلة" className="grid h-8 w-8 place-items-center">
+          <button type="button" onClick={() => onRowAction(conv, 'favorite')} aria-label="المفضلة"
+            className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border"
+            style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-surface-muted)' }}>
             <Star className="h-4 w-4" strokeWidth={1.75}
               style={{ color: conv.isFavorite ? 'var(--ds-warning)' : 'var(--ds-text-muted)' }}
               fill={conv.isFavorite ? 'currentColor' : 'none'} />
           </button>
-          <h3 className="truncate text-base font-extrabold">{conv.title}</h3>
+          <h3 className="truncate text-[20px] font-extrabold [@container(max-width:350px)]:text-[16px]">{conv.title}</h3>
         </div>
         <p className="mt-0.5 text-xs tabular-nums" style={{ color: 'var(--ds-text-muted)' }}>
           {memberCountLabel(conv) || (conv.phone ? <bdi dir="ltr">{conv.phone}</bdi> : 'محادثة')}
         </p>
       </header>
 
-      <nav className="flex border-b px-2 pt-1.5" style={{ borderColor: 'var(--ds-border)' }}>
+      <nav className="flex border-b" style={{ borderColor: 'var(--ds-border)', padding: '8px 10px 0' }}>
         {tabs.map((t) => (
           <button key={t.key} type="button" onClick={() => setTab(t.key)}
-            className="min-h-[40px] flex-1 whitespace-nowrap border-b-2 py-2 text-xs font-bold"
+            className="h-[46px] flex-1 whitespace-nowrap text-[14.5px] font-bold [@container(max-width:350px)]:h-[38px] [@container(max-width:350px)]:text-[11.9px]"
             style={{
-              borderBottomColor: tab === t.key ? 'var(--ds-accent)' : 'transparent',
+              borderBottom: `2.5px solid ${tab === t.key ? 'var(--ds-accent)' : 'transparent'}`,
               color: tab === t.key ? 'var(--ds-accent)' : 'var(--ds-text-muted)',
             }}>{t.label}</button>
         ))}
       </nav>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-right text-sm">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-[16px] text-right text-sm">
         {tab === 'chat' && (
           <>
             <div className="space-y-2 rounded-2xl border p-3"
@@ -119,15 +136,21 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {conv.tags.length === 0 && <span className="text-xs" style={{ color: 'var(--ds-text-muted)' }}>لا وسوم بعد</span>}
-                {conv.tags.filter((t) => t.kind !== 'whatsapp').map((t) => (
+                {conv.tags.filter((t) => t.kind !== 'whatsapp').map((t) => {
+                  const c = t.color && /^#[0-9a-f]{3,8}$/i.test(t.color) ? t.color : null;
+                  return (
                   <span key={t.id} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold"
-                    style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-surface)' }}>
-                    {t.name}
-                    <button type="button" aria-label={`إزالة وسم ${t.name}`} onClick={() => changeTag(t.id, 'remove')}>
-                      <X className="h-3 w-3" strokeWidth={1.75} />
+                    style={c
+                      ? { borderColor: c, background: `color-mix(in srgb, ${c} 16%, var(--ds-surface))`, color: 'var(--ds-text)' }
+                      : { borderColor: 'var(--ds-accent)', background: 'var(--ds-accent-soft)', color: 'var(--ds-text)' }}>
+                    <button type="button" aria-label={`إزالة وسم ${t.name}`} onClick={() => changeTag(t.id, 'remove')}
+                      className="grid h-4 w-4 shrink-0 place-items-center rounded-full">
+                      <X className="h-3 w-3" strokeWidth={2} />
                     </button>
+                    {t.name}
                   </span>
-                ))}
+                  );
+                })}
               </div>
               {conv.tags.some((t) => t.kind === 'whatsapp') && (
                 <div className="space-y-1">
@@ -150,7 +173,7 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
                     return (
                       <div key={key}>
                         <button type="button" onClick={() => setOpenCat(openCat === key ? '' : key)}
-                          className="min-h-[40px] w-full rounded-xl border px-3 text-right text-xs font-bold"
+                          className="h-[52px] w-full rounded-[14px] border px-3 text-right text-xs font-bold [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px]"
                           style={{ borderColor: openCat === key ? 'var(--ds-accent)' : 'var(--ds-border)', background: 'var(--ds-surface)' }}>
                           {c.name_ar || c.name || key}
                         </button>
@@ -162,7 +185,7 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
                               return (
                                 <button key={t.id} type="button"
                                   onClick={() => changeTag(t.id, current ? 'remove' : 'add')}
-                                  className="min-h-[36px] rounded-full border px-3 py-1 text-[11px] font-bold"
+                                  className="min-h-[38px] rounded-full border px-3 py-1 text-[11px] font-bold"
                                   style={{
                                     borderColor: current ? 'var(--ds-accent)' : 'var(--ds-border)',
                                     background: current ? 'var(--ds-accent-soft)' : 'var(--ds-surface)',
@@ -179,26 +202,27 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
               ) : (
                 <div className="flex gap-2">
                   <select dir="rtl" value={tagPick} onChange={(e) => setTagPick(e.target.value)} aria-label="اختيار وسم"
-                    className="min-h-[40px] min-w-0 flex-1 rounded-xl border px-2 text-xs"
+                    className="h-[52px] min-w-0 flex-1 rounded-[14px] border px-2 text-xs [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px]"
                     style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
                     <option value="">اختر وسماً للإضافة</option>
                     {allTags.filter((t) => !conv.tags.some((c) => c.id === t.id))
                       .map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </select>
                   <button type="button" onClick={() => changeTag(tagPick, 'add')}
-                    className="min-h-[40px] rounded-xl px-4 text-xs font-bold"
+                    className="h-[52px] rounded-[14px] px-4 text-xs font-bold [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px]"
                     style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>إضافة</button>
                 </div>
               )}
             </div>
+            <V2DetailsActions conv={conv} onRowAction={onRowAction} onReload={onReload} onSendText={onSendText} section="lists" />
             <V2DetailsAssign conv={conv} onReload={onReload} />
             <V2DetailsTabs conv={conv} tab="chat" />
             <button type="button" onClick={exportChat}
-              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold"
+              className="flex h-[52px] w-full items-center justify-center gap-1.5 rounded-[14px] border text-xs font-semibold [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px]"
               style={{ borderColor: 'var(--ds-border)' }}>
               <Download className="h-3.5 w-3.5" strokeWidth={1.75} /> تصدير
             </button>
-            <V2DetailsActions conv={conv} onRowAction={onRowAction} onReload={onReload} onSendText={onSendText} />
+            <V2DetailsActions conv={conv} onRowAction={onRowAction} onReload={onReload} onSendText={onSendText} section="actions" />
             <V2ResolutionQueue conv={conv} onReload={onReload} />
           </>
         )}

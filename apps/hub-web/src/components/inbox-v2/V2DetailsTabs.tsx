@@ -115,7 +115,7 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
             {m.is_our_line && <span className="text-[11px]" style={muted}>{m.our_line_title}</span>}
             {!m.is_our_line && m.participant_jid && (
               <button type="button" aria-label="إضافة العضو إلى جهات الاتصال"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border"
+                className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border"
                 style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-accent)' }}
                 onClick={async () => {
                   const { ok, json } = await addSenderToContactsApi(
@@ -158,16 +158,16 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
         <label className="block text-[11px] font-extrabold">موعد المهمة
           <input dir="ltr" type="datetime-local" value={taskDue} onChange={(e) => setTaskDue(e.target.value)}
             aria-label="اختيار تاريخ المهمة"
-            className="mt-1 min-h-[44px] w-full rounded-xl border px-3 text-xs tabular-nums"
+            className="mt-1 h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-3 text-xs tabular-nums"
             style={{ ...boxStyle, color: 'var(--ds-text)' }} />
         </label>
         <div className="flex gap-2">
           <input dir="rtl" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)}
             placeholder="مهمة جديدة مرتبطة بالمحادثة"
-            className="min-h-[44px] min-w-0 flex-1 rounded-xl border px-3 text-right text-xs"
+            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] min-w-0 flex-1 border px-3 text-right text-xs"
             style={{ ...boxStyle, color: 'var(--ds-text)' }} />
           <button type="button" onClick={create} aria-label="إضافة مهمة"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+            className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:w-[42px] [@container(max-width:350px)]:rounded-[10px]"
             style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
             <Plus className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -194,7 +194,7 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
       <div className="flex gap-1 rounded-xl border p-1" style={boxStyle}>
         {([['log', 'سجل النشاط'], ['team', 'فريق العمل']] as const).map(([key, label]) => (
           <button key={key} type="button" onClick={() => setSub(key)}
-            className="min-h-[36px] flex-1 rounded-lg py-1.5 text-xs font-bold"
+            className="h-[46px] flex-1 rounded-lg text-[14.5px] font-bold [@container(max-width:350px)]:h-[38px] [@container(max-width:350px)]:text-[11.9px]"
             style={{ background: sub === key ? 'var(--ds-surface)' : 'transparent', color: 'var(--ds-text)' }}>{label}</button>
         ))}
       </div>
@@ -218,10 +218,10 @@ export function V2DetailsTabs({ conv, tab }: { conv: V2ConvItem; tab: V2InfoTab 
             <div className="flex gap-2">
               <input dir="rtl" value={noteBody} onChange={(e) => setNoteBody(e.target.value)}
                 placeholder="ملاحظة داخلية جديدة"
-                className="min-h-[44px] min-w-0 flex-1 rounded-xl border px-3 text-right text-xs"
+                className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] min-w-0 flex-1 border px-3 text-right text-xs"
                 style={{ ...boxStyle, color: 'var(--ds-text)' }} />
               <button type="button" onClick={addNote} aria-label="إضافة ملاحظة"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+                className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:w-[42px] [@container(max-width:350px)]:rounded-[10px]"
                 style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
                 <Plus className="h-4 w-4" strokeWidth={1.75} />
               </button>

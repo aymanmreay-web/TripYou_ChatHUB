@@ -1,20 +1,22 @@
 /**
- * @task حاوية واجهة المحادثات الجديدة: سطح مكتب ثلاثي الأعمدة وموبايل مخصص
- * مربوط بهيكل المنصة: شريط تبويبات الجوال في AppShell هو التنقل السفلي
- * الوحيد (يختفي داخل المحادثة وشارة غير المقروء من هنا)، وكتم صوت ومبدّل عرض.
+ * @task حاوية واجهة المحادثات مطابقة لمحاكاة الجولة 15: سطح مكتب ثلاثي
+ * الأعمدة (قائمة 412px وتفاصيل 340px وحشوة وفجوات 12px وأعمدة بيضاء
+ * بزوايا 16px وظل خفيف) وجوال مخصص بتنقل سفلي من هيكل المنصة وحده.
+ * لا شريط معاينة سطح/موبايل داخل التطبيق، وكتم الصوت أيقونة في رأس
+ * القائمة، وعدادات الفلاتر وشارة التنقل من مصدر حساب واحد هنا.
  */
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Monitor, Smartphone, Volume2, VolumeX } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useInboxV2Data } from './useInboxV2Data';
 import { V2ConversationList } from './V2ConversationList';
 import { V2ChatPane } from './V2ChatPane';
 import { V2DetailsPane } from './V2DetailsPane';
+import type { V2FilterTab } from './types';
 import { isSoundMuted, toggleSoundMuted } from '../../design-system/services/soundService';
 import { useApp } from '../../context/AppContext';
 import { useMobileShell } from '../mobile/MobileShellContext';
-
 
 export function InboxV2Workspace() {
   const { user } = useApp();
@@ -24,18 +26,31 @@ export function InboxV2Workspace() {
   const [listHidden, setListHidden] = useState(false);
   const [pinnedOpen, setPinnedOpen] = useState(true);
   const [mobileView, setMobileView] = useState<'list' | 'chat' | 'details'>('list');
-  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
   const [muted, setMuted] = useState(() => isSoundMuted());
 
+  // مصدر العدادات الوحيد: نفس شروط فلاتر القائمة، و«غير مقروء» مجموع
+  // الرسائل غير المقروءة غير المؤرشفة وغير المكتومة، وهو نفسه شارة
+  // التنقل السفلي، فلا يتناقض العدادان أبداً.
+  const counts = useMemo<Record<V2FilterTab, number>>(() => {
+    const live = data.conversations.filter((c) => !c.isArchived);
+    return {
+      all: live.length,
+      unread: live.filter((c) => !c.isMuted).reduce((sum, c) => sum + c.unreadCount, 0),
+      mine: live.filter((c) => c.assigneeId === user?.id).length,
+      pinned: live.filter((c) => c.isPinned).length,
+      archived: data.conversations.filter((c) => c.isArchived).length,
+      channels: data.channelConvs.length,
+    };
+  }, [data.conversations, data.channelConvs, user?.id]);
+
   // جسر هيكل الجوال: داخل محادثة/تفاصيل يختفي شريط تبويبات المنصة
-  // ويحل المؤلف محله، وشارة غير المقروء من مجموع القائمة الحقيقي.
+  // ويحل المؤلف محله، وشارة غير المقروء من مصدر العدادات أعلاه.
   const { setInConversation, setChatsUnreadTotal } = shell;
-  const unreadTotal = data.conversations.reduce((sum, c) => sum + (c.isArchived ? 0 : c.unreadCount), 0);
   useEffect(() => {
     setInConversation(mobileView !== 'list');
     return () => setInConversation(false);
   }, [mobileView, setInConversation]);
-  useEffect(() => { setChatsUnreadTotal(unreadTotal); }, [unreadTotal, setChatsUnreadTotal]);
+  useEffect(() => { setChatsUnreadTotal(counts.unread); }, [counts.unread, setChatsUnreadTotal]);
 
   const selectConv = (id: string) => {
     data.selectConv(id); setMobileView('chat');
@@ -62,6 +77,8 @@ export function InboxV2Workspace() {
     currentUserId: user?.id,
     canTrash: user?.role === 'super_admin' || Boolean(user?.permissions?.includes('inbox.delete')),
     onOpenDetails: openDetailsFor, onStartedChat: startedChat,
+    counts, muted, onToggleMute: () => setMuted(toggleSoundMuted()),
+    accountName: user?.full_name || '', accountAvatarUrl: user?.avatar_url,
   };
   const chatProps = {
     conv: data.activeConv, messages: data.messages, lines: data.lines, loading: data.loadingChat,
@@ -80,71 +97,54 @@ export function InboxV2Workspace() {
     },
   };
 
-  const renderMobile = (inFrame: boolean) => (
-    <div
-      className={inFrame
-        ? 'mx-auto flex h-full w-full max-w-[400px] flex-col overflow-hidden rounded-[28px] border-4 p-2 shadow-2xl'
-        : 'flex h-full flex-col'}
-      style={{ borderColor: inFrame ? 'var(--ds-border)' : 'transparent', background: 'var(--ds-bg)' }}>
-      <div className={mobileView === 'list' && !inFrame ? 'min-h-0 flex-1 pb-[calc(52px+env(safe-area-inset-bottom))]' : 'min-h-0 flex-1'}>
-        {mobileView === 'list' && <V2ConversationList {...listProps} onHideList={() => {}} isMobile />}
-        {mobileView === 'chat' && (
-          <V2ChatPane {...chatProps} onBack={() => setMobileView('list')} onCloseChat={() => setMobileView('list')} />
-        )}
-        {mobileView === 'details' && <V2DetailsPane {...detailsProps} onClose={() => setMobileView('chat')} />}
-      </div>
-    </div>
-  );
+  // عمود أبيض بزوايا 16px وظل خفيف؛ الحد نفسه على مكوّن العمود.
+  const column = 'h-full min-h-0 rounded-[16px]';
+  const columnStyle = { boxShadow: 'var(--ds-shadow-sm)' } as const;
 
   return (
-    <div dir="rtl" className="flex h-[calc(100dvh-16px)] w-full flex-col gap-2 overflow-hidden p-3"
-      style={{ background: 'var(--ds-bg)', color: 'var(--ds-text)', fontFamily: 'var(--ds-font-ui)', fontSize: 'var(--ds-font-size)' }}>
-      <div className="hidden items-center justify-between gap-2 lg:flex">
-        <div className="inline-flex rounded-xl border p-1" style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)' }}>
-          {([['desktop', 'سطح المكتب', Monitor], ['mobile', 'الموبايل', Smartphone]] as const).map(([mode, label, Icon]) => (
-            <button key={mode} type="button" onClick={() => setPreviewMode(mode)}
-              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-bold"
-              style={{
-                background: previewMode === mode ? 'var(--ds-accent)' : 'transparent',
-                color: previewMode === mode ? 'var(--ds-on-accent)' : 'var(--ds-text-muted)',
-              }}>
-              <Icon className="h-3.5 w-3.5" strokeWidth={1.75} /> {label}
-            </button>
-          ))}
+    <div dir="rtl" className="flex h-full w-full flex-col overflow-hidden lg:p-[12px]"
+      style={{
+        background: 'var(--ds-bg)', color: 'var(--ds-text)',
+        fontFamily: 'var(--ds-font-ui)', fontSize: '14px',
+      }}>
+      {/* سطح المكتب: قائمة 412px، محادثة مرنة، تفاصيل 340px، فجوات 12px */}
+      <div className="hidden min-h-0 flex-1 gap-[12px] lg:grid"
+        style={{
+          gridTemplateColumns: `${listHidden ? '0px' : '412px'} minmax(0, 1fr) ${showDetails && data.activeConv ? '340px' : '0px'}`,
+        }}>
+        <div className={listHidden ? 'hidden' : column} style={columnStyle}>
+          <V2ConversationList {...listProps} onHideList={() => setListHidden(true)} />
         </div>
-        <button type="button" onClick={() => setMuted(toggleSoundMuted())}
-          aria-label={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold"
-          style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: muted ? 'var(--ds-danger)' : 'var(--ds-text)' }}>
-          {muted ? <VolumeX className="h-4 w-4" strokeWidth={1.75} /> : <Volume2 className="h-4 w-4" strokeWidth={1.75} />}
-          <span>{muted ? 'الصوت مكتوم' : 'الصوت مفعل'}</span>
-        </button>
+        <div className={`relative ${column}`} style={columnStyle}>
+          {listHidden && (
+            <button type="button" onClick={() => setListHidden(false)}
+              className="absolute right-[12px] top-[12px] z-10 inline-flex h-[40px] items-center gap-[6px] rounded-[10px] border px-[12px] text-[13px] font-bold"
+              style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)', boxShadow: 'var(--ds-shadow-sm)' }}>
+              <ChevronRight className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              <span>إظهار القائمة</span>
+            </button>
+          )}
+          <V2ChatPane {...chatProps} onCloseChat={() => data.setSelectedId(null)} />
+        </div>
+        {showDetails && data.activeConv && (
+          <div className={column} style={columnStyle}>
+            <V2DetailsPane {...detailsProps} onClose={closeDetails} />
+          </div>
+        )}
       </div>
 
-      {previewMode === 'desktop' ? (
-        <div className="hidden min-h-0 flex-1 gap-3 lg:grid"
-          style={{ gridTemplateColumns: `${listHidden ? '0px' : 'minmax(320px, 390px)'} minmax(0, 1fr) ${showDetails && data.activeConv ? '340px' : '0px'}` }}>
-          <div className={listHidden ? 'hidden' : 'min-h-0'}>
-            <V2ConversationList {...listProps} onHideList={() => setListHidden(true)} />
-          </div>
-          <div className="relative flex min-h-0 flex-col">
-            {listHidden && (
-              <button type="button" onClick={() => setListHidden(false)}
-                className="mb-2 min-h-[36px] self-start rounded-xl border px-3 py-1.5 text-xs font-bold"
-                style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)' }}>إظهار القائمة</button>
-            )}
-            <div className="min-h-0 flex-1">
-              <V2ChatPane {...chatProps} onCloseChat={() => data.setSelectedId(null)} />
-            </div>
-          </div>
-          {showDetails && data.activeConv && (
-            <div className="min-h-0"><V2DetailsPane {...detailsProps} onClose={closeDetails} /></div>
+      {/* الجوال: قائمة أو محادثة أو تفاصيل بملء الشاشة، والتنقل السفلي
+          (أزرار 56px وحشوة علوية 6px) من هيكل المنصة، فيُحجز ارتفاعه تحت القائمة فقط */}
+      <div className="min-h-0 flex-1 lg:hidden">
+        <div className={mobileView === 'list'
+          ? 'h-full pb-[calc(62px+env(safe-area-inset-bottom))]' : 'h-full'}>
+          {mobileView === 'list' && <V2ConversationList {...listProps} onHideList={() => {}} isMobile />}
+          {mobileView === 'chat' && (
+            <V2ChatPane {...chatProps} onBack={() => setMobileView('list')} onCloseChat={() => setMobileView('list')} />
           )}
+          {mobileView === 'details' && <V2DetailsPane {...detailsProps} onClose={() => setMobileView('chat')} />}
         </div>
-      ) : (
-        <div className="hidden min-h-0 flex-1 lg:block">{renderMobile(true)}</div>
-      )}
-      <div className="min-h-0 flex-1 lg:hidden">{renderMobile(false)}</div>
+      </div>
     </div>
   );
 }

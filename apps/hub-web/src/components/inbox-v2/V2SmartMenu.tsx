@@ -1,7 +1,11 @@
 /**
- * @task قائمة ذكية كاملة الظهور عند الحواف: تفتح صعوداً أو نزولاً بتمرير داخلي
- * الموضع من lib/inbox/menuPlacement، والسقف calc(100dvh-24px) مع overflow-y-auto
- * فلا يُقص آخر خيار أبداً مهما ضاقت الشاشة أو اقتربت نقطة الفتح من حافتها.
+ * @task قائمة ذكية بقياسات المحاكاة: سطحاً زوايا 12px وظل عميق وبنود 38px
+ * تفتح صعوداً أو نزولاً كاملة الظهور عند الحواف (lib/inbox/menuPlacement)
+ * بسقف calc(100dvh-24px) وتمرير داخلي فلا يُقص آخر خيار أبداً، وجوالاً
+ * ورقة سفلية بزوايا علوية 26px ومقبض علوي وبنود 54px بخط 15.5px.
+ * تغلق خارجياً وبمفتاح هروب، وتنقل بالأسهم وHome/End بين بنودها.
+ * تمييز البنود باستعلام حاوية: عرض قائمة السطح ≤272px فيقع تحت 350px،
+ * والورقة بعرض الشاشة؛ الألوان والظل عبر var(--ds-*) فقط.
  */
 'use client';
 
@@ -16,20 +20,69 @@ interface Props {
   children: React.ReactNode;
 }
 
+const MOBILE = '(max-width: 1023.98px)';
+
 export function V2SmartMenu({ x, y, width = 256, onClose, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE).matches);
   const [pos, setPos] = useState(() => placeMenu(x, y, width, 560, window.innerWidth, window.innerHeight));
 
   useEffect(() => {
+    const mq = window.matchMedia(MOBILE);
+    const onChange = () => setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (isMobile) return;
     const height = ref.current?.scrollHeight || 560;
     setPos(placeMenu(x, y, width, height, window.innerWidth, window.innerHeight));
-  }, [x, y, width]);
+  }, [x, y, width, isMobile]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
+    if (!ref.current?.contains(document.activeElement)) {
+      ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    }
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  const onNavKey = (e: React.KeyboardEvent) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = Array.from(
+      ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') || [],
+    );
+    if (items.length === 0) return;
+    e.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === 'Home' ? 0
+      : e.key === 'End' ? items.length - 1
+      : e.key === 'ArrowDown' ? (at + 1) % items.length
+      : (at - 1 + items.length) % items.length;
+    items[next].focus();
+  };
+
+  const surface = {
+    background: 'var(--ds-surface)', borderColor: 'var(--ds-border)',
+    color: 'var(--ds-text)', boxShadow: 'var(--ds-shadow-md)',
+  };
+
+  if (isMobile) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-end" role="presentation" onClick={onClose}
+        style={{ background: 'color-mix(in srgb, var(--ds-bg) 70%, transparent)' }}>
+        <div ref={ref} dir="rtl" role="menu" onClick={(e) => e.stopPropagation()} onKeyDown={onNavKey}
+          className="max-h-[calc(100dvh-24px)] w-full space-y-1 overflow-y-auto rounded-t-[26px] border p-3 [container-type:inline-size]"
+          style={{ ...surface, paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
+          <div aria-hidden className="mx-auto mb-2 h-[5px] w-[44px] rounded-full"
+            style={{ background: 'var(--ds-border)' }} />
+          {children}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50" onClick={onClose} role="presentation">
@@ -38,11 +91,13 @@ export function V2SmartMenu({ x, y, width = 256, onClose, children }: Props) {
         dir="rtl"
         role="menu"
         onClick={(e) => e.stopPropagation()}
-        className="absolute space-y-1 overflow-y-auto rounded-2xl border p-2 shadow-2xl"
+        onKeyDown={onNavKey}
+        className="absolute space-y-1 overflow-y-auto rounded-[12px] border p-2 [container-type:inline-size]"
         style={{
-          left: pos.left, top: pos.top, width,
+          left: pos.left, top: pos.top,
+          width: `min(${width}px, calc(100vw - 24px))`,
           maxHeight: 'calc(100dvh - 24px)',
-          background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)',
+          ...surface,
         }}
       >
         {children}
@@ -57,10 +112,10 @@ export function V2MenuItem({ label, danger, onClick, children }: {
   return (
     <button
       type="button" role="menuitem" onClick={onClick}
-      className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 py-2 text-right text-xs font-semibold transition-opacity duration-200 hover:opacity-80"
+      className="flex h-[54px] w-full items-center gap-2 rounded-[10px] px-3 text-right text-[15.5px] font-semibold transition-opacity duration-200 hover:opacity-80 [@container(max-width:350px)]:h-[38px] [@container(max-width:350px)]:text-[13px]"
       style={{ color: danger ? 'var(--ds-danger)' : 'var(--ds-text)' }}
     >
-      {children}<span>{label}</span>
+      {children}<span className="truncate">{label}</span>
     </button>
   );
 }

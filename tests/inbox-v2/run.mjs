@@ -111,7 +111,7 @@ function walk(d, out = []) {
 let badLocale = 0; let arabicDigits = 0;
 for (const f of [...walk(join(R, 'apps/hub-web/src/components/inbox-v2')), ...walk(join(R, 'apps/hub-web/src/lib/inbox-v2'))]) {
   const t = readFileSync(f, 'utf8');
-  if (/toLocale(String|DateString|TimeString)\('ar/.test(t)) badLocale++;
+  if (/toLocale(String|DateString|TimeString)\('ar(?![^']*nu-latn)/.test(t)) badLocale++;
   if (/[٠-٩]/.test(t)) arabicDigits++;
 }
 ok(badLocale === 0 && arabicDigits === 0, 'western digits only in new inbox UI');

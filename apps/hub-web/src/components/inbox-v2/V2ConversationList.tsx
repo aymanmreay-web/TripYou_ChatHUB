@@ -1,45 +1,39 @@
 /**
- * @task عمود قائمة المحادثات: صف 72px، فلاتر والمزيد، قسم قنوات ومجتمعات مستقل،
- * عرض 10 في المرة، سحب وضغط مطول وورقة سفلية على الموبايل، وقائمة المزيد الذكية.
+ * @task عمود قائمة المحادثات بقياسات محاكاة الجولة 15 حرفياً: رأس
+ * بحشوة 12px 12px 8px وفجوة 9px، زر جديد وأيقونات وبحث 40px سطح
+ * مكتب و48px جوال، تبويبات حبوب بعدادات 34px و40px، صف بصورة 52px
+ * و56px جوال، حلقة غوغل للفردي غير المقروء فقط أبداً للمجموعة،
+ * شريط تمرير رفيع 6px، سحب وضغط مطول وتنقل أسهم وإدخال.
  */
 'use client';
-
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Archive, BellOff, CheckCheck, ChevronLeft, ListFilter, Lock, MessageSquarePlus, Pin, PinOff,
-  Search, Star, User, Users, X,
+  Archive, BellOff, CheckCheck, ChevronDown, ChevronRight, Lock, Pin, Plus,
+  Search, Star, User, UserRoundPlus, Users, Volume2, VolumeX, X,
 } from 'lucide-react';
 import type { V2ConvItem, V2FilterTab, V2LineOption, V2RowAction } from './types';
 import { dsFocus } from '../../design-system/shared/ds';
 import { V2MoreMenu, V2RowSheet, type MoreFilter } from './V2ListMenus';
 import { V2NewChatDialog } from './V2NewChatDialog';
-
 interface Props {
-  conversations: V2ConvItem[];
-  channelConvs: V2ConvItem[];
-  lines: V2LineOption[];
-  selectedId: string | null;
-  loading: boolean;
-  error: boolean;
-  onSelect: (id: string) => void;
-  onRowAction: (conv: V2ConvItem, action: V2RowAction) => void;
-  onRetry: () => void;
-  pinnedOpen: boolean;
-  onTogglePinned: () => void;
-  currentUserId?: string;
-  canTrash?: boolean;
-  onOpenDetails?: (conv: V2ConvItem) => void;
-  onStartedChat?: (chatJid: string) => void;
-  onHideList: () => void;
-  isMobile?: boolean;
+  conversations: V2ConvItem[]; channelConvs: V2ConvItem[]; lines: V2LineOption[];
+  selectedId: string | null; loading: boolean; error: boolean;
+  onSelect: (id: string) => void; onRowAction: (conv: V2ConvItem, action: V2RowAction) => void;
+  onRetry: () => void; pinnedOpen: boolean; onTogglePinned: () => void;
+  currentUserId?: string; canTrash?: boolean; onOpenDetails?: (conv: V2ConvItem) => void;
+  onStartedChat?: (chatJid: string) => void; onHideList: () => void; isMobile?: boolean;
+  counts: Record<V2FilterTab, number>; muted: boolean; onToggleMute: () => void;
+  accountName?: string; accountAvatarUrl?: string;
 }
-
 const TABS: Array<{ key: V2FilterTab; label: string }> = [
   { key: 'all', label: 'الكل' }, { key: 'unread', label: 'غير مقروء' },
   { key: 'mine', label: 'المسندة لي' }, { key: 'pinned', label: 'المثبتة' },
   { key: 'archived', label: 'المؤرشفة' }, { key: 'channels', label: 'القنوات والمجتمعات' },
 ];
-
+// شريط تمرير رفيع 6px كما المحاكاة، لا العريض الافتراضي.
+const thinScroll = '[&::-webkit-scrollbar]:h-[6px] [&::-webkit-scrollbar]:w-[6px] '
+  + '[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--ds-border)] '
+  + '[&::-webkit-scrollbar-track]:bg-transparent';
 export function V2ConversationList(props: Props) {
   const { conversations, channelConvs, lines, selectedId, isMobile } = props;
   const [search, setSearch] = useState('');
@@ -47,10 +41,11 @@ export function V2ConversationList(props: Props) {
   const [moreAt, setMoreAt] = useState<{ x: number; y: number } | null>(null);
   const [moreFilter, setMoreFilter] = useState<MoreFilter>({ line: '', tagId: '', tagName: '', inboxLineNames: [], inboxName: '' });
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [favOnly, setFavOnly] = useState(false);
   const [visible, setVisible] = useState(10);
   const [sheetConv, setSheetConv] = useState<V2ConvItem | null>(null);
   const touch = useRef<{ x: number; y: number; conv: V2ConvItem; timer: ReturnType<typeof setTimeout> } | null>(null);
-
+  const listRef = useRef<HTMLUListElement>(null);
   const filtered = useMemo(() => {
     const source = tab === 'channels' ? channelConvs : conversations;
     const q = search.trim().toLowerCase();
@@ -59,6 +54,7 @@ export function V2ConversationList(props: Props) {
       if (tab === 'archived' && !c.isArchived) return false;
       if (tab === 'unread' && (c.unreadCount === 0 || c.isMuted)) return false;
       if (tab === 'pinned' && !c.isPinned) return false;
+      if (favOnly && !c.isFavorite) return false;
       if (tab === 'mine' && c.assigneeId !== props.currentUserId) return false;
       if (moreFilter.line && c.lineId !== moreFilter.line) return false;
       if (moreFilter.tagId && !c.tags.some((t) => t.id === moreFilter.tagId)) return false;
@@ -66,8 +62,7 @@ export function V2ConversationList(props: Props) {
       if (q && !c.title.toLowerCase().includes(q) && !(c.phone || '').includes(q)) return false;
       return true;
     });
-  }, [conversations, channelConvs, tab, search, moreFilter, props.currentUserId]);
-
+  }, [conversations, channelConvs, tab, search, moreFilter, props.currentUserId, favOnly]);
   const rowTouch = (conv: V2ConvItem) => isMobile ? {
     onTouchStart: (e: React.TouchEvent) => {
       const t = e.touches[0];
@@ -85,146 +80,136 @@ export function V2ConversationList(props: Props) {
       touch.current = null;
     },
   } : {};
-
+  // تنقل لوحة المفاتيح في القائمة: الأسهم تنقل التركيز بين الصفوف
+  // وإدخال يفتح الصف المركّز (سلوك الزر الأصلي).
+  const onListKey = (e: React.KeyboardEvent) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const rows = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-conv-row]') || []);
+    if (!rows.length) return;
+    e.preventDefault();
+    const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : Math.min(rows.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)));
+    rows[next]?.focus();
+    rows[next]?.scrollIntoView({ block: 'nearest' }); };
+  const iconBtn = isMobile ? 'grid h-[48px] w-[48px] shrink-0 place-items-center rounded-[14px] border' : 'grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[10px] border';
+  const iconBtnStyle = {
+    background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)',
+  } as const;
+  const pill = (active: boolean) => ({
+    background: active ? 'var(--ds-accent)' : 'var(--ds-surface)', borderColor: active ? 'var(--ds-accent)' : 'var(--ds-border)', color: active ? 'var(--ds-on-accent)' : 'var(--ds-text-muted)',
+  } as const);
+  const moreActive = Boolean(moreFilter.line || moreFilter.tagId || moreFilter.inboxName);
   return (
-    <section dir="rtl" aria-label="قائمة المحادثات"
-      className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border"
-      style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
-      <header className="flex items-center justify-between gap-2 border-b px-3.5 py-2.5" style={{ borderColor: 'var(--ds-border)' }}>
-        <h2 className="text-base font-extrabold">المحادثات</h2>
-        <button type="button" onClick={() => setNewChatOpen(true)} aria-label="محادثة جديدة"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border"
-          style={{ borderColor: 'var(--ds-accent)', color: 'var(--ds-accent)' }}>
-          <MessageSquarePlus className="h-4.5 w-4.5 h-[18px] w-[18px]" strokeWidth={1.75} />
-        </button>
-        {!isMobile && (
-          <div className="flex items-center gap-1.5">
-            <button type="button" onClick={props.onTogglePinned}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold"
-              style={{ borderColor: props.pinnedOpen ? 'var(--ds-accent)' : 'var(--ds-border)', color: props.pinnedOpen ? 'var(--ds-accent)' : 'var(--ds-text-muted)' }}>
-              {props.pinnedOpen ? <Pin className="h-3.5 w-3.5" strokeWidth={1.75} /> : <PinOff className="h-3.5 w-3.5" strokeWidth={1.75} />}
-              <span>{props.pinnedOpen ? 'مثبّتة' : 'تلقائي'}</span>
-            </button>
-            <button type="button" onClick={props.onHideList} aria-label="إخفاء القائمة"
-              className="grid h-8 w-8 place-items-center rounded-lg border" style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}>
-              <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-          </div>
-        )}
-      </header>
-
-      <div className="space-y-2 border-b p-3" style={{ borderColor: 'var(--ds-border)' }}>
+    <section dir="rtl" aria-label="قائمة المحادثات" className={`relative flex h-full min-h-0 flex-col overflow-hidden border ${isMobile ? '' : 'rounded-[16px]'}`} style={{
+        background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)', boxShadow: isMobile ? undefined : 'var(--ds-shadow-sm)',
+      }}>
+      <header className={`flex flex-col border-b ${isMobile ? 'gap-[10px] px-[14px] pb-[10px]' : 'gap-[9px] px-[12px] pb-[8px] pt-[12px]'}`} style={{ borderColor: 'var(--ds-border)', paddingTop: isMobile ? 'max(env(safe-area-inset-top, 0px), 8px)' : undefined }}>
+        {isMobile && (
+          <div className="flex items-center gap-[10px] px-[2px] pt-[2px]">
+            <h2 className="flex-1 text-[27px] font-extrabold leading-[1.25]">المحادثات</h2>
+            {props.accountAvatarUrl ? <img src={props.accountAvatarUrl} alt={props.accountName || 'الحساب'} className="h-[42px] w-[42px] shrink-0 rounded-full border-2 object-cover" style={{ borderColor: 'var(--ds-accent-soft)' }} /> : <span aria-label={props.accountName || 'الحساب'} className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full border-2 text-[16px] font-extrabold" style={{ background: 'var(--ds-accent-soft)', borderColor: 'var(--ds-accent-soft)', color: 'var(--ds-accent)' }}>{(props.accountName || '؟').trim().charAt(0)}</span>}
+          </div> )}
+        <div className="flex items-center gap-[8px]">
+          <button type="button" onClick={() => setNewChatOpen(true)} className={`inline-flex flex-1 items-center justify-center whitespace-nowrap gap-[6px] px-[14px] font-bold ${isMobile ? 'h-[48px] rounded-[14px] text-[15px]' : 'h-[40px] rounded-[10px] text-[13.4px]'}`} style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)', boxShadow: '0 3px 10px color-mix(in srgb, var(--ds-accent) 35%, transparent)' }}>
+            <Plus className="h-[18px] w-[18px]" strokeWidth={2.6} /><span>محادثة جديدة</span> </button>
+          <button type="button" title="المفضلة" aria-label="المفضلة" aria-pressed={favOnly} onClick={() => { setFavOnly((v) => !v); setVisible(10); }} className={iconBtn} style={favOnly ? { background: 'var(--ds-accent-soft)', borderColor: 'var(--ds-accent)', color: 'var(--ds-accent)' } : iconBtnStyle}>
+            <Star className="h-[20px] w-[20px]" strokeWidth={1.75} fill={favOnly ? 'currentColor' : 'none'} /> </button>
+          {!isMobile && (
+            <span className="flex gap-[5px]">
+              <button type="button" onClick={props.onTogglePinned} aria-pressed={props.pinnedOpen} title={props.pinnedOpen ? 'قائمة المحادثات مثبّتة الظهور — الإخفاء التلقائي متوقف. اضغط للإلغاء' : 'قائمة المحادثات تلقائية الإخفاء. اضغط للتثبيت'} className="inline-flex h-[34px] items-center gap-[6px] rounded-[10px] border px-[11px] text-[11.9px] font-bold" style={props.pinnedOpen ? { background: 'var(--ds-accent)', borderColor: 'var(--ds-accent)', color: 'var(--ds-on-accent)', boxShadow: '0 3px 10px color-mix(in srgb, var(--ds-accent) 40%, transparent)' } : iconBtnStyle}>
+                <Pin className="h-[16px] w-[16px]" strokeWidth={1.75} /><span>{props.pinnedOpen ? 'مثبّتة' : 'تلقائي'}</span> </button>
+              <button type="button" onClick={props.onHideList} title="إخفاء قائمة المحادثات" aria-label="إخفاء قائمة المحادثات" className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border" style={iconBtnStyle}>
+                <ChevronRight className="h-[20px] w-[20px]" strokeWidth={1.75} /> </button>
+            </span> )}
+          <button type="button" title="إنشاء مجموعة" aria-label="إنشاء مجموعة" onClick={() => setNewChatOpen(true)} className={iconBtn} style={iconBtnStyle}>
+            <UserRoundPlus className="h-[20px] w-[20px]" strokeWidth={1.75} /> </button>
+          <button type="button" onClick={props.onToggleMute} title={props.muted ? 'الأصوات التفاعلية: مكتومة — اضغط للتشغيل' : 'الأصوات التفاعلية: مشغّلة — اضغط للكتم'} aria-label="تشغيل أو كتم الأصوات التفاعلية" aria-pressed={!props.muted} className={iconBtn} style={props.muted ? { ...iconBtnStyle, color: 'var(--ds-danger)' } : iconBtnStyle}>
+            {props.muted ? <VolumeX className="h-[20px] w-[20px]" strokeWidth={1.75} /> : <Volume2 className="h-[20px] w-[20px]" strokeWidth={1.75} />} </button>
+        </div>
         <div className="relative">
-          <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--ds-text-muted)' }} />
-          <input dir="rtl" type="search" value={search} placeholder="بحث بالاسم أو الرقم..."
-            onChange={(e) => { setSearch(e.target.value); setVisible(10); }}
-            className={`w-full rounded-xl border py-2 pl-3 pr-9 text-right text-sm ${dsFocus}`}
-            style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }} />
+          <Search className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${isMobile ? 'right-[14px] h-[19px] w-[19px]' : 'right-[11px] h-[18px] w-[18px]'}`} strokeWidth={1.75} style={{ color: 'var(--ds-text-muted)' }} />
+          <input dir="rtl" type="search" value={search} placeholder="بحث في المحادثات أو الأرقام..." aria-label="بحث في المحادثات" onChange={(e) => { setSearch(e.target.value); setVisible(10); }} className={`w-full border pl-[12px] text-right ${isMobile ? 'h-[48px] rounded-[14px] pr-[40px] text-[13.4px]' : 'h-[40px] rounded-[10px] pr-[36px] text-[13.4px]'} ${dsFocus}`} style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }} />
         </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {TABS.map((t) => (
-            <button key={t.key} type="button" onClick={() => { setTab(t.key); setVisible(10); }}
-              className="min-h-[32px] shrink-0 rounded-full border px-3 py-1 text-xs font-bold transition-colors duration-200"
-              style={{
-                background: tab === t.key ? 'var(--ds-accent)' : 'var(--ds-surface-muted)',
-                borderColor: tab === t.key ? 'var(--ds-accent)' : 'var(--ds-border)',
-                color: tab === t.key ? 'var(--ds-on-accent)' : 'var(--ds-text-muted)',
-              }}>{t.label}</button>
+        <div className={`relative flex items-center ${isMobile ? 'flex-wrap gap-[7px]' : 'gap-[3px]'}`}>
+          <div role="tablist" aria-label="مرشحات المحادثات" className={isMobile ? 'flex min-w-0 flex-1 flex-wrap gap-[7px] pb-[2px]' : 'flex min-w-0 flex-1 flex-nowrap gap-[3px] p-[2px]'}>
+            {TABS.map((t) => (
+              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); setVisible(10); }} className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border font-semibold ${isMobile ? 'h-[40px] gap-[6px] px-[12px] text-[13px]' : 'h-[34px] gap-[3px] px-[7px] text-[11.5px]'}`} style={pill(tab === t.key)}>
+                <span>{t.label}</span>
+                <span className={`rounded-full border tabular-nums ${isMobile ? 'px-[6px] text-[11px]' : 'px-[4px] text-[10px]'}`} style={tab === t.key ? { background: 'color-mix(in srgb, var(--ds-on-accent) 22%, transparent)', borderColor: 'transparent', color: 'inherit' } : { background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}><bdi dir="ltr">{props.counts[t.key]}</bdi></span> </button>
+            ))}
+          </div>
+          <button type="button" aria-haspopup="true" title="المزيد: تصنيف وفرز إضافي" onClick={(e) => setMoreAt({ x: e.clientX - 220, y: e.clientY + 8 })} className={`inline-flex shrink-0 items-center gap-[5px] rounded-full border font-bold ${isMobile ? 'h-[40px] px-[13px] text-[13.5px]' : 'h-[34px] px-[8px] text-[11.5px]'}`} style={moreActive ? pill(true) : { background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
+            <span>المزيد</span><ChevronDown className="h-[14px] w-[14px]" strokeWidth={2.6} /> </button>
+        </div>
+      </header>
+      {(moreFilter.line || moreFilter.tagName || moreFilter.inboxName) && (
+        <div className={`mx-0 mt-[8px] mb-[8px] flex flex-wrap gap-[6px] ${isMobile ? 'mx-[14px]' : 'mx-[12px]'}`}>
+          {[
+            moreFilter.line ? { key: 'line', text: `حسب الخط: ${lines.find((l) => l.instanceName === moreFilter.line)?.title || moreFilter.line}`, clear: () => setMoreFilter({ ...moreFilter, line: '' }) } : null,
+            moreFilter.inboxName ? { key: 'inbox', text: `حسب الصندوق: ${moreFilter.inboxName}`, clear: () => setMoreFilter({ ...moreFilter, inboxLineNames: [], inboxName: '' }) } : null,
+            moreFilter.tagName ? { key: 'tag', text: `حسب الوسم: ${moreFilter.tagName}`, clear: () => setMoreFilter({ ...moreFilter, tagId: '', tagName: '' }) } : null,
+          ].filter(Boolean).map((chip) => chip && (
+            <span key={chip.key} className="inline-flex items-center gap-[7px] rounded-full border py-[4px] pl-[12px] pr-[6px] text-[11.9px] font-bold" style={{ background: 'var(--ds-accent-soft)', borderColor: 'color-mix(in srgb, var(--ds-accent) 35%, transparent)', color: 'var(--ds-accent)' }}>
+              <span>{chip.text}</span>
+              <button type="button" aria-label={`إزالة ${chip.text}`} onClick={chip.clear} className="grid h-[22px] w-[22px] place-items-center rounded-full" style={{ background: 'color-mix(in srgb, var(--ds-accent) 18%, transparent)', color: 'inherit' }}>
+                <X className="h-[12px] w-[12px]" strokeWidth={2.2} /> </button> </span>
           ))}
-          <button type="button" onClick={(e) => setMoreAt({ x: e.clientX - 220, y: e.clientY + 8 })}
-            className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold"
-            style={{ borderColor: (moreFilter.line || moreFilter.tagId || moreFilter.inboxName) ? 'var(--ds-accent)' : 'var(--ds-border)', color: (moreFilter.line || moreFilter.tagId || moreFilter.inboxName) ? 'var(--ds-accent)' : 'var(--ds-text-muted)' }}>
-            <ListFilter className="h-3.5 w-3.5" strokeWidth={1.75} /><span>المزيد</span>
-          </button>
-        </div>
-        {(moreFilter.line || moreFilter.tagName || moreFilter.inboxName) && (
-          <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
-            style={{ background: 'var(--ds-accent-soft)', borderColor: 'var(--ds-accent)', color: 'var(--ds-accent)' }}>
-            {[moreFilter.line ? `حسب الخط: ${lines.find((l) => l.instanceName === moreFilter.line)?.title || moreFilter.line}` : '',
-              moreFilter.tagName ? `حسب الوسم: ${moreFilter.tagName}` : '',
-              moreFilter.inboxName ? `حسب الصندوق: ${moreFilter.inboxName}` : ''].filter(Boolean).join(' · ')}
-            <button type="button" aria-label="إزالة الفلاتر"
-              onClick={() => setMoreFilter({ line: '', tagId: '', tagName: '', inboxLineNames: [], inboxName: '' })}>
-              <X className="h-3 w-3" strokeWidth={1.75} />
-            </button>
-          </span>
-        )}
-      </div>
-
+        </div> )}
       {moreAt && (
-        <V2MoreMenu x={moreAt.x} y={moreAt.y} lines={lines} filter={moreFilter}
-          onChange={(f) => { setMoreFilter(f); setVisible(10); }} onClose={() => setMoreAt(null)} />
-      )}
+        <V2MoreMenu x={moreAt.x} y={moreAt.y} lines={lines} filter={moreFilter} onChange={(f) => { setMoreFilter(f); setVisible(10); }} onClose={() => setMoreAt(null)} /> )}
       {newChatOpen && (
         <V2NewChatDialog lines={lines} onClose={() => setNewChatOpen(false)}
-          onStarted={(jid) => props.onStartedChat?.(jid)} />
-      )}
-
-      <ul className="min-h-0 flex-1 divide-y overflow-y-auto" style={{ borderColor: 'var(--ds-border)' }}>
+          onStarted={(jid) => props.onStartedChat?.(jid)} /> )}
+      <ul ref={listRef} onKeyDown={onListKey} className={`min-h-0 flex-1 divide-y overflow-y-auto ${thinScroll}`} style={{ borderColor: 'var(--ds-border)', scrollbarWidth: 'thin' }}>
         {filtered.slice(0, visible).map((item) => {
-          const unreadDm = !item.isGroup && item.unreadCount > 0;
+          // حلقة غوغل للفردي غير المقروء فقط، أبداً للمجموعة أو القناة.
+          const ring = item.chatKind === 'direct' && !item.isGroup && item.unreadCount > 0;
+          const avatar = isMobile ? 'h-[56px] w-[56px]' : 'h-[52px] w-[52px]';
           return (
             <li key={item.id}>
-              <button type="button" onClick={() => props.onSelect(item.id)} {...rowTouch(item)}
-                onContextMenu={(e) => { e.preventDefault(); setSheetConv(item); }}
-                className="flex h-[72px] w-full items-center gap-3 px-3.5 text-right transition-colors duration-200"
-                style={{ background: item.id === selectedId ? 'var(--ds-accent-soft)' : 'transparent' }}>
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full p-[2px]"
-                  style={{ background: unreadDm ? 'conic-gradient(var(--ds-accent), var(--ds-success), var(--ds-warning), var(--ds-danger), var(--ds-accent))' : 'var(--ds-border)' }}>
-                  {item.avatarUrl
-                    ? <img src={item.avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
-                    : <span className="grid h-full w-full place-items-center rounded-full" style={{ background: 'var(--ds-surface-muted)', color: 'var(--ds-text-muted)' }}>
-                        {item.isGroup ? <Users className="h-5 w-5" strokeWidth={1.75} /> : <User className="h-5 w-5" strokeWidth={1.75} />}
-                      </span>}
-                </span>
+              <button type="button" data-conv-row onClick={() => props.onSelect(item.id)} {...rowTouch(item)} onContextMenu={(e) => { e.preventDefault(); setSheetConv(item); }} aria-current={item.id === selectedId ? 'true' : undefined} className={`flex w-full items-center text-right transition-colors duration-200 ${isMobile ? 'min-h-[78px] gap-[12px] px-[14px] py-[11px]' : 'gap-[10px] px-[12px] py-[12px]'} ${dsFocus}`} style={{ background: item.id === selectedId ? 'var(--ds-accent-soft)' : 'transparent' }}>
+                <span className={`relative grid ${avatar} shrink-0 place-items-center rounded-full`}>
+                  {ring && <span aria-hidden="true" className="absolute -inset-[4px] rounded-full" style={{ background: 'conic-gradient(var(--ds-accent) 0 25%, var(--ds-danger) 25% 50%, var(--ds-warning) 50% 75%, var(--ds-success) 75% 100%)', WebkitMask: 'radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--ds-text) calc(100% - 3px))', mask: 'radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--ds-text) calc(100% - 3px))' }} />}
+                  {item.avatarUrl ? <img src={item.avatarUrl} alt="" className="h-full w-full rounded-full object-cover" /> : <span className="grid h-full w-full place-items-center rounded-full" style={{ background: 'var(--ds-surface-muted)', color: 'var(--ds-text-muted)' }}>
+                        {item.isGroup ? <Users className="h-[22px] w-[22px]" strokeWidth={1.75} /> : <User className="h-[22px] w-[22px]" strokeWidth={1.75} />}
+                      </span>} </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className={`truncate text-sm ${item.unreadCount ? 'font-extrabold' : 'font-bold'}`}>{item.title}</span>
-                    <bdi dir="ltr" className="shrink-0 text-[11px] tabular-nums" style={{ color: 'var(--ds-text-muted)' }}>{item.timeLabel}</bdi>
-                  </span>
-                  <span className="mt-0.5 flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-1 truncate text-xs" style={{ color: 'var(--ds-text-muted)' }}>
-                      {item.previewFromMe && <CheckCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} />}
-                      {item.isPinned && <Pin className="h-3 w-3 shrink-0" strokeWidth={1.75} />}
-                      {item.isMuted && <BellOff className="h-3 w-3 shrink-0" strokeWidth={1.75} />}
-                      {item.isLocked && <Lock className="h-3 w-3 shrink-0" strokeWidth={1.75} />}
-                      {item.isArchived && <Archive className="h-3 w-3 shrink-0" strokeWidth={1.75} />}
-                      {item.isFavorite && <Star className="h-3 w-3 shrink-0" strokeWidth={1.75} />}
-                      <span className="truncate">{item.preview}</span>
-                    </span>
-                    {item.unreadCount > 0 && (isMobile
-                      ? <span aria-label="غير مقروء" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: 'var(--ds-accent)' }} />
-                      : <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-bold tabular-nums"
-                          style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
+                  <span className="flex items-center justify-between gap-[8px]">
+                    <span className={`truncate leading-[1.35] ${item.unreadCount ? 'font-extrabold' : 'font-bold'} ${isMobile ? 'text-[16.5px]' : 'text-[14.3px]'}`}>
+                      {item.title} </span>
+                    <bdi dir="ltr" className="shrink-0 text-[12px] tabular-nums" style={{ color: 'var(--ds-text-muted)' }}>
+                      {item.timeLabel}
+                    </bdi> </span>
+                  <span className="mt-[3px] flex items-center justify-between gap-[8px]">
+                    <span className={`flex min-w-0 items-center gap-[5px] truncate leading-[1.4] ${isMobile ? 'text-[14px]' : 'text-[13.4px]'}`} style={{ color: 'var(--ds-text-muted)' }}>
+                      {item.previewFromMe && <CheckCheck className="h-[15px] w-[15px] shrink-0" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} />}
+                      {item.isPinned && <Pin className="h-[13px] w-[13px] shrink-0" strokeWidth={1.75} />}
+                      {item.isMuted && <BellOff className="h-[13px] w-[13px] shrink-0" strokeWidth={1.75} />}
+                      {item.isLocked && <Lock className="h-[13px] w-[13px] shrink-0" strokeWidth={1.75} />}
+                      {item.isArchived && <Archive className="h-[13px] w-[13px] shrink-0" strokeWidth={1.75} />}
+                      {item.isFavorite && <Star className="h-[13px] w-[13px] shrink-0" strokeWidth={1.75} />}
+                      <span className="truncate">{item.preview}</span> </span>
+                    {item.unreadCount > 0 && (isMobile ? <span aria-label="غير مقروء" className="h-[11px] w-[11px] shrink-0 rounded-full" style={{ background: 'var(--ds-accent)', boxShadow: '0 0 0 3px color-mix(in srgb, var(--ds-accent) 22%, transparent)' }} /> : <span className="grid h-[20px] min-w-[20px] shrink-0 place-items-center rounded-full px-[6px] text-[11px] font-extrabold tabular-nums" style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
                           <bdi dir="ltr">{item.unreadCount}</bdi>
-                        </span>)}
-                  </span>
-                </span>
-              </button>
+                        </span>)} </span> </span> </button>
             </li>
           );
         })}
         {filtered.length === 0 && (
-          <li className="p-6 text-center text-sm" style={{ color: 'var(--ds-text-muted)' }}>
+          <li className="p-[24px] text-center text-[13.5px]" style={{ color: 'var(--ds-text-muted)' }}>
             {props.loading ? 'جارٍ تحميل المحادثات...' : props.error ? (
               <span>تعذّر تحميل المحادثات. <button type="button" onClick={props.onRetry} className="font-bold" style={{ color: 'var(--ds-accent)' }}>إعادة المحاولة</button></span>
             ) : 'لا توجد محادثات مطابقة'}
-          </li>
-        )}
+          </li> )}
         {filtered.length > visible && (
-          <li className="p-3 text-center">
-            <button type="button" onClick={() => setVisible((v) => v + 10)}
-              className="min-h-[44px] rounded-full border px-5 py-2 text-xs font-bold"
-              style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-accent)' }}>عرض المزيد</button>
-          </li>
-        )}
+          <li className="p-[12px] text-center">
+            <button type="button" onClick={() => setVisible((v) => v + 10)} className="h-[40px] rounded-full border px-[20px] text-[12.5px] font-bold" style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-accent)' }}>عرض المزيد</button>
+          </li> )}
       </ul>
-
       {sheetConv && (
         <V2RowSheet conv={sheetConv} canTrash={props.canTrash}
           onAction={props.onRowAction} onOpenDetails={props.onOpenDetails}
-          onClose={() => setSheetConv(null)} />
-      )}
+          onClose={() => setSheetConv(null)} /> )}
     </section>
   );
 }
