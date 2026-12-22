@@ -21,8 +21,7 @@
  */
 import { ConversationItem } from '../../types';
 import { mergeDisplayGroups } from './displayGroups';
-import { arabicIncludes } from './arabicSearch';
-
+import { arabicIncludes } from './arabicSearch'; import { isChannelOrCommunity } from './chatKind';
 export type ConversationFilterTab =
   | 'all'
   | 'mine'
@@ -34,7 +33,7 @@ export type ConversationFilterTab =
   | 'pinned'
   | 'awaiting'
   | 'escalated'
-  | 'archived';
+  | 'archived' | 'channels';
 
 export interface ScopeInbox {
   id: string;
@@ -191,6 +190,7 @@ export function matchesFilterTab(
 ): boolean {
   // WP9: المحذوفة إلى السلة خارج كل تبويب وعدّاد حتى تُستعاد من وحدة السلة
   if (c.is_trashed) return false;
+  if (isChannelOrCommunity(c)) return filterTab === 'channels'; if (filterTab === 'channels') return false;
   // WP9: المؤرشفة (لهذا الموظف) تعيش في تبويبها فقط وتخرج من كل الباقي
   if (filterTab === 'archived') return !!c.is_archived;
   if (c.is_archived) return false;
@@ -242,7 +242,7 @@ export interface ConversationCounts {
   pinned: number;
   awaiting: number;
   escalated: number;
-  archived: number;
+  archived: number; channels: number;
 }
 
 /**
@@ -269,7 +269,7 @@ export function computeConversationCounts(
     pinned: 0,
     awaiting: 0,
     escalated: 0,
-    archived: 0,
+    archived: 0, channels: 0,
   };
   for (const c of sourceList) {
     if (matchesFilterTab(c, 'all', user, now)) counts.all++;
@@ -282,7 +282,7 @@ export function computeConversationCounts(
     if (matchesFilterTab(c, 'pinned', user, now)) counts.pinned++;
     if (matchesFilterTab(c, 'awaiting', user, now)) counts.awaiting++;
     if (matchesFilterTab(c, 'escalated', user, now)) counts.escalated++;
-    if (matchesFilterTab(c, 'archived', user, now)) counts.archived++;
+    if (matchesFilterTab(c, 'archived', user, now)) counts.archived++; if (matchesFilterTab(c, 'channels', user, now)) counts.channels++;
   }
   return counts;
 }

@@ -169,7 +169,7 @@ export async function POST(req: NextRequest) {
           if (!remoteJid) continue;
 
           // استخلاص الاسم من الشات
-          const chatName = (ch.pushName || ch.name || '').trim();
+          const chatName = (ch.name || (ch.lastMessage?.key?.fromMe === true ? '' : ch.pushName) || '').trim();
           if (chatName && isMeaningfulName(chatName)) {
             chatNames.set(remoteJid, chatName);
           }

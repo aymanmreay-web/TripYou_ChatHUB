@@ -14,6 +14,7 @@ export interface FilterInboxLike {
 export interface FilterInstanceLike {
   name: string;
   id?: string | null;
+  connectionStatus?: string | null;
 }
 
 /**
@@ -25,8 +26,14 @@ export interface FilterInstanceLike {
 export function inboxLineFilterOptions(
   inboxes: FilterInboxLike[],
   selectedInboxId: string,
-  instances: FilterInstanceLike[]
+  instances: FilterInstanceLike[],
+  isSuperAdmin = false
 ): { name: string }[] {
+  // قاعدة صارمة: لا يظهر في التصفية إلا خط متصل بنجاح، والمدير الأعلى
+  // يرى كل الخطوط المتصلة تلقائياً ولو لم تكن في صندوق محدد
+  const open = instances.filter((i) => i.connectionStatus === 'open');
+  if (isSuperAdmin) return open.map((i) => ({ name: i.name }));
+  instances = open;
   const source =
     selectedInboxId === 'all'
       ? inboxes

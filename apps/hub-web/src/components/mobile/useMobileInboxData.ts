@@ -36,7 +36,7 @@ import {
   DEEP_LINK_OUT_OF_SCOPE_MESSAGE,
 } from '../../lib/inbox/deepLink';
 import { isMuteActive } from '../../lib/inbox/personalLists';
-import { personalFlagKey } from '../../lib/inbox/displayGroups';
+import { personalFlagKey } from '../../lib/inbox/displayGroups'; import { classifyChat } from '../../lib/inbox/chatKind'; import { eligibleLines } from '../../lib/inbox/lineEligibility'; import { safeChatName } from '../../lib/contacts/nameSyncPlan';
 import { planContactFavoriteToggle } from '../../lib/inbox/contactFavorite';
 import { realPhoneDigitsFromChat } from '../../lib/contacts/phoneMatch';
 import { lockApi } from '../../lib/profile/lockSecurityClient';
@@ -640,7 +640,7 @@ export function useMobileInboxData() {
                 if (isGroup) {
                   title = groupInfo?.subject || c.subject || c.name || groupNameBookRef.current.get(jid)?.subject || (cleanPhone ? `مجموعة (${cleanPhone.slice(-6)})` : 'مجموعة واتساب');
                 } else {
-                  title = c.pushName || c.name || (cleanPhone ? `+${cleanPhone}` : 'محادثة عميل');
+                  title = safeChatName(c) || (cleanPhone ? `+${cleanPhone}` : 'محادثة عميل');
                 }
 
                 let lastKind: ConversationItem['last_message_kind'];
@@ -702,7 +702,7 @@ export function useMobileInboxData() {
                   avatar_url: groupInfo?.pictureUrl || c.profilePictureUrl || (isGroup ? groupNameBookRef.current.get(jid)?.pictureUrl : undefined) || undefined,
                   avatar_color: isGroup ? 'from-indigo-600 to-purple-600' : 'from-emerald-600 to-teal-600',
                   unread_count: unread,
-                  is_group: isGroup,
+                  is_group: isGroup, chat_kind: classifyChat(c),
                   participant_count: groupInfo?.size ?? (isGroup ? groupNameBookRef.current.get(jid)?.size : undefined),
                   line_id: instanceName,
                   line_title: instanceName === 'Master' ? 'الرقم الرئيسي (Master)' : instanceName === 'Sells_2' ? 'المبيعات 2 (Sells_2)' : instanceName,
@@ -1153,13 +1153,11 @@ export function useMobileInboxData() {
   }, [activeConversation?.chat_jid]);
 
   /* ─── صلاحيات الإرسال والوصول (نفس اشتقاقات NativeChatInbox) ─── */
-  const allowedSendInstances = useMemo(() => {
-    if (user?.assigned_instances && user.assigned_instances.length > 0) {
-      const filtered = instances.filter((inst) => user.assigned_instances?.includes(inst.name));
-      if (filtered.length > 0) return filtered;
-    }
-    return instances;
-  }, [instances, user]);
+  const allowedSendInstances = useMemo(() => eligibleLines(instances, {
+    role: user?.role,
+    assigned_instances: user?.assigned_instances,
+    inbox_line_names: inboxesList.flatMap((ib: any) => ib.line_ids || []),
+  }), [instances, user, inboxesList]);
 
   const lastIncomingLine = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {

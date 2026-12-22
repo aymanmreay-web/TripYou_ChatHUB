@@ -151,6 +151,8 @@ export interface ConversationItem {
   avatar_url?: string;
   avatar_color?: string;
   is_group: boolean;
+  /** نوع المحادثة: قناة/مجتمع يعيشان في قسمهما المستقل وحده */
+  chat_kind?: 'direct' | 'group' | 'channel' | 'community';
   participant_count?: number;
   line_id: string;
   line_title: string;

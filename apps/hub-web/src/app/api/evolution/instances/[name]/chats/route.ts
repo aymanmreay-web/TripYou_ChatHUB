@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../../../lib/serverAuth';
 import { denyLine } from '../../../../../../lib/access';
 import { withheldJidsSafe } from '../../../../../../lib/inbox/locks';
+import { classifyChat } from '../../../../../../lib/inbox/chatKind';
 const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://evo.69.62.122.89.sslip.io';
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || 'bc6075e9f95967407faae5d0fa9ac875a8d88a94782172db';
 
@@ -27,6 +28,7 @@ export async function GET(req: Request, { params }: { params: { name: string } }
     // تُنزع من الحمولة نفسها (لا نص آخر رسالة يغادر الخادم) وتُعلَّم
     // locked لترسم الواجهة «محادثة مقفلة» بدل المعاينة.
     if (Array.isArray(data)) {
+      for (const chat of data) chat.chat_kind = classifyChat(chat);
       const withheld = await withheldJidsSafe(auth.staffId, name);
       if (withheld.size > 0) {
         for (const chat of data) {

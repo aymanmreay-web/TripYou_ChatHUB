@@ -14,7 +14,6 @@ import { broadcastInboxNudge, broadcastCustomerTyping } from '../../../../lib/in
 import { recordMessageStatusEvent } from '../../../../lib/reports/messageStatusEvents';
 import { messageStatusRank } from '../../../../lib/inbox/messageMapping';
 import { recordLineConnectionEvent } from '../../../../lib/reports/lineEvents';
-
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -176,6 +175,7 @@ export async function POST(req: Request) {
         const { q } = await import('../../../../lib/pg');
         const state = event?.data?.state ?? event?.data?.connection?.state ?? event?.data?.status;
         await recordLineConnectionEvent(q, { instanceName: instance, state });
+        if (state === 'open') { const { syncLineNames } = await import('../../../../lib/contacts/lineNameSync'); void syncLineNames(instance).catch((e: any) => console.error('[lineNameSync]', instance, e?.message)); }
       } catch (e: any) {
         console.error('[Webhook] connection.update failed:', e?.message);
       }

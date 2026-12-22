@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { requireAny } from '../../../../lib/serverAuth';
+import { readableInstances } from '../../../../lib/access';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -29,11 +30,14 @@ export async function GET(req: Request) {
     const data = await res.json();
     const instances = Array.isArray(data) ? data : [];
 
+    // قاعدة صارمة خادمياً: المتصلة بنجاح فقط؛ المدير الأعلى كلها،
+    // والموظف والمشرف المربوطة بهما في line_access فقط
+    const allowed = await readableInstances(auth);
     const lines = instances.map((i: any) => ({
       name: i.name || i.instanceName || '',
       status: i.connectionStatus || i.state || 'unknown',
       connected: (i.connectionStatus || i.state || '') === 'open',
-    })).filter((l: any) => l.name);
+    })).filter((l: any) => l.name && l.connected && (allowed === 'all' || allowed.includes(l.name)));
 
     return NextResponse.json({ lines });
   } catch (err: any) {

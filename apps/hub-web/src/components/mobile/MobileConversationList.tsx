@@ -108,7 +108,7 @@ const MENU_FILTERS: { key: ChipKey; label: string; countKey?: keyof MobileInboxD
   { key: 'direct', label: 'العملاء', countKey: 'direct' },
   { key: 'escalated', label: 'المصعدة', countKey: 'escalated' },
   { key: 'rescue', label: 'رادار الاقتناص السريع' },
-  { key: 'archived', label: AR.select.archivedTab, countKey: 'archived' },
+  { key: 'archived', label: AR.select.archivedTab, countKey: 'archived' }, { key: 'channels', label: 'القنوات والمجتمعات', countKey: 'channels' },
 ];
 
 const PAGE_SIZE = 10;
@@ -130,7 +130,7 @@ export function MobileConversationList({
   const {
     user, conversations, loadingChats, chatsLoadError, fetchChats, isStaffWithoutInboxes,
     searchQuery, setSearchQuery, filterTab, setFilterTab, filteredConversations, counts,
-    inboxesList, selectedInboxId, setSelectedInboxId, isManager,
+    inboxesList, selectedInboxId, setSelectedInboxId, isManager, isSuperAdmin,
     instances, lineFilter, setLineFilter, lineCounts, getLineDisplayTitle, can, getDraft,
     tagFilter, setTagFilter, dbTags, tagCategories,
   } = data;
@@ -151,8 +151,8 @@ export function MobileConversationList({
   );
   // «الخطوط»: خطوط الصندوق/الصناديق المحددة حالياً فقط — عدسة فلترة
   const lineOptions = useMemo(
-    () => inboxLineFilterOptions(inboxesList, selectedInboxId, instances),
-    [inboxesList, selectedInboxId, instances]
+    () => inboxLineFilterOptions(inboxesList, selectedInboxId, instances, isSuperAdmin),
+    [inboxesList, selectedInboxId, instances, isSuperAdmin]
   );
   const [company, setCompany] = useState<CompanyRow | null>(null);
 

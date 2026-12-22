@@ -111,7 +111,7 @@ export function ConversationList({
     { key: 'direct', label: 'الفردية', count: counts.direct },
     { key: 'pinned', label: 'المثبتة', count: counts.pinned },
     { key: 'awaiting', label: 'بانتظار الرد', count: counts.awaiting },
-    { key: 'archived', label: AR.select.archivedTab, count: counts.archived },
+    { key: 'archived', label: AR.select.archivedTab, count: counts.archived }, { key: 'channels', label: 'القنوات والمجتمعات', count: counts.channels },
   ];
   const currentFilterOpt = FILTER_OPTIONS.find((o) => o.key === filterTab) || FILTER_OPTIONS[0];
   // WP4: المثبتة أولاً (قسم مستقل بعنوان «المثبتة · n من 10») ثم الباقي،

@@ -103,6 +103,7 @@ import {
 } from './ConversationLists';
 import { CreateGroupModal } from '../groups/CreateGroupModal';
 import { inboxLineFilterOptions } from '../../lib/inbox/filterMenu';
+import { eligibleLines } from '../../lib/inbox/lineEligibility';
 import { formatChatTranscript, downloadTextFile } from '../../lib/inbox/exportChat';
 import { lineKindBadgeColor, STATUS_META, statusLabel } from '../../lib/inbox/uiMaps';
 import { ConversationHeader } from './ConversationHeader';
@@ -473,16 +474,11 @@ export function NativeChatInbox() {
   }, [filterTab, lineFilter, searchQuery, selectedInboxId]);
 
   // ─── الخطوط المسموح للموظف الإرسال منها وفق ما تم ربطه به في قائمة تحكم الموظفين ───
-  const allowedSendInstances = useMemo(() => {
-    if (user?.assigned_instances && user.assigned_instances.length > 0) {
-      const filtered = instances.filter((inst) => user.assigned_instances?.includes(inst.name));
-      if (filtered.length > 0) return filtered;
-    }
-    if (user?.role === 'super_admin') {
-      return instances;
-    }
-    return instances;
-  }, [instances, user]);
+  const allowedSendInstances = useMemo(() => eligibleLines(instances, {
+    role: user?.role,
+    assigned_instances: user?.assigned_instances,
+    inbox_line_names: inboxesList.flatMap((ib: any) => ib.line_ids || []),
+  }), [instances, user, inboxesList]);
 
   // --- حارس المخاطر (Risk Guard Engine State) ---
   const [consecutiveErrors, setConsecutiveErrors] = useState<number>(0);
@@ -1210,7 +1206,7 @@ export function NativeChatInbox() {
           getLineDisplayTitle={getLineDisplayTitle}
           lineFilter={lineFilter}
           onLineFilterChange={setLineFilter}
-          lineOptions={inboxLineFilterOptions(inboxesList, selectedInboxId, instances)}
+          lineOptions={inboxLineFilterOptions(inboxesList, selectedInboxId, instances, isSuperAdmin)}
           lineCounts={lineCounts}
           multiLine={lineFilter === 'all'}
           loadError={chatsLoadError}

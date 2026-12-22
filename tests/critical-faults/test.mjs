@@ -31,5 +31,42 @@ for (const f of walk(join(R, 'apps/hub-web/src'))) {
   if (/toLocale(String|DateString|TimeString)\('ar(-SA|-SY)?'[,)]/.test(t)) badLocale++;
 }
 ok(badLocale === 0, 'western digits locales everywhere');
+
+// ── متطلبات المالك الإضافية 2026-12-22: قنوات/مجتمعات، أسماء خط جديد، خطوط متصلة فقط ──
+const { classifyChat, isChannelOrCommunity } = await import(join(R, 'apps/hub-web/src/lib/inbox/chatKind.ts'));
+const { eligibleLines } = await import(join(R, 'apps/hub-web/src/lib/inbox/lineEligibility.ts'));
+const { stageLineNames, safeChatName } = await import(join(R, 'apps/hub-web/src/lib/contacts/nameSyncPlan.ts'));
+const { inboxLineFilterOptions } = await import(join(R, 'apps/hub-web/src/lib/inbox/filterMenu.ts'));
+ok(classifyChat({ chat_jid: '120363@newsletter' }) === 'channel', 'newsletter is channel');
+ok(classifyChat({ chat_jid: '120363@g.us', isCommunityAnnounce: true }) === 'community', 'community announce classified');
+ok(!isChannelOrCommunity({ chat_jid: '120363@g.us' }) && !isChannelOrCommunity({ chat_jid: '9639@s.whatsapp.net' }), 'normal group/direct stay in list');
+const convList = read('apps/hub-web/src/lib/inbox/conversationList.ts');
+ok(convList.includes("if (isChannelOrCommunity(c)) return filterTab === 'channels';"), 'channels excluded from every normal filter, own section only');
+ok(read('apps/hub-web/src/components/inbox/ConversationList.tsx').includes('القنوات والمجتمعات')
+  && read('apps/hub-web/src/components/mobile/MobileConversationList.tsx').includes('القنوات والمجتمعات'), 'channels section desktop + mobile');
+ok(safeChatName({ pushName: 'المالك', lastMessage: { key: { fromMe: true } } }) === '', 'pushName ignored at fromMe');
+ok(safeChatName({ pushName: 'عميل', lastMessage: { key: { fromMe: false } } }) === 'عميل', 'pushName kept inbound');
+const staged = stageLineNames(
+  [{ remoteJid: '777@lid', name: 'أحمد العميل' }, { remoteJid: '963962128616@s.whatsapp.net', pushName: 'أحمد العميل' }, { remoteJid: '120363332408429143@g.us' }],
+  [{ remoteJid: '777@lid', pushName: 'المالك', lastMessage: { key: { fromMe: true, remoteJidAlt: '963962128616@s.whatsapp.net' } } }],
+  [{ id: '120363332408429143@g.us', subject: 'لا يمل' }],
+);
+ok(staged.filter((s) => s.phone === '963962128616').length === 1 && staged[0].name === 'أحمد العميل', 'lid/phone duplicate resolved to one contact');
+ok(staged.some((s) => s.isGroup && s.name === 'لا يمل'), 'group subject synced not raw number');
+const lines = [
+  { name: 'MasterNew', connectionStatus: 'open' },
+  { name: 'Master', connectionStatus: 'close' },
+  { name: 'Sells_2', connectionStatus: 'connecting' },
+  { name: 'Sells_1', connectionStatus: 'open' },
+];
+ok(eligibleLines(lines, { role: 'super_admin' }).map((l) => l.name).join() === 'MasterNew,Sells_1', 'super admin: all open lines only');
+ok(eligibleLines(lines, { role: 'agent', assigned_instances: ['MasterNew', 'Master'] }).map((l) => l.name).join() === 'MasterNew', 'staff: assigned open only, disconnected hidden');
+ok(eligibleLines(lines, { role: 'agent', assigned_instances: [] }).length === 0, 'staff without lines sees none');
+ok(inboxLineFilterOptions([{ id: 'b1', line_ids: ['Master', 'Sells_1'] }], 'all', lines).map((l) => l.name).join() === 'Sells_1', 'filter options open only');
+ok(inboxLineFilterOptions([], 'all', lines, true).map((l) => l.name).join() === 'MasterNew,Sells_1', 'filter options super admin all open');
+ok(read('apps/hub-web/src/app/api/evolution/lines/route.ts').includes('readableInstances'), 'lines rule enforced server-side');
+ok(read('apps/hub-web/src/app/api/evolution/webhooks/route.ts').includes('syncLineNames'), 'name sync triggered on line open');
+ok(read('apps/hub-web/src/lib/contacts/lineNameSync.ts').includes('findContacts') && read('apps/hub-web/src/lib/contacts/lineNameSync.ts').includes('hub.contacts'), 'findContacts stored to hub.contacts');
+
 console.log(`critical-faults: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

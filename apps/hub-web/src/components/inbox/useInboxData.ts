@@ -13,7 +13,7 @@ import { supabase } from '../../lib/supabase';
 import type { ConversationItem, ConversationStatus } from '../../types';
 import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../lib/inbox/personalLists';
-import { personalFlagKey } from '../../lib/inbox/displayGroups';
+import { personalFlagKey } from '../../lib/inbox/displayGroups'; import { classifyChat } from '../../lib/inbox/chatKind'; import { safeChatName } from '../../lib/contacts/nameSyncPlan';
 import { realPhoneDigitsFromChat } from '../../lib/contacts/phoneMatch';
 import { notify } from '../overlay/notify';
 import {
@@ -384,7 +384,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
                 if (isGroup) {
                   title = groupInfo?.subject || c.subject || c.name || groupNameBookRef.current.get(jid)?.subject || (cleanPhone ? `مجموعة (${cleanPhone.slice(-6)})` : 'مجموعة واتساب');
                 } else {
-                  title = c.pushName || c.name || (cleanPhone ? `+${cleanPhone}` : 'محادثة عميل');
+                  title = safeChatName(c) || (cleanPhone ? `+${cleanPhone}` : 'محادثة عميل');
                 }
 
                 // WP4: نوع آخر رسالة واتجاهها لمعاينة القائمة (أيقونة النوع + علامة الصادرة)
@@ -450,7 +450,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
                   avatar_url: groupInfo?.pictureUrl || c.profilePictureUrl || (isGroup ? groupNameBookRef.current.get(jid)?.pictureUrl : undefined) || undefined,
                   avatar_color: isGroup ? 'from-indigo-600 to-purple-600' : 'from-emerald-600 to-teal-600',
                   unread_count: unread,
-                  is_group: isGroup,
+                  is_group: isGroup, chat_kind: classifyChat(c),
                   participant_count: groupInfo?.size ?? (isGroup ? groupNameBookRef.current.get(jid)?.size : undefined),
                   line_id: instanceName,
                   line_title: instanceName === 'Master' ? 'الرقم الرئيسي (Master)' : instanceName === 'Sells_2' ? 'المبيعات 2 (Sells_2)' : instanceName,
