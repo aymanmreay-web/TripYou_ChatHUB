@@ -17,9 +17,16 @@ export const dynamic = 'force-dynamic';
 async function requireFullAccess(req: NextRequest, chatJid: string) {
   const auth = await requireStaff(req);
   if (auth instanceof NextResponse) return auth;
-  const access = await computeConversationAccess(auth, chatJid);
-  if (access.level !== 'full') {
-    return NextResponse.json({ error: 'لا تملك وصولاً كاملاً إلى هذه المحادثة' }, { status: 403 });
+  // حذف عندي إخفاء شخصي: يكفي وصول قراءة للمحادثة، واشتراط الوصول
+  // الكامل كان يرفضه حياً على خطوط جديدة غير مربوطة بصندوق بعد
+  try {
+    const access = await computeConversationAccess(auth, chatJid);
+    if (access.level === 'none') {
+      return NextResponse.json({ error: 'لا تملك وصولاً إلى هذه المحادثة' }, { status: 403 });
+    }
+  } catch (e: any) {
+    console.error('[hidden-messages access]', e?.message);
+    if (!auth.isSuper) return NextResponse.json({ error: 'تعذّر التحقق من الوصول' }, { status: 500 });
   }
   return auth;
 }

@@ -74,7 +74,7 @@ import {
 } from '../../lib/signatures/useAppearance';
 import { renderWhatsAppText } from '../../lib/inbox/whatsappText';
 import { senderAvatarSrc } from '../../lib/inbox/senderAvatar';
-import { AR } from '../../lib/i18n/ar';
+import { AR } from '../../lib/i18n/ar'; import { placeMenu } from '../../lib/inbox/menuPlacement';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
 import { EmojiPicker } from './EmojiPicker';
 import { MessageStatusTicks } from './MessageStatus';
@@ -394,14 +394,9 @@ function MessageBubbleImpl({
                             dir="rtl"
                             style={{
                               zIndex: 'var(--z-menu)',
-                              left:
-                                typeof window !== 'undefined'
-                                  ? Math.max(12, Math.min(contextMenuPos.x, window.innerWidth - 236))
-                                  : contextMenuPos.x,
-                              top:
-                                typeof window !== 'undefined'
-                                  ? Math.max(12, Math.min(contextMenuPos.y, window.innerHeight - 330))
-                                  : contextMenuPos.y,
+                              ...(typeof window !== 'undefined'
+                                ? placeMenu(contextMenuPos.x, contextMenuPos.y, 224, 560, window.innerWidth, window.innerHeight)
+                                : { left: contextMenuPos.x, top: contextMenuPos.y, maxHeight: 560 }),
                             }}
                             className="overlay-dialog-in fixed w-56 max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-[var(--border-glow)] bg-n-900 p-1.5 shadow-2xl"
                           >
@@ -590,14 +585,9 @@ function MessageBubbleImpl({
                             dir="rtl"
                             style={{
                               zIndex: 'var(--z-menu)',
-                              left:
-                                typeof window !== 'undefined'
-                                  ? Math.max(12, Math.min(fullPickerPos.x, window.innerWidth - 336))
-                                  : fullPickerPos.x,
-                              top:
-                                typeof window !== 'undefined'
-                                  ? Math.max(12, Math.min(fullPickerPos.y, window.innerHeight - 380))
-                                  : fullPickerPos.y,
+                              ...(typeof window !== 'undefined'
+                                ? placeMenu(fullPickerPos.x, fullPickerPos.y, 320, 380, window.innerWidth, window.innerHeight)
+                                : { left: fullPickerPos.x, top: fullPickerPos.y, maxHeight: 380 }),
                             }}
                             className="overlay-dialog-in fixed w-[320px] max-w-[92vw] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-[var(--border-glow)] bg-[var(--card-bg)] shadow-2xl"
                           >

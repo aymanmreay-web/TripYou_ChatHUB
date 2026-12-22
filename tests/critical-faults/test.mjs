@@ -69,5 +69,19 @@ ok(read('apps/hub-web/src/app/api/evolution/lines/route.ts').includes('readableI
 ok(read('apps/hub-web/src/app/api/evolution/webhooks/route.ts').includes('syncLineNames'), 'name sync triggered on line open');
 ok(read('apps/hub-web/src/lib/contacts/lineNameSync.ts').includes('findContacts') && read('apps/hub-web/src/lib/contacts/lineNameSync.ts').includes('hub.contacts'), 'findContacts stored to hub.contacts');
 
+
+// ── عطل حي 2026-12-22: قائمة أسفل شاشة قصيرة + حذف عندي بصيغته الحية ──
+const { placeMenu } = await import(join(R, 'apps/hub-web/src/lib/inbox/menuPlacement.ts'));
+const shortScreen = placeMenu(200, 520, 224, 560, 800, 600);
+ok(shortScreen.top + Math.min(560, shortScreen.maxHeight) <= 600 - 12 + 1, 'menu fully inside short screen, last option visible');
+ok(shortScreen.top >= 12 && shortScreen.maxHeight === 576, 'menu clamped with internal scroll height');
+const roomy = placeMenu(200, 100, 224, 400, 1200, 900);
+ok(roomy.top === 100, 'menu opens downward when space allows');
+const bubbleSrc = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+ok(bubbleSrc.includes('placeMenu(contextMenuPos') && !bubbleSrc.includes('innerHeight - 330'), 'context menu uses smart placement not assumed height');
+const hideRoute = read('apps/hub-web/src/app/api/inbox/hidden-messages/route.ts');
+ok(hideRoute.includes("access.level === 'none'") && !hideRoute.includes("access.level !== 'full'"), 'delete-for-me needs read access not full');
+ok(hideRoute.includes('snapshot.body'), 'live snapshot object payload accepted');
+
 console.log(`critical-faults: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);
