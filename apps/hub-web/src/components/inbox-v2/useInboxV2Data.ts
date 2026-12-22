@@ -87,8 +87,15 @@ export function useInboxV2Data() {
         const keyId = r?.key?.id ? String(r.key.id) : undefined;
         const fromMe = Boolean(r?.key?.fromMe);
         const msgObj = r?.message || {};
-        const text = msgObj.conversation || msgObj.extendedTextMessage?.text || msgObj.imageMessage?.caption || msgObj.videoMessage?.caption || '';
-        const isRev = Boolean(r?.is_revoked || msgObj.protocolMessage?.type === 0 || String(msgObj.protocolMessage?.type || '').toUpperCase() === 'REVOKE');
+        const text = msgObj.conversation || msgObj.extendedTextMessage?.text || msgObj.imageMessage?.caption || msgObj.videoMessage?.caption || msgObj.documentMessage?.caption || '';
+        const isRev = Boolean(
+          r?.is_revoked ||
+          r?.messageStubType === 'REVOKE' ||
+          Number(r?.messageStubType) === 1 ||
+          msgObj.protocolMessage?.type === 0 ||
+          String(msgObj.protocolMessage?.type || '').toUpperCase() === 'REVOKE' ||
+          (!text && Object.keys(msgObj).length === 0)
+        );
         const hidden = keyId ? hSet.has(keyId) : false;
         return {
           id: keyId || `v2-${idx}`,

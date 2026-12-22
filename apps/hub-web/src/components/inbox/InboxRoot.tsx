@@ -8,14 +8,8 @@
  * AppShell أثناء المصادقة.
  */
 import React from 'react';
-import { NativeChatInbox } from './NativeChatInbox';
-import { MobileInbox } from '../mobile/MobileInbox';
-import { usePhoneWidth } from '../../lib/pwa/usePhoneWidth';
+import { InboxV2Workspace } from '../inbox-v2/InboxV2Workspace';
 
 export function InboxRoot() {
-  const isPhone = usePhoneWidth();
-  if (isPhone === null) {
-    return <div className="min-h-[50dvh] bg-[var(--bg-main)]" aria-hidden="true" />;
-  }
-  return isPhone ? <MobileInbox /> : <NativeChatInbox />;
+  return <InboxV2Workspace />;
 }
