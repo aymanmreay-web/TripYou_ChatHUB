@@ -1,11 +1,11 @@
 /** @task اختبارات عزل الشركات والصلاحيات (الحزمة الرابعة) */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 const R = fileURLToPath(new URL('../..', import.meta.url));
 let pass = 0, fail = 0;
 const ok = (c, n) => { if (c) pass++; else { fail++; console.error('FAIL', n); } };
-const { tenantAllows, assertSameTenant, tenantClause } = await import(join(R, 'apps/hub-web/src/lib/tenantScope.ts'));
+const { tenantAllows, assertSameTenant, tenantClause } = await import(pathToFileURL(join(R, 'apps/hub-web/src/lib/tenantScope.ts')).href);
 const a = { tenantId: 'tenant-a', isDefault: false };
 const b = { tenantId: 'tenant-b', isDefault: false };
 ok(tenantAllows(a, 'tenant-a'), 'same tenant allowed');
@@ -20,5 +20,11 @@ ok(mig.includes('create table if not exists hub.tenants'), 'tenants table');
 ok(mig.includes('tenant_isolation') && mig.includes('enable row level security'), 'RLS tenant policy');
 ok(!/drop column|drop table/i.test(mig), 'additive migration, no drops');
 ok(mig.includes('idx_conversations_tenant_updated'), 'large list index');
+const mig27 = readFileSync(join(R, 'db/migrations/0027_db_foundation_channels.sql'), 'utf8');
+ok(mig27.includes('hub.providers') && mig27.includes('hub.channel_accounts') && mig27.includes('hub.inbound_webhook_events'), 'channels/provider/webhook tables');
+ok(mig27.includes('tenant_isolation') && mig27.includes('uq_inbound_webhook_dedup'), 'RLS + webhook dedup');
+const { isFriendCompanyGroup, assertWorkflowAllowedForGroup } = await import(pathToFileURL(join(R, 'apps/hub-web/src/lib/inbox/friendCompany.ts')).href);
+ok(isFriendCompanyGroup('friend_company') && !assertWorkflowAllowedForGroup('friend_company', 'assign').allowed, 'friend company disables workflow');
+ok(assertWorkflowAllowedForGroup('general', 'assign').allowed, 'general group allows workflow');
 console.log(`tenant: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -85,6 +85,9 @@ ok(hideRoute.includes("access.level === 'none'") && !hideRoute.includes("access.
 ok(hideRoute.includes('snapshot.body'), 'live snapshot object payload accepted');
 const accessLib = read('apps/hub-web/src/lib/conversationAccess.ts');
 ok(!/select ip\.visibility #>> '\{learning,enabled\}'[\s\S]{0,160}where il\.line_id = c\.line_id\s*\)/i.test(accessLib), 'pol_learning_explicit scalar subquery has limit 1');
+ok(!/EVOLUTION_URL|deleteMessageForEveryone|WAHA/i.test(hideRoute), 'delete-for-me stays local to Hub and never calls WhatsApp');
+const revokeRoute = read('apps/hub-web/src/app/api/evolution/instances/[name]/revoke/route.ts');
+ok(revokeRoute.includes('deleteMessageForEveryone'), 'delete-for-everyone reflects on real WhatsApp');
 
 console.log(`critical-faults: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

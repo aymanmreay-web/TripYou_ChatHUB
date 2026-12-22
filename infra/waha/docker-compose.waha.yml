@@ -1,0 +1,18 @@
+# @task حاوية WAHA الاحتياطية المعزولة بموارد مقيدة دون مساس بالحي (الحزمة 5)
+services:
+  waha-standby:
+    image: devlikeapro/waha:latest
+    container_name: tripyou-waha-standby
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: "0.5"
+    ports:
+      - "127.0.0.1:3005:3000"
+    environment:
+      - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      - WAHA_API_KEY=${WAHA_API_KEY:-}
+    volumes:
+      - waha_sessions:/app/.sessions
+
+volumes:
+  waha_sessions:
