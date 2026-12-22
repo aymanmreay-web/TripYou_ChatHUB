@@ -105,11 +105,12 @@ try {
 // --- قائمة الاستثناء المؤقتة ---
 const excData = JSON.parse(readFileSync(path.join(ROOT, 'scripts/design-gate/exceptions.json'), 'utf8'));
 const exceptions = excData.exceptions || [];
-const excPaths = new Set(exceptions.map((e) => e.path));
+const toPosix = (p) => p.split(path.sep).join('/').replace(/\\/g, '/');
+const excPaths = new Set(exceptions.map((e) => toPosix(e.path)));
 for (const name of ['GroupAdminSection.tsx', 'ConversationLists.tsx']) {
   const found = walk(path.join(ROOT, 'apps/hub-web/src')).filter((f) => path.basename(f) === name);
   if (!found.length) { skip(`${name} غير موجود في المصدر`); continue; }
-  const rel = path.relative(ROOT, found[0]);
+  const rel = toPosix(path.relative(ROOT, found[0]));
   ok(excPaths.has(rel), `قائمة الاستثناء تشمل ${name}`, rel);
 }
 // كل مستثنى فوق 400 فعلاً، باستثناء ConversationLists المذكور صراحة في المهمة
@@ -132,8 +133,8 @@ const missing = [];
 for (const base of ['apps/hub-web/src', 'packages']) {
   for (const abs of walk(path.join(ROOT, base))) {
     if (!SOURCE_EXTS.has(path.extname(abs).toLowerCase())) continue;
-    if (countLines(readFileSync(abs, 'utf8')) > 400 && !excPaths.has(path.relative(ROOT, abs))) {
-      missing.push(path.relative(ROOT, abs));
+    if (countLines(readFileSync(abs, 'utf8')) > 400 && !excPaths.has(toPosix(path.relative(ROOT, abs)))) {
+      missing.push(toPosix(path.relative(ROOT, abs)));
     }
   }
 }
