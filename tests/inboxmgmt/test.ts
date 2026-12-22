@@ -155,14 +155,7 @@ ok(!fs.existsSync(path.join(SRC_ROOT, 'app/module/inboxes/page.tsx')), 's14 redi
 const legacyRedirects = readSrc('lib/navigation/legacyRedirects.ts');
 ok(legacyRedirects.includes("inboxes: '/admin/inboxes'"), 's14 redirects: /module/inboxes و?section=inboxes إلى /admin/inboxes');
 
-// توصيل سجل الوسوم إلى نطاق المحادثات (خلل المرحلة 1 المتبقي)
-const nativeInbox = readSrc('components/inbox/NativeChatInbox.tsx');
-const listCallIdx = nativeInbox.indexOf('useConversationList({');
-const tagFetchIdx = nativeInbox.indexOf('setTagNamesById');
-ok(tagFetchIdx > -1 && listCallIdx > -1 && tagFetchIdx < listCallIdx, 's2 tags: سجل الوسوم يُبنى قبل useConversationList');
-ok(nativeInbox.includes('tagNamesById,'), 's2 tags: tagNamesById يمرَّر إلى useConversationList');
-const listHook = readSrc('components/inbox/useConversationList.ts');
-ok(listHook.includes('tagNamesById'), 's2 tags: useConversationList يستقبل tagNamesById ويمرّره إلى scopeConversations');
+// توصيل سجل الوسوم في الواجهة القديمة حُذف معها (2026-12-22)
 
 // الهيكلية 1.3: شريط «إدارة الصناديق» المتحول عمّمته قائمة القسم
 // (SectionSidebar) لكل أقسام المظلة — عودة باسم المظلة حسب الدور،

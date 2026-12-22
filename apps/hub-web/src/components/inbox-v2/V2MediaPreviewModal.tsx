@@ -28,6 +28,7 @@ export function V2MediaPreviewModal({ file, onCancel, onSend }: Props) {
 
   const isImage = file.type.startsWith('image/');
   const isVideo = file.type.startsWith('video/');
+  const isAudio = file.type.startsWith('audio/');
 
   const rotate = async () => {
     if (!isImage) return;
@@ -87,7 +88,8 @@ export function V2MediaPreviewModal({ file, onCancel, onSend }: Props) {
         <div className="grid max-h-72 place-items-center overflow-hidden rounded-xl border p-2" style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
           {isImage && previewUrl && <img src={previewUrl} alt={file.name} className="max-h-64 rounded-lg object-contain" />}
           {isVideo && previewUrl && <video src={previewUrl} controls className="max-h-64 rounded-lg" />}
-          {!isImage && !isVideo && <div className="py-8 text-xs font-bold">{file.name}</div>}
+          {isAudio && previewUrl && <audio src={previewUrl} controls className="w-full" />}
+          {!isImage && !isVideo && !isAudio && <div className="py-8 text-xs font-bold">{file.name}</div>}
         </div>
 
         <div className="flex gap-2">

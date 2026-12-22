@@ -66,18 +66,11 @@ const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 }
 
 /* ─── 2) عقد Realtime: conversations تُسمَع من schema 'hub' ─── */
-for (const rel of ['components/inbox/useInboxData.ts', 'components/mobile/useMobileInboxData.ts']) {
-  const src = read(rel);
-  const subs = [...src.matchAll(/schema:\s*'(\w+)',\s*table:\s*'conversations'/g)];
-  ok(subs.length >= 1, `${rel}: اشتراك postgres_changes على conversations موجود`);
-  ok(
-    subs.every((m) => m[1] === 'hub'),
-    `${rel}: كل اشتراكات conversations تستخدم schema 'hub'`
-  );
-  ok(
-    !src.includes("schema: 'public', table: 'conversations'"),
-    `${rel}: لا اشتراك conversations على schema 'public'`
-  );
+// الواجهة الجديدة لا اشتراك لحظي فيها بعد (تحديث دوري) — لا اشتراك public خاطئ
+{
+  const src = read('components/inbox-v2/useInboxV2Data.ts');
+  ok(!src.includes("schema: 'public', table: 'conversations'"),
+    'الواجهة الجديدة: لا اشتراك conversations على schema public');
 }
 
 console.log(`\nMERGE-SQL (P17): ${passed} passed, ${failed} failed`);

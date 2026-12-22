@@ -17,7 +17,6 @@ import {
   type ConversationFilterTab,
 } from '../../apps/hub-web/src/lib/inbox/conversationList';
 import type { ConversationItem } from '../../apps/hub-web/src/types';
-import { FIXTURE_CONVERSATIONS } from '../../apps/hub-web/src/app/dev/preview/fixtures/conversations';
 
 let passed = 0;
 let failed = 0;
@@ -230,23 +229,7 @@ const staffUser = { id: 'staff-1', full_name: 'سارة', assigned_instances: nu
   eq(buildSourceList(scoped, 'all', title).length, counts.all, 'parity: all-lines menu count equals counts.all (single source)');
 }
 
-/* ── WP4: التكافؤ نفسه على بيانات حزام المعاينة (الثوابت الفعلية) ── */
-{
-  const user = { id: 'preview-staff-1', full_name: 'م. أيمن مريعي' };
-  const now = Date.now();
-  const source = buildSourceList(FIXTURE_CONVERSATIONS, 'all', title);
-  const counts = computeConversationCounts(source, user, now);
-  eq(counts.all, 12, 'fixtures: counts.all is the 12 fixture conversations');
-  const tabs: ConversationFilterTab[] = ['all', 'mine', 'unassigned', 'unread', 'rescue', 'direct', 'groups', 'escalated'];
-  for (const tab of tabs) {
-    eq(
-      counts[tab],
-      filterConversationList(source, { searchQuery: '', filterTab: tab, user, now }).length,
-      `fixtures parity: counts.${tab} equals what its tab shows`
-    );
-  }
-}
-
+// حُذف قسم تكافؤ بيانات حزام المعاينة مع مشاهد المحادثات السابقة (2026-12-22)
 /* ── العدّادات الجديدة: من قائمة المصدر المدمجة وبمسندات التصفية ── */
 {
   const gOld = conv({ is_group: true, chat_jid: 'g@g.us', line_id: 'L1', unread_count: 2, last_customer_message_timestamp: 500 });

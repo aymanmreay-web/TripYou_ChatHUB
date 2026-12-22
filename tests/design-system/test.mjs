@@ -199,7 +199,7 @@ ok(read('apps/hub-web/src/design-system/shared/CompanyAppearance.tsx').includes(
   'افتراضي الشركة موصول بواجهة فعلية');
 ok(!read('apps/hub-web/src/app/dev/preview/PreviewScene.tsx').includes("localStorage.setItem('tripyou_theme'"),
   'المعاينة التطويرية لا تكتب مفاتيح مظهر محلية');
-ok(read('scripts/design-gate/check.mjs').includes('app/inbox-v2'),
+ok(read('scripts/design-gate/check.mjs').includes('components/inbox-v2'),
   'نطاق البوابة الافتراضي يشمل هيكل المحادثات الجديد');
 
 console.log(`النتيجة: نجح ${passed}، فشل ${failed}، تُخطّي ${skipped}.`);

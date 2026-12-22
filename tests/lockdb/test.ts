@@ -475,7 +475,7 @@ setStaff(STAFF_A);
     ok(migration.includes(t), `عقد: الهجرة تنشئ ${t}`);
   }
   ok(!migration.toLowerCase().includes('private_key'), 'عقد: لا مفتاح خاص في الهجرة');
-  const inbox = readFileSync(root + 'apps/hub-web/src/components/inbox/NativeChatInbox.tsx', 'utf8');
+  const inbox = readFileSync(root + 'apps/hub-web/src/components/inbox-v2/V2DetailsPane.tsx', 'utf8');
   ok(!inbox.includes('hub_locked_chats_pins'), 'عقد: مسار localStorage القديم محذوف من الصندوق');
   ok(!inbox.includes("'1234'"), 'عقد: باب 1234 الخلفي محذوف');
   const locksLibSrc = readFileSync(root + 'apps/hub-web/src/lib/inbox/locks.ts', 'utf8');

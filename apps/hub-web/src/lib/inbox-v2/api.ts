@@ -1,0 +1,140 @@
+/**
+ * @task عميل مسارات واجهة المحادثات الجديدة: قائمة وخطوط ورسائل وإرسال وحذف وإجراءات صف
+ * كل طلب لمسار خادمي قائم بصلاحياته؛ لا بيانات وهمية ولا حذف فيزيائي لصفوف رسائل.
+ */
+import { fetchConversationsBatch } from '../inbox/mergeBatch';
+import { personalFlagKey } from '../inbox/displayGroups';
+import type { LineScopeUser } from '../inbox/lineEligibility';
+import type { V2ConvItem, V2LineOption, V2Message, V2RowAction } from '../../components/inbox-v2/types';
+import { dedupeDisplay, groupMapOf, mapChat, mapEligibleLines, mergeDbAndPersonal, splitChannels } from './mapList';
+import { mapMessages } from './mapMessages';
+
+const getJson = async (url: string) => {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(url);
+  return res.json();
+};
+const postJson = async (url: string, body: unknown, method = 'POST') => {
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return res;
+};
+
+export interface ListResult { regular: V2ConvItem[]; channels: V2ConvItem[]; lines: V2LineOption[]; ownDigits: Set<string> }
+
+export async function fetchInboxList(user: LineScopeUser & { id?: string }): Promise<ListResult> {
+  const [instJson, linesJson, inboxesJson] = await Promise.all([
+    getJson('/api/evolution/instances'),
+    getJson('/api/lines').catch(() => ({ lines: [] })),
+    getJson('/api/inboxes').catch(() => ({})),
+  ]);
+  const titles: Record<string, string> = {};
+  const ownDigits = new Set<string>();
+  for (const l of (linesJson?.lines || []) as any[]) {
+    if (l.instance_name && l.title_ar) titles[l.instance_name] = l.title_ar;
+    const d = String(l.phone_e164 || '').replace(/\D/g, '');
+    if (d) ownDigits.add(d);
+  }
+  const inboxLineNames = ((inboxesJson?.inboxes || inboxesJson?.data || []) as any[])
+    .flatMap((ib) => ib.line_ids || ib.line_names || []);
+  const lines = mapEligibleLines(instJson, { ...user, inbox_line_names: inboxLineNames }, titles);
+
+  const perLine = await Promise.all(lines.map(async (line) => {
+    const name = encodeURIComponent(line.instanceName);
+    const [chats, groups] = await Promise.all([
+      getJson(`/api/evolution/instances/${name}/chats`).catch(() => []),
+      getJson(`/api/evolution/instances/${name}/groups?participants=false`).catch(() => []),
+    ]);
+    const gmap = groupMapOf(groups);
+    return (Array.isArray(chats) ? chats : []).map((c: any) => mapChat(c, line.instanceName, gmap));
+  }));
+  const deduped = dedupeDisplay(perLine.flat());
+  const [batch, pins, archives, mutes, favorites] = await Promise.all([
+    fetchConversationsBatch(deduped.map((c) => c.chatJid), lines.map((l) => l.instanceName)),
+    getJson('/api/conversations/pins').catch(() => ({ data: [] })),
+    getJson('/api/conversations/archives').catch(() => ({ data: [] })),
+    getJson('/api/inbox/mutes').catch(() => ({ data: {} })),
+    getJson('/api/favorites?category=conversation').catch(() => ({ data: [] })),
+  ]);
+  const flagSet = (rows: any) => new Set<string>((Array.isArray(rows) ? rows : [])
+    .map((p: any) => (p.chat_jid ? personalFlagKey(p.chat_jid, p.instance) : '')).filter(Boolean));
+  const merged = mergeDbAndPersonal(deduped, batch.items, {
+    pins: flagSet(pins?.data), archives: flagSet(archives?.data),
+    mutes: (mutes?.data && typeof mutes.data === 'object') ? mutes.data : {},
+    favorites: new Set<string>((Array.isArray(favorites?.data) ? favorites.data : [])
+      .map((f: any) => String(f.item_id || f.chat_jid || '')).filter(Boolean)),
+  });
+  return { ...splitChannels(merged), lines, ownDigits };
+}
+
+export async function fetchMessages(conv: V2ConvItem, ownDigits: Set<string>): Promise<V2Message[]> {
+  if (!conv.lineId) return [];
+  const name = encodeURIComponent(conv.lineId);
+  const [msgJson, hiddenJson] = await Promise.all([
+    getJson(`/api/evolution/instances/${name}/messages?chatId=${encodeURIComponent(conv.chatJid)}&limit=80`),
+    getJson(`/api/inbox/hidden-messages?chat_jid=${encodeURIComponent(conv.chatJid)}`).catch(() => ({ data: [] })),
+  ]);
+  const records = Array.isArray(msgJson?.messages?.records) ? msgJson.messages.records
+    : Array.isArray(msgJson?.records) ? msgJson.records : Array.isArray(msgJson) ? msgJson : [];
+  const hidden = new Set<string>(Array.isArray(hiddenJson?.data) ? hiddenJson.data : hiddenJson?.hidden || []);
+  return mapMessages(records, conv, hidden, ownDigits);
+}
+
+export const sendText = (conv: V2ConvItem, line: string, text: string) =>
+  postJson(`/api/evolution/instances/${encodeURIComponent(line)}/messages`,
+    { to: conv.chatJid, text, conversation_instance: conv.lineId });
+
+export async function sendMedia(conv: V2ConvItem, line: string, file: File, caption: string) {
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('read'));
+    reader.readAsDataURL(file);
+  });
+  const mediaType = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/')
+    ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'document';
+  return postJson(`/api/evolution/instances/${encodeURIComponent(line)}/media`, {
+    to: conv.chatJid, mediaType, mimeType: file.type, media: base64,
+    caption, fileName: file.name, conversation_instance: conv.lineId,
+  });
+}
+
+export async function sendSticker(conv: V2ConvItem, line: string, blob: Blob) {
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || '').split(';base64,')[1] || '');
+    reader.onerror = () => reject(new Error('read'));
+    reader.readAsDataURL(blob);
+  });
+  return postJson(`/api/evolution/instances/${encodeURIComponent(line)}/rich`,
+    { to: conv.chatJid, kind: 'sticker', sticker: base64, conversation_instance: conv.lineId });
+}
+
+export const sendReaction = (conv: V2ConvItem, msg: V2Message, emoji: string) =>
+  postJson(`/api/evolution/instances/${encodeURIComponent(conv.lineId || '')}/reaction`,
+    { key: { remoteJid: conv.chatJid, fromMe: msg.fromMe, id: msg.keyId, participant: msg.participant }, reaction: emoji });
+
+export const deleteForMeApi = (conv: V2ConvItem, msg: V2Message) =>
+  postJson('/api/inbox/hidden-messages',
+    { chat_jid: conv.chatJid, message_id: msg.keyId, snapshot: { body: msg.body } });
+
+export const deleteForEveryoneApi = (conv: V2ConvItem, msg: V2Message) =>
+  postJson(`/api/evolution/instances/${encodeURIComponent(conv.lineId || '')}/revoke`,
+    { key: { remoteJid: conv.chatJid, fromMe: msg.fromMe, id: msg.keyId, participant: msg.participant } });
+
+export async function rowActionApi(conv: V2ConvItem, action: V2RowAction): Promise<boolean> {
+  const body = { chat_jid: conv.chatJid, instance: conv.lineId };
+  if (action === 'pin') return (await postJson('/api/conversations/pins', body, conv.isPinned ? 'DELETE' : 'POST')).ok;
+  if (action === 'archive') return (await postJson('/api/conversations/archives', body, conv.isArchived ? 'DELETE' : 'POST')).ok;
+  if (action === 'mute') {
+    return (await postJson('/api/inbox/mutes',
+      { entries: { [conv.chatJid]: conv.isMuted ? null : 'always' } }, 'PUT')).ok;
+  }
+  if (action === 'favorite') {
+    if (conv.isFavorite) {
+      const res = await fetch(`/api/favorites?category=conversation&item_id=${encodeURIComponent(conv.chatJid)}`, { method: 'DELETE' });
+      return res.ok;
+    }
+    return (await postJson('/api/favorites', { category: 'conversation', item_id: conv.chatJid, title: conv.title })).ok;
+  }
+  return (await postJson('/api/conversations', { ...body, mark_read: true }, 'PATCH')).ok;
+}

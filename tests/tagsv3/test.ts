@@ -118,7 +118,7 @@ ok(waRoute.includes('result.warning'), 'تعثّر findChats تنبيه جزئي
 
 const contactsPage = read('app/module/contacts/page.tsx');
 ok(contactsPage.includes('saveDraft') && contactsPage.includes('حُفظت الوسوم بنجاح'), 'جهات الاتصال: حفظ صريح بالمسودة مع إشعار');
-const inbox = read('components/inbox/NativeChatInbox.tsx');
-ok(inbox.includes('tagDraftIds'), 'صندوق الوارد: وسوم المحادثة بحالة مسودة');
+const inbox = read('components/inbox-v2/V2DetailsPane.tsx');
+ok(inbox.includes('tagPick') && inbox.includes("changeTag(tagPick, 'add')"), 'صندوق الوارد: وسوم المحادثة تُدار من التفاصيل');
 
 console.log(`tagsv3: ${checks} checks passed`);

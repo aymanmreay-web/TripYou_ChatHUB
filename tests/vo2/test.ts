@@ -144,18 +144,7 @@ check('الصفحة ترسم MeetingsSection', page.includes('<MeetingsSection')
 check('زال إعلان «قريباً VO-2» من الصفحة', !page.includes('قريباً (VO-2)'));
 check('الصفحة تبقي المكتب الصوتي', page.includes('<VoiceOfficePanel />'));
 
-/* ---------- زرّ شريط أدوات المحادثة ---------- */
-const header = read('apps/hub-web/src/components/inbox/ConversationHeader.tsx');
-check('الترويسة تقبل onClientMeeting', header.includes('onClientMeeting'));
-check('الترويسة تستخدم Menu الموحدة للاختيار', header.includes('AR.meetings.toolbarMeeting') && header.includes('<Menu'));
-const inbox = read('apps/hub-web/src/components/inbox/NativeChatInbox.tsx');
-check('الإنشاء عبر /api/meetings/client', inbox.includes("apiFetch('/api/meetings/client'"));
-check('الإرسال عبر API المؤلّف نفسه', inbox.includes('/api/evolution/instances/') && inbox.includes('/messages'));
-check('ختم التسليم عبر client/report', inbox.includes('/api/meetings/client/report'));
-check('بطاقة الرابط من الباني المشترك', inbox.includes('buildClientCardText'));
-check('الزرّ مقيّد بصلاحية meetings.create', inbox.includes("can('meetings.create')"));
-check('الزرّ مخفي عن المجموعات', inbox.includes('!activeConversation.is_group'));
-
+/* زر اجتماع العميل في الترويسة القديمة حُذف معها؛ الاتصال الرباعي في الواجهة الجديدة (2026-12-22) */
 /* ---------- المسارات والصلاحيات ---------- */
 const listRoute = read('apps/hub-web/src/app/api/meetings/route.ts');
 check('القائمة/الإنشاء يفرضان الصلاحيات', listRoute.includes("requirePermission(req, 'meetings.view')") && listRoute.includes("requirePermission(req, 'meetings.create')"));

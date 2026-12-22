@@ -18,7 +18,6 @@ const PRESET_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥',
 
 export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onClose }: Props) {
   const [tab, setTab] = useState<'emoji' | 'stickers' | 'gif'>('emoji');
-  const [gifQuery, setGifQuery] = useState('');
   const [gifUrlInput, setGifUrlInput] = useState('');
   const [stickerShape, setStickerShape] = useState<'square' | 'circle'>('square');
   const [creating, setCreating] = useState(false);
@@ -128,14 +127,6 @@ export function V2UnifiedPicker({ onPickEmoji, onSendSticker, onPickGifUrl, onCl
 
       {tab === 'gif' && (
         <div className="space-y-2 text-xs">
-          <input
-            dir="rtl"
-            value={gifQuery}
-            onChange={(e) => setGifQuery(e.target.value)}
-            placeholder="بحث في Giphy و Tenor..."
-            className="w-full rounded-xl border px-3 py-1.5 text-right"
-            style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}
-          />
           <div className="flex gap-1.5">
             <input
               dir="ltr"

@@ -1,188 +1,178 @@
 /**
- * @task خطاف بيانات المحادثات الحية لواجهة inbox-v2 (جلب، رسائل، إرسال، حذف، مكالمات)
+ * @task خطاف بيانات واجهة المحادثات الجديدة: قائمة وخطوط مؤهلة ورسائل وإرسال وحذف بشواهد
+ * المصادر في lib/inbox-v2/api فوق عقود الخادم القائمة؛ الخطوط open فقط
+ * بصلاحيات الموظف والمدير الأعلى، والقنوات والمجتمعات في قسمها وحده.
  */
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import type { V2ConvItem, V2LineOption, V2Message } from './types';
-import { isChannelOrCommunity } from '../../lib/inbox/chatKind';
-
-const fmtTime = (v: string | number) => new Date(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import { notify } from '../overlay/notify';
+import type { V2ConvItem, V2LineOption, V2Message, V2RowAction } from './types';
+import {
+  deleteForEveryoneApi, deleteForMeApi, fetchInboxList, fetchMessages,
+  rowActionApi, sendMedia, sendReaction, sendSticker, sendText,
+} from '../../lib/inbox-v2/api';
+import { DELETE_DENIED_MESSAGE, DELETE_FOR_ME_FAILED_MESSAGE } from '../../lib/inbox-v2/mapMessages';
+import {
+  DEEP_LINK_OUT_OF_SCOPE_MESSAGE, readChatDeepLinkParam, resolveChatDeepLink, stripChatDeepLinkParam,
+} from '../../lib/inbox/deepLink';
 
 export function useInboxV2Data() {
+  const { user } = useApp();
   const [conversations, setConversations] = useState<V2ConvItem[]>([]);
+  const [channelConvs, setChannelConvs] = useState<V2ConvItem[]>([]);
   const [lines, setLines] = useState<V2LineOption[]>([]);
-  const [selectedJid, setSelectedJid] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<V2Message[]>([]);
-  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState(false);
   const [loadingChat, setLoadingChat] = useState(false);
+  const ownDigits = useRef<Set<string>>(new Set());
+  const pendingChatDeepLink = useRef<string | null>(readChatDeepLinkParam());
+  const chatsLoadCompletedRef = useRef(false);
 
   const loadList = useCallback(async () => {
     try {
-      const [cRes, lRes] = await Promise.all([
-        fetch('/api/conversations?limit=60', { cache: 'no-store' }),
-        fetch('/api/evolution/instances', { cache: 'no-store' }),
-      ]);
-      const cJson = await cRes.json().catch(() => ({}));
-      const lJson = await lRes.json().catch(() => ({}));
-      const rawConvs = Array.isArray(cJson.data) ? cJson.data : Array.isArray(cJson.conversations) ? cJson.conversations : [];
-      const mappedConvs: V2ConvItem[] = rawConvs.map((c: any) => ({
-        id: String(c.id || c.chat_jid),
-        chatJid: String(c.chat_jid || c.id || ''),
-        title: String(c.title || c.contact_name || c.chat_jid || 'محادثة'),
-        phone: c.phone || (String(c.chat_jid || '').endsWith('@s.whatsapp.net') ? `+${String(c.chat_jid).split('@')[0]}` : undefined),
-        preview: String(c.last_message || c.preview || '—'),
-        timeLabel: c.last_message_at ? fmtTime(c.last_message_at) : '--:--',
-        unreadCount: Number(c.unread_count || 0),
-        isGroup: Boolean(c.is_group || String(c.chat_jid || '').endsWith('@g.us')),
-        isPinned: Boolean(c.is_pinned),
-        isFavorite: Boolean(c.is_favorite),
-        isMuted: Boolean(c.is_muted),
-        isLocked: Boolean(c.is_locked),
-        lineId: c.instance_name || c.line_id || undefined,
-        avatarUrl: c.avatar_url || undefined,
-        participantCount: c.participant_count ? Number(c.participant_count) : undefined,
-        assigneeName: c.assignee_name || undefined,
-        statusLabel: c.status_label || undefined,
-        groupCategory: c.group_category || undefined,
-      }));
-      setConversations(mappedConvs);
-
-      const rawLines = Array.isArray(lJson.instances) ? lJson.instances : [];
-      setLines(
-        rawLines
-          .filter((x: any) => (x.connectionStatus || x.status) === 'open')
-          .map((x: any) => ({
-            instanceName: String(x.name || x.instanceName || ''),
-            title: String(x.profileName || x.name || ''),
-            connected: true,
-          }))
-      );
+      const result = await fetchInboxList({
+        id: user?.id, role: user?.role, assigned_instances: user?.assigned_instances,
+      });
+      setConversations(result.regular);
+      setChannelConvs(result.channels);
+      setLines(result.lines);
+      ownDigits.current = result.ownDigits;
+      setListError(false);
+      chatsLoadCompletedRef.current = true;
+    } catch {
+      setListError(true);
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [user?.id, user?.role, user?.assigned_instances]);
 
+  useEffect(() => { void loadList(); }, [loadList]);
   useEffect(() => {
-    void loadList();
+    const timer = setInterval(() => { if (!document.hidden) void loadList(); }, 45000);
+    return () => clearInterval(timer);
   }, [loadList]);
 
-  const activeConv = conversations.find((c) => c.chatJid === selectedJid) || null;
+  const all = useMemo(() => [...conversations, ...channelConvs], [conversations, channelConvs]);
+
+  // رابط عميق ?chat=<jid> من إشعارات الإسناد: فتح بعد اكتمال القائمة بلا مهلة قاتلة
+  useEffect(() => {
+    const wanted = pendingChatDeepLink.current;
+    if (!wanted) return;
+    const shaped = all.map((c) => ({ id: c.id, chat_jid: c.chatJid })) as never[];
+    const res = resolveChatDeepLink({
+      wanted, loadingChats: loadingList,
+      listLoaded: chatsLoadCompletedRef.current, conversations: shaped,
+    });
+    if (res.action === 'open') {
+      pendingChatDeepLink.current = null;
+      stripChatDeepLinkParam();
+      setSelectedId((res.target as unknown as { id: string }).id);
+    } else if (res.action === 'miss') {
+      pendingChatDeepLink.current = null;
+      stripChatDeepLinkParam();
+      notify({ kind: 'info', title: DEEP_LINK_OUT_OF_SCOPE_MESSAGE });
+    }
+  }, [all, loadingList]);
+  const activeConv = all.find((c) => c.id === selectedId) || null;
+  const activeRef = useRef<V2ConvItem | null>(null);
+  activeRef.current = activeConv;
 
   const loadMessages = useCallback(async (conv: V2ConvItem | null) => {
-    if (!conv || !conv.lineId) { setMessages([]); return; }
+    if (!conv) { setMessages([]); return; }
     setLoadingChat(true);
     try {
-      const [mRes, hRes] = await Promise.all([
-        fetch(`/api/evolution/instances/${encodeURIComponent(conv.lineId)}/messages?chatId=${encodeURIComponent(conv.chatJid)}&limit=50`, { cache: 'no-store' }),
-        fetch(`/api/inbox/hidden-messages?chat_jid=${encodeURIComponent(conv.chatJid)}`, { cache: 'no-store' }),
-      ]);
-      const mJson = await mRes.json().catch(() => ({}));
-      const hJson = await hRes.json().catch(() => ({}));
-      const hSet = new Set<string>(Array.isArray(hJson.data) ? hJson.data : []);
-      setHiddenIds(hSet);
-      const recs = Array.isArray(mJson?.messages?.records) ? mJson.messages.records : Array.isArray(mJson) ? mJson : [];
-      const mapped: V2Message[] = recs.slice().reverse().map((r: any, idx: number) => {
-        const keyId = r?.key?.id ? String(r.key.id) : undefined;
-        const fromMe = Boolean(r?.key?.fromMe);
-        const msgObj = r?.message || {};
-        const text = msgObj.conversation || msgObj.extendedTextMessage?.text || msgObj.imageMessage?.caption || msgObj.videoMessage?.caption || msgObj.documentMessage?.caption || '';
-        const isRev = Boolean(
-          r?.is_revoked ||
-          r?.messageStubType === 'REVOKE' ||
-          Number(r?.messageStubType) === 1 ||
-          msgObj.protocolMessage?.type === 0 ||
-          String(msgObj.protocolMessage?.type || '').toUpperCase() === 'REVOKE' ||
-          (!text && Object.keys(msgObj).length === 0)
-        );
-        const hidden = keyId ? hSet.has(keyId) : false;
-        return {
-          id: keyId || `v2-${idx}`,
-          keyId,
-          fromMe,
-          senderName: fromMe ? 'أنا' : String(r?.pushName || conv.title),
-          body: isRev || hidden ? '' : text,
-          timeLabel: r?.messageTimestamp ? fmtTime(Number(r.messageTimestamp) * 1000) : '--:--',
-          status: fromMe ? 'read' : 'delivered',
-          isDeleted: isRev || hidden,
-          deletedKind: hidden ? 'for_me' : isRev ? 'for_everyone' : undefined,
-        };
-      });
-      setMessages(mapped);
+      setMessages(await fetchMessages(conv, ownDigits.current));
+    } catch {
+      notify({ kind: 'error', title: 'تعذّر تحميل رسائل المحادثة.' });
     } finally {
       setLoadingChat(false);
     }
   }, []);
 
-  useEffect(() => {
-    void loadMessages(activeConv);
-  }, [activeConv?.chatJid, activeConv?.lineId, loadMessages]);
+  useEffect(() => { void loadMessages(activeConv); }, [activeConv?.id, loadMessages]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sendMessage = useCallback(async (text: string, sendLine: string) => {
-    if (!activeConv || !text.trim() || !sendLine) return false;
-    const res = await fetch(`/api/evolution/instances/${encodeURIComponent(sendLine)}/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        to: activeConv.chatJid,
-        text: text.trim(),
-        conversation_instance: activeConv.lineId,
-      }),
-    });
-    if (res.ok) {
-      await loadMessages(activeConv);
-      return true;
-    }
+  const selectConv = useCallback((id: string) => setSelectedId(id), []);
+  const eligible = useCallback((line: string) => lines.some((l) => l.instanceName === line), [lines]);
+
+  const sendMessage = useCallback(async (text: string, line: string) => {
+    const conv = activeRef.current;
+    if (!conv || !text.trim() || !eligible(line)) return false;
+    const res = await sendText(conv, line, text.trim());
+    if (res.ok) { await loadMessages(conv); void loadList(); return true; }
+    notify({ kind: 'error', title: 'تعذّر إرسال الرسالة.' });
     return false;
-  }, [activeConv, loadMessages]);
+  }, [eligible, loadMessages, loadList]);
+
+  const sendMediaFile = useCallback(async (file: File, caption: string, line: string) => {
+    const conv = activeRef.current;
+    if (!conv || !eligible(line)) return false;
+    const res = await sendMedia(conv, line, file, caption);
+    if (res.ok) { await loadMessages(conv); return true; }
+    notify({ kind: 'error', title: 'تعذّر إرسال الوسيط.' });
+    return false;
+  }, [eligible, loadMessages]);
+
+  const sendStickerBlob = useCallback(async (blob: Blob, line: string) => {
+    const conv = activeRef.current;
+    if (!conv || !eligible(line)) return false;
+    const res = await sendSticker(conv, line, blob);
+    if (res.ok) { await loadMessages(conv); return true; }
+    notify({ kind: 'error', title: 'تعذّر إرسال الملصق.' });
+    return false;
+  }, [eligible, loadMessages]);
+
+  const react = useCallback(async (msg: V2Message, emoji: string) => {
+    const conv = activeRef.current;
+    if (!conv || !msg.keyId) return false;
+    const res = await sendReaction(conv, msg, emoji);
+    if (res.ok) { await loadMessages(conv); return true; }
+    notify({ kind: 'error', title: 'تعذّر إرسال التفاعل.' });
+    return false;
+  }, [loadMessages]);
+
+  const tombstone = (msg: V2Message, kind: 'for_me' | 'for_everyone') =>
+    setMessages((prev) => prev.map((m) => (m.id === msg.id
+      ? { ...m, isDeleted: true, deletedKind: kind, body: '', mediaUrl: undefined } : m)));
 
   const deleteForMe = useCallback(async (msg: V2Message) => {
-    if (!activeConv || !msg.keyId) return false;
-    const res = await fetch('/api/inbox/hidden-messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_jid: activeConv.chatJid, message_id: msg.keyId, snapshot: { body: msg.body } }),
-    });
-    if (res.ok) {
-      setHiddenIds((prev) => new Set(prev).add(msg.keyId!));
-      setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, isDeleted: true, deletedKind: 'for_me', body: '' } : m)));
-      return true;
-    }
+    const conv = activeRef.current;
+    if (!conv || !msg.keyId) return false;
+    const res = await deleteForMeApi(conv, msg);
+    if (res.ok) { tombstone(msg, 'for_me'); return true; }
+    notify({ kind: 'error', title: DELETE_FOR_ME_FAILED_MESSAGE });
     return false;
-  }, [activeConv]);
+  }, []);
 
   const deleteForEveryone = useCallback(async (msg: V2Message) => {
-    if (!activeConv || !msg.keyId || !activeConv.lineId) return false;
-    const res = await fetch(`/api/evolution/instances/${encodeURIComponent(activeConv.lineId)}/revoke`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: { remoteJid: activeConv.chatJid, fromMe: msg.fromMe, id: msg.keyId } }),
-    });
-    if (res.ok) {
-      setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, isDeleted: true, deletedKind: 'for_everyone', body: '' } : m)));
-      return true;
-    }
+    const conv = activeRef.current;
+    if (!conv || !msg.keyId) return false;
+    const res = await deleteForEveryoneApi(conv, msg);
+    if (res.ok) { tombstone(msg, 'for_everyone'); return true; }
+    notify({ kind: 'error', title: DELETE_DENIED_MESSAGE });
     return false;
-  }, [activeConv]);
+  }, []);
 
-  const regularConvs = conversations.filter((c) => !isChannelOrCommunity({ chat_jid: c.chatJid }));
-  const channelConvs = conversations.filter((c) => isChannelOrCommunity({ chat_jid: c.chatJid }));
+  const rowAction = useCallback(async (conv: V2ConvItem, action: V2RowAction) => {
+    const ok = await rowActionApi(conv, action).catch(() => false);
+    if (ok) { await loadList(); return true; }
+    notify({ kind: 'error', title: 'تعذّر تنفيذ الإجراء على المحادثة.' });
+    return false;
+  }, [loadList]);
+
+  const counts = useMemo(() => ({
+    all: conversations.filter((c) => !c.isArchived).length,
+    unread: conversations.filter((c) => !c.isArchived && c.unreadCount > 0).length,
+    unassigned: conversations.filter((c) => !c.isArchived && !c.assigneeId && !c.assigneeName).length,
+  }), [conversations]);
 
   return {
-    conversations: regularConvs,
-    channelConvs,
-    lines,
-    activeConv,
-    selectedJid,
-    setSelectedJid,
-    messages,
-    hiddenIds,
-    loadingList,
-    loadingChat,
-    sendMessage,
-    deleteForMe,
-    deleteForEveryone,
-    reloadList: loadList,
+    conversations, channelConvs, lines, activeConv, selectedId, selectConv,
+    setSelectedId, messages, loadingList, listError, loadingChat, counts,
+    sendMessage, sendMediaFile, sendStickerBlob, react,
+    deleteForMe, deleteForEveryone, rowAction, reloadList: loadList,
   };
 }
