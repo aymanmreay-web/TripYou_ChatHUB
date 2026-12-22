@@ -91,6 +91,9 @@ ok(revokeRoute.includes('deleteMessageForEveryone'), 'delete-for-everyone reflec
 ok(bubble.includes('نسخ النص'), 'copy text button in message context menu');
 const msgMap = read('apps/hub-web/src/lib/inbox/messageMapping.ts');
 ok(msgMap.includes("String(msgObj.protocolMessage.type).toUpperCase() === 'REVOKE'") && msgMap.includes('m.is_revoked'), 'revoked messages stay tombstones, never fallback to (رسالة)');
+ok(bubble.includes('showMeta || Boolean(sigParts)') && !bubble.includes('ownLineLabel && !sigParts?.lineLabel'), 'every message shows its own signature and hides line label on read surface');
+const mobData = read('apps/hub-web/src/components/mobile/useMobileInboxData.ts');
+ok(mobData.includes("deleted_kind: 'for_everyone'"), 'mobile delete-for-everyone sets deleted_kind');
 
 console.log(`critical-faults: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

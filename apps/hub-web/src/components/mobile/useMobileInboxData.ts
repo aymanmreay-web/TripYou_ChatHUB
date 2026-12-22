@@ -2132,7 +2132,7 @@ export function useMobileInboxData() {
         notify({ title: AR.chat.deleteForEveryoneFailed, body: data.error || undefined, kind: 'error' });
         return;
       }
-      setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, is_deleted: true, body: '', media_url: undefined } : m)));
+      setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, is_deleted: true, deleted_kind: 'for_everyone' as const, body: '', media_url: undefined } : m)));
       notify({ title: AR.chat.deletedForEveryoneDone, kind: 'success' });
     } catch {
       notify({ title: AR.chat.deleteForEveryoneFailed, kind: 'error' });

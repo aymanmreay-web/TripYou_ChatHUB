@@ -1121,7 +1121,7 @@ function MessageBubbleImpl({
                           {/* WP5: سطر التعريف — أفاتار مصغّر واسم ونقطة لون وخط (من التوقيع
                               المفكك) ثم الوقت وعلامات الإيصال الست؛ يظهر على آخر فقاعة
                               في المجموعة فقط، وكاملاً للفقاعة المنفردة */}
-                          {showMeta && (
+                          {(showMeta || Boolean(sigParts)) && (
                           <div
                             className={`flex items-center justify-end gap-1.5 text-[10px] opacity-75 tabular-nums ${mobileDesign ? 'mt-[2px]' : 'mt-1.5'}`}
                           >
@@ -1138,20 +1138,17 @@ function MessageBubbleImpl({
                                 )}
                               </span>
                             )}
-                            {/* مجموعة العرض: شارة الخط الفعلي المُرسل لرسائلنا
-                                داخل المجموعات (حين لا يحمل التوقيع الخط نفسه) */}
-                            {isOut && convIsGroup && ownLineLabel && !sigParts?.lineLabel && (
-                              <span className="shrink-0 rounded-full bg-black/25 px-1.5 py-px text-[9.5px] font-semibold text-white/90">
-                                {ownLineLabel}
-                              </span>
-                            )}
-                            {msg.is_edited && <span className="shrink-0 font-medium">معدّلة</span>}
-                            <span>{msg.created_at}</span>
-                            {isOut && (
-                              <MessageStatusTicks
-                                status={msg.status}
-                                onRetry={handleRetryMessage ? () => handleRetryMessage(msg) : undefined}
-                              />
+                            {showMeta && (
+                              <>
+                                {msg.is_edited && <span className="shrink-0 font-medium">معدّلة</span>}
+                                <span>{msg.created_at}</span>
+                                {isOut && (
+                                  <MessageStatusTicks
+                                    status={msg.status}
+                                    onRetry={handleRetryMessage ? () => handleRetryMessage(msg) : undefined}
+                                  />
+                                )}
+                              </>
                             )}
                           </div>
                           )}
