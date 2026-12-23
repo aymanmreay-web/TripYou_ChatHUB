@@ -45,6 +45,7 @@ export function V2ConversationList(props: Props) {
   const [favOnly, setFavOnly] = useState(false);
   const [visible, setVisible] = useState(10);
   const [sheetConv, setSheetConv] = useState<V2ConvItem | null>(null);
+  const suppressClick = useRef(false);
   const touch = useRef<{ x: number; y: number; conv: V2ConvItem; timer: ReturnType<typeof setTimeout> } | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const filtered = useMemo(() => {
@@ -67,7 +68,7 @@ export function V2ConversationList(props: Props) {
   const rowTouch = (conv: V2ConvItem) => isMobile ? {
     onTouchStart: (e: React.TouchEvent) => {
       const t = e.touches[0];
-      touch.current = { x: t.clientX, y: t.clientY, conv, timer: setTimeout(() => setSheetConv(conv), 550) };
+      touch.current = { x: t.clientX, y: t.clientY, conv, timer: setTimeout(() => { setSheetConv(conv); suppressClick.current = true; }, 550) };
     },
     onTouchMove: () => { if (touch.current) clearTimeout(touch.current.timer); },
     onTouchEnd: (e: React.TouchEvent) => {
@@ -75,6 +76,7 @@ export function V2ConversationList(props: Props) {
       clearTimeout(touch.current.timer);
       const dx = e.changedTouches[0].clientX - touch.current.x;
       const dy = Math.abs(e.changedTouches[0].clientY - touch.current.y);
+      if (dy < 40 && Math.abs(dx) > 70) suppressClick.current = true;
       if (dy < 40 && dx < -160 && props.canTrash) props.onRowAction(conv, 'trash');
       else if (dy < 40 && dx < -70) props.onRowAction(conv, 'pin');
       else if (dy < 40 && dx > 70) props.onRowAction(conv, 'archive');
@@ -168,7 +170,7 @@ export function V2ConversationList(props: Props) {
           const avatar = isMobile ? 'h-[56px] w-[56px]' : 'h-[52px] w-[52px]';
           return (
             <li key={item.id}>
-              <button type="button" data-conv-row onClick={() => props.onSelect(item.id)} {...rowTouch(item)} onContextMenu={(e) => { e.preventDefault(); setSheetConv(item); }} aria-current={item.id === selectedId ? 'true' : undefined} className={`flex w-full items-center text-right transition-colors duration-200 ${isMobile ? 'min-h-[78px] gap-[12px] px-[14px] py-[11px]' : 'gap-[10px] px-[12px] py-[12px]'} ${dsFocus}`} style={{ background: item.id === selectedId ? 'var(--ds-accent-soft)' : 'transparent' }}>
+              <button type="button" data-conv-row onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } props.onSelect(item.id); }} {...rowTouch(item)} onContextMenu={(e) => { e.preventDefault(); setSheetConv(item); }} aria-current={item.id === selectedId ? 'true' : undefined} className={`flex w-full items-center text-right transition-colors duration-200 ${isMobile ? 'min-h-[78px] gap-[12px] px-[14px] py-[11px]' : 'gap-[10px] px-[12px] py-[12px]'} ${dsFocus}`} style={{ background: item.id === selectedId ? 'var(--ds-accent-soft)' : 'transparent' }}>
                 <span className={`relative grid ${avatar} shrink-0 place-items-center rounded-full`}>
                   {ring && <span aria-hidden="true" className="absolute -inset-[4px] rounded-full" style={{ background: 'conic-gradient(var(--ds-accent) 0 25%, var(--ds-danger) 25% 50%, var(--ds-warning) 50% 75%, var(--ds-success) 75% 100%)', WebkitMask: 'radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--ds-text) calc(100% - 3px))', mask: 'radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--ds-text) calc(100% - 3px))' }} />}
                   <V2Avatar src={item.avatarUrl} title={item.title} isGroup={item.isGroup} size={isMobile ? 56 : 52} /> </span>

@@ -152,14 +152,14 @@ export async function POST(req: NextRequest) {
           }),
         });
 
-        if (evoRes.ok) {
-          const evoData = await evoRes.json();
-          if (evoData?.key?.id) {
-            evoMsgId = evoData.key.id;
-          }
+        if (!evoRes.ok) {
+          return NextResponse.json({ error: 'تعذّر إرسال الاستطلاع عبر واتساب.' }, { status: 502 });
         }
+        const evoData = await evoRes.json().catch(() => null);
+        if (evoData?.key?.id) evoMsgId = evoData.key.id;
       } catch (err: any) {
         console.warn('sendPoll evolution failed:', err?.message);
+        return NextResponse.json({ error: 'تعذّر إرسال الاستطلاع عبر واتساب.' }, { status: 502 });
       }
 
       // حفظ في جدول interactive_polls

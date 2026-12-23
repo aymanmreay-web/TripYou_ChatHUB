@@ -62,7 +62,7 @@ export function V2ChatPane(props: Props) { const { conv, messages, lines, loadin
       .map((x) => x.m);
   }, [messages]);
   const matches = useMemo(() => { const q = searchQuery.trim();
-    return q ? sorted.filter((m) => !m.isDeleted && m.body.includes(q)).map((m) => m.id) : [];
+    return q ? sorted.filter((m) => !m.isDeleted && m.body.toLowerCase().includes(q.toLowerCase())).map((m) => m.id) : [];
   }, [sorted, searchQuery]);
   const currentMatch = matches.length ? matches[((matchIdx % matches.length) + matches.length) % matches.length] : null;
   useEffect(() => { if (currentMatch) msgRefs.current.get(currentMatch)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -217,7 +217,7 @@ export function V2ChatPane(props: Props) { const { conv, messages, lines, loadin
           )}
           {pendingFile && (
             <V2MediaPreviewModal file={pendingFile} onCancel={() => setPendingFile(null)}
-              onSend={async (file, caption) => { await props.onSendMedia(file, caption, effectiveLine); setPendingFile(null); }} />
+              onSend={async (file, caption) => { const okSend = await props.onSendMedia(file, caption, effectiveLine); if (okSend) setPendingFile(null); }} />
           )}
           {attachKind && (
             <V2AttachDialog kind={attachKind} conv={conv} line={effectiveLine} onClose={() => setAttachKind(null)} onSent={() => {}} />
