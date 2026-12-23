@@ -53,26 +53,26 @@ export function V2ResolutionQueue({ conv, onReload }: { conv: V2ConvItem; onRelo
   return (
     <div className="space-y-2 rounded-2xl border p-3"
       style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
-      <div className="flex items-center gap-1.5 text-xs font-extrabold">
+      <div className="flex items-center gap-1.5 text-[14px] [@container(max-width:350px)]:text-xs font-extrabold">
         <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} />
         اعتماد الحل
       </div>
       {myPending
-        ? <p className="text-xs" style={{ color: 'var(--ds-text-muted)' }}>طلب حل هذه المحادثة بانتظار اعتماد مشرف.</p>
+        ? <p className="text-[14px] [@container(max-width:350px)]:text-xs" style={{ color: 'var(--ds-text-muted)' }}>طلب حل هذه المحادثة بانتظار اعتماد مشرف.</p>
         : (
           <button type="button" onClick={request} disabled={busy}
-            className="min-h-[44px] w-full rounded-xl text-xs font-bold disabled:opacity-50"
+            className="min-h-[44px] w-full rounded-xl text-[14px] [@container(max-width:350px)]:text-xs font-bold disabled:opacity-50"
             style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
             طلب اعتماد حل هذه المحادثة
           </button>
         )}
       {canApprove && pending.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-extrabold" style={{ color: 'var(--ds-text-muted)' }}>
+          <div className="text-[13px] [@container(max-width:350px)]:text-[11px] font-extrabold" style={{ color: 'var(--ds-text-muted)' }}>
             طابور المعلّقة (<bdi dir="ltr" className="tabular-nums">{pending.length}</bdi>)
           </div>
           {pending.map((r) => (
-            <div key={r.id} className="rounded-xl border px-3 py-2 text-xs" style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-surface)' }}>
+            <div key={r.id} className="rounded-xl border px-3 py-2 text-[14px] [@container(max-width:350px)]:text-xs" style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-surface)' }}>
               <div className="truncate font-bold">{r.title || r.chat_jid}</div>
               <div className="mt-0.5" style={{ color: 'var(--ds-text-muted)' }}>
                 {r.requester_name || 'موظف'}
@@ -80,12 +80,12 @@ export function V2ResolutionQueue({ conv, onReload }: { conv: V2ConvItem; onRelo
               </div>
               <div className="mt-2 flex gap-2">
                 <button type="button" onClick={() => decide(r.id, 'approve')}
-                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg text-xs font-bold"
+                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg text-[14px] [@container(max-width:350px)]:text-xs font-bold"
                   style={{ background: 'var(--ds-accent)', color: 'var(--ds-on-accent)' }}>
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} /> اعتماد
                 </button>
                 <button type="button" onClick={() => decide(r.id, 'reject')}
-                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border text-xs font-bold"
+                  className="flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-lg border text-[14px] [@container(max-width:350px)]:text-xs font-bold"
                   style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-danger)' }}>
                   <XCircle className="h-3.5 w-3.5" strokeWidth={1.75} /> رفض
                 </button>

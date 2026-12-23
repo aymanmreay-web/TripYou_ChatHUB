@@ -42,14 +42,14 @@ export function V2DetailsAssign({ conv, onReload }: { conv: V2ConvItem; onReload
       notify({ kind: 'error', title: j?.error || failTitle });
     }
   };
-  const selectCls = 'mt-1 h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-2 text-xs';
+  const selectCls = 'mt-1 h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-2 text-[14px] [@container(max-width:350px)]:text-xs';
   const selectStyle = { background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' };
 
   return (
     <>
     <div className="space-y-2 rounded-2xl border p-3"
       style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
-      <label className="block text-xs font-extrabold">الإسناد
+      <label className="block text-[14px] [@container(max-width:350px)]:text-xs font-extrabold">الإسناد
         <select dir="rtl" aria-label="إسناد المحادثة" value={conv.assigneeId || ''}
           disabled={!can('inbox.assign') && Boolean(conv.assigneeId)}
           onChange={(e) => void patchConv({ staff_id: e.target.value || null }, 'تعذّر تغيير الإسناد.')}
@@ -58,7 +58,7 @@ export function V2DetailsAssign({ conv, onReload }: { conv: V2ConvItem; onReload
           {staff.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
         </select>
       </label>
-      <label className="block text-xs font-extrabold">الحالة
+      <label className="block text-[14px] [@container(max-width:350px)]:text-xs font-extrabold">الحالة
         <select dir="rtl" aria-label="حالة المحادثة" value={(conv.statusLabel || '').toLowerCase()}
           disabled={!can('inbox.change_status') && conv.assigneeId !== user?.id}
           onChange={(e) => void patchConv({ status: e.target.value }, 'تعذّر تغيير الحالة.')}

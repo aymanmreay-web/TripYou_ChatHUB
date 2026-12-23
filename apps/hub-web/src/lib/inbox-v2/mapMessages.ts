@@ -25,7 +25,11 @@ export function mapMessages(
       ts: m.ts,
       status: m.status,
       mediaType: (m.media_type || 'text') as V2Message['mediaType'],
-      mediaUrl: deleted ? undefined : m.media_url,
+      // وسائط الرسالة عبر وكيل فك التشفير الخادمي بمفتاح الرسالة:
+      // الرابط الخام منتهي ومشفر فلا يصل المتصفح أبداً (سبب «الصور لا تأتي»).
+      mediaUrl: deleted || !keyId || (m.media_type || 'text') === 'text'
+        ? undefined
+        : `/api/evolution/instances/${encodeURIComponent(conv.lineId || '')}/media/proxy?id=${encodeURIComponent(keyId)}${m.file_name ? `&fileName=${encodeURIComponent(m.file_name)}` : ''}`,
       fileName: m.file_name || undefined,
       isDeleted: deleted,
       deletedKind: hidden ? 'for_me' : m.is_deleted ? (m.deleted_kind || 'for_everyone') : undefined,

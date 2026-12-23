@@ -37,6 +37,8 @@ export interface V2ConvItem {
   lockHasFingerprint?: boolean;
   isTrashed?: boolean;
   lineId?: string;
+  lineTitle?: string;
+  inboxTitle?: string;
   avatarUrl?: string;
   participantCount?: number;
   assigneeName?: string;

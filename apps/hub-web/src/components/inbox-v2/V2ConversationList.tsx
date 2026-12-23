@@ -15,6 +15,7 @@ import type { V2ConvItem, V2FilterTab, V2LineOption, V2RowAction } from './types
 import { dsFocus } from '../../design-system/shared/ds';
 import { V2MoreMenu, V2RowSheet, type MoreFilter } from './V2ListMenus';
 import { V2NewChatDialog } from './V2NewChatDialog';
+import { V2Avatar } from './V2Avatar';
 interface Props {
   conversations: V2ConvItem[]; channelConvs: V2ConvItem[]; lines: V2LineOption[];
   selectedId: string | null; loading: boolean; error: boolean;
@@ -130,8 +131,8 @@ export function V2ConversationList(props: Props) {
           <Search className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${isMobile ? 'right-[14px] h-[19px] w-[19px]' : 'right-[11px] h-[18px] w-[18px]'}`} strokeWidth={1.75} style={{ color: 'var(--ds-text-muted)' }} />
           <input dir="rtl" type="search" value={search} placeholder="بحث في المحادثات أو الأرقام..." aria-label="بحث في المحادثات" onChange={(e) => { setSearch(e.target.value); setVisible(10); }} className={`w-full border pl-[12px] text-right ${isMobile ? 'h-[48px] rounded-[14px] pr-[40px] text-[13.4px]' : 'h-[40px] rounded-[10px] pr-[36px] text-[13.4px]'} ${dsFocus}`} style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }} />
         </div>
-        <div className={`relative flex items-center ${isMobile ? 'flex-wrap gap-[7px]' : 'gap-[3px]'}`}>
-          <div role="tablist" aria-label="مرشحات المحادثات" className={isMobile ? 'flex min-w-0 flex-1 flex-wrap gap-[7px] pb-[2px]' : 'flex min-w-0 flex-1 flex-nowrap gap-[3px] p-[2px]'}>
+        <div className={`relative flex items-center ${isMobile ? 'gap-[7px]' : 'gap-[3px]'}`}>
+          <div role="tablist" aria-label="مرشحات المحادثات" className={isMobile ? 'flex min-w-0 flex-1 flex-nowrap gap-[7px] overflow-x-auto pb-[2px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : 'flex min-w-0 flex-1 flex-nowrap gap-[3px] p-[2px]'}>
             {TABS.map((t) => (
               <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); setVisible(10); }} className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border font-semibold ${isMobile ? 'h-[40px] gap-[6px] px-[12px] text-[13px]' : 'h-[34px] gap-[3px] px-[7px] text-[11.5px]'}`} style={pill(tab === t.key)}>
                 <span>{t.label}</span>
@@ -170,9 +171,7 @@ export function V2ConversationList(props: Props) {
               <button type="button" data-conv-row onClick={() => props.onSelect(item.id)} {...rowTouch(item)} onContextMenu={(e) => { e.preventDefault(); setSheetConv(item); }} aria-current={item.id === selectedId ? 'true' : undefined} className={`flex w-full items-center text-right transition-colors duration-200 ${isMobile ? 'min-h-[78px] gap-[12px] px-[14px] py-[11px]' : 'gap-[10px] px-[12px] py-[12px]'} ${dsFocus}`} style={{ background: item.id === selectedId ? 'var(--ds-accent-soft)' : 'transparent' }}>
                 <span className={`relative grid ${avatar} shrink-0 place-items-center rounded-full`}>
                   {ring && <span aria-hidden="true" className="absolute -inset-[4px] rounded-full" style={{ background: 'conic-gradient(var(--ds-accent) 0 25%, var(--ds-danger) 25% 50%, var(--ds-warning) 50% 75%, var(--ds-success) 75% 100%)', WebkitMask: 'radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--ds-text) calc(100% - 3px))', mask: 'radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--ds-text) calc(100% - 3px))' }} />}
-                  {item.avatarUrl ? <img src={item.avatarUrl} alt="" className="h-full w-full rounded-full object-cover" /> : <span className="grid h-full w-full place-items-center rounded-full" style={{ background: 'var(--ds-surface-muted)', color: 'var(--ds-text-muted)' }}>
-                        {item.isGroup ? <Users className="h-[22px] w-[22px]" strokeWidth={1.75} /> : <User className="h-[22px] w-[22px]" strokeWidth={1.75} />}
-                      </span>} </span>
+                  <V2Avatar src={item.avatarUrl} title={item.title} isGroup={item.isGroup} size={isMobile ? 56 : 52} /> </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-[8px]">
                     <span className={`truncate leading-[1.35] ${item.unreadCount ? 'font-extrabold' : 'font-bold'} ${isMobile ? 'text-[16.5px]' : 'text-[14.3px]'}`}>

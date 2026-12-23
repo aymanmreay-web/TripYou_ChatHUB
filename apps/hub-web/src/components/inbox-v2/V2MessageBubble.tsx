@@ -144,9 +144,9 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
             <Forward className="h-3 w-3" strokeWidth={1.75} /> محوّلة
           </div>
         )}
-        {sticker && <img src={msg.mediaUrl} alt="ملصق" className="h-[140px] w-[140px] object-contain" />}
+        {sticker && msg.mediaUrl && <img src={msg.mediaUrl} alt="ملصق" className="h-[140px] w-[140px] object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
         {msg.mediaType === 'image' && msg.mediaUrl && (
-          <img src={msg.mediaUrl} alt={body || 'صورة'} className="mb-1 max-h-72 w-full rounded-lg object-cover" />
+          <img src={msg.mediaUrl} alt={body || 'صورة'} className="mb-1 max-h-72 w-full rounded-lg object-cover" onError={(e) => { e.currentTarget.outerHTML = '<div style="padding:18px;text-align:center;font-weight:700">صورة غير متاحة حالياً</div>'; }} />
         )}
         {msg.mediaType === 'video' && msg.mediaUrl && (
           <video src={msg.mediaUrl} controls className="mb-1 max-h-72 w-full rounded-lg" />

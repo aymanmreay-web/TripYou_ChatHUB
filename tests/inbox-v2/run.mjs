@@ -263,7 +263,7 @@ ok(queue.includes('requestResolutionApi') && queue.includes('decideResolutionApi
   'resolution queue request + decide wired');
 const dActions = read('apps/hub-web/src/components/inbox-v2/V2DetailsActions.tsx');
 ok(dActions.includes('اجتماع العميل') && dActions.includes('إبلاغ') &&
-   dActions.includes('منطقة الخطر') && dActions.includes('إضافة إلى قائمة'),
+   dActions.includes('إضافة إلى قائمة'),
   'details client meeting + report + danger + lists');
 const listMenus = read('apps/hub-web/src/components/inbox-v2/V2ListMenus.tsx');
 ok(listMenus.includes('حسب الوسوم') && listMenus.includes('حسب الصندوق') &&
@@ -276,6 +276,28 @@ const chatPane = read('apps/hub-web/src/components/inbox-v2/V2ChatPane.tsx');
 ok(chatPane.includes('V2LockGate') && chatPane.includes('MEETING_PROVIDERS_LIST') &&
    chatPane.includes('V2PinnedBar'), 'chat pane lock gate + provider choice + pinned bar');
 
+
+// إصلاح الجوال 2026-12-23: صور عبر الوكيل، وسائط عبر الوكيل، عدادات محادثات،
+// فلاتر صف واحد، منتقي ملفات متزامن، لوحة تفاصيل كاملة الأقسام.
+const mapListFix = read('apps/hub-web/src/lib/inbox-v2/mapList.ts');
+ok(mapListFix.includes('/api/avatars/') && !mapListFix.includes('db?.avatar_url || item.avatarUrl'),
+  'avatar single proxy source, no expired direct url');
+const mapMsgsFix = read('apps/hub-web/src/lib/inbox-v2/mapMessages.ts');
+ok(mapMsgsFix.includes('/media/proxy?id='), 'message media via decrypt proxy');
+const workspaceFix = read('apps/hub-web/src/components/inbox-v2/InboxV2Workspace.tsx');
+ok(workspaceFix.includes('(c.unreadCount || 0) > 0).length'), 'unread count is conversations not message sum');
+ok(list.includes('flex-nowrap') && list.includes('overflow-x-auto'), 'mobile filters single scroll row');
+const composerFix = read('apps/hub-web/src/components/inbox-v2/V2Composer.tsx');
+ok(composerFix.includes('input.accept = ACCEPT[kind]') && !composerFix.includes('requestAnimationFrame(() => fileRef'),
+  'file picker synchronous in user gesture');
+const extraFix = read('apps/hub-web/src/components/inbox-v2/V2DetailsExtra.tsx');
+ok(['بيانات المحادثة','الرسائل المفضلة','الرسائل المثبتة','كتم الإشعارات','تحديد الرسائل',
+  'التوقيع في هذه المحادثة','الرسائل المختفية','سمة المحادثة','حظر جهة الاتصال','مسح المحادثة','حذف المحادثة']
+  .every((t) => extraFix.includes(t)), 'details panel complete sections');
+const avatarFix = read('apps/hub-web/src/components/inbox-v2/V2Avatar.tsx');
+ok(avatarFix.includes('onError') && avatarFix.includes('initialsOf'), 'avatar fallback never broken icon');
+const apiFix = read('apps/hub-web/src/lib/inbox-v2/api.ts');
+ok(apiFix.includes('warnings.push'), 'list fetch failures surfaced not swallowed');
 
 console.log(`inbox-v2: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

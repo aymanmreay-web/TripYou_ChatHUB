@@ -51,6 +51,9 @@ export function V2ChatPane(props: Props) { const { conv, messages, lines, loadin
     setQuoted(null); setSelectMode(false); setSelectedIds(new Set());
     setSearchOpen(false); setSearchQuery(''); setPinnedIdx(0); setPinnedOpen(true);
   }, [conv?.id, conv?.lineId, lines]);
+  useEffect(() => { const onSel = () => setSelectMode(true);
+    window.addEventListener('v2-select-messages', onSel);
+    return () => window.removeEventListener('v2-select-messages', onSel); }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages.length, conv?.id]);
   const sorted = useMemo(() => { let carry = 0;
     return messages
@@ -124,7 +127,9 @@ export function V2ChatPane(props: Props) { const { conv, messages, lines, loadin
     const chunks: Blob[] = []; const rec = new MediaRecorder(stream);
     rec.ondataavailable = (e) => chunks.push(e.data);
     rec.onstop = () => { stream.getTracks().forEach((t) => t.stop());
-      if (!recDiscard.current) setPendingFile(new File(chunks, 'voice-note.webm', { type: 'audio/webm' }));
+      if (!recDiscard.current) { const mt = rec.mimeType || 'audio/webm';
+        const ext = mt.includes('mp4') ? 'm4a' : mt.includes('ogg') ? 'ogg' : 'webm';
+        setPendingFile(new File(chunks, `voice-note.${ext}`, { type: mt })); }
     };
     recorder.current = rec; rec.start(); setRecording(true);
   };

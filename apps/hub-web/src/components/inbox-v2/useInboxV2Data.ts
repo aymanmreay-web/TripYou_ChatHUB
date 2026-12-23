@@ -46,6 +46,7 @@ export function useInboxV2Data() {
       setLines(result.lines);
       ownDigits.current = result.ownDigits;
       setListError(false);
+      if (result.warnings.length) notify({ kind: 'error', title: result.warnings.join('؛ ') });
       chatsLoadCompletedRef.current = true;
     } catch {
       setListError(true);

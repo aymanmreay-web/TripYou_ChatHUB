@@ -9,7 +9,6 @@ import type { V2ConvItem, V2LineOption, V2Message, V2RowAction } from '../../com
 import { dedupeDisplay, groupMapOf, mapChat, mapEligibleLines, mergeDbAndPersonal, splitChannels } from './mapList';
 import { mapMessages } from './mapMessages';
 import { composeMediaCaption, resolveSendText } from '../inbox/signatureSend';
-
 /** أعلام تأكيد الحارس الخادمي: ساعات الهدوء والرد عبر الخطوط. */
 export interface SendConfirmFlags { overrideQuiet?: boolean; crossLineConfirmed?: boolean }
 const confirmBody = (f?: SendConfirmFlags) => ({
@@ -21,7 +20,6 @@ export async function sendErrorOf(res: Response): Promise<{ code?: string; error
   try { const j = await res.clone().json(); return { code: j?.code, error: j?.error }; }
   catch { return {}; }
 }
-
 const getJson = async (url: string) => {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(url);
@@ -31,9 +29,7 @@ const postJson = async (url: string, body: unknown, method = 'POST') => {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   return res;
 };
-
-export interface ListResult { regular: V2ConvItem[]; channels: V2ConvItem[]; lines: V2LineOption[]; ownDigits: Set<string> }
-
+export interface ListResult { regular: V2ConvItem[]; channels: V2ConvItem[]; lines: V2LineOption[]; ownDigits: Set<string>; warnings: string[] }
 export async function fetchInboxList(user: LineScopeUser & { id?: string }): Promise<ListResult> {
   const [instJson, linesJson, inboxesJson] = await Promise.all([
     getJson('/api/evolution/instances'),
@@ -47,15 +43,18 @@ export async function fetchInboxList(user: LineScopeUser & { id?: string }): Pro
     const d = String(l.phone_e164 || '').replace(/\D/g, '');
     if (d) ownDigits.add(d);
   }
-  const inboxLineNames = ((inboxesJson?.inboxes || inboxesJson?.data || []) as any[])
-    .flatMap((ib) => ib.line_ids || ib.line_names || []);
+  const inboxRows = ((inboxesJson?.inboxes || inboxesJson?.data || []) as any[]);
+  const inboxLineNames = inboxRows.flatMap((ib) => ib.line_ids || ib.line_names || []);
+  const inboxTitleOf = (lineName?: string) => inboxRows.find((ib) =>
+    (ib.line_ids || ib.line_names || []).includes(lineName))?.title_ar
+    || inboxRows.find((ib) => (ib.line_ids || ib.line_names || []).includes(lineName))?.name;
+  const warnings: string[] = [];
   const lines = mapEligibleLines(instJson, { ...user, inbox_line_names: inboxLineNames }, titles);
-
   const perLine = await Promise.all(lines.map(async (line) => {
     const name = encodeURIComponent(line.instanceName);
     const [chats, groups] = await Promise.all([
-      getJson(`/api/evolution/instances/${name}/chats`).catch(() => []),
-      getJson(`/api/evolution/instances/${name}/groups?participants=false`).catch(() => []),
+      getJson(`/api/evolution/instances/${name}/chats`).catch(() => { warnings.push(`تعذّر جلب محادثات خط ${line.title}`); return []; }),
+      getJson(`/api/evolution/instances/${name}/groups?participants=false`).catch(() => { warnings.push(`تعذّر جلب مجموعات خط ${line.title}`); return []; }),
     ]);
     const gmap = groupMapOf(groups);
     return (Array.isArray(chats) ? chats : []).map((c: any) => mapChat(c, line.instanceName, gmap));
@@ -85,10 +84,9 @@ export async function fetchInboxList(user: LineScopeUser & { id?: string }): Pro
       .map((f: any) => String(f.item_id || f.chat_jid || '')).filter(Boolean)),
     locks, lockPinSet: Boolean(lockSnap?.pin_set),
     lockHasFingerprint: Array.isArray(lockSnap?.credentials) && lockSnap.credentials.length > 0,
-  }).map((c) => (unreadFlags[c.chatJid] && c.unreadCount === 0 ? { ...c, unreadCount: 1 } : c));
-  return { ...splitChannels(merged), lines, ownDigits };
+  }).map((c) => ({ ...(unreadFlags[c.chatJid] && c.unreadCount === 0 ? { ...c, unreadCount: 1 } : c), lineTitle: titles[c.lineId || ''] || c.lineId, inboxTitle: inboxTitleOf(c.lineId) }));
+  return { ...splitChannels(merged), lines, ownDigits, warnings };
 }
-
 export async function fetchMessages(conv: V2ConvItem, ownDigits: Set<string>): Promise<V2Message[]> {
   if (!conv.lineId) return [];
   const name = encodeURIComponent(conv.lineId);
@@ -101,7 +99,6 @@ export async function fetchMessages(conv: V2ConvItem, ownDigits: Set<string>): P
   const hidden = new Set<string>(Array.isArray(hiddenJson?.data) ? hiddenJson.data : hiddenJson?.hidden || []);
   return mapMessages(records, conv, hidden, ownDigits);
 }
-
 export async function sendText(conv: V2ConvItem, line: string, text: string, flags?: SendConfirmFlags, quoted?: V2Message | null) {
   // التوقيع بسياسة قسم التواقيع: تركيب الخادم وحده يحسم (مجموعات/مفاتيح مدير)
   const resolved = await resolveSendText({ text, line, legacySignature: '', isGroup: conv.isGroup });
@@ -115,7 +112,6 @@ export async function sendText(conv: V2ConvItem, line: string, text: string, fla
     ...confirmBody(flags),
   });
 }
-
 export async function sendMedia(conv: V2ConvItem, line: string, file: File, caption: string, flags?: SendConfirmFlags) {
   const base64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -133,7 +129,6 @@ export async function sendMedia(conv: V2ConvItem, line: string, file: File, capt
     ...confirmBody(flags),
   });
 }
-
 export async function sendSticker(conv: V2ConvItem, line: string, blob: Blob, flags?: SendConfirmFlags) {
   const base64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -146,19 +141,15 @@ export async function sendSticker(conv: V2ConvItem, line: string, blob: Blob, fl
     ...confirmBody(flags),
   });
 }
-
 export const sendReaction = (conv: V2ConvItem, msg: V2Message, emoji: string) =>
   postJson(`/api/evolution/instances/${encodeURIComponent(conv.lineId || '')}/reaction`,
     { key: { remoteJid: conv.chatJid, fromMe: msg.fromMe, id: msg.keyId, participant: msg.participant }, reaction: emoji });
-
 export const deleteForMeApi = (conv: V2ConvItem, msg: V2Message) =>
   postJson('/api/inbox/hidden-messages',
     { chat_jid: conv.chatJid, message_id: msg.keyId, snapshot: { body: msg.body } });
-
 export const deleteForEveryoneApi = (conv: V2ConvItem, msg: V2Message) =>
   postJson(`/api/evolution/instances/${encodeURIComponent(conv.lineId || '')}/revoke`,
     { key: { remoteJid: conv.chatJid, fromMe: msg.fromMe, id: msg.keyId, participant: msg.participant } });
-
 export async function rowActionApi(conv: V2ConvItem, action: V2RowAction): Promise<boolean> {
   const body = { chat_jid: conv.chatJid, instance: conv.lineId };
   if (action === 'pin') return (await postJson('/api/conversations/pins', body, conv.isPinned ? 'DELETE' : 'POST')).ok;

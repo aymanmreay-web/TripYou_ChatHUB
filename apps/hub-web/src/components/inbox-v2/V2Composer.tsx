@@ -1,13 +1,6 @@
 /**
- * @task مؤلف المحادثة وشريط إرساله كما في المحاكاة المعتمدة
- * (الجولة 15) عنصراً عنصراً بلا نقل ولا حذف ولا إضافة: شريط ضيق
- * 40px بحبة خط (نقطة خضراء واسم وشيفرون) وفاصل وملصقات وردود
- * جاهزة وتلميح، وكبسولة بيضاء 27px بحشوة 5px 6px وارتفاع 56px
- * ترتيبها الحرفي: ميكروفون/إرسال أخضر دائري 44/50px، حقل نص،
- * إيموجي، إرفاق (أيقونات 22px في أزرار 40px). إرفاق كامل بمعاينة
- * إلزامية، منشن بأسهم لوحة المفاتيح، «/» للردود الجاهزة من
- * القاعدة، ولوحة تسجيل بترتيب المحاكاة: حذف، نقطة ووقت، تلميح،
- * إيقاف مؤقت، إيقاف وإرسال للمعاينة.
+ * @task مؤلف المحادثة وشريط إرساله كما المحاكاة: شريط 40px بحبة خط وملصقات وردود جاهزة،
+ * كبسولة 27px بارتفاع 56px وميكروفون/إرسال 44/50px، إرفاق بمعاينة إلزامية ومنشن ولوحة تسجيل.
  */
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
@@ -35,8 +28,7 @@ export function V2Composer(props: Props) {
   const { compact } = props;
   const [attachAt, setAttachAt] = useState<{ x: number; y: number } | null>(null); const [quickAt, setQuickAt] = useState<{ x: number; y: number } | null>(null);
   const [canned, setCanned] = useState<Canned[] | null>(null); const [mentionIdx, setMentionIdx] = useState(0);
-  const [mentionOff, setMentionOff] = useState(false); const [recSecs, setRecSecs] = useState(0);
-  const [recPaused, setRecPaused] = useState(false);
+  const [mentionOff, setMentionOff] = useState(false); const [recSecs, setRecSecs] = useState(0); const [recPaused, setRecPaused] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const [accept, setAccept] = useState('*/*'); const [capture, setCapture] = useState(false);
@@ -49,9 +41,15 @@ export function V2Composer(props: Props) {
   const pickFileKind = (kind: AttachKind) => {
     setAttachAt(null);
     if (kind === 'contact' || kind === 'poll' || kind === 'location') { props.onAttachKind?.(kind); return; }
-    setAccept(ACCEPT[kind] || '*/*');
-    setCapture(kind === 'camera');
-    requestAnimationFrame(() => fileRef.current?.click());
+    // ضبط السمات على العنصر نفسه والنقر فوراً داخل إيماءة المستخدم:
+    // تأجيل النقر بإطار رسوم كان يحجب منتقي الملفات على الجوال.
+    const input = fileRef.current;
+    if (!input) return;
+    input.accept = ACCEPT[kind] || '*/*';
+    if (kind === 'camera') input.setAttribute('capture', 'environment');
+    else input.removeAttribute('capture');
+    setAccept(input.accept); setCapture(kind === 'camera');
+    input.click();
   };
   const mentionQuery = /(?:^|\s)@([\w\u0600-\u06FF]*)$/.exec(props.text)?.[1];
   const mentions = !mentionOff && mentionQuery !== undefined && props.mentionNames

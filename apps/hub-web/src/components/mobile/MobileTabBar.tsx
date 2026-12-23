@@ -169,7 +169,7 @@ export function MobileTabBar() {
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           dir="rtl"
         >
-          <div className="flex h-[52px] items-stretch">
+          <div className="flex h-[56px] items-stretch">
             {MOBILE_TABS.map((tab) => {
               const Icon = TAB_ICONS[tab.key];
               const isActive = activeTab === tab.key;
@@ -181,7 +181,7 @@ export function MobileTabBar() {
                       aria-hidden="true"
                     />
                     {tab.key === 'chats' && chatsBadge && (
-                      <span className="absolute -top-1.5 end-[-10px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold tabular-nums text-white">
+                      <span className="absolute -top-1.5 end-[-10px] flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold tabular-nums text-white">
                         {chatsBadge}
                       </span>
                     )}

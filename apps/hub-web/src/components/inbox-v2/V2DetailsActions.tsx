@@ -115,7 +115,15 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText, sect
     } finally { setBusy(false); }
   };
 
-  const btn = 'flex h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] items-center justify-center gap-1.5 border text-xs font-semibold';
+  useEffect(() => {
+    const openReport = () => setReportOpen(true);
+    const doLock = () => { void lockToggle(); };
+    window.addEventListener('v2-details-report', openReport);
+    window.addEventListener('v2-details-lock', doLock);
+    return () => { window.removeEventListener('v2-details-report', openReport); window.removeEventListener('v2-details-lock', doLock); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conv.chatJid, conv.isLocked, conv.lockUnlocked, busy]);
+  const btn = 'flex h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] items-center justify-center gap-1.5 border text-[14px] [@container(max-width:350px)]:text-xs font-semibold';
   const showLists = section !== 'actions';
   const showActions = section !== 'lists';
   return (
@@ -123,17 +131,17 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText, sect
       {showLists && (
       <div className="space-y-2 rounded-2xl border p-3"
         style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
-        <div className="flex items-center gap-1.5 text-xs font-extrabold">
+        <div className="flex items-center gap-1.5 text-[14px] [@container(max-width:350px)]:text-xs font-extrabold">
           <ListPlus className="h-3.5 w-3.5" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} />
           إضافة إلى قائمة
         </div>
         {lists.length === 0
-          ? <p className="text-xs" style={{ color: 'var(--ds-text-muted)' }}>لا قوائم متوفرة بعد — تُنشأ من قسم الوسوم والقوائم.</p>
+          ? <p className="text-[14px] [@container(max-width:350px)]:text-xs" style={{ color: 'var(--ds-text-muted)' }}>لا قوائم متوفرة بعد — تُنشأ من قسم الوسوم والقوائم.</p>
           : (
             <div className="flex flex-wrap gap-1.5">
               {lists.map((l) => (
                 <button key={l.id} type="button" onClick={() => toggleList(l.id)}
-                  className="min-h-[38px] rounded-full border px-3 py-1 text-[11px] font-bold"
+                  className="min-h-[38px] rounded-full border px-3 py-1 text-[13px] [@container(max-width:350px)]:text-[11px] font-bold"
                   style={{
                     borderColor: memberOf.has(l.id) ? 'var(--ds-accent)' : 'var(--ds-border)',
                     background: memberOf.has(l.id) ? 'var(--ds-accent-soft)' : 'var(--ds-surface)',
@@ -152,19 +160,13 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText, sect
             <Video className="h-3.5 w-3.5" strokeWidth={1.75} /> اجتماع العميل
           </button>
         )}
-        <button type="button" onClick={lockToggle} disabled={busy} className={btn} style={{ borderColor: 'var(--ds-border)' }}>
-          {conv.isLocked ? <LockOpen className="h-3.5 w-3.5" strokeWidth={1.75} /> : <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />}
-          {conv.isLocked ? (conv.lockUnlocked ? 'إعادة القفل' : 'إزالة القفل') : 'قفل المحادثة'}
-        </button>
-        <button type="button" onClick={() => setReportOpen((v) => !v)} className={btn} style={{ borderColor: 'var(--ds-border)' }}>
-          <Flag className="h-3.5 w-3.5" strokeWidth={1.75} /> إبلاغ
-        </button>
+
       </div>
 
       {reportOpen && (
         <div className="space-y-2 rounded-2xl border p-3" style={{ borderColor: 'var(--ds-border)' }}>
           <select dir="rtl" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="سبب الإبلاغ"
-            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-3 text-xs"
+            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-3 text-[14px] [@container(max-width:350px)]:text-xs"
             style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
             <option value="spam">رسائل مزعجة</option>
             <option value="abuse">إساءة</option>
@@ -172,23 +174,14 @@ export function V2DetailsActions({ conv, onRowAction, onReload, onSendText, sect
             <option value="other">أخرى</option>
           </select>
           <input dir="rtl" value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة للمشرف (اختياري)"
-            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-3 text-right text-xs"
+            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full border px-3 text-right text-[14px] [@container(max-width:350px)]:text-xs"
             style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }} />
           <button type="button" onClick={submitReport} disabled={busy}
-            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full text-xs font-bold disabled:opacity-50"
+            className="h-[52px] rounded-[14px] [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px] w-full text-[14px] [@container(max-width:350px)]:text-xs font-bold disabled:opacity-50"
             style={{ background: 'var(--ds-danger)', color: 'var(--ds-on-accent)' }}>إرسال الإبلاغ</button>
         </div>
       )}
 
-      {canTrash && (
-        <div className="space-y-2 rounded-2xl border p-3" style={{ borderColor: 'var(--ds-danger)' }}>
-          <div className="text-xs font-extrabold" style={{ color: 'var(--ds-danger)' }}>منطقة الخطر</div>
-          <button type="button" onClick={() => onRowAction(conv, 'trash')} className={`${btn} w-full`}
-            style={{ borderColor: 'var(--ds-danger)', color: 'var(--ds-danger)' }}>
-            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} /> نقل المحادثة إلى سلة المحذوفات
-          </button>
-        </div>
-      )}
       </>)}
     </div>
   );

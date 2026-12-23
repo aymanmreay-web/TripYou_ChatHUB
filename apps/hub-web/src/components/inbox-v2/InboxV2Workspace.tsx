@@ -28,14 +28,14 @@ export function InboxV2Workspace() {
   const [mobileView, setMobileView] = useState<'list' | 'chat' | 'details'>('list');
   const [muted, setMuted] = useState(() => isSoundMuted());
 
-  // مصدر العدادات الوحيد: نفس شروط فلاتر القائمة، و«غير مقروء» مجموع
-  // الرسائل غير المقروءة غير المؤرشفة وغير المكتومة، وهو نفسه شارة
+  // مصدر العدادات الوحيد: نفس شروط فلاتر القائمة، و«غير مقروء» عدد
+  // المحادثات غير المقروءة كما المحاكاة غير المؤرشفة وغير المكتومة، وهو نفسه شارة
   // التنقل السفلي، فلا يتناقض العدادان أبداً.
   const counts = useMemo<Record<V2FilterTab, number>>(() => {
     const live = data.conversations.filter((c) => !c.isArchived);
     return {
       all: live.length,
-      unread: live.filter((c) => !c.isMuted).reduce((sum, c) => sum + c.unreadCount, 0),
+      unread: live.filter((c) => !c.isMuted && (c.unreadCount || 0) > 0).length,
       mine: live.filter((c) => c.assigneeId === user?.id).length,
       pinned: live.filter((c) => c.isPinned).length,
       archived: data.conversations.filter((c) => c.isArchived).length,
@@ -102,10 +102,10 @@ export function InboxV2Workspace() {
   const columnStyle = { boxShadow: 'var(--ds-shadow-sm)' } as const;
 
   return (
-    <div dir="rtl" className="flex h-full w-full flex-col overflow-hidden lg:p-[12px]"
+    <div dir="rtl" className="flex h-full w-full flex-col overflow-hidden text-[15px] lg:p-[12px] lg:text-[14px]"
       style={{
         background: 'var(--ds-bg)', color: 'var(--ds-text)',
-        fontFamily: 'var(--ds-font-ui)', fontSize: '14px',
+        fontFamily: 'var(--ds-font-ui)',
       }}>
       {/* سطح المكتب: قائمة 412px، محادثة مرنة، تفاصيل 340px، فجوات 12px */}
       <div className="hidden min-h-0 flex-1 gap-[12px] lg:grid"

@@ -10,13 +10,15 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Download, Star, Tag, User, Users, X } from 'lucide-react';
+import { ChevronRight, Star, Tag, X } from 'lucide-react';
 import type { V2ConvItem, V2InfoTab, V2Message, V2RowAction, V2Tag } from './types';
 import { V2DetailsTabs } from './V2DetailsTabs';
+import { V2Avatar } from './V2Avatar';
 import { V2DetailsActions } from './V2DetailsActions';
 import { V2ResolutionQueue } from './V2ResolutionQueue';
 import { fetchTagCategories } from '../../lib/inbox-v2/actions';
 import { V2DetailsAssign } from './V2DetailsAssign';
+import { V2DetailsActionGrid, V2DetailsDanger, V2DetailsData, V2DetailsProperties, V2DetailsSignature } from './V2DetailsExtra';
 import { memberCountLabel } from '../../lib/inbox-v2/mapList';
 import { downloadTextFile, formatChatTranscript } from '../../lib/inbox/exportChat';
 import { notify } from '../overlay/notify';
@@ -88,37 +90,41 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
     <aside dir="rtl" aria-label="تفاصيل المحادثة"
       className="flex h-full min-h-0 w-full flex-col overflow-hidden border [container-type:inline-size] lg:rounded-2xl"
       style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}>
-      <header className="relative border-b p-4 text-center" style={{ borderColor: 'var(--ds-border)' }}>
+      <div className="flex items-center gap-1 lg:hidden" style={{ padding: '6px 8px' }}>
+        <button type="button" onClick={onClose} aria-label="رجوع إلى المحادثة"
+          className="grid h-[44px] w-[44px] place-items-center rounded-full" style={{ color: 'var(--ds-accent)' }}>
+          <ChevronRight className="h-[25px] w-[25px]" strokeWidth={1.75} />
+        </button>
+        <h3 className="text-[16.5px] font-extrabold">تفاصيل المحادثة</h3>
+      </div>
+      <header className="relative border-b text-center" style={{ borderColor: 'var(--ds-border)', padding: '14px 16px 10px' }}>
         <button type="button" onClick={onClose} aria-label="إغلاق التفاصيل"
-          className="absolute left-3 top-3 grid h-[38px] w-[38px] place-items-center rounded-full border"
+          className="absolute left-3 top-3 hidden h-[38px] w-[38px] place-items-center rounded-full border lg:grid"
           style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}>
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
-        {conv.avatarUrl
-          ? <img src={conv.avatarUrl} alt="" className="mx-auto mb-2 h-[94px] w-[94px] rounded-full object-cover [@container(max-width:350px)]:h-[92px] [@container(max-width:350px)]:w-[92px]" />
-          : <div className="mx-auto mb-2 grid h-[94px] w-[94px] place-items-center rounded-full border [@container(max-width:350px)]:h-[92px] [@container(max-width:350px)]:w-[92px]"
-              style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)' }}>
-              {conv.isGroup ? <Users className="h-8 w-8" strokeWidth={1.75} /> : <User className="h-8 w-8" strokeWidth={1.75} />}
-            </div>}
-        <div className="flex items-center justify-center gap-1.5">
+        <div className="mb-2 flex justify-center"><V2Avatar src={conv.avatarUrl} title={conv.title} isGroup={conv.isGroup} size={94} fontSize={34} /></div>
+        <div className="flex items-center justify-center gap-[10px]">
           <button type="button" onClick={() => onRowAction(conv, 'favorite')} aria-label="المفضلة"
             className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border"
             style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-surface-muted)' }}>
-            <Star className="h-4 w-4" strokeWidth={1.75}
+            <Star className="h-5 w-5" strokeWidth={1.75}
               style={{ color: conv.isFavorite ? 'var(--ds-warning)' : 'var(--ds-text-muted)' }}
               fill={conv.isFavorite ? 'currentColor' : 'none'} />
           </button>
           <h3 className="truncate text-[20px] font-extrabold [@container(max-width:350px)]:text-[16px]">{conv.title}</h3>
         </div>
-        <p className="mt-0.5 text-xs tabular-nums" style={{ color: 'var(--ds-text-muted)' }}>
-          {memberCountLabel(conv) || (conv.phone ? <bdi dir="ltr">{conv.phone}</bdi> : 'محادثة')}
+        <p className="mt-[3px] text-[15.3px] font-semibold tabular-nums [@container(max-width:350px)]:text-[12.5px]" style={{ color: 'var(--ds-text-muted)' }}>
+          {conv.isGroup
+            ? `مجموعة واتساب${memberCountLabel(conv) ? ` · ${memberCountLabel(conv)}` : ''}`
+            : <>جهة اتصال واتساب{conv.phone ? <> · <bdi dir="ltr">{conv.phone}</bdi></> : ''}</>}
         </p>
       </header>
 
-      <nav className="flex border-b" style={{ borderColor: 'var(--ds-border)', padding: '8px 10px 0' }}>
+      <nav className="flex border-b" style={{ borderColor: 'var(--ds-border)', padding: '6px 8px 0', gap: 2, overflowX: 'auto' }}>
         {tabs.map((t) => (
           <button key={t.key} type="button" onClick={() => setTab(t.key)}
-            className="h-[46px] flex-1 whitespace-nowrap text-[14.5px] font-bold [@container(max-width:350px)]:h-[38px] [@container(max-width:350px)]:text-[11.9px]"
+            className="min-h-[46px] flex-none whitespace-nowrap px-[14px] py-[9px] text-[14.5px] font-bold [@container(max-width:350px)]:h-[38px] [@container(max-width:350px)]:text-[11.9px]"
             style={{
               borderBottom: `2.5px solid ${tab === t.key ? 'var(--ds-accent)' : 'transparent'}`,
               color: tab === t.key ? 'var(--ds-accent)' : 'var(--ds-text-muted)',
@@ -126,9 +132,14 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
         ))}
       </nav>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-[16px] text-right text-sm">
+      <div className="min-h-0 flex-1 space-y-[22px] overflow-y-auto text-right text-sm" style={{ padding: '16px 16px 26px' }}>
         {tab === 'chat' && (
           <>
+            <section>
+              <h4 className="mb-2 text-[15.5px] font-extrabold [@container(max-width:350px)]:text-[13px]">التحكم بالمحادثة</h4>
+              <V2DetailsAssign conv={conv} onReload={onReload} />
+              <div className="mt-2"><V2ResolutionQueue conv={conv} onReload={onReload} /></div>
+            </section>
             <div className="space-y-2 rounded-2xl border p-3"
               style={{ background: 'var(--ds-surface-muted)', borderColor: 'var(--ds-border)' }}>
               <div className="flex items-center gap-1.5 text-xs font-extrabold">
@@ -215,15 +226,16 @@ export function V2DetailsPane({ conv, messages, onClose, onRowAction, onReload, 
               )}
             </div>
             <V2DetailsActions conv={conv} onRowAction={onRowAction} onReload={onReload} onSendText={onSendText} section="lists" />
-            <V2DetailsAssign conv={conv} onReload={onReload} />
-            <V2DetailsTabs conv={conv} tab="chat" />
-            <button type="button" onClick={exportChat}
-              className="flex h-[52px] w-full items-center justify-center gap-1.5 rounded-[14px] border text-xs font-semibold [@container(max-width:350px)]:h-[42px] [@container(max-width:350px)]:rounded-[10px]"
-              style={{ borderColor: 'var(--ds-border)' }}>
-              <Download className="h-3.5 w-3.5" strokeWidth={1.75} /> تصدير
-            </button>
+            <V2DetailsData conv={conv} messageCount={messages.length} />
+            <V2DetailsActionGrid conv={conv} onRowAction={onRowAction} onExport={exportChat}
+              onReport={() => window.dispatchEvent(new Event('v2-details-report'))}
+              onLock={() => window.dispatchEvent(new Event('v2-details-lock'))}
+              onSelect={() => { window.dispatchEvent(new Event('v2-select-messages')); onClose(); }} />
             <V2DetailsActions conv={conv} onRowAction={onRowAction} onReload={onReload} onSendText={onSendText} section="actions" />
-            <V2ResolutionQueue conv={conv} onReload={onReload} />
+            <V2DetailsSignature conv={conv} />
+            <V2DetailsProperties conv={conv} onReload={onReload} />
+            <V2DetailsTabs conv={conv} tab="chat" />
+            <V2DetailsDanger conv={conv} onRowAction={onRowAction} onReload={onReload} />
           </>
         )}
         {tab !== 'chat' && <V2DetailsTabs conv={conv} tab={tab} />}

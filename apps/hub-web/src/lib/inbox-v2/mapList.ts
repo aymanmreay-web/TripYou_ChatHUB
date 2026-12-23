@@ -92,7 +92,9 @@ export function mapChat(c: any, lineName: string, groups: Map<string, GroupInfo>
     isCommunity: kind === 'community',
     isPinned: false, isArchived: false, isFavorite: false, isMuted: false,
     isLocked: Boolean(c?.locked), lineId: lineName,
-    avatarUrl: group?.pictureUrl || c?.profilePictureUrl || undefined,
+    // الصورة عبر وكيل الخادم وحده: روابط واتساب المباشرة تنتهي فتظهر مكسورة،
+    // والوكيل يجلب طازجاً ويخزن محلياً. مصدر واحد للقائمة والتفاصيل والترويسة.
+    avatarUrl: `/api/avatars/${encodeURIComponent(jid)}?instance=${encodeURIComponent(lineName)}`,
     participantCount: group?.size ? Number(group.size) : undefined, tags: [],
   };
 }
@@ -129,7 +131,7 @@ export function mergeDbAndPersonal(
       dbId: pickDbId(dbItems, item.chatJid, item.lineId) || item.dbId,
       resolvedTitle: db?.resolved_title ?? null,
       title: db?.resolved_title || item.title,
-      avatarUrl: db?.avatar_url || item.avatarUrl,
+      avatarUrl: item.avatarUrl,
       statusLabel: db?.status ?? item.statusLabel,
       assigneeName: db?.assigned_staff_name || item.assigneeName,
       assigneeId: db?.assigned_staff_id || item.assigneeId,

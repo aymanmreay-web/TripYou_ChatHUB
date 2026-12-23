@@ -16,6 +16,7 @@ import {
   User, Users, Video, X,
 } from 'lucide-react';
 import type { V2ConvItem } from './types';
+import { V2Avatar } from './V2Avatar';
 import { CallMenuPopover } from './CallMenuPopover';
 import { memberCountLabel } from '../../lib/inbox-v2/mapList';
 
@@ -36,10 +37,9 @@ export function V2ChatHeader(props: Props) {
   const btnStyle = (w = size): React.CSSProperties => ({
     width: w, height: size, borderRadius: compact ? '50%' : 12, color: 'var(--ds-text-muted)',
   });
-  const acts = [
-    { label: 'تحديد الرسائل', icon: SquareCheckBig, fn: props.onToggleSelect },
+  const acts = (compact ? [] : [{ label: 'تحديد الرسائل', icon: SquareCheckBig, fn: props.onToggleSelect }]).concat([
     { label: 'بحث في المحادثة', icon: Search, fn: props.onToggleSearch },
-  ];
+  ]);
   const callLeft = callAt ? Math.max(12, Math.min(callAt.x - 240, window.innerWidth - 252)) : 12;
   const callTop = callAt ? Math.max(12, Math.min(callAt.y + 6, window.innerHeight - 280)) : 12;
 
@@ -62,15 +62,7 @@ export function V2ChatHeader(props: Props) {
           title="بطاقة جهة الاتصال" aria-label="فتح بطاقة جهة الاتصال"
           style={{ gap: compact ? 9 : 11 }} onClick={props.onOpenDetails}
           onKeyDown={(e) => { if (e.key === 'Enter') props.onOpenDetails(); }}>
-          {conv.avatarUrl
-            ? <img src={conv.avatarUrl} alt="" className="shrink-0 rounded-full object-cover"
-                style={{ width: avatar, height: avatar }} />
-            : <span className="grid shrink-0 place-items-center rounded-full"
-                style={{ width: avatar, height: avatar, background: 'var(--ds-accent-soft)', color: 'var(--ds-accent)' }}>
-                {conv.isGroup
-                  ? <Users className="h-[22px] w-[22px]" strokeWidth={1.75} />
-                  : <User className="h-[22px] w-[22px]" strokeWidth={1.75} />}
-              </span>}
+          <V2Avatar src={conv.avatarUrl} title={conv.title} isGroup={conv.isGroup} size={avatar} />
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-bold leading-tight"
               style={{ fontSize: compact ? 16.5 : 14.3 }}>{conv.title}</h2>
@@ -98,10 +90,10 @@ export function V2ChatHeader(props: Props) {
             <Phone className="h-4 w-4" strokeWidth={1.75} />
             <Video className="h-4 w-4" strokeWidth={1.75} />
           </button>
-          <button type="button" aria-label="إظهار / إخفاء التفاصيل" title="إظهار / إخفاء التفاصيل"
+          {!compact && <button type="button" aria-label="إظهار / إخفاء التفاصيل" title="إظهار / إخفاء التفاصيل"
             className={btn} style={btnStyle()} onClick={props.onOpenDetails}>
             <Info className="h-5 w-5" strokeWidth={1.75} />
-          </button>
+          </button>}
           <button type="button" aria-label="إغلاق المحادثة" title="إغلاق المحادثة"
             className={btn} style={btnStyle()} onClick={props.onCloseChat}>
             <X className="h-5 w-5" strokeWidth={1.75} />
