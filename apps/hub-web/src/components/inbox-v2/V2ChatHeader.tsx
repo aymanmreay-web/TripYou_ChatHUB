@@ -40,8 +40,6 @@ export function V2ChatHeader(props: Props) {
   const acts = (compact ? [] : [{ label: 'تحديد الرسائل', icon: SquareCheckBig, fn: props.onToggleSelect }]).concat([
     { label: 'بحث في المحادثة', icon: Search, fn: props.onToggleSearch },
   ]);
-  const callLeft = callAt ? Math.max(12, Math.min(callAt.x - 240, window.innerWidth - 252)) : 12;
-  const callTop = callAt ? Math.max(12, Math.min(callAt.y + 6, window.innerHeight - 280)) : 12;
 
   return (
     <>
@@ -65,7 +63,7 @@ export function V2ChatHeader(props: Props) {
           <V2Avatar src={conv.avatarUrl} title={conv.title} isGroup={conv.isGroup} size={avatar} />
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-bold leading-tight"
-              style={{ fontSize: compact ? 16.5 : 14.3 }}>{conv.title}</h2>
+              style={{ fontSize: compact ? 16.5 : 14.3, unicodeBidi: 'plaintext' }}>{conv.title}</h2>
             <p className="truncate leading-tight tabular-nums"
               style={{
                 fontSize: compact ? 12.5 : 12,
@@ -101,12 +99,8 @@ export function V2ChatHeader(props: Props) {
         </div>
       </header>
       {props.callOpen && callAt && (
-        <div className="fixed inset-0 z-50" role="presentation" onClick={props.onToggleCall}>
-          <div className="absolute" style={{ left: callLeft, top: callTop }}
-            onClick={(e) => e.stopPropagation()}>
-            <CallMenuPopover onSelect={props.onCallAction} />
-          </div>
-        </div>
+        <CallMenuPopover x={callAt.x - 280} y={callAt.y + 6} convTitle={conv.title}
+          onSelect={props.onCallAction} onClose={props.onToggleCall} />
       )}
     </>
   );

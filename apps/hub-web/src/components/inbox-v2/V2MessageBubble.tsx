@@ -11,9 +11,12 @@
 
 import React, { useState } from 'react';
 import {
-  Ban, BarChart3, Check, CheckCheck, FileText, Forward, Image as ImageIcon,
-  MapPin, Mic, Sticker, UserRound, Video,
+  Ban, BarChart3, Check, CheckCheck, ChevronDown, FileText, Forward,
+  Image as ImageIcon, MapPin, Mic, Sticker, UserRound, Video,
 } from 'lucide-react';
+import { V2Avatar } from './V2Avatar';
+import { WaText, cleanDisplayName } from '../../lib/inbox-v2/waText';
+import { V2ContactCard, V2StickerArt } from './V2MessageExtras';
 import type { V2Message } from './types';
 
 interface Props {
@@ -56,6 +59,12 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
   const [showReactors, setShowReactors] = useState(false);
   const groupIn = isGroup && !msg.fromMe;
   const avatar = compact ? 30 : 28;
+  // عرض الفقاعة حرفياً من المحاكاة: جوالاً 86% والواردة مجموعة تنقص
+  // 36px لصورة المرسل وفجوته، وسطحاً min(500px,70%) وتنقص 38px.
+  const bubbleWidth = compact
+    ? (groupIn ? 'calc(86% - 36px)' : '86%')
+    : (groupIn ? 'min(500px, calc(70% - 38px))' : 'min(500px, 70%)');
+  const senderLabel = cleanDisplayName(msg.senderName);
   const fontSize = compact ? 15.5 : 13.4;
   const senderKey = msg.participant || msg.senderName;
   const color = senderColor(senderKey);
@@ -71,10 +80,11 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
 
   if (msg.isDeleted) {
     return (
-      <div className="flex items-end" style={{ gap: compact ? 6 : 10, width: compact ? '86%' : 'min(500px, 70%)' }}>
+      <div className={`flex min-w-0 flex-1 items-end ${msg.fromMe ? 'justify-end' : 'justify-start'}`} style={{ gap: compact ? 6 : 10 }}>
         {groupIn && <span className="shrink-0" style={{ width: avatar }} />}
-        <div data-deleted-kind={msg.deletedKind} className="min-w-0 flex-1 border border-dashed italic"
+        <div data-deleted-kind={msg.deletedKind} className="min-w-0 border border-dashed italic"
           style={{
+            width: bubbleWidth,
             padding: '7px 11px 5px', fontSize, lineHeight: 1.65,
             borderRadius: msg.fromMe ? '12px 12px 12px 3px' : '3px 12px 12px 12px',
             borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)', background: 'var(--ds-surface)',
@@ -97,14 +107,10 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
   const sticker = msg.mediaType === 'sticker' && msg.mediaUrl;
 
   return (
-    <div className="flex items-end" style={{ gap: compact ? 6 : 10, width: compact ? '86%' : 'min(500px, 70%)' }}>
+    <div className={`flex min-w-0 flex-1 items-end ${msg.fromMe ? 'justify-end' : 'justify-start'}`} style={{ gap: compact ? 6 : 10 }}>
       {groupIn && (
-        <span aria-hidden className="grid shrink-0 select-none place-items-center rounded-full font-bold"
-          style={{
-            width: avatar, height: avatar, fontSize: compact ? 13 : 12,
-            background: 'var(--ds-accent-soft)', color,
-          }}>
-          {(msg.senderName || '؟').trim().charAt(0)}
+        <span className="shrink-0 self-start" style={{ marginTop: 2 }}>
+          <V2Avatar title={senderLabel} size={avatar} fontSize={compact ? 12 : 11} />
         </span>
       )}
       <div
@@ -117,8 +123,9 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
         onTouchMove={() => { if (pressTimer.current) clearTimeout(pressTimer.current); }}
         className="relative min-w-0 select-none"
         style={{
-          width: groupIn ? undefined : '100%', flex: groupIn ? '1 1 auto' : undefined,
-          padding: sticker ? 0 : '7px 11px 5px', fontSize, lineHeight: 1.65,
+          width: msg.mediaType === 'contact' ? bubbleWidth : 'fit-content',
+          maxWidth: bubbleWidth, flex: 'none',
+          padding: sticker ? 0 : '7px 11px 5px', paddingInlineEnd: sticker ? 0 : 26, fontSize, lineHeight: 1.65,
           borderRadius: msg.fromMe ? '12px 12px 12px 3px' : '3px 12px 12px 12px',
           background: sticker ? 'transparent'
             : highlighted ? 'var(--ds-accent-soft)'
@@ -127,16 +134,28 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
           color: 'var(--ds-text)',
         }}
       >
+        {!sticker && !msg.isDeleted && (
+          <button type="button" aria-label="قائمة الرسالة" title="قائمة الرسالة"
+            onClick={(e) => { e.stopPropagation(); openMenu(e.clientX, e.clientY); }}
+            className="absolute top-[2px] z-[2] grid h-[26px] w-[26px] place-items-center rounded-full"
+            style={{
+              insetInlineEnd: 3,
+              background: 'color-mix(in srgb, var(--ds-surface) 72%, transparent)',
+              color: 'var(--ds-text-muted)',
+            }}>
+            <ChevronDown className="h-[14px] w-[14px]" strokeWidth={1.75} />
+          </button>
+        )}
         {groupIn && showSender && (
           <button type="button" className="block max-w-full truncate text-right font-bold leading-tight"
             style={{ color, fontSize: compact ? 13.5 : 12.5 }}
-            onClick={(e) => openMenu(e.clientX, e.clientY)}>{msg.senderName}</button>
+            onClick={(e) => openMenu(e.clientX, e.clientY)}>{senderLabel}</button>
         )}
         {msg.quoted && (
           <div className="mb-1 rounded-lg border-r-4 px-2 py-1 text-[11.5px] leading-snug"
             style={{ borderColor: 'var(--ds-accent)', background: 'var(--ds-surface-muted)', color: 'var(--ds-text-muted)' }}>
             <div className="truncate font-bold" style={{ color: 'var(--ds-accent)' }}>{msg.quoted.senderName}</div>
-            <div className="line-clamp-2 break-words">{msg.quoted.body}</div>
+            <div className="line-clamp-2 break-words"><WaText text={msg.quoted.body} /></div>
           </div>
         )}
         {msg.isForwarded && (
@@ -144,7 +163,7 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
             <Forward className="h-3 w-3" strokeWidth={1.75} /> محوّلة
           </div>
         )}
-        {sticker && msg.mediaUrl && <img src={msg.mediaUrl} alt="ملصق" className="h-[140px] w-[140px] object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+        {sticker && <V2StickerArt msg={msg} onMenu={openMenu} />}
         {msg.mediaType === 'image' && msg.mediaUrl && (
           <img src={msg.mediaUrl} alt={body || 'صورة'} className="mb-1 max-h-72 w-full rounded-lg object-cover" onError={(e) => { e.currentTarget.outerHTML = '<div style="padding:18px;text-align:center;font-weight:700">صورة غير متاحة حالياً</div>'; }} />
         )}
@@ -162,15 +181,16 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
             <span className="truncate">{msg.fileName || body || 'مستند'}</span>
           </a>
         )}
-        {(msg.mediaType === 'location' || msg.mediaType === 'contact' || msg.mediaType === 'poll') && (
+        {msg.mediaType === 'contact' && <V2ContactCard msg={msg} />}
+        {(msg.mediaType === 'location' || msg.mediaType === 'poll') && (
           <div className="flex items-center gap-1.5 font-bold">
             {type && <type.icon className="h-4 w-4 shrink-0" strokeWidth={1.75} style={{ color: 'var(--ds-accent)' }} />}
-            <span className="min-w-0 break-words">{body || type?.label}</span>
+            <span className="min-w-0 break-words"><WaText text={body || type?.label || ''} /></span>
           </div>
         )}
         {body && msg.mediaType !== 'document' && msg.mediaType !== 'location'
           && msg.mediaType !== 'contact' && msg.mediaType !== 'poll' && (
-          <p className={`whitespace-pre-wrap break-words ${jumbo ? 'text-4xl leading-tight' : ''}`}>{body}</p>
+          <p className={`whitespace-pre-wrap break-words ${jumbo ? 'text-4xl leading-tight' : ''}`}><WaText text={body} /></p>
         )}
         {!body && !msg.mediaUrl && msg.mediaType !== 'document'
           && msg.mediaType !== 'location' && msg.mediaType !== 'contact' && msg.mediaType !== 'poll' && (
@@ -181,7 +201,10 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
           </p>
         )}
         {msg.signature && (
-          <div className="mt-0.5 text-[11px] leading-snug" style={{ color: 'var(--ds-text-muted)' }}>{msg.signature}</div>
+          <div className="mt-1.5 border-t border-dashed pt-1 text-[11px] leading-snug"
+            style={{ borderColor: 'color-mix(in srgb, var(--ds-text) 25%, transparent)', color: 'var(--ds-text-muted)' }}>
+            {msg.signature}
+          </div>
         )}
         {!!msg.reactions?.length && (
           <div className="mt-1">
@@ -205,7 +228,7 @@ export function V2MessageBubble({ msg, isGroup, compact, showSender, highlighted
           </div>
         )}
         {sticker ? (
-          <div className="mt-1 inline-flex rounded-full px-2 py-1" style={{ background: 'var(--ds-surface)' }}>{timeRow}</div>
+          <div className="mt-1 inline-flex rounded-full px-2.5 py-1 [&_*]:!text-[var(--ds-on-color)]" style={{ background: 'var(--ds-backdrop)', color: 'var(--ds-on-color)' }}>{timeRow}</div>
         ) : timeRow}
       </div>
     </div>

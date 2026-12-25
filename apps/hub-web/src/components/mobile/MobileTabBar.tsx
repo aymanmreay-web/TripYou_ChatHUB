@@ -20,7 +20,7 @@ import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  MessageCircle, ListChecks, Users, Bell, LayoutGrid, Star, Send,
+  MessageCircle, ListChecks, Users, Bell, CircleUserRound, LayoutGrid, Star, Send,
   MessageSquareQuote, Video, BarChart2, UserCircle, LayoutDashboard,
   PhoneCall, Inbox, Tags, Users2, UserCheck, Shield, PenTool,
   Share2, FileSpreadsheet, History, Activity, Megaphone, Zap, Smile, Moon, BellRing, Sparkles,
@@ -49,7 +49,7 @@ const TAB_ICONS: Record<MobileTabKey, LucideIcon> = {
   tasks: ListChecks,
   contacts: Users,
   notifications: Bell,
-  more: LayoutGrid,
+  more: CircleUserRound,
 };
 
 const TAB_LABELS: Record<MobileTabKey, string> = {
@@ -97,7 +97,7 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
 };
 
 /** وحدات تظهر كأقسام مستقلة في التبويبات — لا تُكرَّر في شبكة «المزيد» */
-const TAB_MODULE_KEYS = new Set(['inbox', 'tasks', 'contacts', 'notifications', 'profile']);
+const TAB_MODULE_KEYS = new Set(['inbox', 'tasks', 'contacts', 'profile']);
 
 export function MobileTabBar() {
   const pathname = usePathname() || '/';
@@ -194,7 +194,7 @@ export function MobileTabBar() {
                     )}
                   </span>
                   <span
-                    className={`text-[10.5px] font-semibold leading-none ${
+                    className={`text-[11px] font-bold leading-none ${
                       isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
                     }`}
                   >
@@ -202,8 +202,8 @@ export function MobileTabBar() {
                   </span>
                 </>
               );
-              const cls =
-                'flex min-w-[48px] flex-1 flex-col items-center justify-center gap-1 py-1';
+              const cls = 'mx-1 my-1.5 flex min-w-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-2xl py-1'
+                + (isActive ? ' bg-[var(--accent-soft)]' : '');
               if (tab.key === 'more') {
                 return (
                   <button

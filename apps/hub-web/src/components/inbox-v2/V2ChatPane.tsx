@@ -172,7 +172,7 @@ export function V2ChatPane(props: Props) { const { conv, messages, lines, loadin
                 <React.Fragment key={m.id}>
                   {newDay && m.ts && <V2DayDivider label={dayLabel(m.ts)} />}
                   <div ref={(el) => { if (el) msgRefs.current.set(m.id, el); }}
-                    className={`flex w-full items-center gap-2 ${m.fromMe ? 'justify-end' : 'justify-start'}`}>
+                    className={`flex w-full items-center gap-2 px-[6px] py-[2px] ${m.fromMe ? 'justify-end' : 'justify-start'}`}>
                     {selectMode && !m.isDeleted && (
                       <button type="button" onClick={() => toggleSelect(m.id)} aria-label="تحديد"
                         className="grid h-7 w-7 shrink-0 place-items-center rounded-full border"

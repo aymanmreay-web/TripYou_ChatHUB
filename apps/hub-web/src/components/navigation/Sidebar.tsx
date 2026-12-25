@@ -458,7 +458,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         className={`fixed top-0 bottom-0 right-0 z-40 bg-[var(--card-bg)]/95 backdrop-blur-xl border-l border-[var(--border-subtle)] transition-all duration-300 flex flex-col w-[min(264px,86vw)] max-w-[86vw] lg:max-w-none ${
           railOpen ? 'lg:w-rail-open shadow-2xl' : 'lg:w-rail'
         } ${
-          mobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
+          mobileOpen ? 'translate-x-0 visible' : 'translate-x-full invisible lg:visible lg:translate-x-0'
         }`}
       >
         {/* Brand Header — الشعار (squircle بحلقة ألوان الثيم الدوّارة) */}

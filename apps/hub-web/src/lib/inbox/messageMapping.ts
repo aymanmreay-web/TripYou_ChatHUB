@@ -526,7 +526,7 @@ export function mapEvolutionMessages(
       if (ctx?.quotedMessage) {
         const qm = ctx.quotedMessage;
         const qText = qm.conversation || qm.extendedTextMessage?.text || qm.imageMessage?.caption || qm.documentMessage?.fileName || (qm.imageMessage ? 'صورة' : qm.audioMessage ? 'رسالة صوتية' : qm.videoMessage ? 'فيديو' : 'رسالة مقتبسة');
-        const qSender = ctx.participant ? (ctx.participant.replace(/@.*$/, '')) : 'مشارك';
+        const qSender = 'مشارك'; // لا معرف خام أبداً: اسم المقتبس يحل في طبقة العرض أو بديل مهذب
         replyTo = {
           id: ctx.stanzaId || '',
           sender_name: qSender,

@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, CheckCircle2, AlertCircle, Info, Bell } from 'lucide-react';
 
 /**
- * نظام توست خفيف قائم على أحداث النافذة — بدون مكتبات خارجية.
+ * إشعارات منبثقة بسلوك المحاكاة المعتمدة حرفياً: كبسولة داكنة واحدة
+ * أسفل الشاشة فوق المؤلف والتنقل (84px جوالاً و22px سطحاً)، لا تتراكم
+ * ولا تغطي ترويسة المحادثة ولا تحجب القراءة، وتختفي وحدها أو بالنقر.
  * الاستخدام من أي مكان: toast({ title, body, kind })
  */
 
@@ -26,53 +28,61 @@ interface ToastItem extends ToastPayload {
   id: number;
 }
 
-const KIND_STYLES: Record<string, { icon: React.ReactNode; ring: string }> = {
-  success: { icon: <CheckCircle2 className="w-4.5 h-4.5 text-emerald-400" />, ring: 'border-emerald-500/40' },
-  error: { icon: <AlertCircle className="w-4.5 h-4.5 text-rose-400" />, ring: 'border-rose-500/40' },
-  info: { icon: <Info className="w-4.5 h-4.5 text-sky-400" />, ring: 'border-sky-500/40' },
-  notification: { icon: <Bell className="w-4.5 h-4.5 text-purple-400" />, ring: 'border-purple-500/40' },
+const KIND_ICONS: Record<string, React.ReactNode> = {
+  success: <CheckCircle2 className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--ds-toast-success)' }} strokeWidth={1.75} />,
+  error: <AlertCircle className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--ds-toast-error)' }} strokeWidth={1.75} />,
+  info: <Info className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--ds-toast-info)' }} strokeWidth={1.75} />,
+  notification: <Bell className="h-[18px] w-[18px] shrink-0" style={{ color: 'var(--ds-toast-warning)' }} strokeWidth={1.75} />,
 };
 
 export function Toaster() {
-  const [items, setItems] = useState<ToastItem[]>([]);
+  const [item, setItem] = useState<ToastItem | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let counter = 0;
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<ToastPayload>).detail;
       const id = ++counter;
-      setItems((prev) => [...prev.slice(-4), { ...detail, id }]);
-      const duration = detail.durationMs ?? 5000;
-      setTimeout(() => setItems((prev) => prev.filter((t) => t.id !== id)), duration);
+      // كبسولة واحدة فقط كما المحاكاة: الجديد يحل محل السابق فوراً
+      // فلا تتراكم الإشعارات فوق المحادثة أبداً.
+      setItem({ ...detail, id });
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(
+        () => setItem((cur) => (cur && cur.id === id ? null : cur)),
+        detail.durationMs ?? 4200,
+      );
     };
     window.addEventListener(TOAST_EVENT, handler);
-    return () => window.removeEventListener(TOAST_EVENT, handler);
+    return () => {
+      window.removeEventListener(TOAST_EVENT, handler);
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, []);
 
-  if (items.length === 0) return null;
+  if (!item) return null;
 
   return (
-    <div className="fixed top-4 left-4 flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)]" style={{ zIndex: 'var(--z-toast)' }} dir="rtl">
-      {items.map((t) => {
-        const style = KIND_STYLES[t.kind || 'info'] || KIND_STYLES.info;
-        return (
-          <div
-            key={t.id}
-            className={`flex items-start gap-2.5 p-3 rounded-2xl bg-[var(--card-bg)] border ${style.ring} shadow-2xl animate-in fade-in slide-in-from-left-4 glass-panel`}
-            onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))}
-            role="status"
-          >
-            <div className="mt-0.5 shrink-0">{style.icon}</div>
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-bold text-[var(--text-main)] leading-relaxed">{t.title}</div>
-              {t.body && (
-                <div className="text-[11px] text-[var(--text-muted)] line-clamp-2 mt-0.5 leading-relaxed">{t.body}</div>
-              )}
-            </div>
-            <X className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" />
-          </div>
-        );
-      })}
+    <div
+      dir="rtl"
+      role="status"
+      onClick={() => setItem(null)}
+      className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] mx-auto flex max-w-[520px] cursor-pointer items-center gap-3 rounded-[12px] px-[18px] py-[11px] text-center lg:inset-x-auto lg:bottom-[22px] lg:left-1/2 lg:-translate-x-1/2"
+      style={{
+        zIndex: 'var(--z-toast, 90)',
+        background: 'var(--ds-toast-bg)',
+        color: 'var(--ds-toast-text)',
+        boxShadow: '0 10px 30px color-mix(in srgb, var(--ds-toast-bg) 45%, transparent)',
+      }}
+    >
+      {KIND_ICONS[item.kind || 'info'] || KIND_ICONS.info}
+      <span className="min-w-0 flex-1 text-right">
+        <span className="block truncate text-[14px] font-bold leading-snug">{item.title}</span>
+        {item.body && (
+          <span className="mt-0.5 line-clamp-2 block text-[12px] leading-snug opacity-80">{item.body}</span>
+        )}
+      </span>
+      <X className="h-4 w-4 shrink-0 opacity-70" strokeWidth={1.75} />
     </div>
   );
 }

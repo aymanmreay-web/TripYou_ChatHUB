@@ -6,11 +6,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3, Camera, ChevronDown, FileText, Image as ImageIcon, MapPin, Mic,
-  Paperclip, Pause, Play, SendHorizontal, Smile, Sticker, Trash2, UserRound, X, Zap,
+  AudioLines, Paperclip, Pause, Play, SendHorizontal, Smile, Sticker, Trash2, UserRound, X, Zap,
 } from 'lucide-react';
 import type { V2LineOption, V2Message } from './types';
-import { V2MenuItem, V2SmartMenu } from './V2SmartMenu';
-export type AttachKind = 'document' | 'media' | 'camera' | 'audio' | 'contact' | 'poll' | 'location';
+import { V2MenuItem, V2SheetItem, V2SmartMenu } from './V2SmartMenu';
+export type AttachKind = 'document' | 'media' | 'camera' | 'audio' | 'contact' | 'poll' | 'sticker' | 'location';
 interface Props {
   text: string; setText: (v: string) => void;
   lines: V2LineOption[]; sendLine: string; setSendLine: (v: string) => void;
@@ -39,7 +39,7 @@ export function V2Composer(props: Props) {
     return () => clearInterval(t);
   }, [props.recording, recPaused]);
   const pickFileKind = (kind: AttachKind) => {
-    setAttachAt(null);
+    setAttachAt(null); if (kind === 'sticker') { props.onTogglePicker(); return; }
     if (kind === 'contact' || kind === 'poll' || kind === 'location') { props.onAttachKind?.(kind); return; }
     // ضبط السمات على العنصر نفسه والنقر فوراً داخل إيماءة المستخدم:
     // تأجيل النقر بإطار رسوم كان يحجب منتقي الملفات على الجوال.
@@ -114,7 +114,7 @@ export function V2Composer(props: Props) {
       {/* شريط الإرسال الضيق كما في المحاكاة: خط، فاصل، ملصقات، ردود جاهزة، تلميح */}
       <div role="toolbar" aria-label="شريط عناصر الإرسال"
         className="flex items-center overflow-x-auto border"
-        style={{  margin: `8px ${compact ? 10 : 16}px 0`, padding: '2px 5px', gap: 2, minHeight: 40, borderRadius: 999, borderColor: 'color-mix(in srgb, var(--ds-border) 75%, transparent)', background: 'color-mix(in srgb, var(--ds-surface) 82%, transparent)', boxShadow: '0 4px 16px color-mix(in srgb, var(--ds-text) 10%, transparent)',  }}>
+        style={{  margin: `8px ${compact ? 10 : 16}px 0`, marginInlineEnd: 'auto', width: 'fit-content', maxWidth: `calc(100% - ${compact ? 20 : 32}px)`, padding: '2px 5px', gap: 2, minHeight: 40, borderRadius: 999, borderColor: 'color-mix(in srgb, var(--ds-border) 75%, transparent)', background: 'color-mix(in srgb, var(--ds-surface) 82%, transparent)', boxShadow: '0 4px 16px color-mix(in srgb, var(--ds-text) 10%, transparent)',  }}>
         <span className="inline-flex shrink-0 items-center border font-bold" style={{  gap: 6, padding: '0 11px', minHeight: 32, borderRadius: 999, fontSize: 12, background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)',  }}>
           <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: props.canSend ? 'var(--ds-success)' : 'var(--ds-danger)' }} />
           <select dir="rtl" value={props.sendLine} aria-label="خط الإرسال" title="خط الإرسال — اضغط لاختيار الخط الذي تُرسل منه" onChange={(e) => props.setSendLine(e.target.value)}
@@ -134,11 +134,6 @@ export function V2Composer(props: Props) {
           <Zap className="h-5 w-5" strokeWidth={1.75} />
           {!compact && <span>ردود جاهزة</span>}
         </button>
-        {!compact && (
-          <span className="min-w-0 truncate text-[11px]" style={{ marginInlineStart: 'auto', paddingInlineEnd: 8, color: 'var(--ds-text-muted)' }}>
-            <bdi dir="ltr">Enter</bdi> للإرسال · / للردود الجاهزة
-          </span>
-        )}
       </div>
       {props.recording ? (
         <div role="group" aria-label="جارٍ تسجيل رسالة صوتية"
@@ -183,7 +178,7 @@ export function V2Composer(props: Props) {
               <Mic className="h-[22px] w-[22px]" strokeWidth={1.75} />
             </button>
           )}
-          <textarea ref={textRef} dir="rtl" rows={1} value={props.text} placeholder="اكتب رسالتك... ( / للردود الجاهزة )" aria-label="نص الرسالة" onChange={(e) => {
+          <textarea ref={textRef} dir="rtl" rows={1} value={props.text} placeholder={compact ? 'اكتب رسالتك...' : 'اكتب رسالتك... ( / للردود الجاهزة )'} aria-label="نص الرسالة" onChange={(e) => {
               const v = e.target.value;
               if (v === '/' && !props.text) {
                 const r = e.target.getBoundingClientRect();
@@ -218,17 +213,25 @@ export function V2Composer(props: Props) {
         </form>
       )}
       {attachAt && (
-        <V2SmartMenu x={attachAt.x} y={attachAt.y} width={240} onClose={() => setAttachAt(null)}>
+        <V2SmartMenu x={attachAt.x} y={attachAt.y} width={300} onClose={() => setAttachAt(null)}>
+          <div className="px-2 pb-1 pt-1 text-[15px] font-extrabold" style={{ color: 'var(--ds-text-muted)' }}>إرفاق</div>
           {([
-            ['document', 'مستند', FileText], ['media', 'صور وفيديو', ImageIcon],
-            ['camera', 'كاميرا', Camera], ['audio', 'صوت', Mic],
-            ['contact', 'جهة اتصال', UserRound], ['poll', 'استطلاع رأي', BarChart3],
-            ['location', 'موقع', MapPin],
-          ] as const).map(([kind, label, Icon]) => (
-            <V2MenuItem key={kind} label={label} onClick={() => pickFileKind(kind)}>
-              <Icon className="h-4 w-4" strokeWidth={1.75} />
-            </V2MenuItem>
+            ['document', 'مستند', 'معاينة واعتماد قبل الإرسال', 'var(--ds-sheet-violet)', FileText],
+            ['media', 'صور وفيديو', 'معاينة وتعديل وتعليق قبل الإرسال', 'var(--ds-sheet-blue)', ImageIcon],
+            ['camera', 'كاميرا', 'التقاط ومعاينة قبل الإرسال', 'var(--ds-sheet-pink)', Camera],
+            ['audio', 'صوت', 'ملف صوتي أو رسالة صوتية', 'var(--ds-sheet-orange)', AudioLines],
+            ['contact', 'جهة اتصال', 'مشاركة بطاقة جهة اتصال', 'var(--ds-sheet-cyan)', UserRound],
+            ['poll', 'استطلاع رأي', 'سؤال وخيارات للتصويت', 'var(--ds-sheet-amber)', BarChart3],
+            ['sticker', 'ملصق جديد', 'اختر ملصقاً لإرساله', 'var(--ds-sheet-green)', Sticker],
+          ] as const).map(([kind, label, desc, color, Icon]) => (
+            <V2SheetItem key={kind} label={label} desc={desc} color={color} onClick={() => pickFileKind(kind)}>
+              <Icon className="h-[22px] w-[22px]" strokeWidth={1.75} />
+            </V2SheetItem>
           ))}
+          <div aria-hidden className="mx-2 my-1 border-t" style={{ borderColor: 'var(--ds-border)' }} />
+          <V2SheetItem label="الموقع" desc="مشاركة موقع الفندق" color="var(--ds-sheet-location)" onClick={() => pickFileKind('location')}>
+            <MapPin className="h-[22px] w-[22px]" strokeWidth={1.75} />
+          </V2SheetItem>
         </V2SmartMenu>
       )}
       {quickAt && (

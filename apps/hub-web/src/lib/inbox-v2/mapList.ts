@@ -12,6 +12,7 @@ import { isMuteActive } from '../inbox/personalLists';
 import { safeChatName } from '../contacts/nameSyncPlan';
 import { realPhoneDigitsFromChat } from '../contacts/phoneMatch';
 import { stripWhatsAppFormatting } from '../inbox/whatsappPlainText';
+import { cleanDisplayName } from './waText';
 import type { V2ConvItem, V2LineOption } from '../../components/inbox-v2/types';
 
 export const fmtTime = (v: string | number) =>
@@ -130,7 +131,7 @@ export function mergeDbAndPersonal(
       ...item,
       dbId: pickDbId(dbItems, item.chatJid, item.lineId) || item.dbId,
       resolvedTitle: db?.resolved_title ?? null,
-      title: db?.resolved_title || item.title,
+      title: db?.resolved_title ? cleanDisplayName(db.resolved_title, item.title) : item.title,
       avatarUrl: item.avatarUrl,
       statusLabel: db?.status ?? item.statusLabel,
       assigneeName: db?.assigned_staff_name || item.assigneeName,

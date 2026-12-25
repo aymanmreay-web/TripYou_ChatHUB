@@ -18,7 +18,7 @@ export function V2DayDivider({ label }: { label: string }) {
       style={{ margin: '4px 0 8px' }}>
       <span className="font-semibold tabular-nums"
         style={{
-          padding: '3px 12px', borderRadius: 8, fontSize: 11.5, lineHeight: 1.5,
+          padding: '6px 16px', borderRadius: 999, fontSize: 12.5, lineHeight: 1.5,
           background: 'var(--ds-surface)', color: 'var(--ds-text-muted)',
           boxShadow: '0 1px 2px color-mix(in srgb, var(--ds-text) 12%, transparent)',
         }}>
@@ -69,15 +69,20 @@ export function V2PinnedBar({ pinned, open, index, compact, onCycle, onToggle, o
               }} />
           ))}
         </span>
-        <Pin className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75}
-          fill="currentColor" style={{ color: 'var(--ds-accent)' }} />
-        <span className="min-w-0 flex-1">
-          <b className="block truncate text-[12.5px] leading-tight">رسالة مثبتة</b>
-          <span className="block truncate text-[12px] leading-tight"
-            style={{ color: 'var(--ds-text-muted)' }}>{row.body || 'رسالة مثبّتة'}</span>
+        <span aria-hidden className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-full"
+          style={{ background: 'var(--ds-accent-soft)' }}>
+          <Pin className="h-[19px] w-[19px]" strokeWidth={1.75}
+            fill="currentColor" style={{ color: 'var(--ds-accent)' }} />
         </span>
-        <span className="shrink-0 text-[11.5px] font-bold tabular-nums"
-          style={{ color: 'var(--ds-text-muted)' }}>
+        <span className="min-w-0 flex-1">
+          <b className="block truncate text-[13.5px] leading-tight" style={{ color: 'var(--ds-accent)' }}>
+            رسالة مثبتة{row.sender_name ? ` · ${row.sender_name}` : ''}
+          </b>
+          <span className="block truncate text-[12.5px] leading-tight"
+            style={{ color: 'var(--ds-text-muted)', unicodeBidi: 'plaintext' }}>{row.body || 'رسالة مثبّتة'}</span>
+        </span>
+        <span className="shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-bold tabular-nums"
+          style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text-muted)', background: 'var(--ds-surface-muted)' }}>
           <bdi dir="ltr">{index + 1} / {pinned.length}</bdi>
         </span>
       </button>

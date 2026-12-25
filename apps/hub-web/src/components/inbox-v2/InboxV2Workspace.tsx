@@ -37,6 +37,7 @@ export function InboxV2Workspace() {
       all: live.length,
       unread: live.filter((c) => !c.isMuted && (c.unreadCount || 0) > 0).length,
       mine: live.filter((c) => c.assigneeId === user?.id).length,
+      unassigned: live.filter((c) => !c.assigneeId).length,
       pinned: live.filter((c) => c.isPinned).length,
       archived: data.conversations.filter((c) => c.isArchived).length,
       channels: data.channelConvs.length,

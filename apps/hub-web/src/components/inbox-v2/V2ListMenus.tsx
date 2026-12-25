@@ -7,15 +7,20 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import type { V2ConvItem, V2LineOption, V2RowAction } from './types';
-import { V2MenuItem, V2SmartMenu } from './V2SmartMenu';
+import {
+  Archive, BellOff, CheckCheck, Info, ListPlus, LogOut, MailOpen, Pin, Star, Trash2, Users,
+} from 'lucide-react';
+import type { V2ConvItem, V2FilterTab, V2LineOption, V2RowAction } from './types';
+import { V2MenuItem, V2SheetItem, V2SmartMenu } from './V2SmartMenu';
 import { fetchConversationLists, fetchInboxes, fetchTagCategories, toggleListItemApi } from '../../lib/inbox-v2/actions';
 import { notify } from '../overlay/notify';
 
 export interface MoreFilter { line: string; tagId: string; tagName: string; inboxLineNames: string[]; inboxName: string }
 
-export function V2MoreMenu({ x, y, lines, filter, onChange, onClose }: {
+export function V2MoreMenu({ x, y, lines, filter, counts, activeTab, onSelectTab, onChange, onClose }: {
   x: number; y: number; lines: V2LineOption[]; filter: MoreFilter;
+  counts?: Record<V2FilterTab, number>; activeTab?: V2FilterTab;
+  onSelectTab?: (t: V2FilterTab) => void;
   onChange: (f: MoreFilter) => void; onClose: () => void;
 }) {
   const [section, setSection] = useState<'root' | 'line' | 'tags' | 'inboxes'>('root');
@@ -40,6 +45,22 @@ export function V2MoreMenu({ x, y, lines, filter, onChange, onClose }: {
     <V2SmartMenu x={x} y={y} width={248} onClose={onClose}>
       {section === 'root' && (
         <>
+          {onSelectTab && counts && (
+            <>
+              {head('أقسام المحادثات')}
+              {([
+                ['pinned', 'المثبتة', Pin, 'var(--ds-sheet-blue)'], ['archived', 'المؤرشفة', Archive, 'var(--ds-sheet-slate)'],
+                ['channels', 'القنوات والمجتمعات', Users, 'var(--ds-sheet-teal)'],
+              ] as const).map(([key, label, Icon, color]) => (
+                <V2SheetItem key={key} label={label} desc={`${counts[key]} محادثة`}
+                  color={color}
+                  onClick={() => { onSelectTab(key); onClose(); }}>
+                  <Icon className="h-[22px] w-[22px]" strokeWidth={1.75} />
+                </V2SheetItem>
+              ))}
+              <div aria-hidden className="mx-2 my-1 border-t" style={{ borderColor: 'var(--ds-border)' }} />
+            </>
+          )}
           {head('تصفية إضافية')}
           <V2MenuItem label="حسب الخط" onClick={() => setSection('line')} />
           <V2MenuItem label="حسب الوسوم" onClick={() => setSection('tags')} />
@@ -142,34 +163,38 @@ export function V2RowSheet({ conv, canTrash, onAction, onOpenDetails, onClose }:
   }, []);
 
   const act = (action: V2RowAction) => { onAction(conv, action); onClose(); };
-  const items: Array<{ action: V2RowAction; label: string; danger?: boolean }> = [
-    { action: 'pin', label: conv.isPinned ? 'إلغاء التثبيت' : 'تثبيت' },
-    { action: 'archive', label: conv.isArchived ? 'إخراج من الأرشيف' : 'أرشفة' },
-    { action: 'mute', label: conv.isMuted ? 'إلغاء الكتم' : 'كتم دائماً' },
+  const items: Array<{ action: V2RowAction; label: string; danger?: boolean; icon: typeof Pin; color: string }> = [
+    { action: 'pin', label: conv.isPinned ? 'إلغاء التثبيت' : 'تثبيت', icon: Pin, color: 'var(--ds-sheet-blue)' },
+    { action: 'archive', label: conv.isArchived ? 'إخراج من الأرشيف' : 'أرشفة', icon: Archive, color: 'var(--ds-sheet-slate)' },
+    { action: 'mute', label: conv.isMuted ? 'إلغاء الكتم' : 'كتم دائماً', icon: BellOff, color: 'var(--ds-sheet-violet)' },
     ...(conv.isMuted ? [] : [
-      { action: 'mute8h' as V2RowAction, label: 'كتم 8 ساعات' },
-      { action: 'muteWeek' as V2RowAction, label: 'كتم أسبوعاً' },
+      { action: 'mute8h' as V2RowAction, label: 'كتم 8 ساعات', icon: BellOff, color: 'var(--ds-sheet-violet)' },
+      { action: 'muteWeek' as V2RowAction, label: 'كتم أسبوعاً', icon: BellOff, color: 'var(--ds-sheet-violet)' },
     ]),
-    { action: 'favorite', label: conv.isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة' },
-    { action: 'read', label: 'تعليم كمقروءة' },
-    { action: 'unread', label: 'تعليم كغير مقروءة' },
-    ...(conv.isGroup ? [{ action: 'leave' as V2RowAction, label: 'مغادرة المجموعة', danger: true }] : []),
-    ...(canTrash ? [{ action: 'trash' as V2RowAction, label: 'نقل إلى سلة المحذوفات', danger: true }] : []),
+    { action: 'favorite', label: conv.isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة', icon: Star, color: 'var(--ds-sheet-amber)' },
+    { action: 'read', label: 'تعليم كمقروءة', icon: CheckCheck, color: 'var(--ds-sheet-green)' },
+    { action: 'unread', label: 'تعليم كغير مقروءة', icon: MailOpen, color: 'var(--ds-sheet-cyan)' },
+    ...(conv.isGroup ? [{ action: 'leave' as V2RowAction, label: 'مغادرة المجموعة', danger: true, icon: LogOut, color: 'var(--ds-sheet-danger)' }] : []),
+    ...(canTrash ? [{ action: 'trash' as V2RowAction, label: 'نقل إلى سلة المحذوفات', danger: true, icon: Trash2, color: 'var(--ds-sheet-danger)' }] : []),
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-end"
-      style={{ background: 'color-mix(in srgb, var(--ds-bg) 70%, transparent)' }}
+      style={{ background: 'var(--ds-backdrop)' }}
       onClick={onClose} role="presentation">
       <div ref={sheetRef} dir="rtl" role="menu" onClick={(e) => e.stopPropagation()} onKeyDown={onNavKey}
-        className="max-h-[calc(100dvh-24px)] w-full space-y-1 overflow-y-auto rounded-t-[26px] border p-3 [container-type:inline-size] sm:mx-auto sm:mb-6 sm:max-w-[340px] sm:rounded-[12px]"
+        className="max-h-[calc(100dvh-24px)] w-full space-y-1 overflow-y-auto rounded-t-[26px] border p-3 [container-type:inline-size]"
         style={{ background: 'var(--ds-surface)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)', boxShadow: 'var(--ds-shadow-md)', paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
-        <div aria-hidden className="mx-auto mb-2 h-[5px] w-[44px] rounded-full sm:hidden"
+        <div aria-hidden className="mx-auto mb-2 h-[5px] w-[44px] rounded-full"
           style={{ background: 'var(--ds-border)' }} />
         <div className="px-2 py-1 text-sm font-extrabold">{conv.title}</div>
         {items.map((a) => (
-          <V2MenuItem key={a.action} label={a.label} danger={a.danger} onClick={() => act(a.action)} />
+          <V2SheetItem key={a.action} label={a.label} danger={a.danger} color={a.color} onClick={() => act(a.action)}>
+            <a.icon className="h-[22px] w-[22px]" strokeWidth={1.75} />
+          </V2SheetItem>
         ))}
-        <V2MenuItem label="إضافة إلى قائمة" onClick={() => setShowLists((v) => !v)} />
+        <V2SheetItem label="إضافة إلى قائمة" color="var(--ds-sheet-teal)" onClick={() => setShowLists((v) => !v)}>
+          <ListPlus className="h-[22px] w-[22px]" strokeWidth={1.75} />
+        </V2SheetItem>
         {showLists && lists.map((l) => (
           <V2MenuItem key={l.id} label={`— ${l.name}`} onClick={async () => {
             const { ok, json } = await toggleListItemApi(l.id, conv.chatJid, true);
@@ -183,7 +208,9 @@ export function V2RowSheet({ conv, canTrash, onAction, onOpenDetails, onClose }:
           <p className="px-2 py-1 text-[11px]" style={{ color: 'var(--ds-text-muted)' }}>لا قوائم متوفرة بعد</p>
         )}
         {onOpenDetails && (
-          <V2MenuItem label="التفاصيل والإسناد والحالة والقفل" onClick={() => { onOpenDetails(conv); onClose(); }} />
+          <V2SheetItem label="التفاصيل والإسناد والحالة والقفل" color="var(--ds-sheet-blue)" onClick={() => { onOpenDetails(conv); onClose(); }}>
+            <Info className="h-[22px] w-[22px]" strokeWidth={1.75} />
+          </V2SheetItem>
         )}
       </div>
     </div>

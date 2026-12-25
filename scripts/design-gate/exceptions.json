@@ -92,6 +92,7 @@
     {"path": "apps/hub-web/src/lib/inbox/bulkActions.ts", "lines": 221, "reason": "قديم فوق سقف نوعه حتى دور تفكيكه"},
     {"path": "apps/hub-web/src/lib/campaigns/protection.ts", "lines": 216, "reason": "قديم فوق سقف نوعه حتى دور تفكيكه"},
     {"path": "apps/hub-web/src/lib/profile/lockSecurityClient.ts", "lines": 209, "reason": "قديم فوق سقف نوعه حتى دور تفكيكه"},
-    {"path": "apps/hub-web/src/lib/reports/params.ts", "lines": 201, "reason": "قديم فوق سقف نوعه حتى دور تفكيكه"}
+    {"path": "apps/hub-web/src/lib/reports/params.ts", "lines": 201, "reason": "قديم فوق سقف نوعه حتى دور تفكيكه"},
+    {"path": "tests/pwa/test.ts", "lines": 410, "reason": "اختبار قديم فوق سقف الاختبار حتى تفكيكه"}
   ]
 }

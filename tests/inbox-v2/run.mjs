@@ -17,12 +17,13 @@ writeFileSync(join(tmp, 'entry.ts'), [
   `export * from ${JSON.stringify(join(R, 'apps/hub-web/src/lib/inbox-v2/mapMessages.ts'))};`,
   `export { placeMenu } from ${JSON.stringify(join(R, 'apps/hub-web/src/lib/inbox/menuPlacement.ts'))};`,
   `export * from ${JSON.stringify(join(R, 'apps/hub-web/src/lib/inbox-v2/gif.ts'))};`,
+  `export { cleanDisplayName, sanitizeMentions } from ${JSON.stringify(join(R, 'apps/hub-web/src/lib/inbox-v2/waText.tsx'))};`,
 ].join('\n'));
 await build({ entryPoints: [join(tmp, 'entry.ts')], outfile: join(tmp, 'bundle.mjs'),
   bundle: true, format: 'esm', platform: 'node', logLevel: 'error' });
 const { mapEligibleLines, mapChat, groupMapOf, mergeDbAndPersonal, splitChannels,
   memberCountLabel, dedupeDisplay, mapMessages, canDeleteForEveryone, placeMenu,
-  gifProviderStates, mapGiphyResults, mapTenorResults, mergeGifResults } =
+  gifProviderStates, mapGiphyResults, mapTenorResults, mergeGifResults, cleanDisplayName, sanitizeMentions } =
   await import(pathToFileURL(join(tmp, 'bundle.mjs')).href);
 
 // عقد الخطوط: مصفوفة مباشرة من المسار، open فقط، بصلاحيات الموظف والمدير الأعلى
@@ -286,7 +287,7 @@ const mapMsgsFix = read('apps/hub-web/src/lib/inbox-v2/mapMessages.ts');
 ok(mapMsgsFix.includes('/media/proxy?id='), 'message media via decrypt proxy');
 const workspaceFix = read('apps/hub-web/src/components/inbox-v2/InboxV2Workspace.tsx');
 ok(workspaceFix.includes('(c.unreadCount || 0) > 0).length'), 'unread count is conversations not message sum');
-ok(list.includes('flex-nowrap') && list.includes('overflow-x-auto'), 'mobile filters single scroll row');
+ok(list.includes('MOBILE_TABS') && list.includes('flex-wrap'), 'mobile filters wrap as mockup, more on later row');
 const composerFix = read('apps/hub-web/src/components/inbox-v2/V2Composer.tsx');
 ok(composerFix.includes('input.accept = ACCEPT[kind]') && !composerFix.includes('requestAnimationFrame(() => fileRef'),
   'file picker synchronous in user gesture');
@@ -299,5 +300,62 @@ ok(avatarFix.includes('onError') && avatarFix.includes('initialsOf'), 'avatar fa
 const apiFix = read('apps/hub-web/src/lib/inbox-v2/api.ts');
 ok(apiFix.includes('warnings.push'), 'list fetch failures surfaced not swallowed');
 
+// إصلاح لقطات المالك 2026-12-23 مساءً: لا معرف خام، تنسيق واتساب،
+// توقيع مفصول، أوراق سفلية ملونة، إشعار واحد أسفل، غلاف ثابت،
+// صور بديلة فورية، قائمة بلا «عرض المزيد»، تنقل أربعة بنود.
+ok(cleanDisplayName('43980549013566@lid') === 'مشارك', 'raw lid name sanitized');
+ok(cleanDisplayName('116441646911738') === 'مشارك', 'raw digits name sanitized');
+ok(cleanDisplayName('Maya Haddad') === 'Maya Haddad', 'real name kept');
+ok(sanitizeMentions('أهلا @43980549013566 تابع') === 'أهلا @مشارك تابع', 'raw mention sanitized');
+const grpConv23 = { ...grp, title: 'فريق الحجوزات', isGroup: true, lineId: 'MasterNew', chatJid: '111@g.us' };
+const mappedRaw23 = mapMessages([
+  { key: { id: 'x1', remoteJid: '111@g.us', fromMe: false, participant: '43980549013566@lid' },
+    pushName: '43980549013566@lid', messageTimestamp: 1766500000,
+    message: { extendedTextMessage: { text: 'تم *التأكيد* @43980549013566',
+      contextInfo: { stanzaId: 'x0', participant: '43980549013566@lid',
+        quotedMessage: { conversation: 'سابق' } } } } },
+  { key: { id: 'x2', remoteJid: '111@g.us', fromMe: true }, messageTimestamp: 1766500060,
+    message: { conversation: 'تمام، أرسلت التأكيد.\n\nأيمن مريعي · مدير الحجوزات · واتساب الرئيسي' } },
+], grpConv23, new Set(), new Set());
+ok(mappedRaw23[0].senderName === 'مشارك' && mappedRaw23[0].quoted.senderName === 'مشارك',
+  'sender and quoted raw ids never displayed');
+ok(mappedRaw23[1].signature?.includes('واتساب الرئيسي') && !mappedRaw23[1].body.includes('واتساب الرئيسي'),
+  'outgoing signature split from body');
+const bubble23 = read('apps/hub-web/src/components/inbox-v2/V2MessageBubble.tsx');
+ok(bubble23.includes('WaText') && bubble23.includes("calc(86% - 36px)") && bubble23.includes("'fit-content'"),
+  'bubble whatsapp formatting and mockup width');
+const composer23 = read('apps/hub-web/src/components/inbox-v2/V2Composer.tsx');
+ok(!composer23.includes('للإرسال ·') && composer23.includes("compact ? 'اكتب رسالتك...'"),
+  'no explanatory hint, mobile placeholder as mockup');
+ok(['ملصق جديد','معاينة واعتماد قبل الإرسال','مشاركة موقع الفندق','إرفاق']
+  .every((t) => composer23.includes(t)), 'attach sheet items descriptions sticker');
+const menus23 = read('apps/hub-web/src/components/inbox-v2/V2ListMenus.tsx');
+ok(!menus23.includes('sm:max-w-[340px]') && menus23.includes('V2SheetItem'),
+  'row menu always bottom sheet with colored items');
+const smart23 = read('apps/hub-web/src/components/inbox-v2/V2SmartMenu.tsx');
+ok(smart23.includes('rgba(15, 23, 42, 0.45)') && !smart23.includes('ds-bg) 70%'),
+  'sheet backdrop dark not washed');
+const toaster23 = read('apps/hub-web/src/components/common/Toaster.tsx');
+ok(toaster23.includes('84px') && !toaster23.includes('top-4'), 'single toast bottom, never covering header');
+const shell23 = read('apps/hub-web/src/components/layout/AppShell.tsx');
+ok(shell23.includes('fixed inset-0') && shell23.includes("setProperty('zoom'"),
+  'shell23 fixed height and wide-viewport zoom calibration');
+const globals23 = read('apps/hub-web/src/app/globals.css');
+ok(globals23.includes('overflow-x: clip'), 'document never overflows or shrink-to-fits');
+const avatar23 = read('apps/hub-web/src/components/inbox-v2/V2Avatar.tsx');
+ok(avatar23.includes('initialsOf') && avatar23.includes('opacity'), 'avatar initials immediate under photo');
+const avatarRoute23 = read('apps/hub-web/src/app/api/avatars/[jid]/route.ts');
+ok(avatarRoute23.includes('negativeCache') && avatarRoute23.includes('max-age=3600'),
+  'avatar negative cache at live volume');
+ok(!list.includes('>عرض المزيد<') && list.includes('IntersectionObserver'),
+  'list continuous scroll, no load-more button or empty gap');
+const tabsLib23 = read('apps/hub-web/src/lib/pwa/tabs.ts');
+const tabsBlock = tabsLib23.slice(tabsLib23.indexOf('MOBILE_TABS'), tabsLib23.indexOf('];', tabsLib23.indexOf('MOBILE_TABS')));
+ok(tabsBlock.indexOf("'chats'") < tabsBlock.indexOf("'contacts'")
+  && tabsBlock.indexOf("'contacts'") < tabsBlock.indexOf("'tasks'")
+  && tabsBlock.indexOf("'tasks'") < tabsBlock.indexOf("'more'")
+  && !tabsBlock.includes('notifications'), 'bottom nav four items as mockup');
+
+console.log
 console.log(`inbox-v2: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

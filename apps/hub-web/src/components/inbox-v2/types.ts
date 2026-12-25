@@ -5,7 +5,7 @@
  */
 import type { ChatKind } from '../../lib/inbox/chatKind';
 
-export type V2FilterTab = 'all' | 'unread' | 'mine' | 'pinned' | 'archived' | 'channels';
+export type V2FilterTab = 'all' | 'unread' | 'mine' | 'unassigned' | 'pinned' | 'archived' | 'channels';
 export type V2InfoTab = 'chat' | 'group' | 'tasks' | 'activity';
 export type V2RowAction = 'pin' | 'archive' | 'mute' | 'favorite' | 'read' | 'unread' | 'trash' | 'leave' | 'mute8h' | 'muteWeek';
 
@@ -64,6 +64,8 @@ export interface V2Message {
   mediaType?: 'text' | 'image' | 'video' | 'audio' | 'document' | 'sticker' | 'location' | 'contact' | 'poll';
   mediaUrl?: string;
   fileName?: string;
+  contactName?: string;
+  contactPhone?: string;
   isDeleted?: boolean;
   deletedKind?: 'for_me' | 'for_everyone';
   isEdited?: boolean;

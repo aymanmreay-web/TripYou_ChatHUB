@@ -162,9 +162,9 @@ check('التثبيت: مصفوفة حالة واجهة التثبيت', () => {
   assert.equal(resolveInstallUiState({ standalone: false, hasDeferredPrompt: false, platform: 'desktop' }), 'hidden');
 });
 
-check('التبويبات: خمس وجهات بالترتيب التعاقدي و«المزيد» بلا مسار', () => {
-  assert.deepEqual(MOBILE_TABS.map((t) => t.key), ['chats', 'tasks', 'contacts', 'notifications', 'more']);
-  assert.equal(MOBILE_TABS[4].href, null);
+check('التبويبات: أربع وجهات بترتيب التخيلية و«المزيد» بلا مسار', () => {
+  assert.deepEqual(MOBILE_TABS.map((t) => t.key), ['chats', 'contacts', 'tasks', 'more']);
+  assert.equal(MOBILE_TABS[3].href, null);
   assert.equal(MOBILE_TABS[0].href, '/inbox');
 });
 
@@ -173,7 +173,7 @@ check('التبويبات: التبويب النشط من المسار', () => {
   assert.equal(activeTabForPath('/inbox'), 'chats');
   assert.equal(activeTabForPath('/module/tasks'), 'tasks');
   assert.equal(activeTabForPath('/module/contacts'), 'contacts');
-  assert.equal(activeTabForPath('/module/notifications'), 'notifications');
+  assert.equal(activeTabForPath('/module/notifications'), 'more');
   assert.equal(activeTabForPath('/module/campaigns'), null);
   assert.equal(activeTabForPath('/settings'), null);
 });
@@ -291,8 +291,8 @@ check('المهام والجهات والمفضلة والردود: نفس مس�
 
 check('عمق الوارد: بحث وقفل خادمي في الواجهة الجديدة', () => {
   const pane = read('apps/hub-web/src/components/inbox-v2/V2ChatHeader.tsx');
-  assert.ok(pane.includes('ابحث داخل الرسائل'), 'بحث داخل المحادثة');
-  const details = read('apps/hub-web/src/components/inbox-v2/V2DetailsPane.tsx');
+  assert.ok(pane.includes('ابحث داخل هذه المحادثة'), 'بحث داخل المحادثة');
+  const details = read('apps/hub-web/src/lib/inbox-v2/api.ts');
   assert.ok(details.includes('/api/conversations/locks'), 'القفل عبر المسار الخادمي');
   const list = read('apps/hub-web/src/components/inbox-v2/V2ConversationList.tsx');
   assert.ok(list.includes('isLocked'), 'شارة القفل في الصف');

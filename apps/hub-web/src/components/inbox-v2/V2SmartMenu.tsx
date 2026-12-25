@@ -72,7 +72,7 @@ export function V2SmartMenu({ x, y, width = 256, onClose, children }: Props) {
   if (isMobile) {
     return (
       <div className="fixed inset-0 z-50 flex items-end" role="presentation" onClick={onClose}
-        style={{ background: 'color-mix(in srgb, var(--ds-bg) 70%, transparent)' }}>
+        style={{ background: 'var(--ds-backdrop)' }}>
         <div ref={ref} dir="rtl" role="menu" onClick={(e) => e.stopPropagation()} onKeyDown={onNavKey}
           className="max-h-[calc(100dvh-24px)] w-full space-y-1 overflow-y-auto rounded-t-[26px] border p-3 [container-type:inline-size]"
           style={{ ...surface, paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
@@ -116,6 +116,35 @@ export function V2MenuItem({ label, danger, onClick, children }: {
       style={{ color: danger ? 'var(--ds-danger)' : 'var(--ds-text)' }}
     >
       {children}<span className="truncate">{label}</span>
+    </button>
+  );
+}
+
+/** بند ورقة سفلية كما التخيلية: أيقونة بيضاء في مربع ملون 44px،
+ * عنوان عريض ووصف تحته، وارتفاع كبير للمس. */
+export function V2SheetItem({ label, desc, color, danger, onClick, children }: {
+  label: string; desc?: string; color?: string; danger?: boolean;
+  onClick: () => void; children?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button" role="menuitem" onClick={onClick}
+      className="flex min-h-[64px] w-full items-center gap-3 rounded-[12px] px-2 py-2 text-right transition-opacity duration-200 hover:opacity-80 [@container(max-width:350px)]:min-h-[48px]"
+      style={{ color: danger ? 'var(--ds-danger)' : 'var(--ds-text)' }}
+    >
+      {children && (
+        <span aria-hidden className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-[12px] [@container(max-width:350px)]:h-[36px] [@container(max-width:350px)]:w-[36px]"
+          style={{ background: color || 'var(--ds-accent)', color: 'var(--ds-on-color)' }}>
+          {children}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[16px] font-bold leading-snug [@container(max-width:350px)]:text-[13.5px]">{label}</span>
+        {desc && (
+          <span className="mt-0.5 block truncate text-[13px] leading-snug [@container(max-width:350px)]:text-[11.5px]"
+            style={{ color: 'var(--ds-text-muted)' }}>{desc}</span>
+        )}
+      </span>
     </button>
   );
 }

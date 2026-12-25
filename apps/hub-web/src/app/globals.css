@@ -367,10 +367,14 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 }
+
+/* المستند لا يتمرر ولا يفيض أفقياً: لا تنزاح الترويسة ولا فراغ تحت المؤلف ولا تصغير لاحتواء عريض. */
+html, body { height: 100%; overflow-x: clip; overscroll-behavior: none; }
+body { position: relative; }
 
 /* Tabular numbers for timers, counters and phone numbers */
 .tabular-nums {
@@ -413,7 +417,6 @@
   border: 1px solid var(--border-subtle);
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
-
 /* Frosted Glassmorphism Badges for "Coming Soon" */
 .badge-glass {
   background: rgba(255, 255, 255, 0.08);
@@ -425,7 +428,6 @@ html.light .badge-glass {
   background: rgba(0, 0, 0, 0.05);
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
-
 /* Chat Bubbles — نظام v1 المعتمد: الصادرة بلون الهوية، الواردة زجاجية بحد ناعم، وذيل لكل جهة */
 .bubble-user {
   background: var(--bubble-user-bg, var(--primary));
@@ -433,7 +435,6 @@ html.light .badge-glass {
   border-radius: 1.35rem 1.35rem 0.35rem 1.35rem;
   box-shadow: 0 4px 15px -3px var(--primary-glow);
 }
-
 .dark .bubble-user {
   background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 78%, #ffffff) 100%);
   box-shadow: 0 4px 20px -4px var(--primary-glow);
@@ -1531,7 +1532,6 @@ html.theme-glow textarea:focus-visible { outline: 2px solid var(--g2); outline-o
     opacity: 1 !important;
   }
 }
-
 
 /* ═══════════════════════════════════════════════════════════════════════
    واجهة الجوال الأكبر والأرتب (أمر المالك 2026-12-01 — DISPLAY-GROUP §3):

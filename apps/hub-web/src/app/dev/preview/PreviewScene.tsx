@@ -13,6 +13,8 @@ import { MobileStage3Scene } from './MobileStage3Scene';
 import { MeetingsPreviewScene } from './MeetingsPreviewScene';
 import { OverlayProvider } from '../../../components/overlay/OverlayProvider';
 import { buildFixtureContextValue } from './fixtures/context';
+import { AppShell } from '../../../components/layout/AppShell';
+import { InboxV2Workspace } from '../../../components/inbox-v2/InboxV2Workspace';
 
 export type { PreviewSceneName } from './scenes';
 
@@ -39,6 +41,19 @@ export function PreviewScene({ scene, theme: initialTheme, mode: initialMode }: 
           <MeetingsPreviewScene />
         </div>
       </OverlayProvider>
+    );
+  }
+  if (scene === 'inbox') {
+    // مشهد قياس المحادثات الحقيقية بالهيكل الكامل؛ البيانات تُحقن من
+    // حزام اللقطات عبر اعتراض مسارات API فلا بيانات ثابتة في الواجهة.
+    return (
+      <AppContext.Provider value={contextValue as never}>
+        <div data-preview-scene={scene} data-preview-ready="true">
+          <AppShell>
+            <InboxV2Workspace />
+          </AppShell>
+        </div>
+      </AppContext.Provider>
     );
   }
   return (
