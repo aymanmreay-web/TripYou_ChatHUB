@@ -20,7 +20,7 @@ import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  MessageCircle, ListChecks, Users, Bell, CircleUserRound, LayoutGrid, Star, Send,
+  MessageCircle, ListChecks, Users, Bell, LayoutGrid, Star, Send,
   MessageSquareQuote, Video, BarChart2, UserCircle, LayoutDashboard,
   PhoneCall, Inbox, Tags, Users2, UserCheck, Shield, PenTool,
   Share2, FileSpreadsheet, History, Activity, Megaphone, Zap, Smile, Moon, BellRing, Sparkles,
@@ -49,7 +49,7 @@ const TAB_ICONS: Record<MobileTabKey, LucideIcon> = {
   tasks: ListChecks,
   contacts: Users,
   notifications: Bell,
-  more: CircleUserRound,
+  more: LayoutGrid,
 };
 
 const TAB_LABELS: Record<MobileTabKey, string> = {
@@ -97,7 +97,7 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
 };
 
 /** وحدات تظهر كأقسام مستقلة في التبويبات — لا تُكرَّر في شبكة «المزيد» */
-const TAB_MODULE_KEYS = new Set(['inbox', 'tasks', 'contacts', 'profile']);
+const TAB_MODULE_KEYS = new Set(['inbox', 'tasks', 'contacts', 'notifications', 'profile']);
 
 export function MobileTabBar() {
   const pathname = usePathname() || '/';
@@ -169,7 +169,7 @@ export function MobileTabBar() {
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           dir="rtl"
         >
-          <div className="flex h-[56px] items-stretch">
+          <div className="flex h-[52px] items-stretch">
             {MOBILE_TABS.map((tab) => {
               const Icon = TAB_ICONS[tab.key];
               const isActive = activeTab === tab.key;
@@ -181,7 +181,7 @@ export function MobileTabBar() {
                       aria-hidden="true"
                     />
                     {tab.key === 'chats' && chatsBadge && (
-                      <span className="absolute -top-1.5 end-[-10px] flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold tabular-nums text-white">
+                      <span className="absolute -top-1.5 end-[-10px] flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-bold tabular-nums text-white">
                         {chatsBadge}
                       </span>
                     )}
@@ -194,7 +194,7 @@ export function MobileTabBar() {
                     )}
                   </span>
                   <span
-                    className={`text-[11px] font-bold leading-none ${
+                    className={`text-[10.5px] font-semibold leading-none ${
                       isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
                     }`}
                   >
@@ -202,8 +202,8 @@ export function MobileTabBar() {
                   </span>
                 </>
               );
-              const cls = 'mx-1 my-1.5 flex min-w-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-2xl py-1'
-                + (isActive ? ' bg-[var(--accent-soft)]' : '');
+              const cls =
+                'flex min-w-[48px] flex-1 flex-col items-center justify-center gap-1 py-1';
               if (tab.key === 'more') {
                 return (
                   <button

@@ -86,8 +86,7 @@ function collect(opts) {
   if (opts.files.length) return opts.files.map((f) => ({ abs: path.resolve(process.cwd(), f), isNew: true }));
   const files = [
     ...walk(path.join(ROOT, 'apps/hub-web/src/design-system'), []),
-    ...walk(path.join(ROOT, 'apps/hub-web/src/components/inbox-v2'), []),
-    ...walk(path.join(ROOT, 'apps/hub-web/src/lib/inbox-v2'), []),
+    ...walk(path.join(ROOT, 'apps/hub-web/src/app/inbox-v2'), []),
     ...walk(path.join(ROOT, 'apps/hub-web/src/app/api/settings/appearance'), []),
     ...walk(path.join(ROOT, 'scripts/design-gate'), []),
     ...walk(path.join(ROOT, 'tests/design-system'), []),

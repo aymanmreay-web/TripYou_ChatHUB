@@ -7,18 +7,6 @@ import { requireStaff } from '../../../../lib/serverAuth';
 const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://evo.69.62.122.89.sslip.io';
 const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY || '';
 
-// ذاكرة سلبية: معرف بلا صورة لا يعيد مناداة المحرك في كل رسم قائمة،
-// فلا تتكدس مئات الطلبات المعلقة وتترك أماكن الصور فارغة عند الحجم الحي.
-const negativeCache = new Map<string, number>();
-const NEGATIVE_TTL_MS = 60 * 60 * 1000;
-function avatarNotFound(jid: string) {
-  negativeCache.set(jid, Date.now());
-  return NextResponse.json(
-    { error: 'Avatar not found' },
-    { status: 404, headers: { 'Cache-Control': 'public, max-age=3600' } },
-  );
-}
-
 // مجلد التخزين المحلي الدائم
 const PUBLIC_AVATARS_DIR = path.join(process.cwd(), 'public', 'avatars');
 try {
@@ -37,7 +25,7 @@ async function downloadAndSaveAvatar(url: string, jid: string): Promise<string |
     const publicUrl = `/avatars/${cleanJid}.jpg`;
 
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const timer = setTimeout(() => ctrl.abort(), 8000);
     const res = await fetch(url, { signal: ctrl.signal });
     clearTimeout(timer);
 
@@ -69,13 +57,6 @@ export async function GET(
 
   const { searchParams } = new URL(req.url);
   const instance = searchParams.get('instance') || 'Master';
-  const negAt = negativeCache.get(jid);
-  if (negAt && Date.now() - negAt < NEGATIVE_TTL_MS) {
-    return NextResponse.json(
-      { error: 'Avatar not found' },
-      { status: 404, headers: { 'Cache-Control': 'public, max-age=3600' } },
-    );
-  }
   const cleanJid = jid.replace(/[^a-zA-Z0-9_-]/g, '_');
   const localFilePath = path.join(PUBLIC_AVATARS_DIR, `${cleanJid}.jpg`);
 
@@ -134,7 +115,7 @@ export async function GET(
   try {
     const evoHeaders = { apikey: EVOLUTION_API_KEY, 'Content-Type': 'application/json' };
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const timer = setTimeout(() => ctrl.abort(), 6000);
 
     const res = await fetch(`${EVOLUTION_URL}/chat/fetchProfilePictureUrl/${instance}`, {
       method: 'POST',
@@ -176,5 +157,5 @@ export async function GET(
     console.error(`[Avatar Route] Error fetching avatar for ${jid}:`, err?.message);
   }
 
-  return avatarNotFound(jid);
+  return NextResponse.json({ error: 'Avatar not found' }, { status: 404 });
 }

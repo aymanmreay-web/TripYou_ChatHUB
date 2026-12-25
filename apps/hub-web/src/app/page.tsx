@@ -2,13 +2,13 @@
 
 import React from 'react';
 import { AppShell } from '../components/layout/AppShell';
-import { InboxV2Workspace } from '../components/inbox-v2/InboxV2Workspace';
+import { InboxRoot } from '../components/inbox/InboxRoot';
 
 export default function HomePage() {
 
   return (
     <AppShell>
-      <InboxV2Workspace />
+      <InboxRoot />
     </AppShell>
   );
 }

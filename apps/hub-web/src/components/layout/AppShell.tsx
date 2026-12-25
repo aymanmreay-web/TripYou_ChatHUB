@@ -72,12 +72,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // الجوالة المصممة)، وشريط التبويبات يبقى للتنقّل الرئيسي.
   const drillSection = sectionForPath(pathname);
 
-  // مسار المحادثات يحمل حشوته بنفسه (12px سطح مكتب وملء الشاشة جوالاً
-  // بقياسات المحاكاة)، فلا حشوة محتوى من الهيكل فوقه حتى لا تتضاعف.
-  const isConversations = pathname === '/' || pathname === '/inbox'
-    || Boolean(pathname?.startsWith('/inbox/'))
-    || pathname === '/dev/preview/inbox';
-
   useEffect(() => {
     if (authStatus === 'anonymous') {
       router.replace('/login');
@@ -97,32 +91,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('visibilitychange', sync);
   }, []);
 
-  // معايرة مقياس الجوال على عرض تصميم المحاكاة (412px): بعض متصفحات
-  // الجوال تفتح الصفحة بمنفذ عرض تخطيطي أوسع بكثير من الشاشة
-  // (وضع سطح المكتب أو كثافة عرض منخفضة) فتظهر الواجهة بنصف حجمها.
-  // عند لمس خشن وعرض بين 520 و1023 نعيد تحجيم الجذر حتى يصير عرض
-  // التخطيط 412 كما إطار المحاكاة، فتطابق النسب لقطة التخيلية.
-  useEffect(() => {
-    const root = document.documentElement;
-    const apply = () => {
-      const w = window.innerWidth;
-      const coarse = window.matchMedia('(pointer: coarse)').matches;
-      if (coarse && w >= 520 && w <= 1023) {
-        root.style.setProperty('zoom', String(Math.min(2, w / 412)));
-      } else {
-        root.style.removeProperty('zoom');
-      }
-    };
-    apply();
-    window.addEventListener('resize', apply);
-    window.addEventListener('orientationchange', apply);
-    return () => {
-      window.removeEventListener('resize', apply);
-      window.removeEventListener('orientationchange', apply);
-      root.style.removeProperty('zoom');
-    };
-  }, []);
-
   if (authStatus !== 'active') {
     return <TripYouLoader />;
   }
@@ -132,7 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <ShellProvider>
     <VoiceOfficeProvider>
     <MobileShellProvider>
-    <div className="fixed inset-0 overflow-hidden bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
+    <div className="h-dvh max-h-dvh overflow-hidden bg-[var(--bg-main)] text-[var(--text-main)] flex flex-col font-sans transition-colors duration-200">
       <InboxAppearanceLoader />
       {drillSection ? (
         <SectionSidebar section={drillSection} />
@@ -144,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className={`flex-1 min-h-0 flex flex-col transition-[margin] duration-300 ${drillSection ? 'lg:mr-[280px]' : railPinned ? 'lg:mr-rail-open' : 'lg:mr-rail'}`}>
-        <main className={`flex-1 min-h-0 overflow-hidden flex flex-col ${isConversations ? 'p-0' : 'p-2 sm:p-3'}`}>{children}</main>
+        <main className="flex-1 min-h-0 p-2 sm:p-3 overflow-hidden flex flex-col">{children}</main>
       </div>
 
       {/* PWA-1: شريط تبويبات الجوال (FOUNDATIONS) يحل محل MobileNav —

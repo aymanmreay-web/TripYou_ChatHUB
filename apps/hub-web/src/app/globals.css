@@ -367,14 +367,10 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: clip;
+    overflow-x: hidden;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 }
-
-/* المستند لا يتمرر ولا يفيض أفقياً: لا تنزاح الترويسة ولا فراغ تحت المؤلف ولا تصغير لاحتواء عريض. */
-html, body { height: 100%; overflow-x: clip; overscroll-behavior: none; }
-body { position: relative; }
 
 /* Tabular numbers for timers, counters and phone numbers */
 .tabular-nums {
@@ -417,6 +413,7 @@ body { position: relative; }
   border: 1px solid var(--border-subtle);
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
+
 /* Frosted Glassmorphism Badges for "Coming Soon" */
 .badge-glass {
   background: rgba(255, 255, 255, 0.08);
@@ -428,6 +425,7 @@ html.light .badge-glass {
   background: rgba(0, 0, 0, 0.05);
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
+
 /* Chat Bubbles — نظام v1 المعتمد: الصادرة بلون الهوية، الواردة زجاجية بحد ناعم، وذيل لكل جهة */
 .bubble-user {
   background: var(--bubble-user-bg, var(--primary));
@@ -435,6 +433,7 @@ html.light .badge-glass {
   border-radius: 1.35rem 1.35rem 0.35rem 1.35rem;
   box-shadow: 0 4px 15px -3px var(--primary-glow);
 }
+
 .dark .bubble-user {
   background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 78%, #ffffff) 100%);
   box-shadow: 0 4px 20px -4px var(--primary-glow);
@@ -1473,6 +1472,117 @@ html.theme-glow textarea:focus-visible { outline: 2px solid var(--g2); outline-o
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   مطابقة الجوال — W-02 نافذة المحادثة (أمر المالك 2026-11-27)
+   الرموز من ملف التصميم المعتمد حرفيًا (قياسات مباشرة من CSS
+   التصميم ومن عناصره المرسومة، داكنًا وفاتحًا). نطاقها .mobile-conv
+   فقط (جذر MobileConversation) — سطح المكتب وبقية النوافذ لا تتأثر.
+   ثيم Purple هو ثيم التصميم المرسوم فقيمه صريحة؛ بقية العائلات
+   تأخذ قيم فقاعاتها/أسطحها الخاصة عبر احتياطيات var() (مطابقة
+   بنيوية كما أقرّت الخطة). خصوصية القواعد (0,3,0) تتقدّم عمدًا على
+   أشكال استوديو المظهر html[data-bubble] داخل هذه النافذة فقط:
+   هندسة فقاعات الجوال محكومة بالتصميم المعتمد.
+   ═══════════════════════════════════════════════════════════════ */
+html.theme-purple:not(.light) {
+  --chat-peer-bg: #1b1132;
+  --chat-peer-border: #241640;
+  --chat-peer-text: #faf5ff;
+  --chat-field-bg: #140b28;
+  --chat-sep-bg: #170d2e;
+  --chat-line: #241640;
+  --chat-tick-read: #38bdf8;
+}
+html.theme-purple.light {
+  --chat-peer-bg: #ffffff;
+  --chat-peer-border: #e7def7;
+  --chat-peer-text: #1e1233;
+  --chat-field-bg: #f5f0ff;
+  --chat-sep-bg: #f4eeff;
+  --chat-line: #e7def7;
+  --chat-tick-read: #0284c7;
+}
+/* نص التصميم الثانوي (--sub) داخل النافذة بدل رمادي الإنتاج العام */
+html.theme-purple:not(.light) .mobile-conv {
+  --text-muted: #a78bca;
+}
+html.theme-purple.light .mobile-conv {
+  --text-muted: #6d5b8f;
+}
+
+.mobile-conv .bubble-user.bubble-user {
+  background-color: var(--primary);
+  background-image: var(--bubble-user-bg);
+  border-radius: 16px 16px 16px 5px;
+  box-shadow: none;
+  font-size: 13.5px;
+  line-height: 1.65;
+  padding: 8px 11px 6px;
+}
+.mobile-conv .bubble-peer.bubble-peer {
+  background: var(--chat-peer-bg, var(--bubble-peer-bg));
+  color: var(--chat-peer-text, var(--bubble-peer-text));
+  border-color: var(--chat-peer-border, var(--bubble-peer-border));
+  border-radius: 16px 5px 16px 16px;
+  box-shadow: none;
+  font-size: 13.5px;
+  line-height: 1.65;
+  padding: 8px 11px 6px;
+}
+/* صف الفقاعة: فجوة أفاتار المجموعة 7px كما في التصميم، وبعرض
+   الحاوية كاملًا كما في التصميم (.mrow كتلي العرض) — بدونه ينكمش
+   الصفّ على محتواه فتُحسب نسبة الفقاعة القصوى منه هو */
+.mobile-conv .msg-row {
+  gap: 7px;
+  width: 100%;
+}
+/* جذر الفقاعة بعرض الحاوية كاملًا داخل هذه النافذة: بدونه تنكمش
+   حاوية الصفّ على محتواها فتُحسب max-width:78% من العرض المنكمش
+   نفسه وتضيق الفقاعات المتوسطة وتنكسر أسطرها؛ في التصميم صفّ
+   الرسالة بعرض قائمة الرسائل كاملًا والفقاعة بحدّها الأقصى منه */
+.mobile-conv .group\/msg {
+  width: 100%;
+}
+/* علامتا «قُرئت/شُغّلت»: لون التصميم --tick-read وبلا توهّج.
+   الخصوصية (0,3,0) تتقدّم عمدًا على قاعدة html.light القديمة التي
+   تلوّن text-cyan-200 بدرجة داكنة في الوضع الفاتح */
+.mobile-conv .bubble-user [data-status='read'],
+.mobile-conv .bubble-user [data-status='played'] {
+  color: var(--chat-tick-read, #38bdf8);
+}
+.mobile-conv .bubble-user [data-status='read'] svg,
+.mobile-conv .bubble-user [data-status='played'] svg {
+  filter: none;
+}
+/* خط فقاعات التصميم: Readex أولًا كما في مكدّس التصميم حرفيًا
+   (الإنتاج يحمّل العائلة نفسها باسم Readex Pro Variable) — داخل
+   فقاعات هذه النافذة فقط؛ بقية التطبيق على --font-ui كما هو */
+.mobile-conv .bubble-user.bubble-user,
+.mobile-conv .bubble-peer.bubble-peer {
+  font-family: 'Readex Pro Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+}
+/* صورة داخل الفقاعة: قاعدة التصميم حرفيًا (.bubble img.photo):
+   عرض كامل بحدّ أقصى 230px، استدارة 10px، وارتفاع بنسبة الصورة
+   الطبيعية — بدل إطار 288×192 الثابت */
+.mobile-conv .msg-img-frame {
+  width: 100%;
+  max-width: 230px;
+  height: auto;
+  border-radius: 10px;
+}
+.mobile-conv .msg-img-frame img {
+  height: auto;
+  border-radius: 10px;
+}
+
+/* خط مؤلّف التصميم 13.5px داخل هذه النافذة — يتقدّم على قاعدة
+   16px العامة أعلاه (منع تكبير iOS) بقرار مطابقة واعٍ: المقايضة
+   موثّقة في حكم بوابة الحزمة. */
+@media (max-width: 1023.5px) {
+  .mobile-conv textarea {
+    font-size: 13.5px !important;
+  }
+}
+
 /* ===== اللودر المعتمد لشعار TripYou والحلقة الدوّارة لغير المقروء ===== */
 @keyframes tyAssemble {
   from {
@@ -1532,6 +1642,7 @@ html.theme-glow textarea:focus-visible { outline: 2px solid var(--g2); outline-o
     opacity: 1 !important;
   }
 }
+
 
 /* ═══════════════════════════════════════════════════════════════════════
    واجهة الجوال الأكبر والأرتب (أمر المالك 2026-12-01 — DISPLAY-GROUP §3):

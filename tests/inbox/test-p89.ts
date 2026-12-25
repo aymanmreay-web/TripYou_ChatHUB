@@ -482,7 +482,39 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   eq(renderWhatsAppText(''), null, 'fmt: empty content → null');
 }
 
-/* 7) عقود مصدرية لمكونات محذوفة — حُذفت مع واجهاتها (2026-12-22) */
+/* ═══════════════ 7) WP5: عقود مصدرية (النقل والتجميع والبطاقة) ═══════════════ */
+
+{
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+  const sidebar = read('components/navigation/Sidebar.tsx');
+  const composer = read('components/inbox/Composer.tsx');
+  const messageList = read('components/inbox/MessageList.tsx');
+  const bubble = read('components/inbox/MessageBubble.tsx');
+  const header = read('components/inbox/ConversationHeader.tsx');
+  const card = read('components/inbox/ContactCard.tsx');
+  const ticks = read('components/inbox/MessageStatus.tsx');
+
+  ok(!sidebar.includes('النظام متصل ونشط'), 'wp5-src: system chip removed from rail (G24)');
+  ok(!sidebar.includes('تسخين آمن'), 'wp5-src: warmup chip removed from rail (G24)');
+  ok(composer.includes('data-composer-status'), 'wp5-src: composer hosts the status row (G24)');
+  ok(composer.includes('AR.chat.systemOnline') && composer.includes('AR.chat.warmupChip'), 'wp5-src: composer chips read AR texts');
+  ok(messageList.includes('groupMessages(messages, selectedMsgIds)'), 'wp5-src: MessageList renders groups with selection break-out');
+  ok(bubble.includes('max-w-bubble bubble-pad text-base-ui'), 'wp5-src: bubble uses plan tokens (560px / 8×12 / 14px)');
+  ok(bubble.includes('renderWhatsAppText(display.body)'), 'wp5-src: bubble body goes through the WhatsApp formatter');
+  ok(bubble.includes('MessageStatusTicks'), 'wp5-src: bubble renders the six-state ticks');
+  ok(ticks.includes("case 'played'") && ticks.includes('AR.chat.statusPlayed'), 'wp5-src: played state rendered with Arabic label');
+  ok(ticks.includes("status === 'failed'") && ticks.includes('AR.chat.statusRetry'), 'wp5-src: failed state offers retry');
+  ok(header.includes('onOpenContactCard') && header.includes('avatar-ring p-[2px]'), 'wp5-src: header photo ring animated + opens contact card');
+  // البطاقة المشتركة الواحدة كما بنتها WP7 عند بوابتها — تُستهلك حرفياً
+  // (ملاحظة توجيه المنسق: نسخة WP7 هي المعتمدة ومسودة WP5 حُذفت)
+  ok(card.includes('WP7 (إضافة المالك على صفحة الرؤية)'), 'wp5-src: shared ContactCard is WP7 gated version, consumed verbatim');
+  ok(card.includes("method: 'PUT'") && card.includes('/api/contacts/check'), 'wp5-src: contact card saves through the existing contacts API');
+  ok(card.includes('const T = AR.infoPanel') && card.includes('T.editDirect') && card.includes('T.cardTitle'), 'wp5-src: contact card quick-read + direct-edit with its AR texts');
+  const inbox = read('components/inbox/NativeChatInbox.tsx');
+  ok(inbox.includes('<ContactCard') && inbox.includes('jid={activeConversation.chat_jid}') && inbox.includes('onChanged={handleContactCardChanged}'), 'wp5-src: header path renders the shared card with instant reflection');
+}
+
 /* ═══════════════ 8) P3: حالات الإيصال الأربع متميزة + ترقية أحادية ═══════════════ */
 
 {
@@ -537,7 +569,37 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
     'p4: falls back to conversation line'
   );
   eq(senderAvatarSrc({ sender_name: 'x' } as any), undefined, 'p4: no participant → no src (initials fallback)');
-  // عقود مصدرية لفقاعة محذوفة حُذفت مع واجهتها (2026-12-22)
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const list = fs.readFileSync(path.join(SRC, 'components/inbox/MessageList.tsx'), 'utf8');
+  const bubble = fs.readFileSync(path.join(SRC, 'components/inbox/MessageBubble.tsx'), 'utf8');
+  const album = fs.readFileSync(path.join(SRC, 'components/inbox/AlbumBubble.tsx'), 'utf8');
+  // المسار المجمّع (الافتراضي) يمرّر isGroupFirst للفقاعات المفردة كما للألبوم
+  ok((list.match(/isGroupFirst=\{ui === 0\}/g) || []).length >= 2, 'p4-src: grouped path passes isGroupFirst to singles AND albums');
+  ok(bubble.includes('src={senderAvatarSrc(msg, convLineId, fallbackInstance)}'), 'p4-src: desktop bubble avatar carries src');
+  ok(album.includes('src={senderAvatarSrc(first, convLineId, fallbackInstance)}'), 'p4-src: album avatar carries src');
+}
+
+/* ═══════════════ 10) P6: تلميع اللوحة/القائمة/التحديد + إدارة المجموعة ═══════════════ */
+
+{
+  const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
+  const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+  const bubble = read('components/inbox/MessageBubble.tsx');
+  const row = read('components/inbox/ConversationRow.tsx');
+  const header = read('components/inbox/ConversationHeader.tsx');
+  const inbox = read('components/inbox/NativeChatInbox.tsx');
+  const groupsRoute = read('app/api/groups/route.ts');
+  // (أ) شريط التفاعل داخل حافة الفقاعة لا فوق السابقة
+  ok(!bubble.includes('absolute -top-12'), 'p6-src: reaction bar no longer floats above the bubble');
+  ok(bubble.includes('absolute top-1'), 'p6-src: reaction bar sits inside the bubble top edge');
+  // (ب) خانة SLA مشروطة بانطباق العدّاد فعلاً
+  ok(row.includes('slaAppliesTo(conv.status)') && row.includes('!!conv.last_customer_message_timestamp'), 'p6-src: SLA slot reserved only when the timer will render');
+  // (ج) نقر جسم الفقاعة يبدّل التحديد في وضع التحديد (مثبت — كان قائماً)
+  ok(bubble.includes('onClick={selectionMode ? () => toggleMsgSelection(msg.id) : undefined}'), 'p6-src: bubble body click toggles selection in selection mode');
+  // (د) إدارة المجموعة من المحادثة: زر ترويسة + الدرج نفسه + جلب بمجموعة واحدة
+  ok(header.includes('onOpenGroupManage') && header.includes('إدارة المجموعة'), 'p6-src: header hosts the group-manage button');
+  ok(inbox.includes('<GroupDetailsDrawer') && inbox.includes('/api/groups?jid='), 'p6-src: inbox opens the real drawer for the conversation group');
+  ok(groupsRoute.includes("searchParams.get('jid')"), 'p6-src: groups route supports single-group fetch');
 }
 
 /* ═══════════════ 11) P7: إشعارات الإشارة @للزملاء ═══════════════ */
@@ -577,7 +639,8 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   const route = fs.readFileSync(path.join(SRC, 'app/api/conversations/sla-breach/route.ts'), 'utf8');
   ok(route.includes('sla_breach_notified_at = now()') && route.includes('returning id'), 'p9-src: atomic claim before notifying');
   ok(route.includes("kind: 'sla_breach'") && route.includes('pending_migration'), 'p9-src: notifies sla_breach + pre-migration calm response');
-  // مؤقّت SLA في الواجهة القديمة حُذف معها (2026-12-22)
+  const timer = fs.readFileSync(path.join(SRC, 'components/inbox/SlaTimer.tsx'), 'utf8');
+  ok(timer.includes("'/api/conversations/sla-breach'") && timer.includes('slaEscalationSent'), 'p9-src: timer fires once per waiting window');
   const mig = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../db/migrations/0019_sla_breach_escalation.sql'), 'utf8');
   ok(mig.includes('add column if not exists sla_breach_notified_at timestamptz'), 'p9-src: migration 0019 ready (not applied locally)');
 }
@@ -607,7 +670,15 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   q.remove('a');
   eq(q.list().map((i) => i.id), ['b'], 'p10: queue remove keeps order of the rest');
   const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
-  // عقود مصدرية لخطافات محذوفة حُذفت مع واجهاتها (2026-12-22)
+  const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
+  const composer = read('components/inbox/Composer.tsx');
+  ok(composer.includes('lineHealthMeta(lineHealth?.[effectiveSendInstance])'), 'p10-src: composer pill carries the health dot');
+  const pipe = read('components/inbox/useSendPipeline.ts');
+  const mpipe = read('components/mobile/useMobileInboxData.ts');
+  ok(pipe.includes("status: 'queued'") && pipe.includes('flushSendQueue') && pipe.includes("addEventListener('online'"), 'p10-src: desktop pipeline queues + flushes on reconnect');
+  ok(mpipe.includes("status: 'queued'") && mpipe.includes('flushSendQueue'), 'p10-src: mobile pipeline queues + flushes');
+  const msgs = read('components/inbox/useMessages.ts');
+  ok(msgs.includes("m.status === 'queued'"), 'p10-src: queued locals survive silent refresh');
 }
 
 /* ═══════════════ 14) P12: تجاوز المدير الأعلى لقفل المحادثات ═══════════════ */
@@ -655,7 +726,14 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   // العميل: زر ظاهر للمدير الأعلى فقط على السطحين + تأكيد ask()
   const client = read('lib/profile/lockSecurityClient.ts');
   ok(client.includes('`${BASE}/force-unlock`'), 'p12-src: lockApi.forceUnlock wired');
-  // عقود واجهة فتح القفل القديمة حُذفت مع واجهاتها (2026-12-22)
+  const list = read('components/inbox/MessageList.tsx');
+  ok(list.includes('فتح القفل — مدير أعلى') && list.includes('isSuperAdmin && onAdminForceUnlock'), 'p12-src: desktop placeholder shows override button to super only');
+  const ops = read('components/inbox/useConversationOps.ts');
+  ok(ops.includes('handleAdminForceUnlock') && ops.includes('lockApi.forceUnlock') && ops.includes('if (!isSuperAdmin) return'), 'p12-src: desktop handler gated + calls force unlock');
+  const mData = read('components/mobile/useMobileInboxData.ts');
+  ok(mData.includes('forceUnlockConversation') && mData.includes('lockApi.forceUnlock'), 'p12-src: mobile data exposes forceUnlockConversation');
+  const mConv = read('components/mobile/MobileConversation.tsx');
+  ok(mConv.includes('فتح القفل — مدير أعلى') && mConv.includes('data.isSuperAdmin') && mConv.includes('data.forceUnlockConversation'), 'p12-src: mobile placeholder shows override button to super only');
 }
 
 console.log(`tests/inbox (p89): ${passed} passed, ${failed} failed`);

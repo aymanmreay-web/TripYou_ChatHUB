@@ -5,7 +5,7 @@
  * مصادر سطح المكتب نفسها: رضا اليوم ومتوسط أول رد من
  * /api/csat/today و/api/admin/kpis، وعدّادا «الكل/غير مسندة» من
  * مصدر عدّ القائمة الوحيد نفسه (counts التي يحسبها
- * useInboxV2Data للقائمة — لا عدّ موازٍ)، والطلبات المعلّقة من
+ * useMobileInboxData للقائمة — لا عدّ موازٍ)، والطلبات المعلّقة من
  * /api/permission-requests وتفتح في الإشعارات حيث تعيش بطاقات
  * القرار. لا أرقام مخترعة: ما لم يُحمَّل يظهر «—» كما في التصميم.
  */
@@ -13,7 +13,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Star, Clock, MessageSquare, Inbox, Bell } from 'lucide-react';
 import { apiFetch } from '../../lib/apiFetch';
-import { useInboxV2Data } from '../inbox-v2/useInboxV2Data';
+import { useMobileInboxData } from './useMobileInboxData';
 import { MobileScreen } from './MobileScreen';
 import { DashCard, DashSub, DashValue } from './adminKit';
 
@@ -46,7 +46,7 @@ function Stars({ score }: { score: number }) {
 
 export function MobileDashboard() {
   const router = useRouter();
-  const data = useInboxV2Data();
+  const data = useMobileInboxData();
   const [kpis, setKpis] = useState<Kpis | null>(null);
   const [csat, setCsat] = useState<CsatToday | null>(null);
   const [pending, setPending] = useState<number | null>(null);
@@ -74,7 +74,7 @@ export function MobileDashboard() {
 
   /** عدّادا القائمة من مصدر العدّ الوحيد نفسه الذي تقرأه القائمة */
   const counts =
-    data.loadingList && data.conversations.length === 0 ? null : data.counts;
+    data.loadingChats && data.conversations.length === 0 ? null : data.counts;
 
   const avgFirst = useMemo(() => {
     const vals = (kpis?.staff_perf || [])

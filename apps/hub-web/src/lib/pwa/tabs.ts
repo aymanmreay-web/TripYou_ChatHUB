@@ -13,12 +13,11 @@ export interface MobileTabDef {
   moduleKey: string | null;
 }
 
-// أربعة بنود كما لقطة التخيلية حرفياً: محادثات، جهات اتصال، مهام،
-// المزيد — والإشعارات داخل ورقة المزيد لا بنداً خامساً في الشريط.
 export const MOBILE_TABS: MobileTabDef[] = [
   { key: 'chats', href: '/inbox', moduleKey: null },
-  { key: 'contacts', href: '/module/contacts', moduleKey: 'contacts' },
   { key: 'tasks', href: '/module/tasks', moduleKey: 'tasks' },
+  { key: 'contacts', href: '/module/contacts', moduleKey: 'contacts' },
+  { key: 'notifications', href: '/module/notifications', moduleKey: 'notifications' },
   { key: 'more', href: null, moduleKey: null },
 ];
 
@@ -29,7 +28,7 @@ export function activeTabForPath(pathname: string): MobileTabKey | null {
   }
   if (pathname.startsWith('/module/tasks')) return 'tasks';
   if (pathname.startsWith('/module/contacts')) return 'contacts';
-  if (pathname.startsWith('/module/notifications')) return 'more';
+  if (pathname.startsWith('/module/notifications')) return 'notifications';
   return null;
 }
 

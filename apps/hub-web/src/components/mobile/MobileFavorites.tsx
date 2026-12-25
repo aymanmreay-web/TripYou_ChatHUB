@@ -88,8 +88,7 @@ export function MobileFavorites() {
     if (fav.category === 'contact') {
       router.push('/module/contacts');
     } else {
-      const jid = fav.meta?.chat_jid || fav.meta?.chatJid || fav.item_id;
-      router.push(jid ? `/inbox?chat=${encodeURIComponent(jid)}` : '/inbox');
+      router.push('/inbox');
     }
   };
 

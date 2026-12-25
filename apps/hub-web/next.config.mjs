@@ -20,12 +20,6 @@ const nextConfig = {
     };
     return config;
   },
-  async redirects() {
-    return [
-      // مسار واجهة المحادثات الانتقالي السابق: تحويل دائم للمسار الرسمي
-      { source: '/inbox-v2', destination: '/inbox', permanent: true },
-    ];
-  },
   async headers() {
     return [
       {

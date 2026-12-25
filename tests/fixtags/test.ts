@@ -306,12 +306,15 @@ async function main() {
     const route = read('app/api/conversations/route.ts');
     assert.ok(route.includes("'kind', t.kind"), 'batch tags carry kind');
     assert.ok(route.includes('t.name_ar, t.color, t.kind'), 'single GET/POST tag selects carry kind');
-    const panel = read('components/inbox-v2/V2DetailsPane.tsx');
+    const panel = read('components/inbox/ConversationActions.tsx');
     assert.ok(panel.includes('وسوم واتساب — من تطبيق واتساب، للعرض فقط'), 'panel renders the read-only WA section');
-    assert.ok(panel.includes("t.kind !== 'whatsapp'"), 'editable tags exclude WA labels');
+    assert.ok(panel.includes('ourTagCount'), 'panel tag counter excludes WA labels');
+    const top = read('components/inbox/InboxTopRow.tsx');
+    assert.ok(top.includes('وسوم واتساب') && top.includes('waTags'), 'filter menu has the classified WA group');
     const hubDb = read('lib/hubDb.ts');
     assert.ok(hubDb.includes(".neq('kind', 'whatsapp')"), 'editable registry still excludes WA labels (no writes)');
-    // تفاصيل الموبايل هي لوحة التفاصيل نفسها في الواجهة الموحّدة أعلاه
+    const details = read('components/mobile/MobileConversationDetails.tsx');
+    assert.ok(details.includes('وسوم واتساب — من تطبيق واتساب، للعرض فقط'), 'mobile details mirror the read-only section');
   });
 
   console.log(`\n${passed} checks passed${process.exitCode ? ' (with failures above)' : ''}`);

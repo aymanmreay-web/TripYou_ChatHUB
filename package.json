@@ -16,8 +16,7 @@
     "prebuild": "npm run design:gate",
     "test:lines": "node tests/lines/run.mjs",
     "test:critical": "node tests/critical-faults/test.mjs",
-    "test:tenant": "node tests/tenant/test.mjs",
-    "test:inbox-v2": "node tests/inbox-v2/run.mjs"
+    "test:tenant": "node tests/tenant/test.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",

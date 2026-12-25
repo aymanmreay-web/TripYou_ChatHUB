@@ -13,17 +13,16 @@ ok(route.includes('withClient') && route.includes("client.query('begin')") && ro
 ok(route.includes('on conflict (message_id) do nothing') && route.includes('where not exists') && route.includes('on conflict do nothing'), 'delete-for-me idempotent no duplicate failure');
 ok(route.includes('already_hidden') && route.includes('hidden: ids'), 'delete-for-me idempotent response + hidden alias');
 ok(!/delete from hub\.messages/i.test(route), 'no physical message row delete');
-const mapMsg = read('apps/hub-web/src/lib/inbox-v2/mapMessages.ts');
-ok(mapMsg.includes("deletedKind: hidden ? 'for_me'") && mapMsg.includes("'for_everyone'"), 'tombstone kinds set');
-const bubble = read('apps/hub-web/src/components/inbox-v2/V2MessageBubble.tsx');
-ok(bubble.includes('حذفتَ هذه الرسالة عندك') && bubble.includes('حُذفت هذه الرسالة لدى الجميع'), 'tombstone labels by kind');
-const smartMenu = read('apps/hub-web/src/components/inbox-v2/V2SmartMenu.tsx');
-ok(smartMenu.includes('calc(100dvh - 24px)') && smartMenu.includes('overflow-y-auto') && smartMenu.includes('placeMenu'), 'menus clamped inside viewport height with internal scroll');
-const mapList = read('apps/hub-web/src/lib/inbox-v2/mapList.ts');
-ok(mapList.includes('memberCountLabel') && mapList.includes('conv.participantCount'), 'member count single source participantCount');
+const wp6 = read('apps/hub-web/src/components/inbox/useWp6Interactions.ts');
+ok(wp6.includes("deleted_kind: 'for_me'") && wp6.includes("deleted_kind: 'for_everyone'"), 'tombstone kinds set');
+const bubble = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+ok(bubble.includes('deletedForMeTombstone') && bubble.includes('deletedForEveryoneTombstone'), 'tombstone labels by kind');
+ok((bubble.match(/max-h-\[calc\(100dvh-24px\)\]/g) || []).length >= 2, 'menus clamped inside viewport height');
+const panel = read('apps/hub-web/src/components/inbox/ConversationInfoPanel.tsx');
+ok(panel.includes("{conv.participant_count ? ` (${conv.participant_count})` : members"), 'member count single source participant_count first');
 const avatar = read('apps/hub-web/src/components/ui/Avatar.tsx');
 ok(avatar.includes("shape = 'circle'") && avatar.includes('initialsOrLetter'), 'avatar circle + no misleading letter');
-const composer = read('apps/hub-web/src/components/inbox-v2/V2Composer.tsx');
+const composer = read('apps/hub-web/src/components/inbox/Composer.tsx');
 ok(!composer.includes('data-composer-status') && !composer.includes('systemOnline}'), 'composer status strip removed');
 const contracts = read('packages/contracts/permissions.json');
 ok(!contracts.includes('قواعد الفتح') && contracts.includes('قواعد الاستجابة'), 'banned label replaced');
@@ -45,7 +44,8 @@ ok(classifyChat({ chat_jid: '120363@g.us', isCommunityAnnounce: true }) === 'com
 ok(!isChannelOrCommunity({ chat_jid: '120363@g.us' }) && !isChannelOrCommunity({ chat_jid: '9639@s.whatsapp.net' }), 'normal group/direct stay in list');
 const convList = read('apps/hub-web/src/lib/inbox/conversationList.ts');
 ok(convList.includes("if (isChannelOrCommunity(c)) return filterTab === 'channels';"), 'channels excluded from every normal filter, own section only');
-ok(read('apps/hub-web/src/components/inbox-v2/V2ConversationList.tsx').includes('القنوات والمجتمعات'), 'channels section desktop + mobile');
+ok(read('apps/hub-web/src/components/inbox/ConversationList.tsx').includes('القنوات والمجتمعات')
+  && read('apps/hub-web/src/components/mobile/MobileConversationList.tsx').includes('القنوات والمجتمعات'), 'channels section desktop + mobile');
 ok(safeChatName({ pushName: 'المالك', lastMessage: { key: { fromMe: true } } }) === '', 'pushName ignored at fromMe');
 ok(safeChatName({ pushName: 'عميل', lastMessage: { key: { fromMe: false } } }) === 'عميل', 'pushName kept inbound');
 const staged = stageLineNames(
@@ -78,8 +78,8 @@ ok(shortScreen.top + Math.min(560, shortScreen.maxHeight) <= 600 - 12 + 1, 'menu
 ok(shortScreen.top >= 12 && shortScreen.maxHeight === 576, 'menu clamped with internal scroll height');
 const roomy = placeMenu(200, 100, 224, 400, 1200, 900);
 ok(roomy.top === 100, 'menu opens downward when space allows');
-const chatPane = read('apps/hub-web/src/components/inbox-v2/V2ChatPane.tsx');
-ok(chatPane.includes('V2SmartMenu') && !chatPane.includes('innerHeight - 330'), 'context menu uses smart placement not assumed height');
+const bubbleSrc = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+ok(bubbleSrc.includes('placeMenu(contextMenuPos') && !bubbleSrc.includes('innerHeight - 330'), 'context menu uses smart placement not assumed height');
 const hideRoute = read('apps/hub-web/src/app/api/inbox/hidden-messages/route.ts');
 ok(hideRoute.includes("access.level === 'none'") && !hideRoute.includes("access.level !== 'full'"), 'delete-for-me needs read access not full');
 ok(hideRoute.includes('snapshot.body'), 'live snapshot object payload accepted');
@@ -88,11 +88,12 @@ ok(!/select ip\.visibility #>> '\{learning,enabled\}'[\s\S]{0,160}where il\.line
 ok(!/EVOLUTION_URL|deleteMessageForEveryone|WAHA/i.test(hideRoute), 'delete-for-me stays local to Hub and never calls WhatsApp');
 const revokeRoute = read('apps/hub-web/src/app/api/evolution/instances/[name]/revoke/route.ts');
 ok(revokeRoute.includes('deleteMessageForEveryone'), 'delete-for-everyone reflects on real WhatsApp');
-ok(read('apps/hub-web/src/components/inbox-v2/V2MessageMenu.tsx').includes('نسخ النص'), 'copy text button in message context menu');
+ok(bubble.includes('نسخ النص'), 'copy text button in message context menu');
 const msgMap = read('apps/hub-web/src/lib/inbox/messageMapping.ts');
 ok(msgMap.includes("String(msgObj.protocolMessage.type).toUpperCase() === 'REVOKE'") && msgMap.includes('m.is_revoked'), 'revoked messages stay tombstones, never fallback to (رسالة)');
-ok(bubble.includes('msg.signature') && !bubble.includes('lineId'), 'message shows signature and hides line label on read surface');
-ok(mapMsg.includes('canDeleteForEveryone') && mapMsg.includes('isGroupAdmin'), 'group admin delete-for-everyone gated');
+ok(bubble.includes('showMeta || Boolean(sigParts)') && !bubble.includes('ownLineLabel && !sigParts?.lineLabel'), 'every message shows its own signature and hides line label on read surface');
+const mobData = read('apps/hub-web/src/components/mobile/useMobileInboxData.ts');
+ok(mobData.includes("deleted_kind: 'for_everyone'"), 'mobile delete-for-everyone sets deleted_kind');
 
 console.log(`critical-faults: pass ${pass} fail ${fail}`);
 process.exit(fail ? 1 : 0);

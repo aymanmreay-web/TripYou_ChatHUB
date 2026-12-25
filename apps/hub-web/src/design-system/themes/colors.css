@@ -19,31 +19,6 @@ html {
   --ds-danger: var(--bad);
   --ds-success: var(--ok);
   --ds-warning: var(--warn);
-  /* قيمتا المحاكاة المعتمدة (الجولة 15) بلا مقابل دلالي قائم:
-     خلفية نافذة المحادثة والفقاعة الصادرة الخضراء الفاتحة. */
-  --ds-chat-bg: #e9e4da;
-  --ds-bubble-out: #d9f3d2;
-  /* ألوان أيقونات الأوراق السفلية كما لقطات التخيلية حرفياً، وخلفية
-     الورقة الداكنة، والإشعار المنبثق الداكن — قيمها هنا وحدها. */
-  --ds-sheet-violet: #7c3aed;
-  --ds-sheet-blue: #2563eb;
-  --ds-sheet-pink: #db2777;
-  --ds-sheet-orange: #ea580c;
-  --ds-sheet-cyan: #0891b2;
-  --ds-sheet-amber: #ca8a04;
-  --ds-sheet-green: #059669;
-  --ds-sheet-location: #16a34a;
-  --ds-sheet-slate: #64748b;
-  --ds-sheet-teal: #0f766e;
-  --ds-sheet-danger: #dc2626;
-  --ds-backdrop: rgba(15, 23, 42, 0.45);
-  --ds-on-color: #ffffff;
-  --ds-toast-bg: #12233d;
-  --ds-toast-text: #eef4ff;
-  --ds-toast-success: #6ee7b7;
-  --ds-toast-error: #fda4af;
-  --ds-toast-info: #7dd3fc;
-  --ds-toast-warning: #fcd34d;
 }
 
 /* الوضع الفاتح: لون التمييز مشبّع، فيحمل نصاً أبيض فوقه. */
@@ -57,10 +32,6 @@ html.light {
 /* الوضع الداكن: لون التمييز باستيل فاتح (globals.css: --accent-d)،
    فالنص فوقه بلون خلفية الثيم الداكنة نفسها ليبقى مقروءاً. */
 html.dark {
-  /* في الداكن تشتق خلفية المحادثة والفقاعة الصادرة من الثيم نفسه
-     حتى تبقى الواجهة محكومة بالمظهر والثيمات لا بقيم فاتحة ثابتة. */
-  --ds-chat-bg: color-mix(in srgb, var(--ds-surface) 55%, var(--ds-bg));
-  --ds-bubble-out: color-mix(in srgb, var(--ds-success) 30%, var(--ds-surface));
   --ds-on-accent: var(--bg-main);
   --ds-danger: var(--bad, #f28b82);
   --ds-success: var(--ok, #81c995);

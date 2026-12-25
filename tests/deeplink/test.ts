@@ -176,16 +176,22 @@ const conv = (id: string, chat_jid: string): ConversationItem =>
   const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'apps', 'hub-web', 'src');
   const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 
-  // الواجهة الجديدة موحّدة للسطحين: مستهلك واحد في خطافها
-  const hook = read('components/inbox-v2/useInboxV2Data.ts');
-  ok(hook.includes('readChatDeepLinkParam()'), 'التقاط الباراميتر عند الإقلاع');
-  ok(hook.includes('resolveChatDeepLink'), 'المستهلك يستخدم عقد الحسم الموحّد');
-  ok(hook.includes('setSelectedId'), 'الفتح عبر تحديد المحادثة نفسها');
-  ok(hook.includes('DEEP_LINK_OUT_OF_SCOPE_MESSAGE'), 'رسالة خارج النطاق عند الغياب');
-  ok(hook.includes('stripChatDeepLinkParam()'), 'حذف الباراميتر بعد الاستهلاك');
-  ok(hook.includes('chatsLoadCompletedRef.current = true'), 'علامة اكتمال التحميل تُضبط بعد الجلب');
-  ok(hook.includes('pendingChatDeepLink'), 'التقاط/مراقبة الرابط قائمة');
-  ok(!hook.includes('}, 5000);'), 'لا مؤقّت خمس ثوانٍ قاتل');
+  const mobile = read('components/mobile/useMobileInboxData.ts');
+  ok(mobile.includes('readChatDeepLinkParam()'), 'الجوال: التقاط الباراميتر عند الإقلاع');
+  ok(mobile.includes('resolveChatDeepLink'), 'الجوال: المستهلك يستخدم عقد الحسم الموحّد');
+  ok(mobile.includes('selectConversation(res.target)'), 'الجوال: الفتح عبر selectConversation نفسها');
+  ok(mobile.includes('DEEP_LINK_OUT_OF_SCOPE_MESSAGE'), 'الجوال: رسالة خارج النطاق عند الغياب');
+  ok(mobile.includes('stripChatDeepLinkParam()'), 'الجوال: حذف الباراميتر بعد الاستهلاك');
+  ok(mobile.includes('chatsLoadCompletedRef.current = true'), 'الجوال: علامة اكتمال التحميل تُضبط في fetchChats');
+
+  const desktopHook = read('components/inbox/useInboxData.ts');
+  ok(desktopHook.includes('resolveChatDeepLink'), 'سطح المكتب: المستهلك يستخدم عقد الحسم الموحّد');
+  ok(desktopHook.includes('chatsLoadCompletedRef.current = true'), 'سطح المكتب: علامة اكتمال التحميل تُضبط في fetchChats');
+
+  const desktopComp = read('components/inbox/NativeChatInbox.tsx');
+  ok(!desktopComp.includes('مهلة فشل'), 'سطح المكتب: تعليق مهلة الفشل القديم أُزيل');
+  ok(!desktopComp.includes('}, 5000);'), 'سطح المكتب: مؤقّت الخمس ثوانٍ القاتل أُزيل من المراقب');
+  ok(desktopComp.includes('pendingChatDeepLink'), 'سطح المكتب: التقاط/مراقبة الرابط ما زالت قائمة');
 }
 
 console.log(`\nDEEPLINK (P16): ${passed} passed, ${failed} failed`);

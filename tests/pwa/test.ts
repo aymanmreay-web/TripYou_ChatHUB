@@ -85,7 +85,7 @@ check('البيان: المسار القديم manifest.json لم يعد يحم�
 check('التخطيط: metadata تشير إلى البيان الجديد ولون الثيم الصحيح', () => {
   const layout = read('apps/hub-web/src/app/layout.tsx');
   assert.ok(layout.includes("manifest: '/manifest.webmanifest'"));
-  assert.ok(layout.includes('themeColor: DEFAULT_THEME_COLOR'));
+  assert.ok(layout.includes("themeColor: '#07040E'"));
   assert.ok(layout.includes('apple-touch-icon-180.png'));
   assert.ok(layout.includes('mobile-web-app-capable'));
   assert.ok(!layout.includes("'/icon-192.png'"), 'لا إشارة للأيقونة الوهمية القديمة في الجذر');
@@ -162,9 +162,9 @@ check('التثبيت: مصفوفة حالة واجهة التثبيت', () => {
   assert.equal(resolveInstallUiState({ standalone: false, hasDeferredPrompt: false, platform: 'desktop' }), 'hidden');
 });
 
-check('التبويبات: أربع وجهات بترتيب التخيلية و«المزيد» بلا مسار', () => {
-  assert.deepEqual(MOBILE_TABS.map((t) => t.key), ['chats', 'contacts', 'tasks', 'more']);
-  assert.equal(MOBILE_TABS[3].href, null);
+check('التبويبات: خمس وجهات بالترتيب التعاقدي و«المزيد» بلا مسار', () => {
+  assert.deepEqual(MOBILE_TABS.map((t) => t.key), ['chats', 'tasks', 'contacts', 'notifications', 'more']);
+  assert.equal(MOBILE_TABS[4].href, null);
   assert.equal(MOBILE_TABS[0].href, '/inbox');
 });
 
@@ -173,7 +173,7 @@ check('التبويبات: التبويب النشط من المسار', () => {
   assert.equal(activeTabForPath('/inbox'), 'chats');
   assert.equal(activeTabForPath('/module/tasks'), 'tasks');
   assert.equal(activeTabForPath('/module/contacts'), 'contacts');
-  assert.equal(activeTabForPath('/module/notifications'), 'more');
+  assert.equal(activeTabForPath('/module/notifications'), 'notifications');
   assert.equal(activeTabForPath('/module/campaigns'), null);
   assert.equal(activeTabForPath('/settings'), null);
 });
@@ -186,8 +186,8 @@ check('التبويبات: شارة العدد (لا شارة عند الصفر�
 });
 
 check('الأوراق: ارتفاعا الورقة من FOUNDATIONS (55% / 92%)', () => {
-  assert.equal(sheetHeightClass('short'), 'max-h-[min(55dvh,calc(100dvh-var(--bottom-inset)-8px))]');
-  assert.equal(sheetHeightClass('tall'), 'h-[92dvh] max-h-[calc(100dvh-var(--bottom-inset)-8px)]');
+  assert.equal(sheetHeightClass('short'), 'h-[55dvh]');
+  assert.equal(sheetHeightClass('tall'), 'h-[92dvh]');
 });
 
 /* ─── 4) عقود الهيكل المصدرية ─── */
@@ -206,34 +206,46 @@ check('الهيكل: الشريط يختفي داخل المحادثة وأثن�
   assert.ok(bar.includes('formatTabBadge'));
 });
 
-check('الهيكل: واجهة موحّدة للسطحين من المسار الرسمي', () => {
-  const ws = read('apps/hub-web/src/components/inbox-v2/InboxV2Workspace.tsx');
-  assert.ok(ws.includes('lg:grid') && ws.includes('lg:hidden'));
+check('الهيكل: InboxRoot يبدّل بالعرض فقط ويبقي سطح المكتب كما هو', () => {
+  const root = read('apps/hub-web/src/components/inbox/InboxRoot.tsx');
+  assert.ok(root.includes('matchMedia'));
+  assert.ok(root.includes('<MobileInbox />'));
+  assert.ok(root.includes('<NativeChatInbox />'));
   const inboxPage = read('apps/hub-web/src/app/inbox/page.tsx');
   const homePage = read('apps/hub-web/src/app/page.tsx');
-  assert.ok(inboxPage.includes('<InboxV2Workspace />'));
-  assert.ok(homePage.includes('<InboxV2Workspace />'));
+  assert.ok(inboxPage.includes('<InboxRoot />'));
+  assert.ok(homePage.includes('<InboxRoot />'));
 });
 
 check('القائمة: حلقة قوقل لغير المقروء 1:1 ولا عدد أعضاء في الصفوف', () => {
-  const list = read('apps/hub-web/src/components/inbox-v2/V2ConversationList.tsx');
-  assert.ok(list.includes('conic-gradient'), 'حلقة قوقل الدوّارة موجودة');
-  assert.ok(!list.includes('participantCount'), 'لا عدد أعضاء في صفوف القائمة');
+  const list = read('apps/hub-web/src/components/mobile/MobileConversationList.tsx');
+  assert.ok(list.includes('avatar-ring'), 'حلقة قوقل الدوّارة موجودة');
+  assert.ok(!list.includes('participant_count'), 'لا عدد أعضاء في صفوف القائمة');
   assert.ok(!list.includes('bg-emerald'), 'لا شارة خضراء');
 });
 
 check('المحادثة: منتقي الخط داخل المؤلّف فقط ولا شريط خطوط فوقها', () => {
-  const composer = read('apps/hub-web/src/components/inbox-v2/V2Composer.tsx');
-  assert.ok(composer.includes('خط الإرسال'));
-  const pane = read('apps/hub-web/src/components/inbox-v2/V2ChatPane.tsx');
-  assert.ok(pane.includes('V2DetailsPane') || pane.includes('onOpenDetails'));
+  const conv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
+  assert.ok(conv.includes('effectiveSendInstance'));
+  assert.ok(conv.includes('MobileConversationDetails'));
+  assert.ok(conv.includes('ContactCard'));
 });
 
-check('البيانات: خط واحد موحّد للسطحين بنفس المسارات', () => {
-  const api = read('apps/hub-web/src/lib/inbox-v2/api.ts');
-  for (const route of ['/api/evolution/instances', '/api/conversations/pins', 'fetchConversationsBatch']) {
-    assert.ok(api.includes(route), `المسار موجود في خط البيانات: ${route}`);
+check('البيانات: خط الجوال يستخدم نفس مسارات سطح المكتب', () => {
+  const hook = read('apps/hub-web/src/components/mobile/useMobileInboxData.ts');
+  for (const route of [
+    '/api/evolution/instances',
+    '/api/inbox/drafts',
+    '/api/conversations/pins',
+    '/api/permission-requests',
+    'fetchConversationsBatch',
+  ]) {
+    assert.ok(hook.includes(route), `المسار موجود في خط البيانات: ${route}`);
   }
+  const inbox = read('apps/hub-web/src/components/mobile/MobileInbox.tsx');
+  assert.ok(inbox.includes('/api/conversations/start'));
+  assert.ok(inbox.includes('<BulkActionBar'));
+  assert.ok(inbox.includes('<NewChatDialog'));
 });
 
 check('الأيقونات: مولّد الأيقونات موثّق ويرسم من الشعار الحقيقي', () => {
@@ -289,13 +301,24 @@ check('المهام والجهات والمفضلة والردود: نفس مس�
   assert.ok(canned.includes('/api/canned-responses?all=1'));
 });
 
-check('عمق الوارد: بحث وقفل خادمي في الواجهة الجديدة', () => {
-  const pane = read('apps/hub-web/src/components/inbox-v2/V2ChatHeader.tsx');
-  assert.ok(pane.includes('ابحث داخل هذه المحادثة'), 'بحث داخل المحادثة');
-  const details = read('apps/hub-web/src/lib/inbox-v2/api.ts');
-  assert.ok(details.includes('/api/conversations/locks'), 'القفل عبر المسار الخادمي');
-  const list = read('apps/hub-web/src/components/inbox-v2/V2ConversationList.tsx');
-  assert.ok(list.includes('isLocked'), 'شارة القفل في الصف');
+check('عمق الوارد: بحث مُطبّع عربياً وقفل LOCK-DB الخادمي وطابور الحلّ', () => {
+  const conv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
+  assert.ok(conv.includes('findMatchesInMessages'), 'بحث WP6 نفسه');
+  assert.ok(conv.includes('highlightRanges'));
+  assert.ok(conv.includes('isWithheldJid') || conv.includes('withheld'), 'بوابة الحجب قبل المحتوى');
+  assert.ok(conv.includes('هذه المحادثة مقفلة بقفلك الشخصي'), 'نص البوابة كسطح المكتب');
+  const hook = read('apps/hub-web/src/components/mobile/useMobileInboxData.ts');
+  assert.ok(hook.includes("grab('/api/conversations/locks')"), 'الأقفال في دورة القوائم الشخصية');
+  assert.ok(hook.includes("from '../../lib/profile/lockSecurityClient'"), 'عميل القفل المشترك lockApi');
+  assert.ok(hook.includes('lockApi.unlockWithPin') && hook.includes('lockApi.unlockWithFingerprint'));
+  assert.ok(!hook.includes('hub_locked_chats_pins'), 'لا خريطة localStorage بعد LOCK-DB');
+  assert.ok(!hook.includes("'1234'"), 'لا رمز رئيسي خلفي');
+  const list = read('apps/hub-web/src/components/mobile/MobileConversationList.tsx');
+  assert.ok(list.includes('conv.is_locked'), 'شارة القفل في الصف');
+  const inbox = read('apps/hub-web/src/components/mobile/MobileInbox.tsx');
+  assert.ok(inbox.includes('<ResolutionQueue'), 'طابور اعتماد الحلّ W-04.11');
+  assert.ok(inbox.includes('bulk.lockAction(fetch)'), 'قفل جماعي عبر المسار الخادمي');
+  assert.ok(!inbox.includes('يُدار حالياً من واجهة سطح المكتب'), 'زال تنبيه التأجيل');
 });
 
 check('مشهد المرحلة ٢: مُعترض fetch لمسارات النوافذ الحقيقية فقط', () => {
@@ -369,11 +392,16 @@ check('نصوص الجوال غير قابلة للتحديد — قاعدة CSS
   assert.ok(block.includes('input'), 'حقول الإدخال غير مستثناة');
 });
 
-check('نسخ الرسالة عبر قائمة الضغط المطوّل فقط — لا تحديد خام', () => {
-  const bubble = read('apps/hub-web/src/components/inbox-v2/V2MessageBubble.tsx');
-  assert.ok(bubble.includes('select-none') && bubble.includes('onTouchStart'), 'ضغط مطوّل بلا تحديد');
-  const pane = read('apps/hub-web/src/components/inbox-v2/V2ChatPane.tsx');
-  assert.ok(pane.includes('نسخ النص') && pane.includes('navigator.clipboard'), 'النسخ من القائمة عبر الحافظة');
+check('نسخ الرسالة على الجوال عبر ورقة الضغط المطوّل فقط — لا تحديد خام', () => {
+  const bubble = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+  assert.ok(bubble.includes('onLongPressMessage'), 'الفقاعة لا تقبل onLongPressMessage');
+  assert.ok(bubble.includes('reactionPickerRequest'), 'لا إشارة خارجية لمنتقي التفاعل');
+  const conv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
+  assert.ok(conv.includes('onLongPressMessage: (m) => setMsgSheetMsg(m)'), 'المحادثة لا تربط الضغط المطوّل بالورقة');
+  assert.ok(conv.includes('إجراءات الرسالة'), 'لا ورقة إجراءات للرسالة');
+  assert.ok(conv.includes("navigator.clipboard.writeText(msgSheetMsg.body"), 'النسخ ليس عبر الحافظة من الورقة');
+  assert.ok(conv.includes('تم نسخ النص إلى الحافظة بنجاح'), 'تنبيه النسخ ليس نص التطبيق نفسه');
+  assert.ok(conv.includes('setReactionRequest({ id: msgSheetMsg.id'), 'التفاعل لا يفتح المنتقي من الورقة');
 });
 
 /* ---------- حزمة أمانة التصميم (أمر المالك 2026-11-24) ---------- */
@@ -385,26 +413,26 @@ check('أمانة التصميم: شريط التبويب صلب معتم — ل
 });
 
 check('أمانة التصميم: معاينات القائمة بلا علامات تنسيق واتساب خام', () => {
-  const map = read('apps/hub-web/src/lib/inbox-v2/mapList.ts');
-  assert.ok(map.includes('stripWhatsAppFormatting'), 'القائمة تجرّد تنسيق واتساب من المعاينة');
+  const list = read('apps/hub-web/src/components/mobile/MobileConversationList.tsx');
+  assert.ok(list.includes('stripWhatsAppFormatting'), 'القائمة لا تجرّد تنسيق واتساب من المعاينة');
   const stripper = read('apps/hub-web/src/lib/inbox/whatsappPlainText.ts');
-  assert.ok(stripper.includes('findClosing'), 'المجرّد يطابق منطق الموزّع المحافظ');
+  assert.ok(stripper.includes('findClosing'), 'المجرّد لا يطابق منطق الموزّع المحافظ');
 });
 
-check('أمانة التصميم: مؤشر غير المقروءة — لا نقطة حضور', () => {
-  const list = read('apps/hub-web/src/components/inbox-v2/V2ConversationList.tsx');
-  assert.ok(list.includes('conic-gradient'), 'حلقة Google لغرف 1:1 غير المقروءة موجودة');
+check('أمانة التصميم: مؤشر غير المقروءة بمعيار FOUNDATIONS — لا نقطة حضور', () => {
+  const list = read('apps/hub-web/src/components/mobile/MobileConversationList.tsx');
+  assert.ok(list.includes('avatar-ring'), 'حلقة Google لغرف 1:1 غير المقروءة مفقودة');
   assert.ok(!list.includes('presence'), 'نقطة حضور عادت إلى صفوف القائمة');
 });
 
-check('أمانة التصميم: فقاعات المحادثة بسقف 82% وعرض ثابت', () => {
-  const bubble = read('apps/hub-web/src/components/inbox-v2/V2MessageBubble.tsx');
-  assert.ok(bubble.includes('max-w-[82%]') && bubble.includes('w-[340px]'), 'سقف الفقاعة وعرضها الثابت');
+check('أمانة التصميم: فقاعات المحادثة بسقف التصميم 78% على الجوال', () => {
+  const conv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
+  assert.ok(conv.includes('[--bubble-max:min(560px,78%)]'), 'سقف الفقاعة ليس 78% كما في التصميم');
 });
 
-check('مشغّل الصوت: عنصر صوت أصلي بلا حساب مدة يدوي', () => {
-  const bubble = read('apps/hub-web/src/components/inbox-v2/V2MessageBubble.tsx');
-  assert.ok(bubble.includes('<audio'), 'تشغيل الصوت بعنصر أصلي');
+check('مشغّل الصوت: مدة غير منتهية لا تسرّب Infinity:NaN أبداً', () => {
+  const player = read('apps/hub-web/src/components/inbox/AudioMessagePlayer.tsx');
+  assert.ok(player.includes('Number.isFinite'), 'حارس المدة المنتهية مفقود');
 });
 
 console.log(`\nPWA: ${passed} checks passed`);
