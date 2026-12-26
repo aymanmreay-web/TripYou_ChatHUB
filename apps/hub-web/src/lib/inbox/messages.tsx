@@ -58,10 +58,10 @@ export function formatMessageWithLinks(content: string) {
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="text-purple-300 hover:text-purple-200 underline underline-offset-2 break-all font-mono font-medium inline-flex items-center gap-0.5 mx-0.5 transition-colors"
+          className="text-[var(--accent)] underline underline-offset-2 break-all font-medium inline-flex items-center gap-0.5 mx-0.5 transition-colors"
           dir="ltr"
         >
-          <span>{part}</span>
+          <span>{part.length > 42 ? part.slice(0, 42) + '…' : part}</span>
           <ArrowUpRight className="w-3 h-3 inline-block shrink-0 opacity-80" />
         </a>
       );
@@ -80,9 +80,9 @@ export function getFileCardMeta(fileName: string) {
     return {
       type: 'Excel',
       ext: 'XLSX',
-      badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-      cardBg: 'bg-emerald-950/40 border-emerald-500/30 hover:border-emerald-500/60',
-      iconColor: 'text-emerald-400',
+      badge: 'bg-[color-mix(in_srgb,var(--ok)_20%,transparent)] text-[var(--ok)] border-[color-mix(in_srgb,var(--ok)_40%,transparent)]',
+      cardBg: 'bg-[color-mix(in_srgb,var(--ok)_40%,transparent)] border-[color-mix(in_srgb,var(--ok)_30%,transparent)] hover:border-[color-mix(in_srgb,var(--ok)_60%,transparent)]',
+      iconColor: 'text-[var(--ok)]',
       isSheet: true,
     };
   }
@@ -90,9 +90,9 @@ export function getFileCardMeta(fileName: string) {
     return {
       type: 'PDF',
       ext: 'PDF',
-      badge: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
-      cardBg: 'bg-rose-950/40 border-rose-500/30 hover:border-rose-500/60',
-      iconColor: 'text-rose-400',
+      badge: 'bg-[color-mix(in_srgb,var(--bad)_20%,transparent)] text-[var(--bad)] border-[color-mix(in_srgb,var(--bad)_40%,transparent)]',
+      cardBg: 'bg-[color-mix(in_srgb,var(--bad)_40%,transparent)] border-[color-mix(in_srgb,var(--bad)_30%,transparent)] hover:border-[color-mix(in_srgb,var(--bad)_60%,transparent)]',
+      iconColor: 'text-[var(--bad)]',
       isPdf: true,
     };
   }
@@ -100,9 +100,9 @@ export function getFileCardMeta(fileName: string) {
     return {
       type: 'Word',
       ext: 'DOCX',
-      badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
-      cardBg: 'bg-blue-950/40 border-blue-500/30 hover:border-blue-500/60',
-      iconColor: 'text-blue-400',
+      badge: 'bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent)] border-[color-mix(in_srgb,var(--accent)_40%,transparent)]',
+      cardBg: 'bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)]',
+      iconColor: 'text-[var(--accent)]',
       isWord: true,
     };
   }
@@ -110,18 +110,18 @@ export function getFileCardMeta(fileName: string) {
     return {
       type: 'Archive',
       ext: 'ZIP',
-      badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-      cardBg: 'bg-amber-950/40 border-amber-500/30 hover:border-amber-500/60',
-      iconColor: 'text-amber-400',
+      badge: 'bg-[color-mix(in_srgb,var(--warn)_20%,transparent)] text-[var(--warn)] border-[color-mix(in_srgb,var(--warn)_40%,transparent)]',
+      cardBg: 'bg-[color-mix(in_srgb,var(--warn)_40%,transparent)] border-[color-mix(in_srgb,var(--warn)_30%,transparent)] hover:border-[color-mix(in_srgb,var(--warn)_60%,transparent)]',
+      iconColor: 'text-[var(--warn)]',
       isArchive: true,
     };
   }
   return {
     type: 'Document',
     ext: lower.split('.').pop()?.toUpperCase() || 'FILE',
-    badge: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
-    cardBg: 'bg-purple-950/40 border-purple-500/30 hover:border-purple-500/60',
-    iconColor: 'text-purple-400',
+    badge: 'bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent)] border-[color-mix(in_srgb,var(--accent)_40%,transparent)]',
+    cardBg: 'bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_60%,transparent)]',
+    iconColor: 'text-[var(--accent)]',
     isGeneric: true,
   };
 }

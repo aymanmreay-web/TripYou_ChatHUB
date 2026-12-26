@@ -47,8 +47,15 @@
 .root :global(.msg-body) {
   border-radius: 12px;
 }
-.root :global(.bubble-user),
+.root :global(.bubble-user) {
+  background: var(--bubble-user-bg) !important;
+  color: var(--bubble-user-text);
+  box-shadow: var(--ds-shadow-sm, none);
+}
 .root :global(.bubble-peer) {
+  background: var(--bubble-peer-bg) !important;
+  color: var(--bubble-peer-text);
+  border-color: var(--bubble-peer-border);
   box-shadow: var(--ds-shadow-sm, none);
 }
 /* عناصر تحكم وأيقونات بمقياس نظامي واحد */

@@ -165,7 +165,7 @@ export function AlbumBubble({
                     </span>
                   )}
                   {isLastVisible && extra > 0 && (
-                    <span className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg-main)_60%,transparent)] text-[var(--ds-on-accent)] flex items-center justify-center text-2xl font-bold tabular-nums">
+                    <span className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg-main)_60%,transparent)] text-[var(--ds-on-accent)] flex items-center justify-center text-lg font-bold tabular-nums">
                       +{extra}
                     </span>
                   )}

@@ -14,11 +14,11 @@ export interface StatusMeta {
 export const STATUS_META: Record<SystemConversationStatus, StatusMeta> = {
   open: {
     label: 'مفتوحة',
-    badge: 'bg-purple-500/20 text-purple-300 border border-purple-500/30',
+    badge: 'bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)]',
   },
   in_progress: {
     label: 'قيد المعالجة',
-    badge: 'bg-amber-500/20 text-amber-300 border border-amber-500/30',
+    badge: 'bg-[color-mix(in_srgb,var(--warn)_20%,transparent)] text-[var(--warn)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)]',
   },
   pending: {
     label: 'بانتظار الموافقة',
@@ -26,15 +26,15 @@ export const STATUS_META: Record<SystemConversationStatus, StatusMeta> = {
   },
   resolved: {
     label: 'تم الحل',
-    badge: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
+    badge: 'bg-[color-mix(in_srgb,var(--ok)_20%,transparent)] text-[var(--ok)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)]',
   },
   snoozed: {
     label: 'مؤجلة',
-    badge: 'bg-sky-500/20 text-sky-300 border border-sky-500/30',
+    badge: 'bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)]',
   },
   escalated: {
     label: 'مصعدة',
-    badge: 'bg-rose-500/20 text-rose-300 border border-rose-500/30', // WP2: بلا نبض — سقف الحركة §5-WP2 (اللون والنص يكفيان للتنبيه)
+    badge: 'bg-[color-mix(in_srgb,var(--bad)_20%,transparent)] text-[var(--bad)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)]', // WP2: بلا نبض — سقف الحركة §5-WP2 (اللون والنص يكفيان للتنبيه)
   },
 };
 
@@ -131,10 +131,10 @@ export function slaLevelFor(minutes: number, status?: ConversationStatus): SlaLe
 
 /** أصناف حبة العدّاد حسب المستوى — موحدة بين الترويسة وصفوف القائمة */
 export const SLA_PILL_CLASS: Record<SlaLevel, string> = {
-  normal: 'text-purple-300 bg-purple-500/10 border-purple-500/30',
-  warning: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
-  critical: 'text-rose-400 bg-rose-500/10 border-rose-500/30', // WP2: بلا نبض — سقف الحركة §5-WP2
-  resolved: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+  normal: 'text-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)]',
+  warning: 'text-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] border-[color-mix(in_srgb,var(--warn)_30%,transparent)]',
+  critical: 'text-[var(--bad)] bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] border-[color-mix(in_srgb,var(--bad)_30%,transparent)]', // WP2: بلا نبض — سقف الحركة §5-WP2
+  resolved: 'text-[var(--ok)] bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] border-[color-mix(in_srgb,var(--ok)_30%,transparent)]',
 };
 
 /** الحالات التي يُعرض لها العدّاد (نظام v1) — المؤجلة والمحلولة بلا عدّاد */

@@ -442,8 +442,8 @@ export function useSendPipeline({
   const expandCannedBody = useCallback((body: string): string => {
     const conv = activeConversation;
     return body
-      .replace(/\{name\}/g, (conv?.title || '').replace(/^مجموعة.*/, 'الجميع') || 'عميلنا العزيز')
-      .replace(/\{staff\}/g, user?.full_name || 'فريق الدعم');
+      .replace(/\{\{?\s*(?:name|customer|الاسم|اسم|العميل)\s*\}\}?/gi, (conv?.title || '').replace(/^مجموعة.*/, 'الجميع') || 'عميلنا العزيز')
+      .replace(/\{\{?\s*(?:staff|الموظف)\s*\}\}?/gi, user?.full_name || 'فريق الدعم');
   }, [activeConversation, user]);
 
   /** إدراج رد جاهز في صندوق الإرسال مع استبدال المتغيرات + عدّاد الاستخدام */
@@ -495,7 +495,7 @@ export function useSendPipeline({
       return;
     }
 
-    executeSendMessage(trimmed);
+    executeSendMessage(expandCannedBody(trimmed));
   };
 
   // ─── إدارة تثبيت الرسائل (حتى 5 رسائل بخيارات مدة واتساب) ───
