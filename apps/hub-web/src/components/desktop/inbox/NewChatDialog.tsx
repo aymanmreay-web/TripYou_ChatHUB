@@ -224,7 +224,7 @@ export function NewChatDialog({
     <span
       className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-micro font-bold ${
         step === n
-          ? 'bg-[var(--accent)] text-white'
+          ? 'bg-[var(--accent)] text-[var(--ds-on-accent)]'
           : step > n
             ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
             : 'bg-[var(--card-elevated)] text-[var(--text-muted)]'
@@ -406,8 +406,8 @@ export function NewChatDialog({
 
       {step === 3 && (
         <div className="space-y-3">
-          <div className="flex items-start gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3">
-            <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-amber-400" />
+          <div className="flex items-start gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--warn)_40%,transparent)] bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] p-3">
+            <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--warn)]" />
             <p className="text-meta leading-relaxed text-[var(--text-main)]">{AR.newChat.coldWarning}</p>
           </div>
           <p className="text-meta text-[var(--text-muted)]">{AR.newChat.existingNote}</p>
@@ -429,9 +429,9 @@ export function NewChatDialog({
             </p>
           )}
           {isQuietHoursActive && !breakerTripped && (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3">
+            <div className="rounded-2xl border border-[color-mix(in_srgb,var(--warn)_40%,transparent)] bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] p-3">
               <p className="mb-2 flex items-start gap-2 text-meta font-semibold text-[var(--text-main)]">
-                <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-amber-400" />
+                <AlertTriangle className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--warn)]" />
                 {AR.newChat.quietWarning}
               </p>
               <Button

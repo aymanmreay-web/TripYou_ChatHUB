@@ -44,7 +44,7 @@ export function LockPinDialog({
   handlePinSetupWithFingerprint, fingerprintAvailable, onRequestSetupFromUnlock,
 }: LockPinDialogProps) {
   return (
-  <Dialog open onClose={closePinModal} contained ariaLabel="قفل المحادثة" panelClassName="border border-purple-500/30 rounded-3xl p-6 max-w-sm space-y-4 shadow-2xl"
+  <Dialog open onClose={closePinModal} contained ariaLabel="قفل المحادثة" panelClassName="border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] rounded-3xl p-6 max-w-sm space-y-4 shadow-2xl"
           title={
             <WindowHeader
               icon={<Lock className="h-5 w-5" />}
@@ -69,7 +69,7 @@ export function LockPinDialog({
             }}
             placeholder={pinModalMode === 'setup' ? 'الرمز الجديد (4–6 أرقام)' : 'أدخل رمز قفلك الشخصي...'}
             aria-label="رمز القفل"
-            className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-n-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 transition-colors"
+            className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-n-950 border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] rounded-xl text-[var(--ds-on-accent)] outline-none focus:border-[var(--accent)] transition-colors"
             autoFocus
           />
         )}
@@ -85,7 +85,7 @@ export function LockPinDialog({
             }}
             placeholder="تأكيد الرمز الجديد"
             aria-label="تأكيد رمز القفل"
-            className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-n-950 border border-purple-500/40 rounded-xl text-white outline-none focus:border-purple-400 transition-colors"
+            className="w-full text-center tracking-[0.5em] text-lg font-mono py-2.5 px-4 bg-n-950 border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] rounded-xl text-[var(--ds-on-accent)] outline-none focus:border-[var(--accent)] transition-colors"
           />
         )}
         {pinModalMode === 'unlock' && !lockIdentity.pin_set && lockIdentity.credentials.length === 0 && (
@@ -98,7 +98,7 @@ export function LockPinDialog({
                 variant="primary"
                 onClick={onRequestSetupFromUnlock}
                 disabled={pinBusy}
-                className="w-full h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-900/30"
+                className="w-full h-auto py-2.5 bg-[var(--accent)] hover:bg-[var(--accent)] text-[var(--ds-on-accent)] text-xs font-bold shadow-md shadow-[color-mix(in_srgb,var(--accent)_30%,transparent)]"
               >
                 تعيين رمز قفل الآن وفكّ القفل
               </Button>
@@ -110,7 +110,7 @@ export function LockPinDialog({
             لا رمز قفل معيّناً لحسابك — فكّ ببصمتك أدناه.
           </p>
         )}
-        {pinError && <p className="text-xs text-rose-400 text-center font-medium">{pinError}</p>}
+        {pinError && <p className="text-xs text-[var(--bad)] text-center font-medium">{pinError}</p>}
       </div>
 
       {pinModalMode === 'setup' ? (
@@ -120,7 +120,7 @@ export function LockPinDialog({
               variant="primary"
               onClick={() => void handlePinSetupConfirm()}
               disabled={pinBusy}
-              className="flex-1 h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-900/30"
+              className="flex-1 h-auto py-2.5 bg-[var(--accent)] hover:bg-[var(--accent)] text-[var(--ds-on-accent)] text-xs font-bold shadow-md shadow-[color-mix(in_srgb,var(--accent)_30%,transparent)]"
             >
               {pinModalBulk ? 'تعيين الرمز وقفل المحدد' : 'تعيين الرمز وقفل المحادثة'}
             </Button>
@@ -152,7 +152,7 @@ export function LockPinDialog({
                 variant="primary"
                 onClick={() => void handlePinUnlockConfirm()}
                 disabled={pinBusy}
-                className="flex-1 h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-900/30"
+                className="flex-1 h-auto py-2.5 bg-[var(--accent)] hover:bg-[var(--accent)] text-[var(--ds-on-accent)] text-xs font-bold shadow-md shadow-[color-mix(in_srgb,var(--accent)_30%,transparent)]"
               >
                 فك القفل بالرمز
               </Button>
@@ -182,7 +182,7 @@ export function LockPinDialog({
                 variant="ghost"
                 onClick={() => void handleRemoveLockWithPin()}
                 disabled={pinBusy}
-                className="h-auto px-3 py-1.5 text-[11px] text-rose-300 hover:text-rose-200"
+                className="h-auto px-3 py-1.5 text-[11px] text-[var(--bad)] hover:text-[var(--bad)]"
               >
                 إزالة القفل نهائياً (بالرمز المدخل)
               </Button>
@@ -192,7 +192,7 @@ export function LockPinDialog({
                 variant="ghost"
                 onClick={() => void handleRemoveLockWithFingerprint()}
                 disabled={pinBusy}
-                className="h-auto px-3 py-1.5 text-[11px] text-rose-300 hover:text-rose-200"
+                className="h-auto px-3 py-1.5 text-[11px] text-[var(--bad)] hover:text-[var(--bad)]"
               >
                 إزالة القفل نهائياً (بالبصمة)
               </Button>

@@ -185,7 +185,7 @@ export function ListsMenuButton({
                 />
                 <IconButton
                   aria-label={`حذف قائمة ${l.name}`}
-                  className="h-8 w-8 shrink-0 text-[var(--text-muted)] hover:text-rose-300"
+                  className="h-8 w-8 shrink-0 text-[var(--text-muted)] hover:text-[var(--bad)]"
                   icon={<Trash2 className="h-3.5 w-3.5" />}
                   onClick={async () => {
                     setOpen(false);
@@ -327,7 +327,7 @@ function MembershipRow({
     >
       <span
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
-          member ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border-subtle)]'
+          member ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--ds-on-accent)]' : 'border-[var(--border-subtle)]'
         }`}
       >
         {member && <Check className="h-3.5 w-3.5" />}

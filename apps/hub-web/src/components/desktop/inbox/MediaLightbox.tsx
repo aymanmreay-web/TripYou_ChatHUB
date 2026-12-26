@@ -62,7 +62,7 @@ export function MediaLightbox({ lightboxMedia, setLightboxMedia }: MediaLightbox
         <a
           href={lightboxMedia.src.includes('?') ? `${lightboxMedia.src}&download=true` : `${lightboxMedia.src}?download=true`}
           download
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-lg transition-all"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent)] text-[var(--ds-on-accent)] text-xs font-semibold shadow-lg transition-all"
           title="تنزيل الملف باسمه الأصلي"
         >
           <Download className="w-4 h-4" />
@@ -76,18 +76,18 @@ export function MediaLightbox({ lightboxMedia, setLightboxMedia }: MediaLightbox
           <img
             src={lightboxMedia.src}
             alt="عرض كامل"
-            className="max-w-[92vw] max-h-[80vh] w-auto h-auto rounded-2xl object-contain shadow-2xl border border-white/10"
+            className="max-w-[92vw] max-h-[80vh] w-auto h-auto rounded-2xl object-contain shadow-2xl border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)]"
           />
         ) : (
           <video
             src={lightboxMedia.src}
             controls
             autoPlay
-            className="max-w-[92vw] max-h-[80vh] w-auto h-auto rounded-2xl shadow-2xl bg-black border border-white/10"
+            className="max-w-[92vw] max-h-[80vh] w-auto h-auto rounded-2xl shadow-2xl bg-[var(--bg-main)] border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)]"
           />
         )}
         {lightboxMedia.caption && (
-          <div className="mt-3 text-center text-sm text-white bg-black/80 px-5 py-2 rounded-2xl backdrop-blur-md max-w-2xl border border-white/10 shadow-lg">
+          <div className="mt-3 text-center text-sm text-[var(--ds-on-accent)] bg-[color-mix(in_srgb,var(--bg-main)_80%,transparent)] px-5 py-2 rounded-2xl backdrop-blur-md max-w-2xl border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] shadow-lg">
             {lightboxMedia.caption}
           </div>
         )}
@@ -97,7 +97,7 @@ export function MediaLightbox({ lightboxMedia, setLightboxMedia }: MediaLightbox
               type="button"
               onClick={() => goTo(index - 1)}
               aria-label="السابق"
-              className="absolute top-1/2 -translate-y-1/2 right-2 sm:right-4 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/20 shadow-lg transition-colors"
+              className="absolute top-1/2 -translate-y-1/2 right-2 sm:right-4 w-11 h-11 rounded-full bg-[color-mix(in_srgb,var(--bg-main)_60%,transparent)] hover:bg-[color-mix(in_srgb,var(--bg-main)_80%,transparent)] text-[var(--ds-on-accent)] flex items-center justify-center border border-[color-mix(in_srgb,var(--ds-on-accent)_20%,transparent)] shadow-lg transition-colors"
             >
               <ChevronRight className="w-6 h-6" />
             </button>
@@ -105,11 +105,11 @@ export function MediaLightbox({ lightboxMedia, setLightboxMedia }: MediaLightbox
               type="button"
               onClick={() => goTo(index + 1)}
               aria-label="التالي"
-              className="absolute top-1/2 -translate-y-1/2 left-2 sm:left-4 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/20 shadow-lg transition-colors"
+              className="absolute top-1/2 -translate-y-1/2 left-2 sm:left-4 w-11 h-11 rounded-full bg-[color-mix(in_srgb,var(--bg-main)_60%,transparent)] hover:bg-[color-mix(in_srgb,var(--bg-main)_80%,transparent)] text-[var(--ds-on-accent)] flex items-center justify-center border border-[color-mix(in_srgb,var(--ds-on-accent)_20%,transparent)] shadow-lg transition-colors"
             >
               <ChevronLeft className="w-6 h-6" />
             </button>
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 border border-white/15 text-white text-xs font-bold tabular-nums" aria-live="polite">
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[color-mix(in_srgb,var(--bg-main)_60%,transparent)] border border-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] text-[var(--ds-on-accent)] text-xs font-bold tabular-nums" aria-live="polite">
               {index + 1} / {items!.length}
             </div>
           </>

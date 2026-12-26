@@ -31,7 +31,7 @@ export function ForwardBulkDialog({
     onClose={() => setForwardBulkTargetOpen(false)}
     contained
     ariaLabel="تحويل الرسائل المحددة"
-    panelClassName="border border-purple-500/40 rounded-3xl max-w-xl p-6 space-y-4 text-right"
+    panelClassName="border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] rounded-3xl max-w-xl p-6 space-y-4 text-right"
           title={
             <WindowHeader
               bordered
@@ -55,9 +55,9 @@ export function ForwardBulkDialog({
               setForwardBulkTargetOpen(false);
               handleBulkForward(c.id);
             }}
-            className="w-full h-auto justify-start gap-2.5 p-2.5 rounded-xl border border-[var(--border-subtle)] hover:border-purple-500/50 hover:bg-purple-950/20 text-right font-normal"
+            className="w-full h-auto justify-start gap-2.5 p-2.5 rounded-xl border border-[var(--border-subtle)] hover:border-[color-mix(in_srgb,var(--accent)_50%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-right font-normal"
           >
-            <Users className="w-4 h-4 text-purple-400 shrink-0" />
+            <Users className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <div className="flex-1 min-w-0">
               <div className="text-xs font-bold text-[var(--text-main)] truncate">{c.title}</div>
               <div className="text-[10px] text-[var(--text-muted)] font-mono truncate" dir="ltr">{getLineDisplayTitle(c.line_id || '')}</div>

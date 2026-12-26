@@ -42,7 +42,7 @@ export function LineBlockDialog({
     onClose={() => setLineBlockModal(null)}
     contained
     ariaLabel="تنبيه خط الإرسال"
-    panelClassName="border border-amber-500/50 rounded-2xl max-w-md p-6 space-y-4 text-right"
+    panelClassName="border border-[color-mix(in_srgb,var(--warn)_50%,transparent)] rounded-2xl max-w-md p-6 space-y-4 text-right"
           title={
             <WindowHeader
               icon={<Ban className="h-5 w-5" />}
@@ -56,7 +56,7 @@ export function LineBlockDialog({
             />
           }
   >
-    <p className="text-xs text-n-300 leading-relaxed bg-amber-950/30 p-3 rounded-xl border border-amber-900/40">
+    <p className="text-xs text-n-300 leading-relaxed bg-[color-mix(in_srgb,var(--warn)_30%,transparent)] p-3 rounded-xl border border-[color-mix(in_srgb,var(--warn)_40%,transparent)]">
       {lineBlockModal.reason.includes('عضو')
         ? `الخط «${getLineDisplayTitle(lineBlockModal.line)}» غير مشارك في مجموعة «${activeConversation?.title}». واتساب لا يسمح بالإرسال إلى مجموعة إلا من رقم عضو فيها. اختر رقماً آخر مشاركاً، أو اطلب إضافة هذا الرقم.`
         : `العميل تواصل عبر «${getLineDisplayTitle(lastIncomingLine || activeConversation?.line_id || '')}». الرد من رقم مختلف قد يُربك العميل أو يتسبب في رفضه للرسالة. يلزم إذن صريح من المدير.`}
@@ -76,7 +76,7 @@ export function LineBlockDialog({
           }
           setLineBlockModal(null);
         }}
-        className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white gap-2"
+        className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-[var(--accent)] hover:bg-[var(--accent)] text-[var(--ds-on-accent)] gap-2"
       >
         <PhoneCall className="w-4 h-4" />
         {lineBlockModal.reason.includes('عضو') ? 'اختيار رقم آخر مشارك في المجموعة' : 'العودة لخط الوارد الأصلي (موصى به)'}
@@ -92,7 +92,7 @@ export function LineBlockDialog({
               router.push(`/module/groups?group=${encodeURIComponent(activeConversation?.chat_jid || '')}`);
               setLineBlockModal(null);
             }}
-            className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-emerald-600/90 hover:bg-emerald-500 text-white gap-2"
+            className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-[color-mix(in_srgb,var(--ok)_90%,transparent)] hover:bg-[var(--ok)] text-[var(--ds-on-accent)] gap-2"
           >
             <Users className="w-4 h-4" />
             إضافة الرقم للمجموعة مباشرة (صلاحية مدير أعلى)
@@ -110,7 +110,7 @@ export function LineBlockDialog({
               }
               setLineBlockModal(null);
             }}
-            className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-emerald-600/90 hover:bg-emerald-500 text-white gap-2"
+            className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-[color-mix(in_srgb,var(--ok)_90%,transparent)] hover:bg-[var(--ok)] text-[var(--ds-on-accent)] gap-2"
           >
             <Zap className="w-4 h-4" />
             منح إذن الإرسال الآن (صلاحية مدير أعلى)
@@ -124,7 +124,7 @@ export function LineBlockDialog({
             setLineBlockModal(null);
           }}
           disabled={reqSentType === 'group_join-sending' || reqSentType === 'group_join-sent'}
-          className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-amber-600/90 hover:bg-amber-500 disabled:opacity-60 text-white gap-2"
+          className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-[color-mix(in_srgb,var(--warn)_90%,transparent)] hover:bg-[var(--warn)] disabled:opacity-60 text-[var(--ds-on-accent)] gap-2"
         >
           <ShieldAlert className="w-4 h-4" />
           {reqSentType === 'group_join-sent' ? '✅ تم إرسال طلب الانضمام' : 'رفع طلب للمشرف لضم هذا الرقم إلى المجموعة'}
@@ -137,7 +137,7 @@ export function LineBlockDialog({
             setLineBlockModal(null);
           }}
           disabled={reqSentType === 'line_reply-sending' || reqSentType === 'line_reply-sent'}
-          className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-amber-600/90 hover:bg-amber-500 disabled:opacity-60 text-white gap-2"
+          className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-[color-mix(in_srgb,var(--warn)_90%,transparent)] hover:bg-[var(--warn)] disabled:opacity-60 text-[var(--ds-on-accent)] gap-2"
         >
           <ShieldAlert className="w-4 h-4" />
           {reqSentType === 'line_reply-sent' ? '✅ تم إرسال طلب الإذن' : 'طلب ترخيص الرد من هذا الخط من المدير'}

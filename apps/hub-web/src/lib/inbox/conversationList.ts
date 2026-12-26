@@ -150,8 +150,8 @@ export function buildSourceList(
   getLineDisplayTitle: (name: string) => string
 ): ConversationItem[] {
   if (lineFilter !== 'all') {
-    // منظور الخط الفردي: نظهر فقط محادثات هذا الخط كما هي دون أي دمج شكلي!
-    return scoped.filter((c) => c.line_id === lineFilter);
+    // منظور الخط الفردي: خطه وحده مع إزالة تكرار نسخ الجهة نفسها عليه.
+    return mergeDisplayGroups(scoped.filter((c) => c.line_id === lineFilter), getLineDisplayTitle);
   }
 
   // قرار المالك: المجموعات فقط تُدمج — الفردية تبقى منفصلة لكل خط وتُرد من خطها الوارد.

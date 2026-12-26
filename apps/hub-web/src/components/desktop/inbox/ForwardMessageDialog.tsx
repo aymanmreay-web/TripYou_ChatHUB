@@ -56,7 +56,7 @@ export function ForwardMessageDialog({
           value={forwardSearch}
           onChange={(e) => setForwardSearch(e.target.value)}
           placeholder="ابحث عن اسم العميل أو المجموعة..."
-          className="w-full bg-[var(--bg-main)] pr-9 pl-3 py-2 text-xs rounded-xl border border-white/10 text-[var(--text-main)] outline-none focus:border-purple-500"
+          className="w-full bg-[var(--bg-main)] pr-9 pl-3 py-2 text-xs rounded-xl border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] text-[var(--text-main)] outline-none focus:border-[var(--accent)]"
         />
       </div>
       <div className="max-h-60 overflow-y-auto space-y-1.5">
@@ -76,13 +76,13 @@ export function ForwardMessageDialog({
                 variant="ghost"
                 key={conv.id}
                 onClick={() => handleForwardMessage(conv)}
-                className="w-full h-auto justify-between text-right p-2.5 bg-n-900/60 hover:bg-purple-900/40 border border-white/5 hover:border-purple-500/30 font-normal"
+                className="w-full h-auto justify-between text-right p-2.5 bg-n-900/60 hover:bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] border border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_30%,transparent)] font-normal"
               >
                 <div>
                   <div className="font-semibold text-[var(--text-main)] text-xs">{conv.title}</div>
                   <div className="text-[10px] text-n-400 font-mono" dir="ltr"><bdi dir="ltr">{conv.phone_or_jid}</bdi></div>
                 </div>
-                <span className="text-[11px] text-purple-400 font-bold">إرسال ↵</span>
+                <span className="text-[11px] text-[var(--accent)] font-bold">إرسال ↵</span>
               </Button>
             ));
         })()}

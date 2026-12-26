@@ -156,7 +156,7 @@ export function ConversationRow({
   const KindIcon = kind ? KIND_ICON[kind] : undefined;
 
   // نص المعاينة: إزالة البادئة الإيموجية عند رسم أيقونة النوع بدلاً عنها (عرض فقط)
-  let preview = conv.last_message_text || '';
+  let preview = (conv.last_message_text || '').replace(/\{(?:name|الاسم|اسم)\}/gi, conv.title || '').replace(/https?:\/\/\S+/g, 'رابط').replace(/\S+@(?:g\.us|s\.whatsapp\.net|lid|newsletter)/g, '');
   const emoji = kind ? KIND_EMOJI[kind] : undefined;
   if (emoji && preview.startsWith(emoji)) {
     preview = preview.slice(emoji.length).trimStart();
@@ -219,7 +219,7 @@ export function ConversationRow({
           aria-hidden="true"
           className={`flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 ${
             isChecked
-              ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--ds-on-accent)]'
               : 'border-[var(--text-muted)] bg-transparent'
           }`}
         >
@@ -281,7 +281,7 @@ export function ConversationRow({
           )}
           {KindIcon && <KindIcon className="h-3.5 w-3.5 shrink-0 text-n-400" aria-hidden="true" />}
           {conv.is_locked && (
-            <Lock className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-label="محادثة مقفلة بقفلك" />
+            <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--bad)]" aria-label="محادثة مقفلة بقفلك" />
           )}
           <span className={`row-preview min-w-0 flex-1 truncate text-meta leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-n-300'}`}>{preview}</span>
           {showSla && (

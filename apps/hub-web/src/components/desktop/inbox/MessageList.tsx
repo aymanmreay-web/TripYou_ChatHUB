@@ -195,7 +195,7 @@ export function MessageList({
         /* 🔒 LOCK-DB — محادثة مقفلة بقفل المشاهد الشخصي الخادمي: المحتوى
            محجوب من الخادم نفسه (لا رسائل تصل المتصفح حتى الفكّ) */
         <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center p-6 space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
+          <div className="w-16 h-16 rounded-3xl bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] flex items-center justify-center text-[var(--bad)]">
             <Lock className="w-8 h-8" />
           </div>
           <div className="max-w-md space-y-1">
@@ -213,7 +213,7 @@ export function MessageList({
                 setPinModalMode('unlock');
                 setPinModalOpen(true);
               }}
-              className="h-auto px-4 py-2 text-xs font-semibold shadow-lg shadow-purple-900/40"
+              className="h-auto px-4 py-2 text-xs font-semibold shadow-lg shadow-[color-mix(in_srgb,var(--accent)_40%,transparent)]"
             >
               <Unlock className="w-4 h-4" />
               <span>فكّ القفل</span>
@@ -238,7 +238,7 @@ export function MessageList({
       ) : activeConversation && contentAccess === 'unassigned_locked' ? (
         /* 🟢 بوابة الاقتناص — محادثة شاغرة بلا إسناد (للموظف العادي فقط) */
         <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center p-6 space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <div className="w-16 h-16 rounded-3xl bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] flex items-center justify-center text-[var(--ok)]">
             <Unlock className="w-8 h-8" />
           </div>
           <div className="max-w-md space-y-2">
@@ -249,7 +249,7 @@ export function MessageList({
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {reqSentType === 'assignment-sent' ? (
-              <div className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+              <div className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[var(--ok)] text-xs font-bold">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>تم إرسال طلب الاقتناص — بانتظار موافقة المشرف</span>
               </div>
@@ -258,14 +258,14 @@ export function MessageList({
                 variant="primary"
                 disabled={reqSentType === 'assignment-sending'}
                 onClick={() => submitPermissionRequest('assignment')}
-                className="h-auto px-5 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 shadow-lg shadow-emerald-900/40"
+                className="h-auto px-5 py-2.5 text-xs font-bold text-[var(--ds-on-accent)] bg-gradient-to-r from-[var(--ok)] to-[var(--ok)] hover:from-[var(--ok)] hover:to-[var(--ok)] disabled:opacity-60 shadow-lg shadow-[color-mix(in_srgb,var(--ok)_40%,transparent)]"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>🙋 اقتناص المحادثة وإسنادها لي</span>
               </Button>
             )}
             {reqSentType === 'read-sent' ? (
-              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs">
+              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] text-[var(--accent)] text-xs">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>تم إرسال طلب إذن القراءة</span>
               </div>
@@ -276,7 +276,7 @@ export function MessageList({
                 onClick={() => submitPermissionRequest('read')}
                 className="h-auto px-4 py-2 text-xs disabled:opacity-60"
               >
-                <ShieldAlert className="w-4 h-4 text-blue-400" />
+                <ShieldAlert className="w-4 h-4 text-[var(--accent)]" />
                 <span>👁️ طلب إذن قراءة فقط من المشرف</span>
               </Button>
             )}
@@ -285,20 +285,20 @@ export function MessageList({
       ) : activeConversation && contentAccess === 'shell' ? (
         /* 🛡️ بوابة الزميل — محادثة مسندة لشخص آخر */
         <div className="flex flex-col items-center justify-center h-full min-h-[300px] text-center p-6 space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+          <div className="w-16 h-16 rounded-3xl bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] flex items-center justify-center text-[var(--warn)]">
             <ShieldAlert className="w-8 h-8" />
           </div>
           <div className="max-w-md space-y-2">
             <h3 className="text-base font-bold text-[var(--text-main)]">المحادثة قيد المتابعة بواسطة زميل</h3>
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
               هذه المحادثة مسندة حالياً للموظف{' '}
-              <strong className="text-amber-300 font-semibold">{activeConversation.assigned_staff_name}</strong>.{' '}
+              <strong className="text-[var(--warn)] font-semibold">{activeConversation.assigned_staff_name}</strong>.{' '}
               محتوى الرسائل محجوب لمنع تضارب الردود. يمكنك تقديم طلب رسمي للمشرف للاطلاع أو الاستلام.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {reqSentType === 'read-sent' || reqSentType === 'read_write-sent' ? (
-              <div className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs font-bold">
+              <div className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] text-[var(--accent)] text-xs font-bold">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>تم إرسال طلبك — بانتظار رد المشرف</span>
               </div>
@@ -308,7 +308,7 @@ export function MessageList({
                   variant="primary"
                   disabled={reqSentType.endsWith('-sending')}
                   onClick={() => submitPermissionRequest('read')}
-                  className="h-auto px-5 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-amber-600 to-purple-600 hover:from-amber-500 hover:to-purple-500 disabled:opacity-60 shadow-lg shadow-purple-900/40"
+                  className="h-auto px-5 py-2.5 text-xs font-bold text-[var(--ds-on-accent)] bg-gradient-to-r from-[var(--warn)] to-[var(--accent)] hover:from-[var(--warn)] hover:to-[var(--accent)] disabled:opacity-60 shadow-lg shadow-[color-mix(in_srgb,var(--accent)_40%,transparent)]"
                 >
                   <ShieldAlert className="w-4 h-4" />
                   <span>👁️ طلب إذن الاطلاع فقط</span>
@@ -319,7 +319,7 @@ export function MessageList({
                   onClick={() => submitPermissionRequest('assignment')}
                   className="h-auto px-4 py-2 text-xs disabled:opacity-60"
                 >
-                  <UserPlus className="w-4 h-4 text-emerald-400" />
+                  <UserPlus className="w-4 h-4 text-[var(--ok)]" />
                   <span>🔁 طلب نقل الإسناد إليّ</span>
                 </Button>
               </>

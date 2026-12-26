@@ -48,10 +48,10 @@ export function FavoritesDrawer({
       open
       onClose={() => setFavoritesDrawerOpen(false)}
       ariaLabel="المفضلة المركزية للموظف"
-      panelClassName="border-l border-purple-500/30"
+      panelClassName="border-l border-[color-mix(in_srgb,var(--accent)_30%,transparent)]"
       title={
         <WindowHeader
-          icon={<Star className="h-5 w-5 fill-amber-400 text-amber-400" />}
+          icon={<Star className="h-5 w-5 fill-[var(--warn)] text-[var(--warn)]" />}
           tone="warn"
           title="المفضلة المركزية للموظف"
         />
@@ -86,27 +86,27 @@ export function FavoritesDrawer({
             .map((item) => (
               <div
                 key={item.id}
-                className="p-3 rounded-2xl bg-n-900/70 border border-white/5 hover:border-purple-500/40 flex items-start justify-between gap-3 group transition-all"
+                className="p-3 rounded-2xl bg-n-900/70 border border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_40%,transparent)] flex items-start justify-between gap-3 group transition-all"
               >
                 <div className="flex-1 min-w-0">
                   <div className="text-[var(--text-main)] text-xs font-semibold truncate">{item.title}</div>
                   {item.subtitle && (
                     <div className="text-[10px] text-n-400 mt-0.5 truncate">{item.subtitle}</div>
                   )}
-                  <div className="text-[9px] text-purple-400/80 mt-1">{item.createdAt}</div>
+                  <div className="text-[9px] text-[color-mix(in_srgb,var(--accent)_80%,transparent)] mt-1">{item.createdAt}</div>
                 </div>
                 <div className="flex items-center gap-1">
                   {/* م8-ج3: فتح العنصر — يضبط الرابط العميق مباشرة (نبضة فورية) أو يفتح جهات الاتصال */}
                   <IconButton
                     onClick={() => onOpenFavorite(item)}
-                    className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1.5 rounded-lg bg-purple-600/20 text-purple-300 hover:bg-purple-600/40 hover:text-purple-300"
+                    className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1.5 rounded-lg bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:text-[var(--accent)]"
                     title="فتح في المحادثة"
                     aria-label="فتح في المحادثة"
                     icon={<ExternalLink className="w-3.5 h-3.5" />}
                   />
                   <IconButton
                     onClick={() => onRemoveFavorite(item)}
-                    className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 text-n-500 hover:text-rose-400 hover:bg-transparent p-1 opacity-60 group-hover:opacity-100"
+                    className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 text-n-500 hover:text-[var(--bad)] hover:bg-transparent p-1 opacity-60 group-hover:opacity-100"
                     title="إزالة من المفضلة"
                     aria-label="إزالة من المفضلة"
                     icon={<Trash2 className="w-3.5 h-3.5" />}

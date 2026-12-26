@@ -149,7 +149,7 @@ export function ConversationHeader({
               <Button
                 variant="ghost"
                 onClick={() => (onOpenContactCard ? onOpenContactCard() : toggleContactMenu())}
-                className="h-auto min-h-0 w-auto p-0 justify-start gap-1 font-bold text-sm text-[var(--text-main)] hover:text-purple-300 hover:bg-transparent [@media(hover:none)]:min-h-0"
+                className="h-auto min-h-0 w-auto p-0 justify-start gap-1 font-bold text-sm text-[var(--text-main)] hover:text-[var(--accent)] hover:bg-transparent [@media(hover:none)]:min-h-0"
                 title={AR.chat.cardFullOpen}
               >
                 <bdi dir="ltr" className="font-mono">{activeConversation.title}</bdi>
@@ -191,7 +191,7 @@ export function ConversationHeader({
                         if (!isContactSaved) handleQuickSaveContact();
                       }}
                       className={`w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold ${
-                        isContactSaved ? 'text-emerald-300 bg-emerald-500/10 cursor-default' : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
+                        isContactSaved ? 'text-[var(--ok)] bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] cursor-default' : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
                       }`}
                     >
                       {isContactSaved ? <CheckCircle2 className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
@@ -211,7 +211,7 @@ export function ConversationHeader({
                           activeConversation.is_group ? 'group' : 'direct_chat'
                         );
                       }}
-                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-amber-300"
+                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--warn)]"
                     >
                       <Star className="w-3.5 h-3.5" />
                       إضافة للمفضلة
@@ -223,7 +223,7 @@ export function ConversationHeader({
                           setContactMenuOpen(false);
                           onOpenStarred();
                         }}
-                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-amber-300"
+                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--warn)]"
                       >
                         <Star className="w-3.5 h-3.5" />
                         الرسائل المنجّمة
@@ -275,7 +275,7 @@ export function ConversationHeader({
                           setContactMenuOpen(false);
                           onClearChat();
                         }}
-                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-rose-300"
+                        className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--bad)]"
                       >
                         <Eraser className="w-3.5 h-3.5" />
                         مسح المحادثة
@@ -296,7 +296,7 @@ export function ConversationHeader({
             </div>
             {/* وسم أعضاء المجموعة بنمط ناعم */}
             {activeConversation.is_group && activeConversation.participant_count && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/25 font-semibold shrink-0 flex items-center gap-1">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_25%,transparent)] font-semibold shrink-0 flex items-center gap-1">
                 <Users className="w-3 h-3 opacity-70" />
                 <span>{activeConversation.participant_count}</span>
               </span>
@@ -425,7 +425,7 @@ export function ConversationHeader({
           aria-label={infoPanelOpen ? 'إغلاق لوحة المعلومات' : 'فتح لوحة المعلومات'}
           className={`h-11 w-11 md:h-8 md:w-8 min-h-0 rounded-xl border transition-colors ${
             infoPanelOpen
-              ? 'bg-purple-600/25 border-purple-400 text-purple-200 ring-1 ring-purple-400/50'
+              ? 'bg-[color-mix(in_srgb,var(--accent)_25%,transparent)] border-[var(--accent)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_50%,transparent)]'
               : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
           } [@media(hover:none)]:min-h-0`}
           title="تفاصيل ومهام المحادثة"

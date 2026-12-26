@@ -36,7 +36,7 @@ export function PinnedMessagesBar({
           <Button
             variant="ghost"
             onClick={onShow}
-            className="h-auto w-full justify-start gap-1.5 rounded-none bg-purple-950/60 border-b border-purple-500/30 px-4 py-1 text-[10px] text-purple-300 hover:text-purple-200 hover:bg-purple-950/60"
+            className="h-auto w-full justify-start gap-1.5 rounded-none bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] border-b border-[color-mix(in_srgb,var(--accent)_30%,transparent)] px-4 py-1 text-[10px] text-[var(--accent)] hover:text-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--accent)_60%,transparent)]"
             title="إظهار شريط الرسائل المثبتة مجدداً"
           >
             <Pin className="w-3 h-3" />
@@ -46,9 +46,9 @@ export function PinnedMessagesBar({
   }
   const curPin = pins[pinnedIndex % pins.length] || pins[0];
   return (
-            <div className="bg-gradient-to-r from-purple-950/90 via-n-900/95 to-purple-950/90 border-b border-purple-500/30 px-4 py-2 flex items-center justify-between text-xs text-white shrink-0 shadow-md">
+            <div className="bg-gradient-to-r from-[var(--accent)] via-n-900/95 to-[var(--accent)] border-b border-[color-mix(in_srgb,var(--accent)_30%,transparent)] px-4 py-2 flex items-center justify-between text-xs text-[var(--ds-on-accent)] shrink-0 shadow-md">
               <div
-                className="flex items-center gap-2.5 cursor-pointer hover:text-purple-300 transition-colors flex-1 min-w-0"
+                className="flex items-center gap-2.5 cursor-pointer hover:text-[var(--accent)] transition-colors flex-1 min-w-0"
                 onClick={() => {
                   const el = document.getElementById(`msg-${curPin.id}`);
                   const box = messagesContainerRef.current;
@@ -60,11 +60,11 @@ export function PinnedMessagesBar({
                 }}
                 title="اضغط للانتقال المباشر إلى مكان الرسالة المثبتة"
               >
-                <Pin className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0 rotate-45" />
-                <span className="font-bold text-amber-300 shrink-0">
+                <Pin className="w-3.5 h-3.5 text-[var(--warn)] fill-[var(--warn)] shrink-0 rotate-45" />
+                <span className="font-bold text-[var(--warn)] shrink-0">
                   رسالة مثبتة ({((pinnedIndex % pins.length) + 1)}/{pins.length}):
                 </span>
-                <span className="text-purple-300 font-semibold shrink-0">{curPin.sender_name}:</span>
+                <span className="text-[var(--accent)] font-semibold shrink-0">{curPin.sender_name}:</span>
                 <span className="truncate text-n-300">{curPin.body || curPin.file_name || 'مرفق وسائط'}</span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0 mr-3">
@@ -72,14 +72,14 @@ export function PinnedMessagesBar({
                   <>
                     <IconButton
                       onClick={() => setPinnedIndex((prev) => (prev > 0 ? prev - 1 : pins.length - 1))}
-                      className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg bg-white/5 hover:bg-white/15 hover:text-n-300 text-n-300"
+                      className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg bg-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] hover:text-n-300 text-n-300"
                       title="الرسالة المثبتة السابقة"
                       aria-label="الرسالة المثبتة السابقة"
                       icon={<ChevronRight className="w-3.5 h-3.5" />}
                     />
                     <IconButton
                       onClick={() => setPinnedIndex((prev) => (prev < pins.length - 1 ? prev + 1 : 0))}
-                      className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg bg-white/5 hover:bg-white/15 hover:text-n-300 text-n-300"
+                      className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg bg-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] hover:text-n-300 text-n-300"
                       title="الرسالة المثبتة التالية"
                       aria-label="الرسالة المثبتة التالية"
                       icon={<ChevronLeft className="w-3.5 h-3.5" />}
@@ -88,14 +88,14 @@ export function PinnedMessagesBar({
                 )}
                 <IconButton
                   onClick={onDismiss}
-                  className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg hover:bg-white/10 text-n-400 hover:text-n-200"
+                  className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg hover:bg-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] text-n-400 hover:text-n-200"
                   title="إخفاء الشريط مؤقتاً — التثبيت يبقى محفوظاً"
                   aria-label="إخفاء شريط الرسائل المثبتة مؤقتاً"
                   icon={<X className="w-3.5 h-3.5" />}
                 />
                 <IconButton
                   onClick={() => onUnpin(curPin.id)}
-                  className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg hover:bg-rose-500/20 text-n-400 hover:text-rose-400"
+                  className="h-auto w-auto min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0 p-1 rounded-lg hover:bg-[color-mix(in_srgb,var(--bad)_20%,transparent)] text-n-400 hover:text-[var(--bad)]"
                   title="إلغاء تثبيت هذه الرسالة نهائياً"
                   aria-label="إلغاء تثبيت هذه الرسالة نهائياً"
                   icon={<PinOff className="w-3.5 h-3.5" />}

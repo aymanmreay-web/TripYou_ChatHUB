@@ -41,7 +41,7 @@ export function MessageStatusTicks({
               e.stopPropagation();
               onRetry();
             }}
-            className="h-6 w-6 text-[var(--bad)] hover:bg-black/10"
+            className="h-6 w-6 text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bg-main)_10%,transparent)]"
           />
         )}
       </span>
@@ -89,7 +89,7 @@ export function MessageStatusTicks({
     case 'read':
       return (
         <span
-          className="inline-flex items-center text-cyan-200"
+          className="inline-flex items-center text-[var(--accent)]"
           role="img"
           aria-label={AR.chat.statusRead}
           title={AR.chat.statusRead}
@@ -101,7 +101,7 @@ export function MessageStatusTicks({
     case 'played':
       return (
         <span
-          className="inline-flex items-center text-cyan-200"
+          className="inline-flex items-center text-[var(--accent)]"
           role="img"
           aria-label={AR.chat.statusPlayed}
           title={AR.chat.statusPlayed}

@@ -241,7 +241,7 @@ function MessageBubbleImpl({
   }, [msg]);
   const hasKeyId = Boolean(targetMsg.msg_key_id);
   // عرض فقط (القسم 8 + 17-د): فصل التوقيع من ذيل النص عند غياب الحقل — لا يمس المخزّن ولا msg الأصلي
-  const display = useMemo(() => resolveDisplayMessage(msg), [msg.body, msg.signature]);
+  const display = useMemo(() => { const d = resolveDisplayMessage(msg); return { ...d, body: d.body.replace(/\{(?:name|الاسم|اسم)\}/gi, convTitle || '') }; }, [msg.body, msg.signature, convTitle]);
   // WP5: تفكيك التوقيع (اسم + نقطة لون + خط) لسطر التعريف أسفل الفقاعة
   const sigParts = useMemo(() => parseSignatureLine(display.signature), [display.signature]);
   // مظهر التوقيع (سياسة المدير 2026-12-01): خط/مربع عرض المنصة لكتلة التوقيع
@@ -437,7 +437,7 @@ function MessageBubbleImpl({
                               }}
                               className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
                             >
-                              <Reply className="w-4 h-4 text-purple-400 shrink-0" />
+                              <Reply className="w-4 h-4 text-[var(--accent)] shrink-0" />
                               <span>رد باقتباس</span>
                             </Button>
 
@@ -456,7 +456,7 @@ function MessageBubbleImpl({
                               }}
                               className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
                             >
-                              <Share2 className="w-4 h-4 text-sky-400 shrink-0" />
+                              <Share2 className="w-4 h-4 text-[var(--accent)] shrink-0" />
                               <span>تحويل لمحادثة أخرى</span>
                             </Button>
 
@@ -468,7 +468,7 @@ function MessageBubbleImpl({
                               }}
                               className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
                             >
-                              <Pin className="w-4 h-4 text-amber-400 shrink-0" />
+                              <Pin className="w-4 h-4 text-[var(--warn)] shrink-0" />
                               <span>تثبيت الرسالة</span>
                             </Button>
 
@@ -482,7 +482,7 @@ function MessageBubbleImpl({
                                 }}
                                 className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
                               >
-                                <Pencil className="w-4 h-4 text-emerald-400 shrink-0" />
+                                <Pencil className="w-4 h-4 text-[var(--ok)] shrink-0" />
                                 <span>تعديل الرسالة</span>
                               </Button>
                             )}
@@ -496,7 +496,7 @@ function MessageBubbleImpl({
                                 }}
                                 className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
                               >
-                                <Info className="w-4 h-4 text-slate-300 shrink-0" />
+                                <Info className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                                 <span>معلومات الرسالة</span>
                               </Button>
                             )}
@@ -521,7 +521,7 @@ function MessageBubbleImpl({
                               }}
                               className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl hover:bg-[var(--card-elevated)]"
                             >
-                              <Star className={`w-4 h-4 shrink-0 ${isFavorite ? 'fill-amber-400 text-amber-400' : 'text-amber-400'}`} />
+                              <Star className={`w-4 h-4 shrink-0 ${isFavorite ? 'fill-[var(--warn)] text-[var(--warn)]' : 'text-[var(--warn)]'}`} />
                               <span>{isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}</span>
                             </Button>
 
@@ -534,7 +534,7 @@ function MessageBubbleImpl({
                                       setContextMenuPos(null);
                                       onDeleteForMe(targetMsg);
                                     }}
-                                    className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl text-rose-300 hover:bg-rose-600/20"
+                                    className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bad)_20%,transparent)]"
                                   >
                                     <Trash2 className="w-4 h-4 shrink-0" />
                                     <span>{AR.chat.deleteForMe}</span>
@@ -547,7 +547,7 @@ function MessageBubbleImpl({
                                       setContextMenuPos(null);
                                       onDeleteForEveryone(targetMsg);
                                     }}
-                                    className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl text-rose-400 hover:bg-rose-600/25"
+                                    className="w-full h-9 min-h-0 justify-start gap-2.5 px-2.5 text-xs font-medium rounded-xl text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bad)_25%,transparent)]"
                                   >
                                     <Trash2 className="w-4 h-4 shrink-0" />
                                     <span>{AR.chat.deleteForEveryone}</span>
@@ -630,7 +630,7 @@ function MessageBubbleImpl({
                         <div
                           onClick={selectionMode ? () => toggleMsgSelection(msg.id) : undefined}
                           className={`msg-row w-full flex items-end gap-2 ${isOut ? 'flex-row-reverse' : ''} ${
-                            selectionMode ? 'cursor-pointer rounded-2xl px-1.5 py-0.5 transition-colors hover:bg-white/5' : ''
+                            selectionMode ? 'cursor-pointer rounded-2xl px-1.5 py-0.5 transition-colors hover:bg-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)]' : ''
                           } ${selectionMode && isSelected ? 'bg-[var(--accent-soft)]' : ''}`}
                         >
                           {selectionMode && (
@@ -638,8 +638,8 @@ function MessageBubbleImpl({
                               onClick={(e) => { e.stopPropagation(); toggleMsgSelection(msg.id); }}
                               className={`shrink-0 self-center w-6 h-6 min-h-0 p-0 rounded-lg border transition-colors [@media(hover:none)]:h-6 [@media(hover:none)]:w-6 [@media(hover:none)]:min-h-0 ${
                                 isSelected
-                                  ? 'bg-[var(--primary)] border-[var(--primary)] text-white shadow-sm'
-                                  : 'bg-black/25 border-white/25 text-transparent hover:border-white/50'
+                                  ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--ds-on-accent)] shadow-sm'
+                                  : 'bg-[color-mix(in_srgb,var(--bg-main)_25%,transparent)] border-[color-mix(in_srgb,var(--ds-on-accent)_25%,transparent)] text-transparent hover:border-[color-mix(in_srgb,var(--ds-on-accent)_50%,transparent)]'
                               }`}
                               title="تحديد الرسالة"
                               aria-label="تحديد الرسالة"
@@ -708,20 +708,20 @@ function MessageBubbleImpl({
                                   setTimeout(() => el.classList.remove('msg-quote-glow'), 1500);
                                 }
                               }}
-                              className="mb-2 p-2 rounded-xl bg-black/30 hover:bg-black/45 border-r-2 border-purple-400 text-xs cursor-pointer transition-colors text-right select-none"
+                              className="mb-2 p-2 rounded-xl bg-[color-mix(in_srgb,var(--bg-main)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--bg-main)_45%,transparent)] border-r-2 border-[var(--accent)] text-xs cursor-pointer transition-colors text-right select-none"
                               dir="rtl"
                               title="انقر للانتقال إلى الرسالة الأصلية"
                             >
-                              <div className="font-semibold text-purple-300 text-[11px] flex items-center justify-between gap-1">
+                              <div className="font-semibold text-[var(--accent)] text-[11px] flex items-center justify-between gap-1">
                                 <span>{msg.reply_to.sender_name}</span>
-                                <Reply className="w-3 h-3 text-purple-400 opacity-60" />
+                                <Reply className="w-3 h-3 text-[var(--accent)] opacity-60" />
                               </div>
                               <div className="text-n-300 truncate text-[10px] mt-0.5">{quotedDeleted ? AR.chat.quotedDeleted : msg.reply_to.body}</div>
                             </div>
                           )}
                           {!isOut && convIsGroup && showSenderName && (
                             <div
-                              className={`bubble-sender-name ${mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11px] font-bold text-purple-300 mb-1'}`}
+                              className={`bubble-sender-name ${mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11px] font-bold text-[var(--accent)] mb-1'}`}
                               style={mobileDesign?.senderNameColor ? { color: mobileDesign.senderNameColor } : undefined}
                             >
                               {/* طلب المالك: قائمة لكل مرسل — جهة اتصال / نسخ المعرف.
@@ -770,8 +770,8 @@ function MessageBubbleImpl({
                                     loading="lazy"
                                   />
                                 ) : (
-                                  <div className="flex items-center gap-2 p-2 bg-purple-900/20 rounded-xl text-xs text-purple-200">
-                                    <Smile className="w-5 h-5 text-amber-400" />
+                                  <div className="flex items-center gap-2 p-2 bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] rounded-xl text-xs text-[var(--accent)]">
+                                    <Smile className="w-5 h-5 text-[var(--warn)]" />
                                     <span>ملصق واتساب</span>
                                   </div>
                                 )}
@@ -793,7 +793,7 @@ function MessageBubbleImpl({
                               <div className={mobileDesign ? 'mb-[5px]' : 'mb-1'}>
                                 {proxied ? (
                                   <div
-                                    className="msg-img-frame rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:opacity-95 transition-opacity w-[260px] max-w-full h-48 bg-black/30"
+                                    className="msg-img-frame rounded-2xl overflow-hidden cursor-pointer border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:opacity-95 transition-opacity w-[260px] max-w-full h-48 bg-[color-mix(in_srgb,var(--bg-main)_30%,transparent)]"
                                     onClick={() => setLightboxMedia({ type: 'image', src: proxied, caption: msg.body })}
                                     title="اضغط لتكبير الصورة بكامل دقتها"
                                   >
@@ -813,7 +813,7 @@ function MessageBubbleImpl({
                                     />
                                   </div>
                                 ) : (
-                                  <div className="flex items-center gap-2 p-3 bg-purple-900/30 rounded-xl text-xs text-purple-200">
+                                  <div className="flex items-center gap-2 p-3 bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] rounded-xl text-xs text-[var(--accent)]">
                                     <ImageIcon className="w-5 h-5" />
                                     <span>صورة</span>
                                   </div>
@@ -835,7 +835,7 @@ function MessageBubbleImpl({
 
                             return (
                               <div className={`flex items-center gap-3 mb-2 p-3 rounded-2xl border transition-all ${meta.cardBg}`}>
-                                <div className={`p-2.5 rounded-xl bg-white/5 border border-white/10 shrink-0 ${meta.iconColor}`}>
+                                <div className={`p-2.5 rounded-xl bg-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] shrink-0 ${meta.iconColor}`}>
                                   {meta.isSheet ? (
                                     <FileSpreadsheet className="w-6 h-6" />
                                   ) : meta.isArchive ? (
@@ -862,7 +862,7 @@ function MessageBubbleImpl({
                                 <a
                                   href={proxied || '#'}
                                   download={rawFileName}
-                                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-[var(--text-main)] shrink-0 shadow transition-colors flex items-center justify-center"
+                                  className="p-2 rounded-xl bg-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--ds-on-accent)_20%,transparent)] text-[var(--text-main)] shrink-0 shadow transition-colors flex items-center justify-center"
                                   title={`تحميل الملف باسمه الأصلي: ${rawFileName}`}
                                 >
                                   <Download className="w-4 h-4" />
@@ -890,7 +890,7 @@ function MessageBubbleImpl({
                                     isOut={isOut}
                                   />
                                 ) : (
-                                  <div className="flex items-center gap-2 p-3 bg-purple-900/30 rounded-xl text-xs text-purple-200">
+                                  <div className="flex items-center gap-2 p-3 bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] rounded-xl text-xs text-[var(--accent)]">
                                     <Music className="w-5 h-5" />
                                     <span>تسجيل صوتي</span>
                                   </div>
@@ -911,22 +911,22 @@ function MessageBubbleImpl({
                               <div className="mb-1">
                                 {proxied ? (
                                   <div
-                                    className="relative rounded-2xl overflow-hidden cursor-pointer bg-black border border-white/10 hover:opacity-95 transition-opacity w-72 max-w-[68vw] h-48 flex items-center justify-center group"
+                                    className="relative rounded-2xl overflow-hidden cursor-pointer bg-[var(--bg-main)] border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:opacity-95 transition-opacity w-72 max-w-[68vw] h-48 flex items-center justify-center group"
                                     onClick={() => setLightboxMedia({ type: 'video', src: proxied, caption: msg.body })}
                                     title="اضغط لتشغيل مقطع الفيديو بشاشة كاملة"
                                   >
                                     {/* صورة مصغّرة: نستخدم #t=0.001 لإجبار المتصفح على تحميل الإطار الأول */}
                                     <video
                                       src={`${proxied}#t=0.001`}
-                                      className="w-full h-full object-cover rounded-2xl bg-black"
+                                      className="w-full h-full object-cover rounded-2xl bg-[var(--bg-main)]"
                                       preload="metadata"
                                       muted
                                     />
                                     {/* زر تشغيل أنيق فوق الفيديو */}
-                                    <div className="absolute inset-0 flex items-center justify-center bg-black/40 group-hover:bg-black/20 transition-colors">
-                                      <div className="w-14 h-14 rounded-full bg-white/90 flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform">
+                                    <div className="absolute inset-0 flex items-center justify-center bg-[color-mix(in_srgb,var(--bg-main)_40%,transparent)] group-hover:bg-[color-mix(in_srgb,var(--bg-main)_20%,transparent)] transition-colors">
+                                      <div className="w-14 h-14 rounded-full bg-[color-mix(in_srgb,var(--ds-on-accent)_90%,transparent)] flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform">
                                         <svg
-                                          className="w-6 h-6 text-purple-700 ml-1"
+                                          className="w-6 h-6 text-[var(--accent)] ml-1"
                                           fill="currentColor"
                                           viewBox="0 0 24 24"
                                         >
@@ -935,12 +935,12 @@ function MessageBubbleImpl({
                                       </div>
                                     </div>
                                     {/* مدة الفيديو */}
-                                    <span className="absolute bottom-2 right-2 text-[10px] text-white bg-black/60 px-1.5 py-0.5 rounded-md font-mono">
+                                    <span className="absolute bottom-2 right-2 text-[10px] text-[var(--ds-on-accent)] bg-[color-mix(in_srgb,var(--bg-main)_60%,transparent)] px-1.5 py-0.5 rounded-md font-mono">
                                       🎥 فيديو
                                     </span>
                                   </div>
                                 ) : (
-                                  <div className="flex items-center gap-2 p-3 bg-purple-900/30 rounded-xl text-xs text-purple-200">
+                                  <div className="flex items-center gap-2 p-3 bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] rounded-xl text-xs text-[var(--accent)]">
                                     <Video className="w-5 h-5" />
                                     <span>مقطع فيديو</span>
                                   </div>
@@ -965,9 +965,9 @@ function MessageBubbleImpl({
                             const total = poll.options.reduce((sum, o) => sum + o.votes, 0) || 1;
 
                             return (
-                              <div className="p-3.5 rounded-2xl bg-purple-950/50 border border-purple-500/40 text-xs space-y-3 min-w-[min(260px,68vw)] max-w-sm shadow-xl">
-                                <div className="flex items-center gap-2 text-purple-200 font-bold text-sm">
-                                  <span className="p-1 rounded-lg bg-purple-500/20 text-purple-300">📊</span>
+                              <div className="p-3.5 rounded-2xl bg-[color-mix(in_srgb,var(--accent)_50%,transparent)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-xs space-y-3 min-w-[min(260px,68vw)] max-w-sm shadow-xl">
+                                <div className="flex items-center gap-2 text-[var(--accent)] font-bold text-sm">
+                                  <span className="p-1 rounded-lg bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent)]">📊</span>
                                   <span>{poll.question}</span>
                                 </div>
                                 <div className="space-y-2 pt-1">
@@ -976,26 +976,26 @@ function MessageBubbleImpl({
                                       variant="ghost"
                                       key={opt.id}
                                       onClick={() => handleVotePoll(msg.id, opt.id)}
-                                      className="w-full h-auto text-right p-2.5 rounded-xl border border-white/10 hover:border-purple-500/50 bg-black/30 hover:bg-purple-900/30 flex-col items-stretch justify-start gap-1.5 font-normal"
+                                      className="w-full h-auto text-right p-2.5 rounded-xl border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_50%,transparent)] bg-[color-mix(in_srgb,var(--bg-main)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] flex-col items-stretch justify-start gap-1.5 font-normal"
                                     >
                                       <div className="flex items-center justify-between text-xs">
-                                        <span className={`font-semibold ${opt.userVoted ? 'text-emerald-300 font-bold' : 'text-[var(--text-main)]'}`}>
+                                        <span className={`font-semibold ${opt.userVoted ? 'text-[var(--ok)] font-bold' : 'text-[var(--text-main)]'}`}>
                                           {opt.userVoted ? '✓ ' : ''}{opt.text}
                                         </span>
-                                        <span className="text-purple-300 font-mono text-[11px]">{opt.votes} صوت</span>
+                                        <span className="text-[var(--accent)] font-mono text-[11px]">{opt.votes} صوت</span>
                                       </div>
                                       <div className="w-full bg-n-800 rounded-full h-1.5 overflow-hidden">
                                         <div
-                                          className="bg-gradient-to-r from-purple-500 to-emerald-400 h-full rounded-full transition-all duration-300"
+                                          className="bg-gradient-to-r from-[var(--accent)] to-[var(--ok)] h-full rounded-full transition-all duration-300"
                                           style={{ width: `${(opt.votes / total) * 100}%` }}
                                         />
                                       </div>
                                     </Button>
                                   ))}
                                 </div>
-                                <div className="flex items-center justify-between text-[10px] text-n-400 pt-1 border-t border-white/5">
+                                <div className="flex items-center justify-between text-[10px] text-n-400 pt-1 border-t border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)]">
                                   <span>إجمالي الأصوات: {poll.totalVotes || total}</span>
-                                  <span className="text-emerald-400 font-medium">تصويت فوري مباشر</span>
+                                  <span className="text-[var(--ok)] font-medium">تصويت فوري مباشر</span>
                                 </div>
                               </div>
                             );
@@ -1013,11 +1013,11 @@ function MessageBubbleImpl({
                               rel="noopener noreferrer"
                               className={`flex items-center gap-2.5 rounded-xl p-2.5 mb-1.5 border transition-colors ${
                                 isOut
-                                  ? 'bg-white/15 border-white/25 text-white hover:bg-white/20'
+                                  ? 'bg-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] border-[color-mix(in_srgb,var(--ds-on-accent)_25%,transparent)] text-[var(--ds-on-accent)] hover:bg-[color-mix(in_srgb,var(--ds-on-accent)_20%,transparent)]'
                                   : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--primary)]'
                               }`}
                             >
-                              <span className="w-10 h-10 rounded-full bg-rose-600 text-white grid place-items-center shrink-0">
+                              <span className="w-10 h-10 rounded-full bg-[var(--bad)] text-[var(--ds-on-accent)] grid place-items-center shrink-0">
                                 <MapPin className="w-5 h-5" />
                               </span>
                               <span className="min-w-0 flex-1 text-right">
@@ -1036,11 +1036,11 @@ function MessageBubbleImpl({
                             <div
                               className={`flex items-center gap-2.5 rounded-xl p-2.5 mb-1.5 border ${
                                 isOut
-                                  ? 'bg-white/15 border-white/25 text-white'
+                                  ? 'bg-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] border-[color-mix(in_srgb,var(--ds-on-accent)_25%,transparent)] text-[var(--ds-on-accent)]'
                                   : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-main)]'
                               }`}
                             >
-                              <span className="w-10 h-10 rounded-full bg-[var(--primary)] text-white grid place-items-center shrink-0">
+                              <span className="w-10 h-10 rounded-full bg-[var(--primary)] text-[var(--ds-on-accent)] grid place-items-center shrink-0">
                                 <User className="w-5 h-5" />
                               </span>
                               <span className="min-w-0 flex-1 text-right">
@@ -1064,7 +1064,7 @@ function MessageBubbleImpl({
                               rel="noopener noreferrer"
                               className={`flex items-stretch rounded-xl overflow-hidden mb-1.5 border ${
                                 isOut
-                                  ? 'bg-white/15 border-white/25 text-white'
+                                  ? 'bg-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] border-[color-mix(in_srgb,var(--ds-on-accent)_25%,transparent)] text-[var(--ds-on-accent)]'
                                   : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-main)]'
                               }`}
                             >
@@ -1105,10 +1105,10 @@ function MessageBubbleImpl({
                               هذه الكتلة — عرض المنصة فقط، واتساب يفرض خطه عند العميل */}
                           {!convIsGroup && isOut && sigParts && (
                             <div
-                              className="mt-2 px-2.5 py-2 rounded-xl bg-white/15 border-t border-dashed border-white/40 text-[11.5px] leading-snug text-right"
+                              className="mt-2 px-2.5 py-2 rounded-xl bg-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] border-t border-dashed border-[color-mix(in_srgb,var(--ds-on-accent)_40%,transparent)] text-[11.5px] leading-snug text-right"
                               style={{ ...signatureFontStyle(sigAppearance), ...signatureBoxStyle(sigAppearance) }}
                             >
-                              <div className="flex items-center gap-1.5 font-bold text-white">
+                              <div className="flex items-center gap-1.5 font-bold text-[var(--ds-on-accent)]">
                                 <span>✓</span>
                                 <span>{sigParts.name}</span>
                               </div>

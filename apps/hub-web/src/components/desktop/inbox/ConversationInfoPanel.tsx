@@ -174,7 +174,7 @@ function SlaCard({ conv }: { conv: ConversationItem }) {
     const elapsedMin = Math.max(0, (now - new Date(since).getTime()) / 60000);
     pct = Math.min(100, Math.round((elapsedMin / SLA_CRITICAL_MIN) * 100));
     const level = slaLevelFor(elapsedMin, conv.status);
-    levelClass = level === 'critical' ? 'bg-rose-500' : level === 'warning' ? 'bg-amber-500' : 'bg-emerald-500';
+    levelClass = level === 'critical' ? 'bg-[var(--bad)]' : level === 'warning' ? 'bg-[var(--warn)]' : 'bg-[var(--ok)]';
   }
 
   return (
@@ -553,7 +553,7 @@ export function ConversationInfoPanel({
       <aside
         aria-label={T.panelTitle}
         aria-hidden={!open}
-        className={`info-panel-aside absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
+        className={`info-panel-aside absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out xl:static xl:z-auto xl:h-full xl:max-w-none xl:shrink-0 xl:translate-x-0 xl:shadow-none ${open ? 'xl:flex' : 'xl:hidden'} ${side === 'start' ? 'xl:order-first' : ''} ${sideCls}`}
       >
         {!conv ? (
           <div className="flex-1 flex items-center justify-center text-meta text-[var(--text-muted)] p-6 text-center">
@@ -756,7 +756,7 @@ export function ConversationInfoPanel({
                           {internalNotes.map((n) => (
                             <div
                               key={n.id}
-                              className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-2.5 py-2 text-xs text-[var(--text-main)]"
+                              className="rounded-xl bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] border border-[color-mix(in_srgb,var(--warn)_25%,transparent)] px-2.5 py-2 text-xs text-[var(--text-main)]"
                             >
                               <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] mb-0.5">
                                 <span className="font-bold">{n.author_name || 'موظف'}</span>
@@ -1235,7 +1235,7 @@ export function ConversationInfoPanel({
                             className="flex items-center justify-between gap-2 py-1.5 border-t border-[var(--border-subtle)] first:border-t-0"
                           >
                             <span className="flex items-center gap-2 text-list text-[var(--text-main)] font-medium">
-                              <span className={`w-2 h-2 rounded-full ${lineId === conv.line_id ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'}`} aria-hidden />
+                              <span className={`w-2 h-2 rounded-full ${lineId === conv.line_id ? 'bg-[var(--ok)]' : 'bg-[var(--text-muted)]'}`} aria-hidden />
                               <bdi dir="ltr">{getLineDisplayTitle(lineId)}</bdi>
                             </span>
                             {lineId === conv.line_id && <Badge tone="ok">{T.currentLine}</Badge>}
@@ -1336,7 +1336,7 @@ export function ConversationInfoPanel({
                 )}
                 <Button
                   variant="ghost"
-                  className="w-full justify-start gap-2 px-3 py-2 text-list text-rose-300"
+                  className="w-full justify-start gap-2 px-3 py-2 text-list text-[var(--bad)]"
                   onClick={() => { const m = memberMenu.m; setMemberMenu(null); void handleMemberManage('remove', m); }}
                 >
                   إزالة من المجموعة

@@ -102,6 +102,8 @@ export function realPhoneDigitsFromChat(
   altJid?: string | null | undefined
 ): string | null {
   if (!jid || isGroupJid(jid)) return null;
+  // قنوات/بث/معرّفات نظام: أرقامها ليست هاتفاً
+  if (!jid.endsWith('@s.whatsapp.net') && !isLidJid(jid)) return null;
   if (!isLidJid(jid)) {
     const d = phoneDigitsFromJid(jid);
     return d || null;

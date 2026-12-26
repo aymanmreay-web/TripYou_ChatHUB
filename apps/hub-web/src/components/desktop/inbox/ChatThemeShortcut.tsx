@@ -74,7 +74,7 @@ export function ThemeShortcutActions({
                   : 'border-[var(--border-subtle)]'
               }`}
             >
-              <span className="h-10 w-full rounded-xl border border-black/10" style={{ background: t.threadBg || 'var(--bg-main)' }} />
+              <span className="h-10 w-full rounded-xl border border-[color-mix(in_srgb,var(--text-main)_10%,transparent)]" style={{ background: t.threadBg || 'var(--bg-main)' }} />
               <span className="text-[11px] font-semibold text-[var(--text-main)]">{t.label}</span>
             </button>
           ))}

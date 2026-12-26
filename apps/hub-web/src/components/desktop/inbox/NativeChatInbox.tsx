@@ -138,6 +138,7 @@ import { useSendPipeline } from './useSendPipeline';
 import { useAttachments } from './useAttachments';
 import { useMessageActions } from './useMessageActions';
 import { InboxTopRow } from './InboxTopRow';
+import desktopDesign from './desktopDesign.module.css'; const DESKTOP_DESIGN_V2 = process.env.NEXT_PUBLIC_DESKTOP_DESIGN !== 'legacy';
 import { Menu } from '../../overlay/Menu';
 import { isQuietHoursNow, ensureQuietHoursPolicy } from '../../../lib/inbox/time';
 // FIX-TAGS: المنتقي المصنّف الموحّد + سجل الحالات الديناميكي
@@ -1121,21 +1122,20 @@ export function NativeChatInbox() {
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0 rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200">
-      
+    <div data-desktop-design={DESKTOP_DESIGN_V2 ? 'v2' : 'legacy'} className={`${DESKTOP_DESIGN_V2 ? desktopDesign.root : ''} flex flex-col h-full min-h-0 rounded-3xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-2xl relative transition-colors duration-200`}>
       {/* حارس المخاطر انتقل لشريط الحالة العلوي بجانب «النظام متصل ونشط» — نافذة تأكيد الإرسال تبقى هنا */}
 
       {isBreakerTripped && (
-        <div className="bg-rose-950/90 border-b border-rose-600/50 px-4 py-2 flex items-center justify-between text-xs text-rose-200">
+        <div className="bg-[color-mix(in_srgb,var(--bad)_90%,transparent)] border-b border-[color-mix(in_srgb,var(--bad)_50%,transparent)] px-4 py-2 flex items-center justify-between text-xs text-[var(--bad)]">
           <div className="flex items-center gap-2">
-            <ZapOff className="w-4 h-4 text-rose-400 animate-bounce" />
+            <ZapOff className="w-4 h-4 text-[var(--bad)] animate-bounce" />
             <span className="font-bold">قاطع الدائرة مفعّل!</span>
-            <span className="text-[11px] text-rose-300">تم تعليق الإرسال التلقائي بعد 3 أخطاء متتالية لحماية خط واتساب.</span>
+            <span className="text-[11px] text-[var(--bad)]">تم تعليق الإرسال التلقائي بعد 3 أخطاء متتالية لحماية خط واتساب.</span>
           </div>
           <Button
             variant="primary"
             onClick={handleResetCircuitBreaker}
-            className="h-auto gap-1.5 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs"
+            className="h-auto gap-1.5 px-3 py-1 rounded-lg bg-[var(--bad)] hover:bg-[var(--bad)] text-[var(--ds-on-accent)] text-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>إعادة ضبط القاطع</span>
@@ -1144,10 +1144,10 @@ export function NativeChatInbox() {
       )}
 
       {/* Main Chat Workspace */}
-      <div className="flex flex-1 min-h-0 overflow-hidden relative">
+      <div className={`${DESKTOP_DESIGN_V2 ? 'desktop-columns' : ''} flex flex-1 min-h-0 overflow-hidden relative`}>
         {/* عمود القائمة — WP2: 360px ثابت على سطح المكتب (لا يختفي إلا على شاشات الهواتف الأصغر من md) */}
         <div
-          className={`w-full md:w-list md:min-w-[var(--list-w)] md:max-w-[var(--list-w)] flex flex-col shrink-0 border-l border-[var(--border-subtle)] bg-[var(--card-bg)] ${
+          className={`${DESKTOP_DESIGN_V2 ? 'desktop-list-col' : ''} w-full md:w-list md:min-w-[var(--list-w)] md:max-w-[var(--list-w)] flex flex-col shrink-0 border-l border-[var(--border-subtle)] bg-[var(--card-bg)] ${
             showMobileChat ? 'hidden md:flex' : 'flex'
           }`}
         >
@@ -1359,10 +1359,10 @@ export function NativeChatInbox() {
           onPaste={handleChatPaste}
         >
           {dragActive && activeConversation && (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-purple-950/70 border-2 border-dashed border-purple-400 rounded-none pointer-events-none text-center">
-              <FileUp className="w-10 h-10 text-purple-300" />
-              <p className="text-sm font-bold text-white">أفلت الملفات لإرفاقها بهذه المحادثة</p>
-              <p className="text-[11px] text-purple-200">ستظهر معاينة للترتيب والتعليق قبل أي إرسال</p>
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-[color-mix(in_srgb,var(--accent)_70%,transparent)] border-2 border-dashed border-[var(--accent)] rounded-none pointer-events-none text-center">
+              <FileUp className="w-10 h-10 text-[var(--accent)]" />
+              <p className="text-sm font-bold text-[var(--ds-on-accent)]">أفلت الملفات لإرفاقها بهذه المحادثة</p>
+              <p className="text-[11px] text-[var(--accent)]">ستظهر معاينة للترتيب والتعليق قبل أي إرسال</p>
             </div>
           )}
           {activeConversation ? (
@@ -1642,8 +1642,8 @@ export function NativeChatInbox() {
             </>
           ) : isStaffWithoutInboxes ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-n-400" dir="rtl">
-              <ShieldAlert className="w-14 h-14 mb-4 text-amber-400/80" />
-              <h3 className="text-base font-bold text-amber-300 mb-2">لا يوجد أي صندوق مخصص لحسابك</h3>
+              <ShieldAlert className="w-14 h-14 mb-4 text-[color-mix(in_srgb,var(--warn)_80%,transparent)]" />
+              <h3 className="text-base font-bold text-[var(--warn)] mb-2">لا يوجد أي صندوق مخصص لحسابك</h3>
               <p className="text-xs text-n-400 max-w-sm leading-relaxed">
                 لم يتم إسناد أي صندوق محادثات لحسابك حتى الآن. يرجى مراجعة إدارة النظام لتعيينك في الصندوق المناسب.
               </p>
@@ -1664,7 +1664,7 @@ export function NativeChatInbox() {
               </picture>
               <div className="space-y-2 max-w-xs">
                 <p className="text-base font-bold text-[var(--text-main)] opacity-80">
-                  مرحباً بك في <bdi dir="ltr" className="text-purple-400">TripYou ChatHUB</bdi>
+                  مرحباً بك في <bdi dir="ltr" className="text-[var(--accent)]">TripYou ChatHUB</bdi>
                 </p>
                 <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                   اختر محادثة من القائمة للبدء، أو ابحث عن عميل بالاسم أو الرقم
@@ -1947,7 +1947,7 @@ export function NativeChatInbox() {
         {senderMenu && (
           <>
             <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
-              <div className="text-xs font-bold text-purple-300 truncate">{senderMenu.name}</div>
+              <div className="text-xs font-bold text-[var(--accent)] truncate">{senderMenu.name}</div>
               {senderMenu.altJid && (
                 <div className="text-[10px] text-[var(--text-muted)] font-mono mt-0.5" dir="ltr">
                   <bdi dir="ltr">{senderMenu.altJid.replace(/@.*$/, '')}</bdi>
@@ -1976,9 +1976,9 @@ export function NativeChatInbox() {
                           setNewChatOpen(true);
                         }
                       }}
-                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-emerald-300"
+                      className="w-full h-auto justify-start gap-2 px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--ok)]"
                     >
-                      <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
+                      <MessageSquare className="w-3.5 h-3.5 text-[var(--ok)]" />
                       محادثة مباشرة مع المرسل
                     </Button>
                   )}
@@ -2185,7 +2185,7 @@ export function NativeChatInbox() {
               }`}
             >
               <span
-                className="h-10 w-full rounded-xl border border-black/10"
+                className="h-10 w-full rounded-xl border border-[color-mix(in_srgb,var(--text-main)_10%,transparent)]"
                 style={{ background: t.threadBg || 'var(--bg-main)' }}
               />
               <span className="text-[11px] font-semibold text-[var(--text-main)]">{t.label}</span>

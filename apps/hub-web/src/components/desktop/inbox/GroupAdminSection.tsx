@@ -329,7 +329,7 @@ export function GroupAdminSection({
                       <Share2 className="w-3.5 h-3.5" /> مشاركة
                     </Button>
                     <Button
-                      variant="ghost" size="sm" className="gap-1 text-rose-300"
+                      variant="ghost" size="sm" className="gap-1 text-[var(--bad)]"
                       disabled={busy}
                       onClick={async () => {
                         const res = await ask({
@@ -350,7 +350,7 @@ export function GroupAdminSection({
                   </div>
                   {qrDataUrl && (
                     <div className="flex flex-col items-center gap-1 pt-1">
-                      <img src={qrDataUrl} alt="رمز QR لرابط الدعوة" className="rounded-lg bg-white p-1" width={140} height={140} />
+                      <img src={qrDataUrl} alt="رمز QR لرابط الدعوة" className="rounded-lg bg-[var(--card-bg)] p-1" width={140} height={140} />
                       <span className="flex items-center gap-1 text-meta text-[var(--text-muted)]">
                         <QrCode className="w-3.5 h-3.5" /> امسحه للانضمام
                       </span>
@@ -376,7 +376,7 @@ export function GroupAdminSection({
             {/* مغادرة المجموعة */}
             <Button
               variant="ghost"
-              className="w-full min-h-[44px] text-rose-300 border border-rose-500/30 hover:bg-rose-600/10"
+              className="w-full min-h-[44px] text-[var(--bad)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--bad)_10%,transparent)]"
               disabled={busy}
               onClick={async () => {
                 const res = await ask({

@@ -99,7 +99,7 @@ export function ConversationActions({
   return (
     <>
                   <div className="flex items-center gap-1.5 text-xs bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-2 py-1">
-                    <UserPlus className="w-3.5 h-3.5 text-purple-400" />
+                    <UserPlus className="w-3.5 h-3.5 text-[var(--accent)]" />
                     {isManager ? (
                       <select
                         value={activeConversation.assigned_staff_name || 'غير مسند (عام)'}
@@ -153,7 +153,7 @@ export function ConversationActions({
                     <Button
                       variant="ghost"
                       onClick={() => handleUpdateStatus('resolved')}
-                      className="h-auto gap-1 px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 hover:text-emerald-400 text-emerald-400 border border-emerald-500/30 text-xs"
+                      className="h-auto gap-1 px-2.5 py-1 bg-[color-mix(in_srgb,var(--ok)_20%,transparent)] hover:bg-[color-mix(in_srgb,var(--ok)_30%,transparent)] hover:text-[var(--ok)] text-[var(--ok)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-xs"
                       title="طلب حلّ المحادثة — يعتمده المشرف، وعند الاعتماد فقط تُحلّ ويُرسل تقييم الرضا للعميل"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -163,7 +163,7 @@ export function ConversationActions({
                     <Button
                       variant="ghost"
                       onClick={() => handleUpdateStatus('open')}
-                      className="h-auto gap-1 px-2.5 py-1 bg-purple-600/20 hover:bg-purple-600/30 hover:text-purple-300 text-purple-300 border border-purple-500/30 text-xs"
+                      className="h-auto gap-1 px-2.5 py-1 bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] hover:text-[var(--accent)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] text-xs"
                       title="إعادة فتح المحادثة"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
@@ -174,10 +174,10 @@ export function ConversationActions({
                   {/* 💾 زر حفظ سريع كجهة اتصال أو شارة جهة مسجلة */}
                   {isContactSaved ? (
                     <div
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-medium cursor-default"
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--ok)_15%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[var(--ok)] text-xs font-medium cursor-default"
                       title="هذه الجهة مسجلة بالفعل في دليل جهات الاتصال"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok)]" />
                       <span className="hidden sm:inline">جهة اتصال مسجلة</span>
                     </div>
                   ) : (
@@ -187,7 +187,7 @@ export function ConversationActions({
                         await handleQuickSaveContact();
                         setIsContactSaved(true);
                       }}
-                      className="h-auto gap-1.5 px-2.5 py-1.5 bg-purple-600/20 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/30 text-xs"
+                      className="h-auto gap-1.5 px-2.5 py-1.5 bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-[var(--ds-on-accent)] border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] text-xs"
                       title="حفظ الرقم الحالي في دليل جهات الاتصال مع وسم المصدر"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
@@ -267,7 +267,7 @@ export function ConversationActions({
                                   setTagMenuOpen(false);
                                   toast({ title: 'حُفظت الوسوم بنجاح', kind: 'success' });
                                 }}
-                                className="h-auto flex-1 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold transition-all"
+                                className="h-auto flex-1 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent)] disabled:opacity-50 text-[var(--ds-on-accent)] text-xs font-bold transition-all"
                               >
                                 {tagSaving ? 'جارٍ الحفظ…' : 'حفظ'}
                               </Button>
@@ -312,7 +312,7 @@ export function ConversationActions({
                   <Button
                     variant="ghost"
                     onClick={() => setFavoritesDrawerOpen(true)}
-                    className="h-auto px-2 py-1.5 bg-purple-950/40 hover:bg-purple-900/60 hover:text-white border border-purple-800/50 text-purple-300 text-xs font-mono font-bold"
+                    className="h-auto px-2 py-1.5 bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] hover:text-[var(--ds-on-accent)] border border-[color-mix(in_srgb,var(--accent)_50%,transparent)] text-[var(--accent)] text-xs font-mono font-bold"
                     title="عرض أرشيف المفضلات للموظف"
                   >
                     {favoritesList.length}
@@ -350,8 +350,8 @@ export function ConversationActions({
                         className={`h-auto gap-1.5 px-3 py-1.5 border text-xs font-semibold ${
                           isChatLocked
                             ? isUnlockedNow
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
-                              : 'bg-rose-500/20 text-rose-300 border-rose-500/40 hover:bg-rose-500/30 animate-pulse'
+                              ? 'bg-[color-mix(in_srgb,var(--warn)_20%,transparent)] text-[var(--warn)] border-[color-mix(in_srgb,var(--warn)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--warn)_30%,transparent)]'
+                              : 'bg-[color-mix(in_srgb,var(--bad)_20%,transparent)] text-[var(--bad)] border-[color-mix(in_srgb,var(--bad)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--bad)_30%,transparent)] animate-pulse'
                             : 'bg-n-800/80 hover:bg-n-700/80 text-n-300 border-n-700'
                         }`}
                         title={
@@ -365,12 +365,12 @@ export function ConversationActions({
                         {isChatLocked ? (
                           isUnlockedNow ? (
                             <>
-                              <Unlock className="w-3.5 h-3.5 text-amber-400" />
+                              <Unlock className="w-3.5 h-3.5 text-[var(--warn)]" />
                               <span>مفتوحة مؤقتاً</span>
                             </>
                           ) : (
                             <>
-                              <Lock className="w-3.5 h-3.5 text-rose-400" />
+                              <Lock className="w-3.5 h-3.5 text-[var(--bad)]" />
                               <span>محادثة مقفلة</span>
                             </>
                           )

@@ -1,4 +1,4 @@
-import { q } from '../pg';
+import { q } from '../pg'; import { meaningfulName } from '../contacts/nameSyncPlan';
 
 /**
  * تخزين رسائل Evolution في قاعدة البيانات (المحادثات + الرسائل) بشكل ذري.
@@ -126,7 +126,7 @@ export function normalizeEvolutionMessage(instance: string, data: any): InboundM
 export async function storeMessageRecord(msg: InboundMessage): Promise<StoredMessageResult> {
   const isGroup = isGroupJid(msg.chatJid);
   const direction = msg.fromMe ? 'out' : 'in';
-  const title = msg.senderName || (isGroup ? 'مجموعة' : msg.chatJid.split('@')[0]);
+  const title = isGroup ? 'مجموعة' : msg.fromMe ? null : meaningfulName(msg.senderName) || null;
 
   const rows = await q<any>(
     `with line as (
@@ -163,7 +163,7 @@ export async function storeMessageRecord(msg: InboundMessage): Promise<StoredMes
        insert into hub.messages
          (conversation_id, chat_jid, wa_message_id, line_id, sender_jid, sender_name,
           direction, body, media_type, raw_payload, is_auto)
-       select conv.id, $2, $7, (select id from line), $8, $3, $9, $5, $10, $11, false
+       select conv.id, $2, $7, (select id from line), $8, $12, $9, $5, $10, $11, false
        from conv
        on conflict (chat_jid, wa_message_id) do nothing
        returning 1
@@ -184,7 +184,7 @@ export async function storeMessageRecord(msg: InboundMessage): Promise<StoredMes
       direction,
       msg.mediaType,
       JSON.stringify(msg.raw ?? {}),
-    ]
+      meaningfulName(msg.senderName) || null,    ]
   );
 
   if (rows.length > 0) {

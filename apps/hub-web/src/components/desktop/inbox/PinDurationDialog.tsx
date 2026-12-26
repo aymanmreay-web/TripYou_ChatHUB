@@ -18,7 +18,7 @@ export interface PinDurationDialogProps {
 
 export function PinDurationDialog({ pinModalMsg, setPinModalMsg, handlePinMessage }: PinDurationDialogProps) {
   return (
-  <Dialog open onClose={() => setPinModalMsg(null)} contained ariaLabel="اختيار مدة تثبيت الرسالة" panelClassName="border border-amber-500/40 rounded-3xl max-w-sm p-5 space-y-4 text-right" title={
+  <Dialog open onClose={() => setPinModalMsg(null)} contained ariaLabel="اختيار مدة تثبيت الرسالة" panelClassName="border border-[color-mix(in_srgb,var(--warn)_40%,transparent)] rounded-3xl max-w-sm p-5 space-y-4 text-right" title={
             <WindowHeader
               bordered
               icon={<Pin className="h-5 w-5 rotate-45" />}
@@ -31,7 +31,7 @@ export function PinDurationDialog({ pinModalMsg, setPinModalMsg, handlePinMessag
         <Button
           variant="ghost"
           onClick={() => handlePinMessage(pinModalMsg, '24h')}
-          className="w-full h-auto justify-between text-right p-3 bg-n-900 hover:bg-purple-900/40 hover:text-white border border-white/10 hover:border-purple-500/40 text-xs text-white"
+          className="w-full h-auto justify-between text-right p-3 bg-n-900 hover:bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:text-[var(--ds-on-accent)] border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-xs text-[var(--ds-on-accent)]"
         >
           <span>24 ساعة (يوم واحد)</span>
           <span className="text-n-400 font-mono text-[11px]">24h</span>
@@ -39,15 +39,15 @@ export function PinDurationDialog({ pinModalMsg, setPinModalMsg, handlePinMessag
         <Button
           variant="ghost"
           onClick={() => handlePinMessage(pinModalMsg, '7d')}
-          className="w-full h-auto justify-between text-right p-3 bg-purple-950/40 hover:bg-purple-900/50 hover:text-purple-200 border border-purple-500/40 text-xs text-purple-200 font-bold shadow"
+          className="w-full h-auto justify-between text-right p-3 bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_50%,transparent)] hover:text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-xs text-[var(--accent)] font-bold shadow"
         >
           <span>7 أيام (أسبوع - الخيار الافتراضي)</span>
-          <span className="text-purple-300 font-mono text-[11px]">7d</span>
+          <span className="text-[var(--accent)] font-mono text-[11px]">7d</span>
         </Button>
         <Button
           variant="ghost"
           onClick={() => handlePinMessage(pinModalMsg, '30d')}
-          className="w-full h-auto justify-between text-right p-3 bg-n-900 hover:bg-purple-900/40 hover:text-white border border-white/10 hover:border-purple-500/40 text-xs text-white"
+          className="w-full h-auto justify-between text-right p-3 bg-n-900 hover:bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:text-[var(--ds-on-accent)] border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-xs text-[var(--ds-on-accent)]"
         >
           <span>30 يوماً (شهر كامل)</span>
           <span className="text-n-400 font-mono text-[11px]">30d</span>

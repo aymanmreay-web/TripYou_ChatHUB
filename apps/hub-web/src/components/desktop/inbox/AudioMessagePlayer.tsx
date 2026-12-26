@@ -84,8 +84,8 @@ export function AudioMessagePlayer({ src, msgId, isOut }: AudioPlayerProps) {
 
   return (
     <div
-      className={`flex items-center gap-2.5 p-2.5 rounded-2xl w-[min(230px,68vw)] max-w-full border border-white/5 transition-all ${
-        isOut ? 'bg-purple-700/40 shadow-inner' : 'bg-n-800/80 shadow-inner'
+      className={`flex items-center gap-2.5 p-2.5 rounded-2xl w-[min(230px,68vw)] max-w-full border border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] transition-all ${
+        isOut ? 'bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] shadow-inner' : 'bg-n-800/80 shadow-inner'
       }`}
     >
       <audio
@@ -139,10 +139,10 @@ export function AudioMessagePlayer({ src, msgId, isOut }: AudioPlayerProps) {
                 className={`flex-1 rounded-full transition-all cursor-pointer ${
                   isActive
                     ? isOut
-                      ? 'bg-purple-200 shadow-sm'
-                      : 'bg-emerald-400 shadow-sm'
+                      ? 'bg-[var(--accent)] shadow-sm'
+                      : 'bg-[var(--ok)] shadow-sm'
                     : isOut
-                    ? 'bg-purple-400/40 hover:bg-purple-300'
+                    ? 'bg-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:bg-[var(--accent)]'
                     : 'bg-n-500/40 hover:bg-n-400'
                 }`}
                 style={{ height: `${h}%` }}

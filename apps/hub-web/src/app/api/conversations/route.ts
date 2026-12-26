@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
       const tenant = tenantClause(await resolveTenantForStaff(auth.staffId), 'c.tenant_id', 3);
       const items = await q(
         `select c.id as db_id, l.instance_name, c.chat_jid, c.status, c.updated_at, s.full_name as assigned_staff_name, c.assigned_staff_id,
-                coalesce(nullif(k.display_name, ''), nullif(k.full_name, ''), nullif(g.subject, ''), c.title) as resolved_title,
+                case when c.is_group then coalesce(nullif(g.subject, ''), case when c.title like '%@%' or c.title = 'مجموعة' then null else nullif(c.title, '') end) else coalesce(nullif(k.display_name, ''), nullif(k.full_name, ''), case when c.title like '%@%' then null else nullif(c.title, '') end) end as resolved_title,
                 coalesce(
                   case 
                     when k.wa_jid is not null and (k.avatar_url is not null and k.avatar_url <> '') then '/api/avatars/' || replace(replace(replace(k.wa_jid, '@', '%40'), ':', '%3A'), '+', '%2B')
@@ -108,8 +108,8 @@ export async function GET(req: NextRequest) {
          from hub.conversations c
          join hub.lines l on l.id = c.line_id
          left join hub.staff s on s.id = c.assigned_staff_id
-         left join hub.contacts k on (k.id = c.contact_id or k.wa_jid = c.chat_jid)
-         left join hub.whatsapp_groups g on (g.group_jid = c.chat_jid or g.id = c.group_id)
+         left join lateral (select * from hub.contacts kk where kk.id = c.contact_id or kk.wa_jid = c.chat_jid order by (kk.id = c.contact_id) desc limit 1) k on true
+         left join lateral (select * from hub.whatsapp_groups gg where gg.group_jid = c.chat_jid or gg.id = c.group_id order by (gg.group_jid = c.chat_jid) desc limit 1) g on true
          left join hub.conversation_tags ct on ct.conversation_id = c.id
          left join hub.hub_tags t on t.id = ct.tag_id
          where c.chat_jid = any($1::text[]) and l.instance_name = any($2::text[])${tenant.sql}

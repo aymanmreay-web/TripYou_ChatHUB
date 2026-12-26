@@ -39,7 +39,7 @@ export function RequestAccessDialog({
 }: RequestAccessDialogProps) {
   const user = { id: currentUserId };
   return (
-  <Dialog open onClose={() => setRequestAccessModalOpen(false)} contained ariaLabel="طلب ترخيص الوصول" panelClassName="border border-amber-500/30 rounded-3xl p-6 max-w-md space-y-4 shadow-2xl text-right"
+  <Dialog open onClose={() => setRequestAccessModalOpen(false)} contained ariaLabel="طلب ترخيص الوصول" panelClassName="border border-[color-mix(in_srgb,var(--warn)_30%,transparent)] rounded-3xl p-6 max-w-md space-y-4 shadow-2xl text-right"
           title={
             <WindowHeader
               icon={<ShieldAlert className="h-5 w-5" />}
@@ -49,8 +49,8 @@ export function RequestAccessDialog({
             />
           } >
       {requestAccessSent ? (
-        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-center space-y-2">
-          <CheckCircle2 className="w-7 h-7 mx-auto text-emerald-400" />
+        <div className="p-4 rounded-2xl bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] border border-[color-mix(in_srgb,var(--ok)_30%,transparent)] text-[var(--ok)] text-center space-y-2">
+          <CheckCircle2 className="w-7 h-7 mx-auto text-[var(--ok)]" />
           <p className="text-xs font-bold">تم إرسال طلب الترخيص والمبررات بنجاح!</p>
           <p className="text-[11px] text-n-400">
             تم إشعار الجهة المسؤولة بالطلب وسيتم فتح المحادثة تلقائياً فور اعتمادها.
@@ -64,10 +64,10 @@ export function RequestAccessDialog({
 
           {/* خيارات نوع الطلب الثلاثية */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-purple-300">حدد نوع الصلاحية المطلوبة:</label>
+            <label className="text-[11px] font-semibold text-[var(--accent)]">حدد نوع الصلاحية المطلوبة:</label>
             <div className="grid grid-cols-1 gap-1.5 text-xs">
               <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                requestAccessType === 'read' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
+                requestAccessType === 'read' ? 'bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] border-[var(--accent)] text-[var(--ds-on-accent)]' : 'bg-n-950/50 border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] text-n-400 hover:text-n-200'
               }`}>
                 <input
                   type="radio"
@@ -75,7 +75,7 @@ export function RequestAccessDialog({
                   value="read"
                   checked={requestAccessType === 'read'}
                   onChange={() => setRequestAccessType('read')}
-                  className="text-purple-600 focus:ring-0"
+                  className="text-[var(--accent)] focus:ring-0"
                 />
                 <div>
                   <span className="font-bold block">1. طلب قراءة فقط</span>
@@ -84,7 +84,7 @@ export function RequestAccessDialog({
               </label>
 
               <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                requestAccessType === 'reply' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
+                requestAccessType === 'reply' ? 'bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] border-[var(--accent)] text-[var(--ds-on-accent)]' : 'bg-n-950/50 border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] text-n-400 hover:text-n-200'
               }`}>
                 <input
                   type="radio"
@@ -92,7 +92,7 @@ export function RequestAccessDialog({
                   value="reply"
                   checked={requestAccessType === 'reply'}
                   onChange={() => setRequestAccessType('reply')}
-                  className="text-purple-600 focus:ring-0"
+                  className="text-[var(--accent)] focus:ring-0"
                 />
                 <div>
                   <span className="font-bold block">2. طلب قراءة وتعديل مؤقت</span>
@@ -101,7 +101,7 @@ export function RequestAccessDialog({
               </label>
 
               <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                requestAccessType === 'reassign' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
+                requestAccessType === 'reassign' ? 'bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] border-[var(--accent)] text-[var(--ds-on-accent)]' : 'bg-n-950/50 border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] text-n-400 hover:text-n-200'
               }`}>
                 <input
                   type="radio"
@@ -109,7 +109,7 @@ export function RequestAccessDialog({
                   value="reassign"
                   checked={requestAccessType === 'reassign'}
                   onChange={() => setRequestAccessType('reassign')}
-                  className="text-purple-600 focus:ring-0"
+                  className="text-[var(--accent)] focus:ring-0"
                 />
                 <div>
                   <span className="font-bold block">3. طلب إسناد كامل ودائم</span>
@@ -118,7 +118,7 @@ export function RequestAccessDialog({
               </label>
 
               <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                requestAccessType === 'participate' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
+                requestAccessType === 'participate' ? 'bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] border-[var(--accent)] text-[var(--ds-on-accent)]' : 'bg-n-950/50 border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] text-n-400 hover:text-n-200'
               }`}>
                 <input
                   type="radio"
@@ -126,7 +126,7 @@ export function RequestAccessDialog({
                   value="participate"
                   checked={requestAccessType === 'participate'}
                   onChange={() => setRequestAccessType('participate')}
-                  className="text-purple-600 focus:ring-0"
+                  className="text-[var(--accent)] focus:ring-0"
                 />
                 <div>
                   <span className="font-bold block">4. طلب مشاركة بالمحادثة</span>
@@ -135,7 +135,7 @@ export function RequestAccessDialog({
               </label>
 
               <label className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                requestAccessType === 'transfer' ? 'bg-purple-950/60 border-purple-500 text-white' : 'bg-n-950/50 border-white/5 text-n-400 hover:text-n-200'
+                requestAccessType === 'transfer' ? 'bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] border-[var(--accent)] text-[var(--ds-on-accent)]' : 'bg-n-950/50 border-[color-mix(in_srgb,var(--ds-on-accent)_5%,transparent)] text-n-400 hover:text-n-200'
               }`}>
                 <input
                   type="radio"
@@ -143,7 +143,7 @@ export function RequestAccessDialog({
                   value="transfer"
                   checked={requestAccessType === 'transfer'}
                   onChange={() => setRequestAccessType('transfer')}
-                  className="text-purple-600 focus:ring-0"
+                  className="text-[var(--accent)] focus:ring-0"
                 />
                 <div>
                   <span className="font-bold block">5. طلب نقل الإسناد إلى زميل</span>
@@ -156,11 +156,11 @@ export function RequestAccessDialog({
           {/* منتقي هدف النقل — من قائمة موظفي القاعدة نفسها (availableStaff) */}
           {requestAccessType === 'transfer' && (
             <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-purple-300">الزميل المستهدف بالنقل:</label>
+              <label className="text-[11px] font-semibold text-[var(--accent)]">الزميل المستهدف بالنقل:</label>
               <select
                 value={requestTransferTargetId}
                 onChange={(e) => setRequestTransferTargetId(e.target.value)}
-                className="w-full text-xs p-2.5 bg-n-950 border border-white/10 rounded-xl text-white outline-none focus:border-purple-400"
+                className="w-full text-xs p-2.5 bg-n-950 border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] rounded-xl text-[var(--ds-on-accent)] outline-none focus:border-[var(--accent)]"
               >
                 <option value="">— اختر زميلاً —</option>
                 {availableStaff.filter((s) => s.id && s.id !== user?.id).map((s) => (
@@ -172,12 +172,12 @@ export function RequestAccessDialog({
 
           {/* حقل كتابة المبررات وسبب الطلب */}
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-amber-300">سبب ومبررات الطلب (مهم لاعتماد المشرف):</label>
+            <label className="text-[11px] font-semibold text-[var(--warn)]">سبب ومبررات الطلب (مهم لاعتماد المشرف):</label>
             <textarea
               value={requestAccessReason}
               onChange={(e) => setRequestAccessReason(e.target.value)}
               placeholder="اكتب هنا سبب طلبك بالتفصيل ليتمكن المشرف أو صاحب القفل من الموافقة..."
-              className="w-full text-xs p-3 bg-n-950 border border-white/10 rounded-xl text-white outline-none focus:border-purple-400 resize-none h-20 placeholder:text-n-600"
+              className="w-full text-xs p-3 bg-n-950 border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] rounded-xl text-[var(--ds-on-accent)] outline-none focus:border-[var(--accent)] resize-none h-20 placeholder:text-n-600"
             />
           </div>
         </div>
@@ -187,7 +187,7 @@ export function RequestAccessDialog({
         {!requestAccessSent ? (
           <div className="flex-1 space-y-2">
             {requestAccessError && (
-              <div className="p-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] font-bold text-center">
+              <div className="p-2 rounded-xl bg-[color-mix(in_srgb,var(--bad)_15%,transparent)] border border-[color-mix(in_srgb,var(--bad)_30%,transparent)] text-[var(--bad)] text-[11px] font-bold text-center">
                 {requestAccessError}
               </div>
             )}
@@ -195,10 +195,10 @@ export function RequestAccessDialog({
               variant="primary"
               onClick={submitAccessRequest}
               disabled={requestAccessSending || !activeConversation}
-              className={`w-full h-auto py-2.5 text-white text-xs font-bold shadow-md shadow-purple-900/40 ${
+              className={`w-full h-auto py-2.5 text-[var(--ds-on-accent)] text-xs font-bold shadow-md shadow-[color-mix(in_srgb,var(--accent)_40%,transparent)] ${
                 requestAccessSending
                   ? 'bg-n-600 cursor-not-allowed opacity-60'
-                  : 'bg-gradient-to-r from-amber-600 to-purple-600 hover:from-amber-500 hover:to-purple-500'
+                  : 'bg-gradient-to-r from-[var(--warn)] to-[var(--accent)] hover:from-[var(--warn)] hover:to-[var(--accent)]'
               }`}
             >
               {requestAccessSending ? '...جارٍ إرسال الطلب' : 'إرسال الطلب والمبررات الآن'}
@@ -208,7 +208,7 @@ export function RequestAccessDialog({
           <Button
             variant="primary"
             onClick={() => setRequestAccessModalOpen(false)}
-            className="flex-1 h-auto py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold"
+            className="flex-1 h-auto py-2.5 bg-[var(--accent)] hover:bg-[var(--accent)] text-[var(--ds-on-accent)] text-xs font-bold"
           >
             إغلاق
           </Button>

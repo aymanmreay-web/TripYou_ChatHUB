@@ -12,6 +12,8 @@
  *   بصيغة أرقام فقط للمقارنة مع هوية مرسل الرسالة.
  */
 import type { ConversationItem } from '../../types';
+import { dmDedupeKey, mergeDmCopies } from './dmDedupe';
+export { isRawDisplayTitle } from './dmDedupe';
 
 /** عنوان مجموعة احتياطي مولّد (لا اسم حقيقي) — لا يغلب اسماً حقيقياً من نسخة أخرى */
 export function isFallbackGroupTitle(title: string | null | undefined): boolean {
@@ -84,34 +86,30 @@ export function mergeDisplayGroupCopies(
 }
 
 /**
- * دمج قائمة كاملة: المجموعات تُدمج بمفتاح chat_jid وحده، والمحادثات
- * الفردية تمر كما هي (قرار المالك السابق: الفردية منفصلة لكل خط).
+ * دمج قائمة كاملة: المجموعات تُدمج بمفتاح chat_jid وحده، والفردية
+ * منفصلة لكل خط مع إزالة تكرار نسخ الجهة نفسها على الخط نفسه.
  */
 export function mergeDisplayGroups(
   items: ConversationItem[],
   getLineDisplayTitle: (name: string) => string
 ): ConversationItem[] {
-  const byKey = new Map<string, ConversationItem | ConversationItem[]>();
+  const byKey = new Map<string, ConversationItem[]>();
   const order: string[] = [];
   for (const item of items) {
-    if (!item.is_group) {
-      const k = `dm:${item.id}`;
-      byKey.set(k, item);
-      order.push(k);
-      continue;
-    }
-    const k = `grp:${item.chat_jid}`;
+    const k = item.is_group ? `grp:${item.chat_jid}` : dmDedupeKey(item);
     const existing = byKey.get(k);
     if (!existing) {
       byKey.set(k, [item]);
       order.push(k);
-    } else if (Array.isArray(existing)) {
+    } else {
       existing.push(item);
     }
   }
   return order.map((k) => {
-    const v = byKey.get(k)!;
-    return Array.isArray(v) ? mergeDisplayGroupCopies(v, getLineDisplayTitle) : v;
+    const copies = byKey.get(k)!;
+    return copies[0].is_group
+      ? mergeDisplayGroupCopies(copies, getLineDisplayTitle)
+      : mergeDmCopies(copies);
   });
 }
 

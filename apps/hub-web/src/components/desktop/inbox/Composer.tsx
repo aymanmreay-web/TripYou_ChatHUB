@@ -230,7 +230,7 @@ export function Composer({
     <Button
               variant="danger"
               onClick={handleBulkDelete}
-              className="h-auto px-3 py-1.5 text-[11px] font-bold bg-rose-600/20 border-rose-500/40 text-rose-300 hover:bg-rose-600/30"
+              className="h-auto px-3 py-1.5 text-[11px] font-bold bg-[color-mix(in_srgb,var(--bad)_20%,transparent)] border-[color-mix(in_srgb,var(--bad)_40%,transparent)] text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bad)_30%,transparent)]"
             >
               حذف للجميع
             </Button>
@@ -264,34 +264,34 @@ export function Composer({
             <div className="flex items-center gap-1.5 shrink-0">
               <Button variant="ghost" onClick={() => submitPermissionRequest('read', activeConversation.available_lines?.[0] || activeConversation.line_id)}
                 disabled={reqSentType === 'read-sending'}
-                className="h-auto px-3 py-2 text-[11px] font-bold bg-sky-600/20 border border-sky-500/40 text-sky-300 hover:bg-sky-600/30 hover:text-sky-300 disabled:opacity-60">
+                className="h-auto px-3 py-2 text-[11px] font-bold bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] hover:text-[var(--accent)] disabled:opacity-60">
                 طلب قراءة
               </Button>
               <Button variant="ghost" onClick={() => submitPermissionRequest('read_write', activeConversation.available_lines?.[0] || activeConversation.line_id)}
                 disabled={reqSentType === 'read_write-sending'}
-                className="h-auto px-3 py-2 text-[11px] font-bold bg-purple-600/20 border border-purple-500/40 text-purple-300 hover:bg-purple-600/30 hover:text-purple-300 disabled:opacity-60">
+                className="h-auto px-3 py-2 text-[11px] font-bold bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-[var(--accent)] hover:bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] hover:text-[var(--accent)] disabled:opacity-60">
                 طلب قراءة وكتابة
               </Button>
             </div>
           )}
-          {reqSentType === 'read' && <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">⏳ طلب القراءة معلق</span>}
-          {reqSentType === 'read_write' && <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">⏳ طلب المشاركة معلق</span>}
+          {reqSentType === 'read' && <span className="text-[10px] px-3 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--warn)_15%,transparent)] border border-[color-mix(in_srgb,var(--warn)_40%,transparent)] text-[var(--warn)] font-bold shrink-0">⏳ طلب القراءة معلق</span>}
+          {reqSentType === 'read_write' && <span className="text-[10px] px-3 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--warn)_15%,transparent)] border border-[color-mix(in_srgb,var(--warn)_40%,transparent)] text-[var(--warn)] font-bold shrink-0">⏳ طلب المشاركة معلق</span>}
         </div>
       )}
 
       {/* طلب الإسناد — محادثة غير مسندة تظهر للموظف (اقتناص العميل) */}
       {activeConversation && !isManager && contentAccess === 'full' && !(activeConversation as any).assigned_staff_id && !activeConversation.assigned_staff_name && reqSentType !== 'assignment' && (
-        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-950/30 px-4 py-2.5 flex items-center justify-between gap-3" dir="rtl">
-          <span className="text-xs text-emerald-200 font-semibold">محادثة غير مسندة — يمكنك طلب اقتناصها</span>
+        <div className="rounded-2xl border border-[color-mix(in_srgb,var(--ok)_40%,transparent)] bg-[color-mix(in_srgb,var(--ok)_30%,transparent)] px-4 py-2.5 flex items-center justify-between gap-3" dir="rtl">
+          <span className="text-xs text-[var(--ok)] font-semibold">محادثة غير مسندة — يمكنك طلب اقتناصها</span>
           <Button variant="primary" onClick={() => submitPermissionRequest('assignment')}
             disabled={reqSentType === 'assignment-sending'}
-            className="h-auto px-3 py-1.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60">
+            className="h-auto px-3 py-1.5 text-[11px] font-bold bg-[var(--ok)] hover:bg-[var(--ok)] text-[var(--ds-on-accent)] disabled:opacity-60">
             طلب الإسناد لي
           </Button>
         </div>
       )}
       {reqSentType === 'assignment' && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 px-4 py-2 text-center text-[11px] text-amber-300 font-bold" dir="rtl">
+        <div className="rounded-2xl border border-[color-mix(in_srgb,var(--warn)_40%,transparent)] bg-[color-mix(in_srgb,var(--warn)_30%,transparent)] px-4 py-2 text-center text-[11px] text-[var(--warn)] font-bold" dir="rtl">
           ⏳ طلب الإسناد معلق — المشرف سيوافق أو يرشح الأفضل
         </div>
       )}
@@ -301,14 +301,14 @@ export function Composer({
         const st = sendLineStatus.get(effectiveSendInstance);
         const isIncomingNoAuth = st?.reason?.includes('خط الوارد');
         return (
-          <div className="rounded-2xl border border-rose-500/50 bg-rose-950/40 px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap" dir="rtl">
+          <div className="rounded-2xl border border-[color-mix(in_srgb,var(--bad)_50%,transparent)] bg-[color-mix(in_srgb,var(--bad)_40%,transparent)] px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap" dir="rtl">
             <div className="flex items-start gap-2.5 min-w-0">
-              <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <ShieldAlert className="w-4 h-4 text-[var(--bad)] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <div className="text-xs font-bold text-rose-200">
+                <div className="text-xs font-bold text-[var(--bad)]">
                   الإرسال من هذا الخط محظور — {st?.reason || 'يلزم إذن المدير'}
                 </div>
-                <div className="text-[10px] text-rose-300/80 mt-0.5 leading-relaxed">
+                <div className="text-[10px] text-[color-mix(in_srgb,var(--bad)_80%,transparent)] mt-0.5 leading-relaxed">
                   {isIncomingNoAuth
                     ? 'المحادثة وردت على هذا الخط وهو مرتبط بصندوقك، لكنه غير مصرح لك به شخصياً — اطلب إذناً من المدير ليُفعَّل لك.'
                     : 'العميل راسلك من رقم آخر — الرد من رقم مختلف يربكه ويتطلب موافقة المدير. عند الرفض يلزمك الرد من نفس الرقم الوارد.'}
@@ -316,7 +316,7 @@ export function Composer({
               </div>
             </div>
             {grantRequestState === 'sent' ? (
-              <span className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold shrink-0">
+              <span className="text-[10px] px-3 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--warn)_15%,transparent)] border border-[color-mix(in_srgb,var(--warn)_40%,transparent)] text-[var(--warn)] font-bold shrink-0">
                 ⏳ طلبك معلق بموافقة المدير — ستصلك النتيجة إشعاراً
               </span>
             ) : (
@@ -351,7 +351,7 @@ export function Composer({
                   } catch { setGrantRequestState('none'); }
                 }}
                 disabled={grantRequestState === 'sending'}
-                className="h-auto gap-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white text-[11px] font-bold shadow-md"
+                className="h-auto gap-1.5 px-3.5 py-2 bg-[var(--warn)] hover:bg-[var(--warn)] disabled:opacity-60 text-[var(--ds-on-accent)] text-[11px] font-bold shadow-md"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
                 {grantRequestState === 'sending' ? 'جاري الإرسال...' : 'طلب إذن من المدير'}
@@ -363,17 +363,17 @@ export function Composer({
 
       {/* الرد المقتبس إن وجد */}
       {replyingToMessage && (
-        <div className="flex items-center justify-between bg-purple-950/70 border border-purple-500/40 rounded-2xl px-4 py-2 text-xs">
-          <div className="flex items-center gap-2.5 border-r-2 border-purple-400 pr-3 min-w-0">
-            <Reply className="w-4 h-4 text-purple-400 shrink-0" />
+        <div className="flex items-center justify-between bg-[color-mix(in_srgb,var(--accent)_70%,transparent)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] rounded-2xl px-4 py-2 text-xs">
+          <div className="flex items-center gap-2.5 border-r-2 border-[var(--accent)] pr-3 min-w-0">
+            <Reply className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <div className="min-w-0">
-              <span className="font-bold text-purple-300 block">{replyingToMessage.sender_name}</span>
+              <span className="font-bold text-[var(--accent)] block">{replyingToMessage.sender_name}</span>
               <span className="text-n-200 truncate block text-[11px]">{replyingToMessage.body || 'مرفق وسائط'}</span>
             </div>
           </div>
           <IconButton
             onClick={() => setReplyingToMessage(null)}
-            className="h-auto w-auto min-h-0 p-1.5 rounded-xl text-n-400 hover:text-[var(--text-main)] hover:bg-white/10 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0"
+            className="h-auto w-auto min-h-0 p-1.5 rounded-xl text-n-400 hover:text-[var(--text-main)] hover:bg-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0"
             title="إلغاء الرد"
             aria-label="إلغاء الرد"
             icon={<X className="w-4 h-4" />}
@@ -383,7 +383,7 @@ export function Composer({
 
       {/* ASSIGN-C1 (§12.5): وضع التعلم — شارة واضحة وقراءة فقط */}
       {contentAccess === 'learning' && (
-        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-3 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+        <div className="bg-[color-mix(in_srgb,var(--ok)_10%,transparent)] border border-[color-mix(in_srgb,var(--ok)_20%,transparent)] rounded-2xl p-3 flex items-center gap-2 text-[var(--ok)] dark:text-[var(--ok)] text-xs font-semibold">
           <GraduationCap className="w-4 h-4 shrink-0" />
           <span>وضع التعلم — تشاهد محادثة زميلك للقراءة والتعلّم فقط، ولا يمكنك الإرسال أو التدخل.</span>
         </div>
@@ -415,16 +415,16 @@ export function Composer({
 
       {/* شريط الإدخال أو شريط تسجيل الصوت الحي — مخفي في وضعي التعلم والقراءة فقط */}
       {contentAccess === 'learning' || contentAccess === 'readonly' ? null : isRecordingVoice ? (
-        <div className="flex items-center justify-between gap-2.5 bg-rose-950/40 border border-rose-500/40 rounded-2xl p-2.5 text-white">
+        <div className="flex items-center justify-between gap-2.5 bg-[color-mix(in_srgb,var(--bad)_40%,transparent)] border border-[color-mix(in_srgb,var(--bad)_40%,transparent)] rounded-2xl p-2.5 text-[var(--ds-on-accent)]">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-3 h-3 rounded-full bg-rose-500 animate-ping shrink-0" />
-            <RecordingClock className="font-mono text-sm font-bold text-rose-300 shrink-0" />
+            <div className="w-3 h-3 rounded-full bg-[var(--bad)] animate-ping shrink-0" />
+            <RecordingClock className="font-mono text-sm font-bold text-[var(--bad)] shrink-0" />
             {/* موجة حية متحركة */}
             <div className="hidden sm:flex items-center gap-0.5 h-6 px-2" aria-hidden="true">
               {[10, 18, 12, 22, 16, 24, 14, 20, 11, 19, 15, 22, 13, 17].map((h, idx) => (
                 <span
                   key={idx}
-                  className="w-[3px] rounded-full bg-rose-400/80 animate-pulse"
+                  className="w-[3px] rounded-full bg-[color-mix(in_srgb,var(--bad)_80%,transparent)] animate-pulse"
                   style={{ height: `${h}px`, animationDelay: `${idx * 70}ms` }}
                 />
               ))}
@@ -436,7 +436,7 @@ export function Composer({
               variant="ghost"
               onClick={() => setRecordingLocked((v) => !v)}
               className={`h-9 px-2.5 rounded-xl text-[11px] font-bold gap-1 ${
-                recordingLocked ? 'bg-rose-500 text-white' : 'bg-n-800/80 text-rose-200 hover:bg-n-700'
+                recordingLocked ? 'bg-[var(--bad)] text-[var(--ds-on-accent)]' : 'bg-n-800/80 text-[var(--bad)] hover:bg-n-700'
               }`}
               title="تثبيت التسجيل للاستمرار بدون ضغط"
             >
@@ -448,13 +448,13 @@ export function Composer({
               className="p-2 min-h-[40px] min-w-[40px] rounded-xl bg-n-800 hover:bg-n-700 text-n-300"
               title="إلغاء التسجيل"
               aria-label="إلغاء التسجيل"
-              icon={<Trash2 className="w-4 h-4 text-rose-400" />}
+              icon={<Trash2 className="w-4 h-4 text-[var(--bad)]" />}
             />
             <Button
               variant="primary"
               onClick={() => { setRecordingLocked(false); handleStopAndSendVoiceRecording(); }}
               disabled={isSendingMedia}
-              className="h-auto px-4 py-2 min-h-[40px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs gap-1.5 shadow-md"
+              className="h-auto px-4 py-2 min-h-[40px] bg-[var(--ok)] hover:bg-[var(--ok)] text-[var(--ds-on-accent)] font-bold text-xs gap-1.5 shadow-md"
               title="إنهاء وإرسال التسجيل الصوتي عبر واتساب"
             >
               {isSendingMedia ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 rotate-180" />}
@@ -520,7 +520,7 @@ export function Composer({
               size="sm"
               onClick={() => setAttachTrayOpen((prev) => !prev)}
               className={`h-10 w-10 p-0 shrink-0 rounded-full ${
-                attachTrayOpen ? 'bg-purple-600 text-white hover:text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                attachTrayOpen ? 'bg-[var(--accent)] text-[var(--ds-on-accent)] hover:text-[var(--ds-on-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
               }`}
               title="المرفقات"
               aria-label="المرفقات"
@@ -531,35 +531,35 @@ export function Composer({
           )}
 
           {attachTrayOpen && can('inbox.send_media') && (
-            <div className="flex items-center gap-1 rounded-full border border-purple-500/30 bg-purple-500/5 px-2 py-1">
+            <div className="flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_5%,transparent)] px-2 py-1">
               <button type="button" onClick={() => { setAttachTrayOpen(false); openFilePicker('image/*'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
-                <ImageIcon className="w-5 h-5 text-emerald-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">صورة</span>
+                <ImageIcon className="w-5 h-5 text-[var(--ok)]" /><span className="text-[10px] font-semibold text-[var(--text-main)]">صورة</span>
               </button>
               <button type="button" onClick={() => { setAttachTrayOpen(false); openFilePicker('video/*'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
-                <Video className="w-5 h-5 text-violet-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">فيديو</span>
+                <Video className="w-5 h-5 text-[var(--accent)]" /><span className="text-[10px] font-semibold text-[var(--text-main)]">فيديو</span>
               </button>
               <button type="button" onClick={() => { setAttachTrayOpen(false); openFilePicker('application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.rar'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
-                <FileText className="w-5 h-5 text-indigo-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">ملف</span>
+                <FileText className="w-5 h-5 text-[var(--accent)]" /><span className="text-[10px] font-semibold text-[var(--text-main)]">ملف</span>
               </button>
               {onSendRich && (
                 <>
                   <button type="button" onClick={() => { setAttachTrayOpen(false); setRichDialogKind('location'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
-                    <MapPin className="w-5 h-5 text-rose-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">موقع</span>
+                    <MapPin className="w-5 h-5 text-[var(--bad)]" /><span className="text-[10px] font-semibold text-[var(--text-main)]">موقع</span>
                   </button>
                   <button type="button" onClick={() => { setAttachTrayOpen(false); setRichDialogKind('contact'); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
-                    <Contact className="w-5 h-5 text-sky-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">جهة اتصال</span>
+                    <Contact className="w-5 h-5 text-[var(--accent)]" /><span className="text-[10px] font-semibold text-[var(--text-main)]">جهة اتصال</span>
                   </button>
                 </>
               )}
               <button type="button" onClick={() => { setAttachTrayOpen(false); setPickerTab('sticker'); setShowEmojiPicker(true); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
-                <Sparkles className="w-5 h-5 text-amber-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">ملصقات</span>
+                <Sparkles className="w-5 h-5 text-[var(--warn)]" /><span className="text-[10px] font-semibold text-[var(--text-main)]">ملصقات</span>
               </button>
               <button type="button" onClick={() => { setAttachTrayOpen(false); cameraInputRef.current?.click(); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
-                <Camera className="w-5 h-5 text-teal-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">كاميرا</span>
+                <Camera className="w-5 h-5 text-[var(--ok)]" /><span className="text-[10px] font-semibold text-[var(--text-main)]">كاميرا</span>
               </button>
               {can('inbox.polls') && (
                 <button type="button" onClick={() => { setAttachTrayOpen(false); setPollOpen(true); }} className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[var(--card-elevated)]">
-                  <BarChart3 className="w-5 h-5 text-orange-400" /><span className="text-[10px] font-semibold text-[var(--text-main)]">استطلاع</span>
+                  <BarChart3 className="w-5 h-5 text-[var(--warn)]" /><span className="text-[10px] font-semibold text-[var(--text-main)]">استطلاع</span>
                 </button>
               )}
             </div>
@@ -573,7 +573,7 @@ export function Composer({
               variant="ghost"
               size="sm"
               onClick={() => setShowEmojiPicker((prev) => !prev)}
-              className="h-11 w-11 md:h-10 md:w-10 p-0 text-[var(--text-muted)] hover:text-amber-400 shrink-0"
+              className="h-11 w-11 md:h-10 md:w-10 p-0 text-[var(--text-muted)] hover:text-[var(--warn)] shrink-0"
               title="لوحة الرموز التعبيرية (الإيموجي)"
             >
               <Smile className="w-5 h-5" />
@@ -616,7 +616,7 @@ export function Composer({
                           onClick={() => {
                             handleInsertEmoji(em);
                           }}
-                          className="h-auto w-auto min-h-0 p-1 rounded-lg text-xl hover:bg-purple-600/30 hover:scale-125 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0"
+                          className="h-auto w-auto min-h-0 p-1 rounded-lg text-xl hover:bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] hover:scale-125 [@media(hover:none)]:h-auto [@media(hover:none)]:w-auto [@media(hover:none)]:min-h-0"
                         >
                           {em}
                         </Button>
@@ -635,7 +635,7 @@ export function Composer({
                         if (onSendRich) onSendRich('sticker', { sticker: st });
                         else handleInsertEmoji(st);
                       }}
-                      className="h-10 w-10 min-h-0 p-0 rounded-xl hover:bg-purple-600/20 hover:scale-110"
+                      className="h-10 w-10 min-h-0 p-0 rounded-xl hover:bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] hover:scale-110"
                       title="إرسال ملصق"
                     >
                       {st}
@@ -656,8 +656,8 @@ export function Composer({
               onClick={() => setSendLineMenuOpen((v) => !v)}
               className={`h-10 px-2.5 rounded-xl border text-[11px] font-semibold gap-1.5 max-w-[220px] ${
                 sendLineStatus.get(effectiveSendInstance)?.allowed === false
-                  ? 'bg-rose-950/60 border-rose-500/50 text-rose-200 hover:text-rose-200'
-                  : 'bg-purple-950/60 border-purple-500/40 text-purple-200 hover:border-purple-400 hover:text-purple-200'
+                  ? 'bg-[color-mix(in_srgb,var(--bad)_60%,transparent)] border-[color-mix(in_srgb,var(--bad)_50%,transparent)] text-[var(--bad)] hover:text-[var(--bad)]'
+                  : 'bg-[color-mix(in_srgb,var(--accent)_60%,transparent)] border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-[var(--accent)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
               }`}
               title="خط الإرسال — اضغط لاختيار الخط الذي ستُرسل منه"
             >
@@ -689,16 +689,16 @@ export function Composer({
                         onClick={() => handleChooseSendLine(inst.name)}
                         className={`w-full h-auto justify-start gap-2 px-2.5 py-2 text-xs font-semibold text-right ${
                           isCurrent
-                            ? 'bg-purple-600/20 text-purple-200'
+                            ? 'bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent)]'
                             : st && !st.allowed
-                            ? 'text-n-500 hover:bg-rose-950/30 hover:text-rose-300'
+                            ? 'text-n-500 hover:bg-[color-mix(in_srgb,var(--bad)_30%,transparent)] hover:text-[var(--bad)]'
                             : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)]'
                         }`}
                       >
                         {/* P10: نقطة الصحة للاتصال لا للإذن — الإذن بأيقونة الحظر، والحالة نصاً */}
                         <LineHealthDot state={lineHealth?.[inst.name]} />
                         <span className="flex-1 truncate">{getLineDisplayTitle(inst.name)}</span>
-                        {st?.allowed === false && <Ban className="w-3.5 h-3.5 shrink-0 text-rose-400" />}
+                        {st?.allowed === false && <Ban className="w-3.5 h-3.5 shrink-0 text-[var(--bad)]" />}
                         {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
                       </Button>
                     );
@@ -717,7 +717,7 @@ export function Composer({
             onKeyDown={handleComposerKeyDown}
             placeholder="اكتب رسالتك... ( / للردود الجاهزة، Enter للإرسال)"
             disabled={isSending || isBreakerTripped}
-            className="w-full h-ctl ps-11 bg-[var(--card-elevated)] text-sm text-[var(--text-main)] px-4 py-1.5 rounded-2xl border border-[var(--border-subtle)] focus:border-purple-500 outline-none placeholder:text-[var(--text-muted)] disabled:opacity-50"
+            className="w-full h-ctl ps-11 bg-[var(--card-elevated)] text-sm text-[var(--text-main)] px-4 py-1.5 rounded-2xl border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-50"
           />
 
           {/* ⚡ م4: زر الردود الجاهزة مع المنتقي القابل للبحث */}
@@ -728,7 +728,7 @@ export function Composer({
               variant="ghost"
               size="sm"
               onClick={() => setCannedOpen((v) => !v)}
-              className="h-8 w-8 p-0 text-amber-400 hover:text-amber-300 shrink-0 rounded-full"
+              className="h-8 w-8 p-0 text-[var(--warn)] hover:text-[var(--warn)] shrink-0 rounded-full"
               title="الردود الجاهزة — أو اكتب / في حقل الإرسال"
             >
               <Zap className="w-5 h-5" />
@@ -750,7 +750,7 @@ export function Composer({
                       value={cannedSearch}
                       onChange={(e) => setCannedSearch(e.target.value)}
                       placeholder="ابحث في الردود الجاهزة..."
-                      className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:border-purple-500"
+                      className="w-full bg-[var(--card-elevated)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-main)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>
                   <div className="max-h-64 overflow-y-auto">
@@ -776,7 +776,7 @@ export function Composer({
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-bold text-[var(--text-main)] truncate">{c.title}</span>
                               {c.shortcut && (
-                                <code className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 shrink-0" dir="ltr">{c.shortcut}</code>
+                                <code className="text-[9px] px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] text-[var(--accent)] shrink-0" dir="ltr">{c.shortcut}</code>
                               )}
                             </div>
                             <p className="text-[10px] text-[var(--text-muted)] mt-0.5 line-clamp-1 leading-relaxed">{expandCannedBody(c.body)}</p>
@@ -793,7 +793,7 @@ export function Composer({
             <IconButton
               onClick={handleStartVoiceRecording}
               disabled={isBreakerTripped}
-              className="h-11 w-11 md:h-10 md:w-10 rounded-2xl bg-purple-600/30 hover:bg-purple-600 text-purple-300 hover:text-white border border-purple-500/40 shadow-sm"
+              className="h-11 w-11 md:h-10 md:w-10 rounded-2xl bg-[color-mix(in_srgb,var(--accent)_30%,transparent)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-[var(--ds-on-accent)] border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] shadow-sm"
               title="تسجيل رسالة صوتية"
               aria-label="تسجيل رسالة صوتية"
               icon={<Mic className="w-5 h-5" />}
@@ -803,7 +803,7 @@ export function Composer({
               type="submit"
               variant="primary"
               disabled={!hasText || isSending || isBreakerTripped}
-              className="h-11 w-11 md:h-10 md:w-10 p-0 rounded-full flex items-center justify-center bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white font-semibold disabled:opacity-40 shadow-sm shrink-0"
+              className="h-11 w-11 md:h-10 md:w-10 p-0 rounded-full flex items-center justify-center bg-gradient-to-r from-[var(--accent)] to-[var(--accent)] hover:from-[var(--accent)] hover:to-[var(--accent)] text-[var(--ds-on-accent)] font-semibold disabled:opacity-40 shadow-sm shrink-0"
             >
               {isSending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -820,7 +820,7 @@ export function Composer({
       {richDialogKind && onSendRich && (
         <div
           dir="rtl"
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--bg-main)_50%,transparent)] flex items-center justify-center p-4"
           onClick={() => setRichDialogKind(null)}
         >
           <div
@@ -946,7 +946,7 @@ export function Composer({
       {pollOpen && activeConversation && (
         <div
           dir="rtl"
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--bg-main)_50%,transparent)] flex items-center justify-center p-4"
           onClick={() => setPollOpen(false)}
         >
           <div
@@ -986,7 +986,7 @@ export function Composer({
                       type="button"
                       aria-label="حذف الخيار"
                       onClick={() => setPollOptions((prev) => prev.filter((_, j) => j !== i))}
-                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-300"
+                      className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--bad)]"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1009,7 +1009,7 @@ export function Composer({
                 type="checkbox"
                 checked={pollMulti}
                 onChange={(e) => setPollMulti(e.target.checked)}
-                className="h-4 w-4 accent-purple-600"
+                className="h-4 w-4 accent-[var(--accent)]"
               />
             </label>
             <div className="flex justify-end gap-2 pt-1">

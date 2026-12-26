@@ -92,7 +92,7 @@ export function InboxTopRow({
         {/* الصف الأول: شعار TripYou + العنوان + أزرار سريعة + صورة الموظف */}
         <div className="flex items-center gap-2 min-w-0">
           <span className="ty-unread-ring w-9 h-9 rounded-full grid place-items-center shrink-0">
-            <span className="relative z-10 w-8 h-8 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-extrabold text-[11px] grid place-items-center border-2 border-[var(--card-bg)]">
+            <span className="relative z-10 w-8 h-8 rounded-full bg-gradient-to-br from-[var(--ok)] to-[var(--ok)] text-[var(--ds-on-accent)] font-extrabold text-[11px] grid place-items-center border-2 border-[var(--card-bg)]">
               TY
             </span>
           </span>
@@ -144,7 +144,7 @@ export function InboxTopRow({
           {onOpenStarred && (
             <IconButton
               onClick={onOpenStarred}
-              className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-amber-300"
+              className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--warn)]"
               title="الرسائل المميزة بنجمة — كل المحادثات"
               aria-label="الرسائل المميزة بنجمة"
               icon={<Star className="w-3.5 h-3.5" />}
@@ -177,7 +177,7 @@ export function InboxTopRow({
             variant="primary"
             disabled={!can('chat.start')}
             onClick={() => setNewChatOpen(true)}
-            className="h-8 px-2.5 text-white text-[11.5px] font-bold gap-1 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl"
+            className="h-8 px-2.5 text-[var(--ds-on-accent)] text-[11.5px] font-bold gap-1 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl"
             title={can('chat.start') ? AR.newChat.title : AR.newChat.noPermission}
           >
             <Plus className="w-3.5 h-3.5" />

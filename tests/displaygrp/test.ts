@@ -123,6 +123,18 @@ const TEST5 = '120363428819372052@g.us';
   eq(mergeDisplayGroups([a, b], lineTitle).length, 2, 'الفردية تبقى منفصلة لكل خط');
 }
 
+/* ── تكرار فردي داخل الخط نفسه (@lid + هاتف) صف واحد، وعبر الخطين صفان ── */
+{
+  const phone = '963999888777';
+  const lid = conv({ id: 'Master__111@lid', chat_jid: '111@lid', title: '111@lid', phone_or_jid: '+' + phone, line_id: 'Master', unread_count: 2, last_customer_message_timestamp: 1000 });
+  const wa = conv({ id: 'Master__' + phone + '@s.whatsapp.net', chat_jid: phone + '@s.whatsapp.net', title: 'عميل حقيقي', phone_or_jid: '+' + phone, line_id: 'Master', unread_count: 3, last_customer_message_timestamp: 2000 });
+  const otherLine = conv({ id: 'Sells_2__' + phone + '@s.whatsapp.net', chat_jid: phone + '@s.whatsapp.net', title: 'عميل حقيقي', phone_or_jid: '+' + phone, line_id: 'Sells_2', last_customer_message_timestamp: 3000 });
+  const merged = mergeDisplayGroups([lid, wa, otherLine], lineTitle);
+  eq(merged.length, 2, 'نسختا الجهة على الخط نفسه صف واحد والخط الآخر صف مستقل');
+  eq(merged[0].title, 'عميل حقيقي', 'الاسم الحقيقي يغلب المعرف الخام');
+  eq(merged[0].unread_count, 3, 'غير مقروء النسخ لا يتضاعف');
+}
+
 /* ── 2) بوابة الحجم الحقيقي: 956 خاماً → مجموعات مرة واحدة ── */
 {
   const raw: ConversationItem[] = [];

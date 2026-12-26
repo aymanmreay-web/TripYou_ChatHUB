@@ -31,7 +31,7 @@ export function QuietHoursConfirmDialog({
     }}
     contained
     ariaLabel="تأكيد الإرسال في ساعات الهدوء"
-    panelClassName="border border-amber-500/50 rounded-2xl max-w-md p-6 space-y-4 text-right"
+    panelClassName="border border-[color-mix(in_srgb,var(--warn)_50%,transparent)] rounded-2xl max-w-md p-6 space-y-4 text-right"
     title={
       <WindowHeader
         icon={<Moon className="h-5 w-5 animate-pulse" />}
@@ -41,11 +41,11 @@ export function QuietHoursConfirmDialog({
       />
     }
   >
-      <p className="text-xs text-n-300 leading-relaxed bg-amber-950/30 p-3 rounded-xl border border-amber-900/40">
+      <p className="text-xs text-n-300 leading-relaxed bg-[color-mix(in_srgb,var(--warn)_30%,transparent)] p-3 rounded-xl border border-[color-mix(in_srgb,var(--warn)_40%,transparent)]">
         أنت على وشك إرسال رسالة إلى العميل في وقت متأخر. قد يتسبب ذلك في إزعاج العميل أو تلقي بلاغات سبام قد تؤدي لحظر رقمك على واتساب.
       </p>
 
-      <div className="p-3 bg-[var(--bg-main)] rounded-xl border border-purple-900/40 text-xs text-purple-200 font-mono">
+      <div className="p-3 bg-[var(--bg-main)] rounded-xl border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] text-xs text-[var(--accent)] font-mono">
         &quot;{pendingSendText}&quot;
       </div>
 
@@ -63,7 +63,7 @@ export function QuietHoursConfirmDialog({
         <Button
           variant="primary"
           onClick={() => executeSendMessage(pendingSendText, { quietOverride: true })}
-          className="h-auto px-4 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-950/50"
+          className="h-auto px-4 py-2 text-xs font-bold bg-[var(--warn)] hover:bg-[var(--warn)] text-[var(--ds-on-accent)] shadow-lg shadow-[color-mix(in_srgb,var(--warn)_50%,transparent)]"
         >
           تأكيد الإرسال الاستثنائي الآن
         </Button>

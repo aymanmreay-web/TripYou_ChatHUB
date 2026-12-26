@@ -262,7 +262,7 @@ export async function POST(req: NextRequest) {
           if (jid.includes('@g.us')) {
             seenJids.add(jid);
             const meta = groupMeta.get(jid);
-            const name = meta?.subject || c.name || c.pushName || chatNames.get(jid) || `مجموعة (${jid.replace('@g.us', '').slice(-5)})`;
+            const name = meta?.subject || (isMeaningfulName(c.name) ? c.name : null) || chatNames.get(jid) || 'مجموعة واتساب';
             stagedList.push({
               jid,
               phone: null,
@@ -293,10 +293,8 @@ export async function POST(req: NextRequest) {
             if (lidToPhone.has(jid)) {
               rawPhone = lidToPhone.get(jid)!;
               countExtractedLids++;
-            } else if (c.pushName && /^[0-9+ ]+$/.test(c.pushName) && c.pushName.replace(/\D/g, '').length >= 7) {
-              rawPhone = c.pushName;
-              countExtractedLids++;
             }
+            // pushName الرقمي ليس رقم هاتف موثوقاً — لا يُحفظ هاتفاً أبداً
           }
 
           const phone = rawPhone ? normalizePhone(rawPhone) : null;
@@ -320,7 +318,7 @@ export async function POST(req: NextRequest) {
             countSavedPhone++;
           }
 
-          const name = hasRealName ? realNameCandidate : (phone || (isLid ? `حساب مشفر (${jid.replace('@lid', '').slice(-5)})` : 'جهة اتصال'));
+          const name = hasRealName ? realNameCandidate : (phone || (isLid ? 'حساب مشفر' : 'جهة اتصال'));
           const dispName = name;
           const country = phone ? detectCountry(phone) : 'XX';
 
@@ -532,7 +530,7 @@ export async function POST(req: NextRequest) {
                 SELECT x.jid, x.name, x.pic, x.pcount, $1, now()
                 FROM unnest($2::text[], $3::text[], $4::text[], $5::int[]) as x(jid, name, pic, pcount)
                 ON CONFLICT (group_jid) DO UPDATE SET
-                  subject = excluded.subject,
+                  subject = case when excluded.subject is null or excluded.subject = '' or excluded.subject like 'مجموعة%' then hub.whatsapp_groups.subject else excluded.subject end,
                   picture_url = COALESCE(excluded.picture_url, hub.whatsapp_groups.picture_url),
                   participant_count = excluded.participant_count,
                   updated_at = now()

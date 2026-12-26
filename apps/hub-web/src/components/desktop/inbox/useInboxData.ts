@@ -13,7 +13,7 @@ import { supabase } from '../../../lib/supabase';
 import type { ConversationItem, ConversationStatus } from '../../../types';
 import { fetchConversationsBatch, pickDbId, pickDbRow, unionDbTagNames, realtimeUpdateAppliesTo } from '../../../lib/inbox/mergeBatch';
 import { isMuteActive } from '../../../lib/inbox/personalLists';
-import { personalFlagKey } from '../../../lib/inbox/displayGroups'; import { classifyChat } from '../../../lib/inbox/chatKind'; import { safeChatName } from '../../../lib/contacts/nameSyncPlan';
+import { personalFlagKey, isRawDisplayTitle } from '../../../lib/inbox/displayGroups'; import { classifyChat } from '../../../lib/inbox/chatKind'; import { safeChatName, meaningfulName } from '../../../lib/contacts/nameSyncPlan';
 import { realPhoneDigitsFromChat } from '../../../lib/contacts/phoneMatch';
 import { notify } from '../../overlay/notify';
 import {
@@ -382,7 +382,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
                 
                 let title = '';
                 if (isGroup) {
-                  title = groupInfo?.subject || c.subject || c.name || groupNameBookRef.current.get(jid)?.subject || (cleanPhone ? `مجموعة (${cleanPhone.slice(-6)})` : 'مجموعة واتساب');
+                  title = meaningfulName(groupInfo?.subject) || meaningfulName(c.subject) || meaningfulName(c.name) || meaningfulName(groupNameBookRef.current.get(jid)?.subject) || (cleanPhone ? `مجموعة (${cleanPhone.slice(-6)})` : 'مجموعة واتساب');
                 } else {
                   title = safeChatName(c) || (cleanPhone ? `+${cleanPhone}` : 'محادثة عميل');
                 }
@@ -445,10 +445,10 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
                   id: `${instanceName}__${jid}`,
                   chat_jid: jid,
                   title: title,
-                  phone_or_jid: isGroup ? jid : cleanPhone ? `+${cleanPhone}` : '',
+                  phone_or_jid: isGroup ? '' : cleanPhone ? `+${cleanPhone}` : '',
                   avatar_letter: title.charAt(0) || '؟',
                   avatar_url: groupInfo?.pictureUrl || c.profilePictureUrl || (isGroup ? groupNameBookRef.current.get(jid)?.pictureUrl : undefined) || undefined,
-                  avatar_color: isGroup ? 'from-indigo-600 to-purple-600' : 'from-emerald-600 to-teal-600',
+                  avatar_color: isGroup ? 'bg-[var(--accent)]' : 'bg-[var(--ok)]',
                   unread_count: unread,
                   is_group: isGroup, chat_kind: classifyChat(c),
                   participant_count: groupInfo?.size ?? (isGroup ? groupNameBookRef.current.get(jid)?.size : undefined),
@@ -692,7 +692,7 @@ export function useInboxData({ user, authStatus, setDeepLinkTick, pendingChatDee
         const newServerKeepOptions = db.access_keep_options ?? (c as any).server_keep_options ?? true;
         // الصورة الحقيقية للجهة (شخص أو مجموعة) من hub.contacts — الخلية المحفوظة أولاً
         const newAvatar = db.avatar_url || c.avatar_url || undefined;
-        const newTitle = db.resolved_title || c.title;
+        const newTitle = meaningfulName(db.resolved_title) && !/^مجموعة( \(\d+\))?$/.test(db.resolved_title || '') ? db.resolved_title : c.title;
         // FIX-INBOX-2: معرّف صف القاعدة الحقيقي لخطّ هذا العنصر — لبطاقة المهام
         const newDbId = pickDbId(items, c.chat_jid, c.line_id) || c.db_id;
         // WP9 + تصحيح المالك 2026-12-01 21:14: أعلام التثبيت/الأرشفة/

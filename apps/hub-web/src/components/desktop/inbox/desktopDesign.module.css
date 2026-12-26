@@ -1,0 +1,84 @@
+/*
+ * تصميم اللابتوب الجديد (حزمة 2026-12-26) — قياسات من الواجهة
+ * التخيلية المعتمدة: قائمة 340، لوحة معلومات 320 منفصلة، فواصل
+ * متساوية 12، فقاعة نصف قطرها 12، خط أساسي 14. نطاقه شجرة
+ * اللابتوب وحدها عبر صنف الجذر، والقديم يعود بعلم
+ * NEXT_PUBLIC_DESKTOP_DESIGN=legacy. الألوان كلها من متغيرات
+ * المظهر، فلا لون صلب هنا.
+ */
+.root {
+  --list-w: 340px;
+  --info-w: 320px;
+  --row-h: 64px;
+  --ctl-h: 32px;
+  --avatar-list: 42px;
+  --fs-base: 14px;
+  --fs-list: 13.5px;
+  --fs-meta: 12px;
+  --fs-micro: 11px;
+  --fs-msg: 13.5px;
+  --msg-lh: 1.55;
+  --bubble-max: min(520px, 64%);
+  --bubble-pad: 7px 11px;
+  --bubble-user-bg: color-mix(in srgb, var(--accent) 16%, var(--card-bg));
+  --bubble-user-text: var(--text-main);
+  --bubble-peer-bg: var(--card-bg);
+  --bubble-peer-text: var(--text-main);
+  --bubble-peer-border: var(--border-subtle);
+  font-size: 14px;
+  border-radius: 16px;
+}
+.root :global(.desktop-columns) {
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-main);
+}
+.root :global(.desktop-list-col),
+.root :global(.chat-surface),
+.root :global(.info-panel-aside) {
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--ds-shadow-sm, none);
+}
+.root :global(.info-panel-aside) {
+  flex-shrink: 0;
+}
+.root :global(.msg-body) {
+  border-radius: 12px;
+}
+.root :global(.bubble-user),
+.root :global(.bubble-peer) {
+  box-shadow: var(--ds-shadow-sm, none);
+}
+/* عناصر تحكم وأيقونات بمقياس نظامي واحد */
+.root :global(button) {
+  min-height: 0;
+}
+.root :global(.row-preview) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* عدّادات صغيرة لا ضخمة */
+.root :global(.desktop-count) {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: 1px 7px;
+  border-radius: 9999px;
+}
+/* روابط خام طويلة في المعاينة لا تمدد الصف */
+.root :global(a) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1279px) {
+  .root {
+    --list-w: 308px;
+    --info-w: 300px;
+  }
+}
+@media (max-width: 1100px) {
+  .root {
+    --list-w: 284px;
+  }
+}

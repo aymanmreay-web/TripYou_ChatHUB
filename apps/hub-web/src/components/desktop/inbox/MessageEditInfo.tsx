@@ -142,7 +142,7 @@ export function MessageInfoDialog({
             {data?.is_edited && <span className="ms-2 text-[11px] text-[var(--text-muted)]">(معدّلة)</span>}
           </div>
         )}
-        {error && <p className="text-xs font-semibold text-rose-300">{error}</p>}
+        {error && <p className="text-xs font-semibold text-[var(--bad)]">{error}</p>}
         {!data && !error && <p className="text-xs text-[var(--text-muted)]">جارٍ الجلب…</p>}
         {data && (
           <>
@@ -155,7 +155,7 @@ export function MessageInfoDialog({
                 { label: 'قُرئت', at: data.read_at || reachedAt.get('read') || null, icon: <Eye className="h-4 w-4" /> },
               ].map((row) => (
                 <div key={row.label} className="flex items-center gap-2 text-xs">
-                  <span className={row.at ? 'text-emerald-400' : 'text-[var(--text-muted)]'}>{row.icon}</span>
+                  <span className={row.at ? 'text-[var(--ok)]' : 'text-[var(--text-muted)]'}>{row.icon}</span>
                   <span className={row.at ? 'font-bold text-[var(--text-main)]' : 'text-[var(--text-muted)]'}>{row.label}</span>
                   <span className="text-[var(--text-muted)]">{fmtTime(row.at)}</span>
                 </div>
@@ -166,7 +166,7 @@ export function MessageInfoDialog({
                 const at = reachedAt.get(step.key) || (step.key === data.status ? data.sent_at : undefined);
                 return (
                   <div key={step.key} className="flex items-center gap-2 text-xs">
-                    <span className={reached ? 'text-emerald-400' : 'text-[var(--text-muted)]'}>
+                    <span className={reached ? 'text-[var(--ok)]' : 'text-[var(--text-muted)]'}>
                       {reached ? <Check className="h-4 w-4" /> : step.icon}
                     </span>
                     <span className={reached ? 'font-bold text-[var(--text-main)]' : 'text-[var(--text-muted)]'}>
@@ -177,7 +177,7 @@ export function MessageInfoDialog({
                 );
               })}
               {data.status === 'failed' && (
-                <p className="text-xs font-bold text-rose-300">فشل إرسال هذه الرسالة.</p>
+                <p className="text-xs font-bold text-[var(--bad)]">فشل إرسال هذه الرسالة.</p>
               )}
             </div>
             {data.edited_at && (

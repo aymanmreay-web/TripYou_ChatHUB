@@ -308,8 +308,8 @@ export function ConversationList({
             )}
           </div>
         ) : isStaffWithoutInboxes ? (
-          <div className="p-8 text-center text-amber-400 text-xs flex flex-col items-center justify-center gap-2">
-            <ShieldAlert className="w-8 h-8 text-amber-400/80 mb-1" />
+          <div className="p-8 text-center text-[var(--warn)] text-xs flex flex-col items-center justify-center gap-2">
+            <ShieldAlert className="w-8 h-8 text-[color-mix(in_srgb,var(--warn)_80%,transparent)] mb-1" />
             <span className="font-bold text-sm">لا يوجد صندوق مخصص لحسابك</span>
             <span className="text-[11px] text-n-400 max-w-[220px]">
               لم يتم إسناد أي صندوق محادثات لحسابك بعد. يرجى مراجعة إدارة النظام لربطك بالصندوق المطلوب.

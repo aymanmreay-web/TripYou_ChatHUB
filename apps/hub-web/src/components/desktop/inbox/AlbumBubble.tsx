@@ -121,7 +121,7 @@ export function AlbumBubble({
           }`}
         >
           {!isOut && convIsGroup && showSenderName && (
-            <div className="bubble-sender-name text-[11px] font-bold text-purple-300 mb-1">{first.sender_name}</div>
+            <div className="bubble-sender-name text-[11px] font-bold text-[var(--accent)] mb-1">{first.sender_name}</div>
           )}
 
           {/* شبكة الألبوم — حتى 4 خلايا مرئية والباقي بعدّاد +N */}
@@ -140,7 +140,7 @@ export function AlbumBubble({
                   type="button"
                   onClick={() => openAt(i)}
                   title="اضغط لعرض الألبوم كاملاً"
-                  className={`relative overflow-hidden bg-black/30 border border-white/10 cursor-pointer hover:opacity-95 transition-opacity ${
+                  className={`relative overflow-hidden bg-[color-mix(in_srgb,var(--bg-main)_30%,transparent)] border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] cursor-pointer hover:opacity-95 transition-opacity ${
                     items.length === 3 && i === 0 ? 'row-span-2' : ''
                   }`}
                 >
@@ -160,12 +160,12 @@ export function AlbumBubble({
                       }}
                     />
                   ) : (
-                    <span className="w-full h-full flex items-center justify-center text-purple-200">
+                    <span className="w-full h-full flex items-center justify-center text-[var(--accent)]">
                       <ImageIcon className="w-6 h-6" />
                     </span>
                   )}
                   {isLastVisible && extra > 0 && (
-                    <span className="absolute inset-0 bg-black/60 text-white flex items-center justify-center text-2xl font-bold tabular-nums">
+                    <span className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg-main)_60%,transparent)] text-[var(--ds-on-accent)] flex items-center justify-center text-2xl font-bold tabular-nums">
                       +{extra}
                     </span>
                   )}
@@ -181,8 +181,8 @@ export function AlbumBubble({
 
           {/* التوقيع المنفصل — الفردية الصادرة فقط، أبداً في المجموعات */}
           {!convIsGroup && isOut && sigParts && (
-            <div className="mt-2 px-2.5 py-2 rounded-xl bg-white/15 border-t border-dashed border-white/40 text-[11.5px] leading-snug text-right">
-              <div className="flex items-center gap-1.5 font-bold text-white">
+            <div className="mt-2 px-2.5 py-2 rounded-xl bg-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] border-t border-dashed border-[color-mix(in_srgb,var(--ds-on-accent)_40%,transparent)] text-[11.5px] leading-snug text-right">
+              <div className="flex items-center gap-1.5 font-bold text-[var(--ds-on-accent)]">
                 <span>✓</span>
                 <span>{sigParts.name}</span>
               </div>
