@@ -555,7 +555,7 @@ export function ConversationInfoPanel({
       <aside
         aria-label={T.panelTitle}
         aria-hidden={!open}
-        className={`info-panel-aside absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out min-[1600px]:static min-[1600px]:z-auto min-[1600px]:h-full min-[1600px]:max-w-none min-[1600px]:shrink-0 min-[1600px]:translate-x-0 min-[1600px]:shadow-none ${open ? 'min-[1600px]:flex' : 'min-[1600px]:hidden'} ${side === 'start' ? 'min-[1600px]:order-first' : ''} ${sideCls}`}
+        className={`info-panel-aside absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? 'lg:flex' : 'lg:hidden'} ${side === 'start' ? 'lg:order-first' : ''} ${sideCls}`}
       >
         {!conv ? (
           <div className="flex-1 flex items-center justify-center text-meta text-[var(--text-muted)] p-6 text-center">

@@ -7,9 +7,9 @@
  *    وتظهر خطوط كل صندوق وحالتها داخل عناصر القائمة المنسدلة فقط.
  */
 import React, { useState } from 'react';
-import { Check, CheckCheck, ChevronDown, Inbox, ChevronLeft, ChevronRight, ClipboardList, Plus, Star, Tags, UsersRound } from 'lucide-react';
+import { Check, CheckCheck, ChevronDown, Inbox, ChevronLeft, ChevronRight, ClipboardList, MoreVertical, Plus, Star, Tags, UsersRound } from 'lucide-react';
 import { Menu } from '../../overlay/Menu';
-import { Avatar, Button, IconButton } from '../../ui';
+import { Button, IconButton } from '../../ui';
 import { AR } from '../../../lib/i18n/ar';
 import { filterTagsByScope, groupTagsByCategory } from '../../../lib/tags/grouping';
 import { lineHealthMeta } from '../../../lib/inbox/lineHealth';
@@ -58,6 +58,7 @@ export function InboxTopRow({
 }: InboxTopRowProps) {
   const [inboxMenuPos, setInboxMenuPos] = useState<{ right: number; top: number; width: number } | null>(null);
   const [tagMenuPos, setTagMenuPos] = useState<{ right: number; top: number } | null>(null);
+  const [actionsMenuPos, setActionsMenuPos] = useState<{ right: number; top: number } | null>(null);
   // بند 4 (2026-12-01): قائمة الوسوم بفئات + قائمة فرعية لكل فئة
   const [tagCatOpen, setTagCatOpen] = useState<string | null>(null);
 
@@ -89,15 +90,10 @@ export function InboxTopRow({
         className="shrink-0 flex flex-col gap-2 px-3 pt-2.5 pb-2 bg-[var(--card-bg)] border-b border-l border-[var(--border-subtle)]"
         dir="rtl"
       >
-        {/* الصف الأول: شعار TripYou + العنوان + أزرار سريعة + صورة الموظف */}
+        {/* الصف الأول: عنوان الصندوق + زر محادثة جديدة + قائمة واحدة مجمّعة لكل الخواص (بلا دائرة TY وبلا صورة الموظف) */}
         <div className="flex items-center gap-2 min-w-0">
-          <span className="ty-unread-ring w-9 h-9 rounded-full grid place-items-center shrink-0">
-            <span className="relative z-10 w-8 h-8 rounded-full bg-gradient-to-br from-[var(--ok)] to-[var(--ok)] text-[var(--ds-on-accent)] font-extrabold text-[11px] grid place-items-center border-2 border-[var(--card-bg)]">
-              TY
-            </span>
-          </span>
           <div className="flex-1 min-w-0">
-            <div className="text-[12.5px] font-bold text-[var(--text-main)] truncate">
+            <div className="text-[13px] font-bold text-[var(--text-main)] truncate">
               <bdi>TripYou</bdi> · صندوق المحادثات
             </div>
             <div className="text-[11px] text-[var(--text-muted)] truncate">
@@ -105,94 +101,121 @@ export function InboxTopRow({
             </div>
           </div>
 
-          {dbTags.length > 0 && (
-            <IconButton
-              onClick={(e) => {
-                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                setTagMenuPos({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 });
-              }}
-              className={`relative w-8 h-8 rounded-xl border ${
-                tagFilter
-                  ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
-                  : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
-              }`}
-              title="فلترة المحادثات حسب الوسم"
-              aria-label="فلترة حسب الوسم"
-              icon={
-                <>
-                  <Tags className="w-3.5 h-3.5" />
-                  {tagFilter && (
-                    <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
-                  )}
-                </>
-              }
-            />
-          )}
-
-          <IconButton
-            onClick={() => setResolutionQueueOpen(true)}
-            className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
-            title="طلبات اعتماد الحلّ"
-            aria-label="طلبات اعتماد الحلّ"
-            icon={<ClipboardList className="w-3.5 h-3.5" />}
-          />
-
-          {/* بند 5: القوائم المخصصة — تصفية وإدارة */}
-          {listsSlot}
-
-          {/* بند 9: الرسائل المميزة في كل المحادثات */}
-          {onOpenStarred && (
-            <IconButton
-              onClick={onOpenStarred}
-              className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--warn)]"
-              title="الرسائل المميزة بنجمة — كل المحادثات"
-              aria-label="الرسائل المميزة بنجمة"
-              icon={<Star className="w-3.5 h-3.5" />}
-            />
-          )}
-
-          {/* بند 9: قراءة الكل */}
-          {onReadAll && (
-            <IconButton
-              onClick={onReadAll}
-              className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
-              title="تعليم كل المحادثات كمقروءة"
-              aria-label="قراءة الكل"
-              icon={<CheckCheck className="w-3.5 h-3.5" />}
-            />
-          )}
-
-          {/* بند 9: مجموعة جديدة من مستوى القائمة */}
-          {onNewGroup && can('groups.manage') && (
-            <IconButton
-              onClick={onNewGroup}
-              className="w-8 h-8 rounded-xl border bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
-              title="مجموعة واتساب جديدة"
-              aria-label="مجموعة جديدة"
-              icon={<UsersRound className="w-3.5 h-3.5" />}
-            />
-          )}
-
           <Button
             variant="primary"
             disabled={!can('chat.start')}
             onClick={() => setNewChatOpen(true)}
-            className="h-8 px-2.5 text-[var(--ds-on-accent)] text-[11.5px] font-bold gap-1 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl"
+            className="h-8 px-3 text-[var(--ds-on-accent)] text-[12px] font-bold gap-1 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl shrink-0"
             title={can('chat.start') ? AR.newChat.title : AR.newChat.noPermission}
           >
             <Plus className="w-3.5 h-3.5" />
             <span>جديدة</span>
           </Button>
 
-          {user && (
-            <Avatar
-              src={user.avatar_url}
-              name={user.full_name || 'م'}
-              size={32}
-              className="border border-[var(--primary)] shrink-0"
-            />
-          )}
+          {/* زر واحد يجمع كل الخواص المساعدة في قائمة منظّمة */}
+          <IconButton
+            onClick={(e) => {
+              const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+              setActionsMenuPos({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 });
+            }}
+            className={`relative w-8 h-8 rounded-xl border shrink-0 ${
+              tagFilter || actionsMenuPos
+                ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
+                : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
+            }`}
+            title="خيارات الصندوق والقائمة"
+            aria-label="خيارات الصندوق والقائمة"
+            icon={
+              <>
+                <MoreVertical className="w-4 h-4" />
+                {tagFilter && (
+                  <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+                )}
+              </>
+            }
+          />
         </div>
+
+        {/* القائمة الموحّدة لكل خواص القائمة */}
+        <Menu
+          open={!!actionsMenuPos}
+          onClose={() => setActionsMenuPos(null)}
+          ariaLabel="خيارات القائمة والصندوق"
+          className="w-60"
+          style={actionsMenuPos ? { right: actionsMenuPos.right, top: actionsMenuPos.top } : undefined}
+        >
+          {dbTags.length > 0 && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const pos = actionsMenuPos || { right: 16, top: 64 };
+                setActionsMenuPos(null);
+                setTagMenuPos(pos);
+              }}
+              className="w-full h-auto justify-start gap-2.5 px-3 py-2 text-right text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+            >
+              <Tags className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
+              <span className="flex-1">فلترة حسب الوسم</span>
+              {tagFilter && <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setActionsMenuPos(null);
+              setResolutionQueueOpen(true);
+            }}
+            className="w-full h-auto justify-start gap-2.5 px-3 py-2 text-right text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+          >
+            <ClipboardList className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
+            <span className="flex-1">طلبات اعتماد الحلّ</span>
+          </Button>
+          {onOpenStarred && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setActionsMenuPos(null);
+                onOpenStarred();
+              }}
+              className="w-full h-auto justify-start gap-2.5 px-3 py-2 text-right text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+            >
+              <Star className="w-4 h-4 shrink-0 text-[var(--warn)]" />
+              <span className="flex-1">الرسائل المميزة بنجمة</span>
+            </Button>
+          )}
+          {onReadAll && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setActionsMenuPos(null);
+                onReadAll();
+              }}
+              className="w-full h-auto justify-start gap-2.5 px-3 py-2 text-right text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+            >
+              <CheckCheck className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
+              <span className="flex-1">تعليم الكل كمقروء</span>
+            </Button>
+          )}
+          {onNewGroup && can('groups.manage') && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setActionsMenuPos(null);
+                onNewGroup();
+              }}
+              className="w-full h-auto justify-start gap-2.5 px-3 py-2 text-right text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--card-elevated)]"
+            >
+              <UsersRound className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
+              <span className="flex-1">مجموعة واتساب جديدة</span>
+            </Button>
+          )}
+          {listsSlot && (
+            <div className="px-2 pt-1.5 pb-1 border-t border-[var(--border-subtle)] mt-1 flex items-center gap-2">
+              {listsSlot}
+              <span className="text-[11px] text-[var(--text-muted)]">القوائم المخصصة</span>
+            </div>
+          )}
+        </Menu>
 
         {/* الصف الثاني: مبدّل الصناديق المنسدل (منظور الاستقبال فقط — خطوط الصندوق داخل قائمته المنسدلة) */}
         <button

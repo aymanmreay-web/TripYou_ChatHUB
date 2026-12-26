@@ -719,9 +719,9 @@ function MessageBubbleImpl({
                               <div className="text-n-300 truncate text-[10px] mt-0.5">{quotedDeleted ? AR.chat.quotedDeleted : msg.reply_to.body}</div>
                             </div>
                           )}
-                          {!isOut && convIsGroup && showSenderName && (
+                          {!isOut && convIsGroup && (
                             <div
-                              className={`bubble-sender-name ${mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11px] font-bold text-[var(--accent)] mb-1'}`}
+                              className={`bubble-sender-name ${mobileDesign ? 'text-[12px] font-bold mb-[2px]' : 'text-[11.5px] font-bold text-[var(--accent)] mb-1'}`}
                               style={mobileDesign?.senderNameColor ? { color: mobileDesign.senderNameColor } : undefined}
                             >
                               {/* طلب المالك: قائمة لكل مرسل — جهة اتصال / نسخ المعرف.
@@ -742,11 +742,17 @@ function MessageBubbleImpl({
                                     y: rct.bottom
                                   });
                                 }}
-                                className={`h-auto min-h-0 w-auto p-0 gap-1 justify-start font-bold text-inherit hover:bg-transparent hover:text-inherit hover:underline [@media(hover:none)]:min-h-0 ${mobileDesign ? 'text-[12px]' : 'text-[11px]'}`}
+                                className={`h-auto min-h-0 w-auto p-0 gap-1 justify-start font-bold text-inherit hover:bg-transparent hover:text-inherit hover:underline [@media(hover:none)]:min-h-0 ${mobileDesign ? 'text-[12px]' : 'text-[11.5px]'}`}
                                 style={mobileDesign ? { height: 'auto', minHeight: 0 } : undefined}
                                 aria-label="خيارات المرسل"
                               >
-                                {safeSenderName(msg.sender_name)}
+                                {(() => {
+                                  const clean = safeSenderName(msg.sender_name, '');
+                                  if (clean) return clean;
+                                  const digits = String(msg.key_participant_alt || msg.key_participant || '').split('@')[0].replace(/\D/g, '');
+                                  if (digits.length >= 7) return <bdi dir="ltr">+{digits}</bdi>;
+                                  return 'مشارك';
+                                })()}
                                 {!mobileDesign && <ChevronDown className="w-3 h-3 inline" />}
                               </Button>
                             </div>

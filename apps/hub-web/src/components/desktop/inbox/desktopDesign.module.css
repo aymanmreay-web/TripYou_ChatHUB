@@ -120,11 +120,14 @@
 /* صور الرسائل داخل الفقاعة دائماً بلا قص عملاق */
 .root :global(.msg-img-frame), .root :global(.msg-body img) { max-width: 100%; }
 .root :global(.msg-body) { overflow-wrap: anywhere; }
-/* صور صفوف القائمة كاملة بلا قص من الطرف */
-.root :global(.row-avatar) { padding: 2px; overflow: visible; }
-.root :global(.row-avatar .avatar-root) { overflow: hidden; }
+/* صور صفوف القائمة كاملة بلا قص من الطرف أو انضغاط عمودي */
+.root :global(.row-avatar) { padding: 2px; overflow: visible; flex-shrink: 0; }
+.root :global(.row-avatar .avatar-root) { overflow: hidden; flex-shrink: 0; }
 /* عدّادات مهلة صغيرة نظامية */
-.root :global(.row-sla) { font-size: 10px; padding: 1px 6px; max-width: 92px; overflow: hidden; white-space: nowrap; }
+.root :global(.row-sla) { font-size: 10px; padding: 1px 6px; max-width: 92px; overflow: hidden; white-space: nowrap; flex-shrink: 0; }
+/* شريط تمرير أفقي مخفي لأزرار التصفية */
+.root :global(.scrollbar-none) { scrollbar-width: none; -ms-overflow-style: none; }
+.root :global(.scrollbar-none)::-webkit-scrollbar { display: none; }
 /* أزرار لوحة التفاصيل بمقياس نظامي لا ممتدة عملاقة */
 .root :global(.info-panel-aside button) { min-height: 36px; font-size: 12.5px; }
 .root :global(.info-panel-aside select) { min-height: 36px; font-size: 12.5px; }

@@ -173,8 +173,30 @@ export function ConversationList({
           </Button>
         </div>
 
-        {/* منتقي التصفية المضغوط المنسدل (9 خيارات بعدّاداتها) — لا صف تبويبات مفرود */}
-        <div className="flex items-center gap-2" dir="rtl">
+        {/* صف مرشحات أفقي: الخواص المتاحة بجانب «الكل»، وآخر عنصر هو «الكل» */}
+        <div className="flex items-center gap-1.5 min-w-0" dir="rtl">
+          <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+            {FILTER_OPTIONS.filter((o) => o.key !== 'all').map((opt) => {
+              const active = opt.key === filterTab;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => onFilterTabChange(opt.key)}
+                  className={`shrink-0 inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[11.5px] font-semibold border transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--ds-on-accent)] border-[var(--accent)] shadow-sm'
+                      : 'bg-[var(--card-elevated)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-main)] hover:border-[var(--accent)]/50'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {typeof opt.count === 'number' && opt.count > 0 && (
+                    <bdi dir="ltr" className="opacity-80 font-mono text-[10px]">{opt.count}</bdi>
+                  )}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             onClick={(e) => {
@@ -186,12 +208,14 @@ export function ConversationList({
             }}
             aria-expanded={!!filterMenuPos}
             aria-haspopup="menu"
-            className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[var(--text-main)] text-[var(--card-bg)] text-xs font-bold shadow-sm hover:opacity-90 transition-opacity"
+            className={`shrink-0 inline-flex items-center gap-1 h-8 px-3 rounded-full text-[11.5px] font-bold shadow-sm hover:opacity-90 transition-opacity whitespace-nowrap ${
+              filterTab === 'all'
+                ? 'bg-[var(--text-main)] text-[var(--card-bg)]'
+                : 'bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)]'
+            }`}
           >
-            <span>{currentFilterOpt.label}</span>
-            {typeof currentFilterOpt.count === 'number' && (
-              <span className="opacity-80 font-mono text-[11px]">({currentFilterOpt.count})</span>
-            )}
+            <span>الكل</span>
+            <bdi dir="ltr" className="opacity-80 font-mono text-[10.5px]">({counts.all})</bdi>
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${filterMenuPos ? 'rotate-180' : ''}`} />
           </button>
         </div>

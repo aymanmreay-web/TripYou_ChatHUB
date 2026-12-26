@@ -182,7 +182,7 @@ export function ConversationRow({
   const avatarSrc = conv.avatar_url || proxySrc;
 
   return (
-    <div className="relative rounded-2xl" dir="rtl">
+    <div className="relative shrink-0 rounded-2xl overflow-hidden" dir="rtl">
     <Button
       variant="ghost"
       onClick={handleClick}
@@ -202,7 +202,7 @@ export function ConversationRow({
       }
       aria-current={isSelected || undefined}
       aria-pressed={selectMode ? isChecked : undefined}
-      className={`relative min-h-[var(--row-h)] [@media(hover:none)]:h-auto [@media(hover:none)]:min-h-[var(--row-h)] [@media(hover:none)]:py-3 w-full touch-pan-y justify-start gap-2.5 overflow-hidden rounded-2xl border px-3 py-0 text-right font-normal transition-all duration-150 bg-[var(--card-bg)] ${
+      className={`relative h-auto min-h-[70px] shrink-0 w-full touch-pan-y justify-start items-center gap-3 overflow-hidden rounded-2xl border px-3 py-2.5 text-right font-normal transition-all duration-150 bg-[var(--card-bg)] ${
         isSelected
           ? 'bg-[color-mix(in_srgb,var(--accent)_12%,var(--card-bg))] border-[var(--border-glow)] shadow-[0_6px_20px_-10px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
           : 'border-transparent hover:bg-[var(--card-elevated)] hover:border-[var(--border-subtle)]'
