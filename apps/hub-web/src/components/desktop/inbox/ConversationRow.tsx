@@ -260,7 +260,7 @@ export function ConversationRow({
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
         <span className="flex w-full min-w-0 items-center gap-1.5">
           <span data-row-name className="min-w-0 truncate font-semibold text-list text-[var(--text-main)]">
-            {conv.title}
+            <bdi dir="auto" className="tabular-nums">{conv.title}</bdi>
           </span>
           <span className="flex-1" />
           {conv.is_pinned && (
@@ -285,7 +285,7 @@ export function ConversationRow({
           )}
           <span className={`row-preview min-w-0 flex-1 truncate text-meta leading-snug ${unread ? 'font-semibold text-[var(--accent)]' : 'text-n-300'}`}>{preview}</span>
           {showSla && (
-            <span className="row-sla flex w-16 shrink-0 items-center justify-end">
+            <span className="row-sla flex shrink-0 items-center justify-end">
               <SlaTimer since={conv.last_customer_message_timestamp} status={conv.status} isGroup={false} />
             </span>
           )}

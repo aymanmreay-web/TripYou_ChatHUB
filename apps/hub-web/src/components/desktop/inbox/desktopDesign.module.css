@@ -89,3 +89,24 @@
     --list-w: 284px;
   }
 }
+
+/* معايرة عرض لابتوب المالك: القائمة واللوحة لا تضغطان المحادثة */
+@media (max-width: 1599px) {
+  .root { --list-w: 300px; --info-w: 300px; --bubble-max: min(460px, 78%); }
+}
+@media (max-width: 1279px) {
+  .root { --list-w: 280px; --info-w: 288px; }
+}
+/* صور الرسائل داخل الفقاعة دائماً بلا قص عملاق */
+.root :global(.msg-img-frame), .root :global(.msg-body img) { max-width: 100%; }
+.root :global(.msg-body) { overflow-wrap: anywhere; }
+/* صور صفوف القائمة كاملة بلا قص من الطرف */
+.root :global(.row-avatar) { padding: 2px; overflow: visible; }
+.root :global(.row-avatar .avatar-root) { overflow: hidden; }
+/* عدّادات مهلة صغيرة نظامية */
+.root :global(.row-sla) { font-size: 10px; padding: 1px 6px; max-width: 92px; overflow: hidden; white-space: nowrap; }
+/* أزرار لوحة التفاصيل بمقياس نظامي لا ممتدة عملاقة */
+.root :global(.info-panel-aside button) { min-height: 36px; font-size: 12.5px; }
+.root :global(.info-panel-aside select) { min-height: 36px; font-size: 12.5px; }
+/* مؤلف واضح غير مضغوط */
+.root :global(.chat-surface textarea) { min-height: 40px; font-size: 13.5px; }

@@ -325,7 +325,7 @@ export function useConversationOps({
 
   const [reqSentType, setReqSentType] = useState<string>('');
 
-  // م٨: وضع التحديد المتعدد للرسائل + شريط الإجراءات الجماعية
+  // م8: وضع التحديد المتعدد للرسائل + شريط الإجراءات الجماعية
   const [msgSelectionMode, setMsgSelectionMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<Set<string>>(new Set());
   const toggleMsgSelection = (id: string) => {

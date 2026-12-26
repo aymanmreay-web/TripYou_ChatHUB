@@ -793,7 +793,7 @@ function MessageBubbleImpl({
                               <div className={mobileDesign ? 'mb-[5px]' : 'mb-1'}>
                                 {proxied ? (
                                   <div
-                                    className="msg-img-frame rounded-2xl overflow-hidden cursor-pointer border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:opacity-95 transition-opacity w-[260px] max-w-full h-48 bg-[color-mix(in_srgb,var(--bg-main)_30%,transparent)]"
+                                    className="msg-img-frame rounded-2xl overflow-hidden cursor-pointer border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:opacity-95 transition-opacity w-[min(260px,100%)] max-w-full aspect-[4/3] max-h-48 bg-[color-mix(in_srgb,var(--bg-main)_30%,transparent)]"
                                     onClick={() => setLightboxMedia({ type: 'image', src: proxied, caption: msg.body })}
                                     title="اضغط لتكبير الصورة بكامل دقتها"
                                   >
@@ -911,7 +911,7 @@ function MessageBubbleImpl({
                               <div className="mb-1">
                                 {proxied ? (
                                   <div
-                                    className="relative rounded-2xl overflow-hidden cursor-pointer bg-[var(--bg-main)] border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:opacity-95 transition-opacity w-72 max-w-[68vw] h-48 flex items-center justify-center group"
+                                    className="relative rounded-2xl overflow-hidden cursor-pointer bg-[var(--bg-main)] border border-[color-mix(in_srgb,var(--ds-on-accent)_10%,transparent)] hover:opacity-95 transition-opacity w-[min(288px,100%)] max-w-full aspect-[4/3] max-h-48 flex items-center justify-center group"
                                     onClick={() => setLightboxMedia({ type: 'video', src: proxied, caption: msg.body })}
                                     title="اضغط لتشغيل مقطع الفيديو بشاشة كاملة"
                                   >

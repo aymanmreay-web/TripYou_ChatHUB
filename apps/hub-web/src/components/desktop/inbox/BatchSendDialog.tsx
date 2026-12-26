@@ -169,7 +169,7 @@ export function BatchSendDialog({
                 : 'bg-n-800 text-n-400 hover:text-[var(--ds-on-accent)]'
             }`}
           >
-            <span>🌟 دقة فائقة</span>
+            <span>دقة فائقة</span>
           </Button>
         </div>
       </div>

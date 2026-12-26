@@ -9,7 +9,7 @@
  *  - التاء المربوطة: ة → ه
  *  - الياء: ى → ي (وئ → ي، ؤ → و لاتساق بحث الأسماء)
  *  - حذف التشكيل (U+064B–U+065F وU+0670) والتطويل (ـ U+0640)
- *  - الأرقام العربية المشرقية ٠-٩ (U+0660–U+0669) والفارسية ۰-۹
+ *  - الأرقام العربية المشرقية 0-9 (U+0660–U+0669) والفارسية ۰-۹
  *    (U+06F0–U+06F9) → لاتينية 0-9
  *  - الحروف اللاتينية إلى صغيرة (lowercase)
  */
@@ -36,7 +36,7 @@ function normalizeChar(ch: string): string {
       break;
   }
   const code = ch.charCodeAt(0);
-  if (code >= 0x660 && code <= 0x669) return String(code - 0x660); // ٠-٩
+  if (code >= 0x660 && code <= 0x669) return String(code - 0x660); // 0-9
   if (code >= 0x6f0 && code <= 0x6f9) return String(code - 0x6f0); // ۰-۹
   return ch.toLowerCase();
 }

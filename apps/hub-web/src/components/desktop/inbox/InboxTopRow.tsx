@@ -7,7 +7,7 @@
  *    وتظهر خطوط كل صندوق وحالتها داخل عناصر القائمة المنسدلة فقط.
  */
 import React, { useState } from 'react';
-import { Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Plus, Star, Tags, UsersRound } from 'lucide-react';
+import { Check, CheckCheck, ChevronDown, Inbox, ChevronLeft, ChevronRight, ClipboardList, Plus, Star, Tags, UsersRound } from 'lucide-react';
 import { Menu } from '../../overlay/Menu';
 import { Avatar, Button, IconButton } from '../../ui';
 import { AR } from '../../../lib/i18n/ar';
@@ -209,7 +209,7 @@ export function InboxTopRow({
           aria-haspopup="menu"
           className="w-full h-9 px-3 rounded-full border border-[var(--border-subtle)] bg-[var(--card-elevated)] text-[var(--text-main)] text-xs font-bold flex items-center gap-2 hover:border-[var(--primary)] transition-colors"
         >
-          <span aria-hidden="true">📥</span>
+          <Inbox className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden />
           <span className="flex-1 text-right truncate">{currentInboxLabel}</span>
           <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${inboxMenuPos ? 'rotate-180' : ''}`} />
         </button>

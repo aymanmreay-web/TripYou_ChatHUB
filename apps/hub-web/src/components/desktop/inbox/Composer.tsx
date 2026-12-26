@@ -609,7 +609,7 @@ export function Composer({
                   onPick={(em) => handleInsertEmoji(em)}
                   fallback={
                     <div className="p-3 grid grid-cols-8 gap-1.5 text-xl">
-                      {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','✅','❌','⚠️','💯','👌','🤲','👋','💪','🎯'].map((em) => (
+                      {['😀','😂','🤣','😍','🥰','😘','😜','😎','🥳','🤔','🤫','🙄','😬','😴','👍','👎','👏','🙌','🙏','🤝','🔥','❤️','🎉','✨','🇸🇦','🌹','✈️','🏨','💼','📞','💬','','❌','','💯','👌','🤲','👋','💪','🎯'].map((em) => (
                         <Button
                           variant="ghost"
                           key={em}
@@ -626,7 +626,7 @@ export function Composer({
                 />
               ) : (
                 <div className="p-3 grid grid-cols-5 gap-2 text-2xl">
-                  {['🎉','🌟','✈️','🏨','🧳','🌍','🎁','🥳','🚀','💼','👋','🙏','😊','👍','💙'].map((st) => (
+                  {['🎉','','✈️','🏨','🧳','🌍','🎁','🥳','🚀','💼','👋','🙏','😊','👍','💙'].map((st) => (
                     <Button
                       variant="ghost"
                       key={st}
@@ -829,7 +829,7 @@ export function Composer({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[var(--text-main)]">
-                {richDialogKind === 'location' ? '📍 مشاركة موقع جغرافي' : '👤 مشاركة جهة اتصال'}
+                {richDialogKind === 'location' ? 'مشاركة موقع جغرافي' : 'مشاركة جهة اتصال'}
               </h3>
               <button
                 type="button"

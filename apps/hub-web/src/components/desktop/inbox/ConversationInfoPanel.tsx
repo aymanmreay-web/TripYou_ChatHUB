@@ -24,7 +24,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeftRight, Building2, Clock, Download, FileText, History, IdCard, Image as ImageIcon, Info, Lock,
+  ArrowLeftRight, Building2, ChevronDown, Clock, Download, FileText, History, IdCard, Image as ImageIcon, Info, Lock,
   Mail, MapPin, MessageSquare, Music, NotebookPen, Phone, Save, ShieldCheck,
   SlidersHorizontal, Star, Tag, UserPlus, Users, Video, X,
 } from 'lucide-react';
@@ -140,19 +140,21 @@ function SectionCard({
 }: {
   icon: React.ReactNode; title: string; extra?: React.ReactNode; children: React.ReactNode;
 }) {
+  const [open, setOpen] = useState(() => !['تصنيفات المحادثة','الوسائط','سجل نشاط','رضا العميل','طلبات مرتبطة','طلبات الزملاء','المشاركون'].some((t) => title.includes(t)));
   return (
     <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] overflow-hidden">
       {/* div لا header: قاعدة ثيم غوغل العامة (header::before بشريط متحرك)
           مخصصة لترويسات الصفحات، وكانت تُحرّك عناوين بطاقات اللوحة فوق
           سقف الحركة §3-ج — FIX-INBOX-2 يعيد العدد إلى 3 */}
       <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1">
-        <h3 className="flex items-center gap-1.5 text-list font-bold text-[var(--text-main)]">
-          <span className="text-[var(--text-muted)]">{icon}</span>
-          {title}
-        </h3>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex items-center gap-1.5 text-list font-bold text-[var(--text-main)] min-w-0">
+          <span className="text-[var(--text-muted)] shrink-0">{icon}</span>
+          <span className="truncate">{title}</span>
+          <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-[var(--text-muted)] transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
         {extra}
       </div>
-      <div className="px-3.5 pb-3 pt-1">{children}</div>
+      {open && <div className="px-3.5 pb-3 pt-1">{children}</div>}
     </section>
   );
 }
@@ -188,10 +190,9 @@ function SlaCard({ conv }: { conv: ConversationItem }) {
           <div className="h-1.5 rounded-full bg-[var(--card-surface)] overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
             <div className={`h-full rounded-full transition-[width] duration-1000 ${levelClass}`} style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]" style={{ lineHeight: '1.65' }}>{T.slaRule}</p>
         </>
       ) : (
-        <p className="text-xs leading-relaxed text-[var(--text-muted)]" style={{ lineHeight: '1.65' }}>{T.slaIdle}</p>
+        <p className="text-xs text-[var(--text-muted)]">—</p>
       )}
     </SectionCard>
   );
@@ -416,7 +417,7 @@ export function ConversationInfoPanel({
         const data = await res.json();
         if (data?.note) setInternalNotes((prev) => [data.note, ...prev]);
         setNoteDraft('');
-        notify({ title: 'أُضيفت الملاحظة الداخلية — لا تصل للعميل أبداً', kind: 'success' });
+        notify({ title: 'أُضيفت الملاحظة الداخلية', kind: 'success' });
       }
     } finally {
       setSavingNote(false);
@@ -553,7 +554,7 @@ export function ConversationInfoPanel({
       <aside
         aria-label={T.panelTitle}
         aria-hidden={!open}
-        className={`info-panel-aside absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out xl:static xl:z-auto xl:h-full xl:max-w-none xl:shrink-0 xl:translate-x-0 xl:shadow-none ${open ? 'xl:flex' : 'xl:hidden'} ${side === 'start' ? 'xl:order-first' : ''} ${sideCls}`}
+        className={`info-panel-aside absolute inset-y-0 z-40 w-info max-w-[88%] bg-[var(--card-bg)] border-[var(--border-subtle)] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-transform duration-300 ease-out min-[1600px]:static min-[1600px]:z-auto min-[1600px]:h-full min-[1600px]:max-w-none min-[1600px]:shrink-0 min-[1600px]:translate-x-0 min-[1600px]:shadow-none ${open ? 'min-[1600px]:flex' : 'min-[1600px]:hidden'} ${side === 'start' ? 'min-[1600px]:order-first' : ''} ${sideCls}`}
       >
         {!conv ? (
           <div className="flex-1 flex items-center justify-center text-meta text-[var(--text-muted)] p-6 text-center">
@@ -582,7 +583,6 @@ export function ConversationInfoPanel({
               />
             </div>
 
-            {/* تبويبا التفاصيل (يظهران في وضع التفاصيل فقط) */}
             {mode === 'details' && (
               <div className="flex items-center gap-2 px-3 pb-2 shrink-0">
                 <Segmented
@@ -715,7 +715,7 @@ export function ConversationInfoPanel({
                           return (
                             <label key={cat.key} className="block">
                               <span className="mb-1 block text-meta font-semibold text-[var(--text-muted)]">
-                                {String(idx + 1).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])} · {cat.name_ar}
+                                {idx + 1} · {cat.name_ar}
                               </span>
                               <select
                                 value={current?.id || ''}
@@ -748,8 +748,7 @@ export function ConversationInfoPanel({
                     </div>
                   </SectionCard>
 
-                  {/* الملاحظات الداخلية للمحادثة — لا تصل للعميل أبداً */}
-                  <SectionCard icon={<NotebookPen className="w-4 h-4" />} title="ملاحظات داخلية — لا تصل للعميل">
+                  <SectionCard icon={<NotebookPen className="w-4 h-4" />} title="ملاحظات داخلية">
                     <div className="space-y-2">
                       {internalNotes.length > 0 ? (
                         <div className="space-y-1.5 max-h-40 overflow-y-auto">
@@ -777,7 +776,6 @@ export function ConversationInfoPanel({
                         placeholder="اكتب ملاحظة داخلية للفريق..."
                         className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-2.5 py-1.5 text-xs text-right text-[var(--text-main)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--primary)]"
                       />
-                      <p className="text-[10px] text-[var(--text-muted)]">اكتب @ لمنشن زميل — تصله إشارة فورية عند حفظ الملاحظة.</p>
                       <Button
                         variant="secondary"
                         size="sm"

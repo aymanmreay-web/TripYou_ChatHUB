@@ -4,9 +4,10 @@
  * عدّاد الاستجابة الحي — نمط v1 المعتمد: ينبض كل ثانية mm:ss،
  * أخضر تحت 5 دقائق · كهرماني حتى 10 · أحمر نابض بعدها · أخضر ثابت للمحلولة.
  * عدّاد مستقل لكل موضع (ترويسة المحادثة وصفوف القائمة) يتوقف تلقائياً عندما لا يلزم.
- * compact=true: رمز ⏱ نابض مختصر في الترويسة بلا نص إضافي.
+ * compact=true: أيقونة مؤقّت نابضة مختصر في الترويسة بلا نص إضافي.
  */
 import React, { useEffect, useState } from 'react';
+import { OctagonAlert, Timer } from 'lucide-react';
 import { slaAppliesTo, slaLevelFor, SLA_PILL_CLASS, SLA_CRITICAL_MIN, SlaLevel } from '../../../lib/inbox/uiMaps';
 import { ConversationStatus } from '../../../types';
 
@@ -136,15 +137,14 @@ export function SlaTimer({ since, status, isGroup = false, showLabel = false, cl
   const pulseClass = breached ? 'animate-pulse' : '';
 
   if (showLabel) {
+    const breachedNow = breached || level === 'critical';
     const labelText =
       resolvedLabel ||
       (countdownActive
         ? breached
-          ? `⛔ متجاوزة +${countdownClock}`
-          : `⏱ ${countdownClock}`
-        : level === 'critical'
-          ? `⛔ ${displayClock}`
-          : `⏱ ${displayClock}`);
+          ? `متجاوزة +${countdownClock}`
+          : countdownClock
+        : displayClock);
 
     return (
       <span
@@ -157,6 +157,7 @@ export function SlaTimer({ since, status, isGroup = false, showLabel = false, cl
             : `وقت الانتظار: ${displayClock} ${isGroup ? '(ساعات:دقائق - مجموعات)' : '(دقائق:ثواني)'}`
         }
       >
+        {breachedNow && !resolvedLabel ? <OctagonAlert className="w-3.5 h-3.5 shrink-0" aria-hidden /> : <Timer className="w-3.5 h-3.5 shrink-0" aria-hidden />}
         <bdi dir="ltr">{labelText}</bdi>
       </span>
     );
@@ -174,7 +175,7 @@ export function SlaTimer({ since, status, isGroup = false, showLabel = false, cl
           : `انتظار: ${displayClock} ${isGroup ? '(س:د)' : '(د:ث)'}`
       }
     >
-      <span>⏱</span>
+      <Timer className="w-3 h-3 shrink-0" aria-hidden />
       <bdi dir="ltr">{countdownActive ? (breached ? `+${countdownClock}` : countdownClock) : displayClock}</bdi>
     </span>
   );

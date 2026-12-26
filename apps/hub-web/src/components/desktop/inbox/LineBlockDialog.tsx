@@ -49,8 +49,8 @@ export function LineBlockDialog({
               tone="warn"
               title={
                 lineBlockModal.reason.includes('عضو')
-                  ? `🚫 الرقم «${getLineDisplayTitle(lineBlockModal.line)}» ليس عضواً في المجموعة`
-                  : `⚠️ الرقم «${getLineDisplayTitle(lineBlockModal.line)}» يحتاج إذن الإرسال`
+                  ? `الرقم «${getLineDisplayTitle(lineBlockModal.line)}» ليس عضواً في المجموعة`
+                  : `الرقم «${getLineDisplayTitle(lineBlockModal.line)}» يحتاج إذن الإرسال`
               }
               subtitle={<bdi dir="ltr">{lineBlockModal.line}</bdi>}
             />
@@ -70,7 +70,7 @@ export function LineBlockDialog({
           const firstAllowed = allowedSendInstances.find((i) => sendLineStatus.get(i.name)?.allowed);
           if (firstAllowed) {
             setSendingLineInstance(firstAllowed.name);
-            toast({ title: `✅ تم اختيار: ${getLineDisplayTitle(firstAllowed.name)}`, kind: 'success' });
+            toast({ title: `تم اختيار: ${getLineDisplayTitle(firstAllowed.name)}`, kind: 'success' });
           } else {
             toast({ title: 'لا يوجد خط آخر متاح حالياً', kind: 'error' });
           }
@@ -106,7 +106,7 @@ export function LineBlockDialog({
                 const grantKey = `${activeConversation.chat_jid}|${lineBlockModal.line}`;
                 setConvGrants((prev) => new Set(Array.from(prev).concat([grantKey])));
                 setSendingLineInstance(lineBlockModal.line);
-                toast({ title: `✅ منحت نفسك إذن الإرسال من «${getLineDisplayTitle(lineBlockModal.line)}»`, kind: 'success' });
+                toast({ title: `منحت نفسك إذن الإرسال من «${getLineDisplayTitle(lineBlockModal.line)}»`, kind: 'success' });
               }
               setLineBlockModal(null);
             }}
@@ -127,7 +127,7 @@ export function LineBlockDialog({
           className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-[color-mix(in_srgb,var(--warn)_90%,transparent)] hover:bg-[var(--warn)] disabled:opacity-60 text-[var(--ds-on-accent)] gap-2"
         >
           <ShieldAlert className="w-4 h-4" />
-          {reqSentType === 'group_join-sent' ? '✅ تم إرسال طلب الانضمام' : 'رفع طلب للمشرف لضم هذا الرقم إلى المجموعة'}
+          {reqSentType === 'group_join-sent' ? 'تم إرسال طلب الانضمام' : 'رفع طلب للمشرف لضم هذا الرقم إلى المجموعة'}
         </Button>
       ) : (
         <Button
@@ -140,7 +140,7 @@ export function LineBlockDialog({
           className="w-full h-auto px-4 py-2.5 text-xs font-bold bg-[color-mix(in_srgb,var(--warn)_90%,transparent)] hover:bg-[var(--warn)] disabled:opacity-60 text-[var(--ds-on-accent)] gap-2"
         >
           <ShieldAlert className="w-4 h-4" />
-          {reqSentType === 'line_reply-sent' ? '✅ تم إرسال طلب الإذن' : 'طلب ترخيص الرد من هذا الخط من المدير'}
+          {reqSentType === 'line_reply-sent' ? 'تم إرسال طلب الإذن' : 'طلب ترخيص الرد من هذا الخط من المدير'}
         </Button>
       )}
 

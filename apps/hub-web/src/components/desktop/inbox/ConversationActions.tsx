@@ -139,11 +139,11 @@ export function ConversationActions({
                       ))
                     ) : (
                       <>
-                        <option value="open">🔵 مفتوحة</option>
-                        <option value="in_progress">🟠 قيد المعالجة</option>
-                        <option value="resolved">🟢 تم الحل</option>
-                        <option value="snoozed">🟡 مؤجلة</option>
-                        <option value="escalated">🔴 تصعيد للإدارة</option>
+                        <option value="open">مفتوحة</option>
+                        <option value="in_progress">قيد المعالجة</option>
+                        <option value="resolved">تم الحل</option>
+                        <option value="snoozed">مؤجلة</option>
+                        <option value="escalated">تصعيد للإدارة</option>
                       </>
                     )}
                   </select>

@@ -71,7 +71,7 @@ export function ResolutionQueue({ open, onClose, canApprove }: Props) {
     if (decision === 'approve') {
       const res = await ask({
         title: 'اعتماد حلّ المحادثة؟',
-        body: `سيتم تعليم محادثة ${item.contact_name || item.chat_jid} كمحلولة، وسيُرسل للعميل نموذج تقييم الرضا إن كان مؤهلاً (حد مرة كل ٧ أيام).`,
+        body: `سيتم تعليم محادثة ${item.contact_name || item.chat_jid} كمحلولة، وسيُرسل للعميل نموذج تقييم الرضا إن كان مؤهلاً (حد مرة كل 7 أيام).`,
         confirmLabel: 'اعتماد الحلّ',
       });
       if (!res.confirmed) return;

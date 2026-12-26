@@ -412,7 +412,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
   const logoMark = companyBranding.logo_url ? (
     <div className="w-10 h-10 rounded-2xl avatar-ring p-[2px] shrink-0 shadow-md">
       <div className="w-full h-full rounded-[14px] bg-[var(--card-elevated)] flex items-center justify-center p-1 overflow-hidden">
-        <img src={companyBranding.logo_url} alt="Logo" className="w-full h-full object-contain" />
+        <img src={companyBranding.logo_url} alt="" aria-hidden="true" className="w-full h-full object-contain" />
       </div>
     </div>
   ) : (
@@ -593,7 +593,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
         >
           {/* Header عنوان القسم الحالي عند الفتح */}
           {showLabels && (
-            <div className="px-3 pb-2 text-[10px] font-bold text-[var(--text-muted)] tracking-wider uppercase">
+            <div className="px-3 pb-2 text-[10px] font-bold text-[var(--text-muted)] tracking-wider uppercase lg:hidden">
               <span>{activeTab === 'admin' ? umbrella : 'مساحة الموظف'}</span>
             </div>
           )}
@@ -625,7 +625,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
                   key={m.key}
                   href={getModuleHref(m)}
                   onClick={(e) => { e.preventDefault(); onCloseMobile(); void guardNavigate(getModuleHref(m)); }}
-                  className={`flex items-center px-3 py-2.5 rounded-2xl text-xs font-semibold transition-all ${
+                  className={`${m.key === 'notifications' ? 'lg:hidden ' : ''}flex items-center px-3 py-2.5 rounded-2xl text-xs font-semibold transition-all ${
                     active
                       ? 'bg-purple-500/15 text-[var(--text-secondary)] border border-purple-500/30 font-bold shadow-sm'
                       : 'text-[var(--text-muted)] hover:bg-[var(--card-elevated)] hover:text-[var(--text-main)] border border-transparent'

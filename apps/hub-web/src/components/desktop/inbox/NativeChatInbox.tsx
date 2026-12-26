@@ -661,7 +661,7 @@ export function NativeChatInbox() {
     const sendLineTitle = getLineDisplayTitle(sendInstance);
     if (!can('inbox.cross_line_send')) {
       notify({
-        title: '⛔ تنبيه صارم: الرد من خط آخر يحتاج إذن المدير',
+        title: 'تنبيه صارم: الرد من خط آخر يحتاج إذن المدير',
         body: `هذه المحادثة الفردية على خط «${convLineTitle}» وأنت تحاول الرد عليها من خط «${sendLineTitle}». الرد على العميل من غير خط محادثته ممنوع — أعد اختيار خط المحادثة نفسه، أو اطلب إذن المدير.`,
         kind: 'error',
         durationMs: 8000,
@@ -669,7 +669,7 @@ export function NativeChatInbox() {
       return { proceed: false, confirmed: false };
     }
     const res = await ask({
-      title: '⚠️ تنبيه صارم — الرد من خط آخر',
+      title: 'تنبيه صارم — الرد من خط آخر',
       body: `أنت ترد على هذا العميل من خط «${sendLineTitle}» بينما محادثته قائمة على خط «${convLineTitle}». الرسالة ستصله من الرقم الآخر، وستُحفظ في محادثة ذلك الخط لا في هذه المحادثة. هذا الإجراء بصلاحيتك كمدير وسيُسجَّل في سجل التدقيق باسمك. هل أنت متأكد؟`,
       confirmLabel: 'أرسل من الخط الآخر',
       danger: true,

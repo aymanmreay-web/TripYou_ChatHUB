@@ -126,7 +126,7 @@ export function AlbumBubble({
 
           {/* شبكة الألبوم — حتى 4 خلايا مرئية والباقي بعدّاد +N */}
           <div
-            className={`grid gap-1 w-[260px] max-w-full overflow-hidden rounded-2xl ${
+            className={`grid gap-1 w-[min(260px,100%)] max-w-full overflow-hidden rounded-2xl ${
               items.length === 2 ? 'grid-cols-2 h-48' : 'grid-cols-2 grid-rows-2 h-52'
             }`}
             role="group"

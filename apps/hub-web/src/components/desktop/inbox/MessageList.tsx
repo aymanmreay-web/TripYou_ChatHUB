@@ -1,5 +1,4 @@
 'use client';
-
 /**
  * منطقة رسائل المحادثة (بوابات الوصول + قائمة الفقاعات) — مستخرجة حرفياً
  * من NativeChatInbox (المرحلة 8، القسم 14). نقل شكلي فقط بنفس السلوك:
@@ -19,7 +18,6 @@ import {
   activityEventLabel, isPillEvent, type ActivityEvent,
 } from '../../../lib/inbox/activityLog';
 import { Button } from '../../ui';
-
 export interface MessageListProps {
   messagesContainerRef: React.MutableRefObject<HTMLDivElement | null>;
   handleMessagesScroll: () => void;
@@ -60,7 +58,6 @@ export interface MessageListProps {
   /** بند 3 (مطابقة واتساب): نمط سمة المحادثة — يُطبَّق على حاوية الخيط فقط */
   threadStyle?: React.CSSProperties;
 }
-
 export function MessageList({
   messagesContainerRef, handleMessagesScroll, messagesEndRef,
   activeConversation, lockGate, isSuperAdmin, onAdminForceUnlock,
@@ -79,7 +76,6 @@ export function MessageList({
     () => (MESSAGE_GROUPING_ENABLED ? groupMessages(messages, selectedMsgIds) : []),
     [messages, selectedMsgIds]
   );
-
   /* ═══ wave-2.3/6.2: الرسائل «الجديدة» في هذا الخيط المفتوح ═══
      آلية المعرّفات المرئية: أول حمولة غير فارغة بعد فتح المحادثة هي
      «التاريخ» (تُسجَّل كلها مرئية فلا تتحرك أبداً)، وأي معرّف يظهر
@@ -112,7 +108,6 @@ export function MessageList({
       messages.forEach((m) => seen.add(m.id));
     }
   }, [messages, loadingMessages, activeConversation]);
-
   /* spec E: معرّفات الرسائل المحذوفة للجميع في هذا الخيط — لعرض
      «الرسالة الأصلية محذوفة» مكان أي اقتباس يشير إليها */
   const deletedMsgIds = React.useMemo(() => {
@@ -128,7 +123,6 @@ export function MessageList({
     (m: ChatMessage) => !!m.reply_to?.id && deletedMsgIds.has(m.reply_to.id),
     [deletedMsgIds]
   );
-
   /* ═══ wave-3.10: حبوب نظام سجل النشاط داخل الخيط ═══
      تُجلب أحداث /api/conversations/activity للمحادثة المفتوحة، وتُدمج
      زمنياً بين مجموعات الرسائل (قبل أول مجموعة أحدث منها) عبر
@@ -261,7 +255,7 @@ export function MessageList({
                 className="h-auto px-5 py-2.5 text-xs font-bold text-[var(--ds-on-accent)] bg-gradient-to-r from-[var(--ok)] to-[var(--ok)] hover:from-[var(--ok)] hover:to-[var(--ok)] disabled:opacity-60 shadow-lg shadow-[color-mix(in_srgb,var(--ok)_40%,transparent)]"
               >
                 <UserPlus className="w-4 h-4" />
-                <span>🙋 اقتناص المحادثة وإسنادها لي</span>
+                <span>اقتناص المحادثة وإسنادها لي</span>
               </Button>
             )}
             {reqSentType === 'read-sent' ? (
@@ -277,7 +271,7 @@ export function MessageList({
                 className="h-auto px-4 py-2 text-xs disabled:opacity-60"
               >
                 <ShieldAlert className="w-4 h-4 text-[var(--accent)]" />
-                <span>👁️ طلب إذن قراءة فقط من المشرف</span>
+                <span>طلب إذن قراءة فقط من المشرف</span>
               </Button>
             )}
           </div>
@@ -311,7 +305,7 @@ export function MessageList({
                   className="h-auto px-5 py-2.5 text-xs font-bold text-[var(--ds-on-accent)] bg-gradient-to-r from-[var(--warn)] to-[var(--accent)] hover:from-[var(--warn)] hover:to-[var(--accent)] disabled:opacity-60 shadow-lg shadow-[color-mix(in_srgb,var(--accent)_40%,transparent)]"
                 >
                   <ShieldAlert className="w-4 h-4" />
-                  <span>👁️ طلب إذن الاطلاع فقط</span>
+                  <span>طلب إذن الاطلاع فقط</span>
                 </Button>
                 <Button
                   variant="secondary"
@@ -320,7 +314,7 @@ export function MessageList({
                   className="h-auto px-4 py-2 text-xs disabled:opacity-60"
                 >
                   <UserPlus className="w-4 h-4 text-[var(--ok)]" />
-                  <span>🔁 طلب نقل الإسناد إليّ</span>
+                  <span>طلب نقل الإسناد إليّ</span>
                 </Button>
               </>
             )}
@@ -339,7 +333,7 @@ export function MessageList({
           <span>لا توجد رسائل سابقة في هذه المحادثة</span>
         </div>
       ) : MESSAGE_GROUPING_ENABLED ? (
-        /* WP5: مجموعات بصرية — فجوة ٢px داخل المجموعة و١٠px بين المجموعات.
+        /* WP5: مجموعات بصرية — فجوة 2px داخل المجموعة و10px بين المجموعات.
            كل غلاف رسالة يبقى [id^="msg-"] نفسه فلا تتغير قياسات اللوحة.
            ChatHUB v2 (بند 1): داخل كل مجموعة تُطوى سلاسل صور الألبوم
            (albumGroups) إلى فقاعة شبكة واحدة — وفي وضع التحديد تُعرض
@@ -350,15 +344,19 @@ export function MessageList({
           const units: AlbumUnit[] = msgSelectionMode
             ? g.messages.map((msg) => ({ kind: 'single' as const, id: msg.id, msg }))
             : buildAlbumUnits(g.messages);
+          const collapsed: typeof units = [];
+          for (const u of units) { const prev = collapsed[collapsed.length - 1];
+            if (u.kind === 'single' && u.msg.is_deleted && prev?.kind === 'single' && prev.msg.is_deleted && prev.msg.deleted_kind === u.msg.deleted_kind && !msgSelectionMode) { (prev as any).__deletedCount = ((prev as any).__deletedCount || 1) + 1; continue; }
+            collapsed.push(u); }
           return (
             <div key={g.id} className="mb-[10px] flex flex-col gap-[2px]">
-              {units.map((u, ui) => {
+              {collapsed.map((u, ui) => {
                 const unitPosition: MessageGroupPosition =
-                  units.length === 1
+                  collapsed.length === 1
                     ? 'single'
                     : ui === 0
                       ? 'first'
-                      : ui === units.length - 1
+                      : ui === collapsed.length - 1
                         ? 'last'
                         : 'middle';
                 if (u.kind === 'album') {
@@ -377,6 +375,8 @@ export function MessageList({
                 }
                 const msg = u.msg;
                 const isFresh = freshMsgIds.has(msg.id);
+                const delCount = (u as any).__deletedCount as number | undefined;
+                if (msg.is_deleted && delCount && delCount > 1) return (<div key={msg.id} className="my-[6px] flex justify-center"><span className="rounded-full border border-dashed border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-1 text-[11px] font-medium text-[var(--text-muted)] tabular-nums">{msg.deleted_kind === 'for_me' ? 'حذفتَ هذه الرسالة عندك' : 'حُذفت هذه الرسالة للجميع'} ×<bdi dir="ltr">{delCount}</bdi></span></div>);
                 return (
                   <MessageBubble
                     key={msg.id}
@@ -457,7 +457,6 @@ export function MessageList({
           );
         })
       )}
-      {/* wave-3.10: في المسار المسطّح (التجميع مطفأ) تظهر الحبوب أخيراً */}
       {!MESSAGE_GROUPING_ENABLED &&
         activityEvents.filter(isPillEvent).map((ev) => renderPill(ev))}
       {customerTyping && (
