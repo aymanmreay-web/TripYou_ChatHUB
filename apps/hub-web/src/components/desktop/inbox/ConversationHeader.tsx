@@ -307,7 +307,7 @@ export function ConversationHeader({
 
             {/* عداد SLA النبّاض المختصر في سطر العنوان — P9: يصعّد عند الحرجة */}
             <SlaTimer
-              since={activeConversation.last_customer_message_timestamp}
+              since={activeConversation.last_message_from_me ? null : activeConversation.last_customer_message_timestamp}
               status={activeConversation.status}
               isGroup={activeConversation.is_group}
               escalate={{

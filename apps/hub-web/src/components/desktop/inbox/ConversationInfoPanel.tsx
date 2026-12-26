@@ -162,7 +162,7 @@ function SectionCard({
 /** بطاقة مهلة الرد: عدّاد حي + شريط تقدّم حقيقي نحو عتبة الحرج (10 دقائق) */
 function SlaCard({ conv }: { conv: ConversationItem }) {
   const since = conv.last_customer_message_timestamp;
-  const active = !!since && slaAppliesTo(conv.status);
+  const active = !!since && !conv.last_message_from_me && slaAppliesTo(conv.status);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!active) return;

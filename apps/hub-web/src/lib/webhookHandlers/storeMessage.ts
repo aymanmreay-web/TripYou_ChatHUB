@@ -108,10 +108,7 @@ export function normalizeEvolutionMessage(instance: string, data: any): InboundM
     chatJid: key.remoteJid,
     waMessageId: key.id,
     fromMe: !!key.fromMe,
-    senderJid:
-      key.participantAlt ||
-      key.participant ||
-      (key.fromMe ? null : key.remoteJid),
+    senderJid: key.participantAlt || key.participant || key.remoteJidAlt || (key.fromMe ? null : key.remoteJid),
     senderName: data.pushName || null,
     body: extractBody(data.message) || '',
     mediaType: mapMediaType(data.messageType),

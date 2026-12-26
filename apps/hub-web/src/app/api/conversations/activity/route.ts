@@ -132,8 +132,11 @@ export async function GET(req: NextRequest) {
     // الخصائص
     const stats = await q<{ n: number; last_at: string | null }>(
       `select count(*)::int as n, max(created_at) as last_at
-         from hub.messages where chat_jid = $1`,
-      [chatJid]
+         from hub.messages
+        where chat_jid = $1
+           or conversation_id = any($2::uuid[])
+           or sender_jid = $1`,
+      [chatJid, convIds]
     );
     return NextResponse.json({
       success: true,

@@ -23,8 +23,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 min-h-8 px-3 text-fs-meta gap-1.5 [@media(hover:none)]:min-h-[44px]',
-  md: 'h-ctl px-4 text-fs-base gap-2 [@media(hover:none)]:min-h-[44px]',
+  sm: 'h-8 min-h-8 px-3 text-meta gap-1.5 [@media(hover:none)]:min-h-[44px]',
+  md: 'h-ctl px-4 text-base-ui gap-2 [@media(hover:none)]:min-h-[44px]',
   icon: 'h-ctl w-ctl p-0 [@media(hover:none)]:h-11 [@media(hover:none)]:w-11',
 };
 

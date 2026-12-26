@@ -10,6 +10,7 @@
 import type { ChatMessage, MessageReactionChip, MessageStatus } from '../../types';
 import { extractSignatureFromBody } from '../signatures/composeSignature';
 import { preserveRevokedOnReconcile } from './revokedHelper';
+import { meaningfulName } from '../contacts/nameSyncPlan';
 
 /**
  * P3: تحويل حالة Evolution الخام لرسالة صادرة إلى حالة العرض.
@@ -526,7 +527,8 @@ export function mapEvolutionMessages(
       if (ctx?.quotedMessage) {
         const qm = ctx.quotedMessage;
         const qText = qm.conversation || qm.extendedTextMessage?.text || qm.imageMessage?.caption || qm.documentMessage?.fileName || (qm.imageMessage ? 'صورة' : qm.audioMessage ? 'رسالة صوتية' : qm.videoMessage ? 'فيديو' : 'رسالة مقتبسة');
-        const qSender = ctx.participant ? (ctx.participant.replace(/@.*$/, '')) : 'مشارك';
+        const qAlt = (ctx as any).participantAlt as string | undefined;
+        const qSender = meaningfulName((ctx as any).participantName) || (qAlt && qAlt.endsWith('@s.whatsapp.net') ? `+${qAlt.replace(/\D/g, '')}` : 'مشارك');
         replyTo = {
           id: ctx.stanzaId || '',
           sender_name: qSender,
@@ -619,7 +621,7 @@ export function mapEvolutionMessages(
       media_type: mediaType,
       media_url: undefined,
       file_name: docFileName,
-      sender_name: fromMe ? `أنا` : (m.pushName || `العميل`),
+      sender_name: fromMe ? `أنا` : (meaningfulName(m.pushName) || `العميل`),
       // PLAYED = شُغّلت رسالة صوتية عند الطرف الآخر (WP5 — حالة الإيصال السادسة، عرض فقط)
       // P3: التحويل الكامل في mapEvolutionOutgoingStatus (sent/delivered/read/played متميزة)
       status: fromMe ? mapEvolutionOutgoingStatus(m.status) : `delivered`,
