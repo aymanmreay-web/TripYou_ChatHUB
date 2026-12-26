@@ -41,7 +41,7 @@ import { ConversationItem } from '../../../types';
 import { AR } from '../../../lib/i18n/ar';
 import { SlaTimer } from './SlaTimer';
 import { slaAppliesTo } from '../../../lib/inbox/uiMaps';
-import { Avatar, Button } from '../../ui';
+import { Avatar } from '../../ui';
 
 /** أيقونة نوع آخر رسالة بحسب حقل المعاينة (WP4) — بلا أيقونة للنص العادي */
 const KIND_ICON: Record<string, typeof Mic | undefined> = {
@@ -183,8 +183,8 @@ export function ConversationRow({
 
   return (
     <div className="relative shrink-0 rounded-2xl overflow-hidden" dir="rtl">
-    <Button
-      variant="ghost"
+    <button
+      type="button"
       onClick={handleClick}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -202,7 +202,7 @@ export function ConversationRow({
       }
       aria-current={isSelected || undefined}
       aria-pressed={selectMode ? isChecked : undefined}
-      className={`relative h-auto min-h-[70px] shrink-0 w-full touch-pan-y justify-start items-center gap-3 overflow-hidden rounded-2xl border px-3 py-2.5 text-right font-normal transition-all duration-150 bg-[var(--card-bg)] ${
+      className={`relative flex h-auto min-h-[72px] shrink-0 w-full touch-pan-y justify-start items-center gap-3 overflow-hidden rounded-2xl border px-3 py-2.5 text-right font-normal transition-all duration-150 bg-[var(--card-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-glow)] ${
         isSelected
           ? 'bg-[color-mix(in_srgb,var(--accent)_12%,var(--card-bg))] border-[var(--border-glow)] shadow-[0_6px_20px_-10px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
           : 'border-transparent hover:bg-[var(--card-elevated)] hover:border-[var(--border-subtle)]'
@@ -307,7 +307,7 @@ export function ConversationRow({
           aria-label={`رسائل غير مقروءة: ${conv.unread_count}`}
         />
       )}
-    </Button>
+    </button>
     </div>
   );
 }
