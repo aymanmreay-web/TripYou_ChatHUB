@@ -39,24 +39,55 @@
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: var(--ds-shadow-sm, none);
+  box-shadow: 0 4px 16px rgba(13, 27, 55, 0.07);
+}
+:global(html.dark) .root :global(.desktop-list-col),
+:global(html.dark) .root :global(.chat-surface),
+:global(html.dark) .root :global(.info-panel-aside) {
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+}
+/* خلفية المحادثة المنقّطة الهادئة مطابقة للواجهة التخيلية */
+.root :global(.chat-surface) {
+  background-image: radial-gradient(color-mix(in srgb, var(--text-main) 8%, transparent) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+}
+/* أشرطة تمرير رفيعة أنيقة مطابقة للموكب */
+.root :global(.desktop-list-col) *,
+.root :global(.chat-surface) *,
+.root :global(.info-panel-aside) * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 42%, transparent) transparent;
+}
+.root :global(.desktop-list-col) *::-webkit-scrollbar,
+.root :global(.chat-surface) *::-webkit-scrollbar,
+.root :global(.info-panel-aside) *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.root :global(.desktop-list-col) *::-webkit-scrollbar-thumb,
+.root :global(.chat-surface) *::-webkit-scrollbar-thumb,
+.root :global(.info-panel-aside) *::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 42%, transparent);
+  border-radius: 99px;
 }
 .root :global(.info-panel-aside) {
   flex-shrink: 0;
 }
 .root :global(.msg-body) {
   border-radius: 12px;
+  padding: 7px 11px 5px;
+  box-shadow: 0 1px 1.5px rgba(20, 30, 50, 0.13);
 }
 .root :global(.bubble-user) {
   background: var(--bubble-user-bg) !important;
   color: var(--bubble-user-text);
-  box-shadow: var(--ds-shadow-sm, none);
+  box-shadow: 0 1px 1.5px rgba(20, 30, 50, 0.13);
 }
 .root :global(.bubble-peer) {
   background: var(--bubble-peer-bg) !important;
   color: var(--bubble-peer-text);
   border-color: var(--bubble-peer-border);
-  box-shadow: var(--ds-shadow-sm, none);
+  box-shadow: 0 1px 1.5px rgba(20, 30, 50, 0.12);
 }
 /* عناصر تحكم وأيقونات بمقياس نظامي واحد */
 .root :global(button) {
