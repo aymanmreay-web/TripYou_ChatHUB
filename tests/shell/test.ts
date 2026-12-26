@@ -227,7 +227,7 @@ await check('mobile: more sheet is workspace + umbrella entry, no duplicated gri
   const bar = readSrc('components/mobile/MobileTabBar.tsx');
   assert.ok(bar.includes('umbrellaHomeHref(perspective)'), 'umbrella entry by perspective');
   assert.ok(!bar.includes('adminModules'), 'no admin grid duplicated in the sheet');
-  const header = readSrc('components/shell/MobileSectionHeader.tsx');
+  const header = readSrc('components/mobile/MobileSectionHeader.tsx');
   assert.ok(header.includes('overflow-x-auto'), 'branch chips scroll');
   assert.ok(header.includes('maskImage'), 'edge fade on branch bar');
   assert.ok(header.includes('عودة إلى'), 'mobile back to umbrella home');

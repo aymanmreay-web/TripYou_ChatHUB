@@ -66,7 +66,7 @@ const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 }
 
 /* ─── 2) عقد Realtime: conversations تُسمَع من schema 'hub' ─── */
-for (const rel of ['components/inbox/useInboxData.ts', 'components/mobile/useMobileInboxData.ts']) {
+for (const rel of ['components/desktop/inbox/useInboxData.ts', 'components/mobile/useMobileInboxData.ts']) {
   const src = read(rel);
   const subs = [...src.matchAll(/schema:\s*'(\w+)',\s*table:\s*'conversations'/g)];
   ok(subs.length >= 1, `${rel}: اشتراك postgres_changes على conversations موجود`);

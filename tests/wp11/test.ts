@@ -48,7 +48,7 @@ function walkTsx(dir: string): string[] {
 /* ── 1) لا تراكبات يدوية خارج قائمة السماح ─────────────────────── */
 const OVERLAY_ALLOWLIST = [
   'components/overlay/',
-  'components/inbox/',
+  'components/desktop/inbox/',
   'components/mobile/',
   'app/dev/preview/',
   'components/navigation/Sidebar.tsx',

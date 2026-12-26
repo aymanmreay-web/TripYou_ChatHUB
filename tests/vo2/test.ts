@@ -145,10 +145,10 @@ check('زال إعلان «قريباً VO-2» من الصفحة', !page.include
 check('الصفحة تبقي المكتب الصوتي', page.includes('<VoiceOfficePanel />'));
 
 /* ---------- زرّ شريط أدوات المحادثة ---------- */
-const header = read('apps/hub-web/src/components/inbox/ConversationHeader.tsx');
+const header = read('apps/hub-web/src/components/desktop/inbox/ConversationHeader.tsx');
 check('الترويسة تقبل onClientMeeting', header.includes('onClientMeeting'));
 check('الترويسة تستخدم Menu الموحدة للاختيار', header.includes('AR.meetings.toolbarMeeting') && header.includes('<Menu'));
-const inbox = read('apps/hub-web/src/components/inbox/NativeChatInbox.tsx');
+const inbox = read('apps/hub-web/src/components/desktop/inbox/NativeChatInbox.tsx');
 check('الإنشاء عبر /api/meetings/client', inbox.includes("apiFetch('/api/meetings/client'"));
 check('الإرسال عبر API المؤلّف نفسه', inbox.includes('/api/evolution/instances/') && inbox.includes('/messages'));
 check('ختم التسليم عبر client/report', inbox.includes('/api/meetings/client/report'));

@@ -19,18 +19,18 @@ import { PhoneCall, Tags, Plus } from 'lucide-react';
 import { AppContext, type AppTheme, type AppMode } from '../../../context/AppContext';
 import { THEME_KEYS } from '../../../lib/themes';
 import { AppShell } from '../../../components/layout/AppShell';
-import { ConversationList } from '../../../components/inbox/ConversationList';
-import { BulkActionBar } from '../../../components/inbox/BulkActionBar';
-import { NewChatDialog } from '../../../components/inbox/NewChatDialog';
-import { ConversationHeader } from '../../../components/inbox/ConversationHeader';
-import { ContactCard } from '../../../components/inbox/ContactCard';
+import { ConversationList } from '../../../components/desktop/inbox/ConversationList';
+import { BulkActionBar } from '../../../components/desktop/inbox/BulkActionBar';
+import { NewChatDialog } from '../../../components/desktop/inbox/NewChatDialog';
+import { ConversationHeader } from '../../../components/desktop/inbox/ConversationHeader';
+import { ContactCard } from '../../../components/desktop/inbox/ContactCard';
 import { isQuietHoursNow } from '../../../lib/inbox/time';
-import { MessageList } from '../../../components/inbox/MessageList';
-import { Composer } from '../../../components/inbox/Composer';
-import { ConversationInfoPanel } from '../../../components/inbox/ConversationInfoPanel';
+import { MessageList } from '../../../components/desktop/inbox/MessageList';
+import { Composer } from '../../../components/desktop/inbox/Composer';
+import { ConversationInfoPanel } from '../../../components/desktop/inbox/ConversationInfoPanel';
 import { UpcomingTasksCard } from '../../../components/tasks/UpcomingTasksCard';
-import type { ComposerInputHandle } from '../../../components/inbox/ComposerInput';
-import type { MessageBubbleActions } from '../../../components/inbox/MessageBubble';
+import type { ComposerInputHandle } from '../../../components/desktop/inbox/ComposerInput';
+import type { MessageBubbleActions } from '../../../components/desktop/inbox/MessageBubble';
 import {
   computeConversationCounts,
   type ConversationFilterTab,

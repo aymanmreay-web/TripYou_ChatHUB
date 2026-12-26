@@ -21,17 +21,17 @@ import * as bulk from '../../lib/inbox/bulkActions';
 import { muteUntilFor, type MuteDuration } from '../../lib/inbox/personalLists';
 import { STATUS_META, statusLabel, getDynamicStatuses } from '../../lib/inbox/uiMaps';
 import { resolveSendText } from '../../lib/inbox/signatureSend';
-import { BulkActionBar } from '../inbox/BulkActionBar';
-import { useConversationLists } from '../inbox/ConversationLists';
+import { BulkActionBar } from './inbox/BulkActionBar';
+import { useConversationLists } from './inbox/ConversationLists';
 import { CreateGroupModal } from '../groups/CreateGroupModal';
 import { isContactFavorited } from '../../lib/inbox/contactFavorite';
-import { NewChatDialog, type NewChatLineOption, type NewChatStartPayload } from '../inbox/NewChatDialog';
+import { NewChatDialog, type NewChatLineOption, type NewChatStartPayload } from './inbox/NewChatDialog';
 import { useMobileInboxData } from './useMobileInboxData';
 import { useMobileShell } from './MobileShellContext';
 import { MobileConversationList, type MobileRowAction } from './MobileConversationList';
 import { MobileConversation } from './MobileConversation';
 import { MobileSheet } from './MobileSheet';
-import { ResolutionQueue } from '../inbox/ResolutionQueue';
+import { ResolutionQueue } from './inbox/ResolutionQueue';
 
 export function MobileInbox() {
   const data = useMobileInboxData();

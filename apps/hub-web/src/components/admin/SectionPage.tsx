@@ -12,7 +12,7 @@ import { AppShell } from '../layout/AppShell';
 import { ComingSoonView } from '../common/ComingSoonView';
 import { RAW_MODULES } from '../../lib/mock-data';
 import { useShell } from '../shell/ShellContext';
-import { MobileSectionHeader } from '../shell/MobileSectionHeader';
+import { MobileSectionHeader } from '../mobile/MobileSectionHeader';
 import { SECTION_BY_KEY, sectionName } from '../../lib/navigation/shell';
 
 export function SectionPage(props: { moduleKey: string; children: React.ReactNode }) {

@@ -488,12 +488,12 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
   const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
   const sidebar = read('components/navigation/Sidebar.tsx');
-  const composer = read('components/inbox/Composer.tsx');
-  const messageList = read('components/inbox/MessageList.tsx');
-  const bubble = read('components/inbox/MessageBubble.tsx');
-  const header = read('components/inbox/ConversationHeader.tsx');
-  const card = read('components/inbox/ContactCard.tsx');
-  const ticks = read('components/inbox/MessageStatus.tsx');
+  const composer = read('components/desktop/inbox/Composer.tsx');
+  const messageList = read('components/desktop/inbox/MessageList.tsx');
+  const bubble = read('components/desktop/inbox/MessageBubble.tsx');
+  const header = read('components/desktop/inbox/ConversationHeader.tsx');
+  const card = read('components/desktop/inbox/ContactCard.tsx');
+  const ticks = read('components/desktop/inbox/MessageStatus.tsx');
 
   ok(!sidebar.includes('النظام متصل ونشط'), 'wp5-src: system chip removed from rail (G24)');
   ok(!sidebar.includes('تسخين آمن'), 'wp5-src: warmup chip removed from rail (G24)');
@@ -511,7 +511,7 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   ok(card.includes('WP7 (إضافة المالك على صفحة الرؤية)'), 'wp5-src: shared ContactCard is WP7 gated version, consumed verbatim');
   ok(card.includes("method: 'PUT'") && card.includes('/api/contacts/check'), 'wp5-src: contact card saves through the existing contacts API');
   ok(card.includes('const T = AR.infoPanel') && card.includes('T.editDirect') && card.includes('T.cardTitle'), 'wp5-src: contact card quick-read + direct-edit with its AR texts');
-  const inbox = read('components/inbox/NativeChatInbox.tsx');
+  const inbox = read('components/desktop/inbox/NativeChatInbox.tsx');
   ok(inbox.includes('<ContactCard') && inbox.includes('jid={activeConversation.chat_jid}') && inbox.includes('onChanged={handleContactCardChanged}'), 'wp5-src: header path renders the shared card with instant reflection');
 }
 
@@ -570,9 +570,9 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   );
   eq(senderAvatarSrc({ sender_name: 'x' } as any), undefined, 'p4: no participant → no src (initials fallback)');
   const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
-  const list = fs.readFileSync(path.join(SRC, 'components/inbox/MessageList.tsx'), 'utf8');
-  const bubble = fs.readFileSync(path.join(SRC, 'components/inbox/MessageBubble.tsx'), 'utf8');
-  const album = fs.readFileSync(path.join(SRC, 'components/inbox/AlbumBubble.tsx'), 'utf8');
+  const list = fs.readFileSync(path.join(SRC, 'components/desktop/inbox/MessageList.tsx'), 'utf8');
+  const bubble = fs.readFileSync(path.join(SRC, 'components/desktop/inbox/MessageBubble.tsx'), 'utf8');
+  const album = fs.readFileSync(path.join(SRC, 'components/desktop/inbox/AlbumBubble.tsx'), 'utf8');
   // المسار المجمّع (الافتراضي) يمرّر isGroupFirst للفقاعات المفردة كما للألبوم
   ok((list.match(/isGroupFirst=\{ui === 0\}/g) || []).length >= 2, 'p4-src: grouped path passes isGroupFirst to singles AND albums');
   ok(bubble.includes('src={senderAvatarSrc(msg, convLineId, fallbackInstance)}'), 'p4-src: desktop bubble avatar carries src');
@@ -584,10 +584,10 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
 {
   const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
   const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
-  const bubble = read('components/inbox/MessageBubble.tsx');
-  const row = read('components/inbox/ConversationRow.tsx');
-  const header = read('components/inbox/ConversationHeader.tsx');
-  const inbox = read('components/inbox/NativeChatInbox.tsx');
+  const bubble = read('components/desktop/inbox/MessageBubble.tsx');
+  const row = read('components/desktop/inbox/ConversationRow.tsx');
+  const header = read('components/desktop/inbox/ConversationHeader.tsx');
+  const inbox = read('components/desktop/inbox/NativeChatInbox.tsx');
   const groupsRoute = read('app/api/groups/route.ts');
   // (أ) شريط التفاعل داخل حافة الفقاعة لا فوق السابقة
   ok(!bubble.includes('absolute -top-12'), 'p6-src: reaction bar no longer floats above the bubble');
@@ -639,7 +639,7 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   const route = fs.readFileSync(path.join(SRC, 'app/api/conversations/sla-breach/route.ts'), 'utf8');
   ok(route.includes('sla_breach_notified_at = now()') && route.includes('returning id'), 'p9-src: atomic claim before notifying');
   ok(route.includes("kind: 'sla_breach'") && route.includes('pending_migration'), 'p9-src: notifies sla_breach + pre-migration calm response');
-  const timer = fs.readFileSync(path.join(SRC, 'components/inbox/SlaTimer.tsx'), 'utf8');
+  const timer = fs.readFileSync(path.join(SRC, 'components/desktop/inbox/SlaTimer.tsx'), 'utf8');
   ok(timer.includes("'/api/conversations/sla-breach'") && timer.includes('slaEscalationSent'), 'p9-src: timer fires once per waiting window');
   const mig = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../db/migrations/0019_sla_breach_escalation.sql'), 'utf8');
   ok(mig.includes('add column if not exists sla_breach_notified_at timestamptz'), 'p9-src: migration 0019 ready (not applied locally)');
@@ -671,13 +671,13 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   eq(q.list().map((i) => i.id), ['b'], 'p10: queue remove keeps order of the rest');
   const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/hub-web/src');
   const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), 'utf8');
-  const composer = read('components/inbox/Composer.tsx');
+  const composer = read('components/desktop/inbox/Composer.tsx');
   ok(composer.includes('lineHealthMeta(lineHealth?.[effectiveSendInstance])'), 'p10-src: composer pill carries the health dot');
-  const pipe = read('components/inbox/useSendPipeline.ts');
+  const pipe = read('components/desktop/inbox/useSendPipeline.ts');
   const mpipe = read('components/mobile/useMobileInboxData.ts');
   ok(pipe.includes("status: 'queued'") && pipe.includes('flushSendQueue') && pipe.includes("addEventListener('online'"), 'p10-src: desktop pipeline queues + flushes on reconnect');
   ok(mpipe.includes("status: 'queued'") && mpipe.includes('flushSendQueue'), 'p10-src: mobile pipeline queues + flushes');
-  const msgs = read('components/inbox/useMessages.ts');
+  const msgs = read('components/desktop/inbox/useMessages.ts');
   ok(msgs.includes("m.status === 'queued'"), 'p10-src: queued locals survive silent refresh');
 }
 
@@ -726,9 +726,9 @@ const fmt = (s: string) => flatten(renderWhatsAppText(s));
   // العميل: زر ظاهر للمدير الأعلى فقط على السطحين + تأكيد ask()
   const client = read('lib/profile/lockSecurityClient.ts');
   ok(client.includes('`${BASE}/force-unlock`'), 'p12-src: lockApi.forceUnlock wired');
-  const list = read('components/inbox/MessageList.tsx');
+  const list = read('components/desktop/inbox/MessageList.tsx');
   ok(list.includes('فتح القفل — مدير أعلى') && list.includes('isSuperAdmin && onAdminForceUnlock'), 'p12-src: desktop placeholder shows override button to super only');
-  const ops = read('components/inbox/useConversationOps.ts');
+  const ops = read('components/desktop/inbox/useConversationOps.ts');
   ok(ops.includes('handleAdminForceUnlock') && ops.includes('lockApi.forceUnlock') && ops.includes('if (!isSuperAdmin) return'), 'p12-src: desktop handler gated + calls force unlock');
   const mData = read('components/mobile/useMobileInboxData.ts');
   ok(mData.includes('forceUnlockConversation') && mData.includes('lockApi.forceUnlock'), 'p12-src: mobile data exposes forceUnlockConversation');

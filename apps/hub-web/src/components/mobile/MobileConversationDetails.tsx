@@ -21,10 +21,10 @@ import type { ConversationItem, ConversationStatus } from '../../types';
 import { AR } from '../../lib/i18n/ar';
 import { toast } from '../common/Toaster';
 import { statusLabel, STATUS_META } from '../../lib/inbox/uiMaps';
-import { ConversationInfoPanel, type PanelContactInfo, type PanelMediaItem } from '../inbox/ConversationInfoPanel';
-import { ThemeShortcutActions } from '../inbox/ChatThemeShortcut';
+import { ConversationInfoPanel, type PanelContactInfo, type PanelMediaItem } from './inbox/ConversationInfoPanel';
+import { ThemeShortcutActions } from './inbox/ChatThemeShortcut';
 
-import type { ContactCardChange } from '../inbox/ContactCard';
+import type { ContactCardChange } from './inbox/ContactCard';
 import { UpcomingTasksCard } from '../tasks/UpcomingTasksCard';
 import { TagPicker } from '../tags/TagPicker';
 import type { CategorizedTag } from '../../lib/tags/grouping';

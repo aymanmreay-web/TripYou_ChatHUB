@@ -13,16 +13,16 @@ ok(route.includes('withClient') && route.includes("client.query('begin')") && ro
 ok(route.includes('on conflict (message_id) do nothing') && route.includes('where not exists') && route.includes('on conflict do nothing'), 'delete-for-me idempotent no duplicate failure');
 ok(route.includes('already_hidden') && route.includes('hidden: ids'), 'delete-for-me idempotent response + hidden alias');
 ok(!/delete from hub\.messages/i.test(route), 'no physical message row delete');
-const wp6 = read('apps/hub-web/src/components/inbox/useWp6Interactions.ts');
+const wp6 = read('apps/hub-web/src/components/desktop/inbox/useWp6Interactions.ts');
 ok(wp6.includes("deleted_kind: 'for_me'") && wp6.includes("deleted_kind: 'for_everyone'"), 'tombstone kinds set');
-const bubble = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+const bubble = read('apps/hub-web/src/components/desktop/inbox/MessageBubble.tsx');
 ok(bubble.includes('deletedForMeTombstone') && bubble.includes('deletedForEveryoneTombstone'), 'tombstone labels by kind');
 ok((bubble.match(/max-h-\[calc\(100dvh-24px\)\]/g) || []).length >= 2, 'menus clamped inside viewport height');
-const panel = read('apps/hub-web/src/components/inbox/ConversationInfoPanel.tsx');
+const panel = read('apps/hub-web/src/components/desktop/inbox/ConversationInfoPanel.tsx');
 ok(panel.includes("{conv.participant_count ? ` (${conv.participant_count})` : members"), 'member count single source participant_count first');
 const avatar = read('apps/hub-web/src/components/ui/Avatar.tsx');
 ok(avatar.includes("shape = 'circle'") && avatar.includes('initialsOrLetter'), 'avatar circle + no misleading letter');
-const composer = read('apps/hub-web/src/components/inbox/Composer.tsx');
+const composer = read('apps/hub-web/src/components/desktop/inbox/Composer.tsx');
 ok(!composer.includes('data-composer-status') && !composer.includes('systemOnline}'), 'composer status strip removed');
 const contracts = read('packages/contracts/permissions.json');
 ok(!contracts.includes('قواعد الفتح') && contracts.includes('قواعد الاستجابة'), 'banned label replaced');
@@ -44,7 +44,7 @@ ok(classifyChat({ chat_jid: '120363@g.us', isCommunityAnnounce: true }) === 'com
 ok(!isChannelOrCommunity({ chat_jid: '120363@g.us' }) && !isChannelOrCommunity({ chat_jid: '9639@s.whatsapp.net' }), 'normal group/direct stay in list');
 const convList = read('apps/hub-web/src/lib/inbox/conversationList.ts');
 ok(convList.includes("if (isChannelOrCommunity(c)) return filterTab === 'channels';"), 'channels excluded from every normal filter, own section only');
-ok(read('apps/hub-web/src/components/inbox/ConversationList.tsx').includes('القنوات والمجتمعات')
+ok(read('apps/hub-web/src/components/desktop/inbox/ConversationList.tsx').includes('القنوات والمجتمعات')
   && read('apps/hub-web/src/components/mobile/MobileConversationList.tsx').includes('القنوات والمجتمعات'), 'channels section desktop + mobile');
 ok(safeChatName({ pushName: 'المالك', lastMessage: { key: { fromMe: true } } }) === '', 'pushName ignored at fromMe');
 ok(safeChatName({ pushName: 'عميل', lastMessage: { key: { fromMe: false } } }) === 'عميل', 'pushName kept inbound');
@@ -78,7 +78,7 @@ ok(shortScreen.top + Math.min(560, shortScreen.maxHeight) <= 600 - 12 + 1, 'menu
 ok(shortScreen.top >= 12 && shortScreen.maxHeight === 576, 'menu clamped with internal scroll height');
 const roomy = placeMenu(200, 100, 224, 400, 1200, 900);
 ok(roomy.top === 100, 'menu opens downward when space allows');
-const bubbleSrc = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+const bubbleSrc = read('apps/hub-web/src/components/desktop/inbox/MessageBubble.tsx');
 ok(bubbleSrc.includes('placeMenu(contextMenuPos') && !bubbleSrc.includes('innerHeight - 330'), 'context menu uses smart placement not assumed height');
 const hideRoute = read('apps/hub-web/src/app/api/inbox/hidden-messages/route.ts');
 ok(hideRoute.includes("access.level === 'none'") && !hideRoute.includes("access.level !== 'full'"), 'delete-for-me needs read access not full');

@@ -143,11 +143,11 @@ eq(chatStart?.group, 'inbox', 'chat.start في مجموعة inbox');
 eq(chatStart?.super_only, false, 'chat.start قابلة للمنح من المصفوفة');
 
 const inboxSrc = fs.readFileSync(
-  path.join(root, 'apps/hub-web/src/components/inbox/NativeChatInbox.tsx'), 'utf8');
+  path.join(root, 'apps/hub-web/src/components/desktop/inbox/NativeChatInbox.tsx'), 'utf8');
 // WP10: زر «جديدة» انتقل مع الصف العلوي إلى InboxTopRow.tsx — أُعيد
 // توجيه الفحصين إلى موطنه الجديد بنفس الصياغة والقصد.
 const topRowSrc = fs.readFileSync(
-  path.join(root, 'apps/hub-web/src/components/inbox/InboxTopRow.tsx'), 'utf8');
+  path.join(root, 'apps/hub-web/src/components/desktop/inbox/InboxTopRow.tsx'), 'utf8');
 ok(topRowSrc.includes("can('chat.start')"), 'زر «جديدة» مربوط بإذن chat.start');
 // WP9 reconciliation: نص سبب التعطيل انتقل إلى سجل AR (موطنه منذ WP3)
 // وزر «جديدة» يعرضه عبر AR.newChat.noPermission لمن لا يملك الصلاحية —

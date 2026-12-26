@@ -40,22 +40,22 @@ import { toast } from '../common/Toaster';
 import { notify } from '../overlay/notify';
 import { useOverlay } from '../overlay/OverlayProvider';
 import { Avatar } from '../ui';
-import { MessageBubble, type MessageBubbleActions } from '../inbox/MessageBubble';
+import { MessageBubble, type MessageBubbleActions } from './inbox/MessageBubble';
 import { groupMessages, MESSAGE_GROUPING_ENABLED } from '../../lib/inbox/messageGroups';
-import { ContactCard } from '../inbox/ContactCard';
-import type { PanelMediaItem } from '../inbox/ConversationInfoPanel';
+import { ContactCard } from './inbox/ContactCard';
+import type { PanelMediaItem } from './inbox/ConversationInfoPanel';
 import type { MobileInboxData } from './useMobileInboxData';
 import { findMatchesInMessages, findMatchesInText } from '../../lib/inbox/searchNormalize';
 import { nameFromMessages, typingLabelFor } from '../../lib/inbox/typingLabel';
 import { lockApi } from '../../lib/profile/lockSecurityClient';
 import { apiFetch } from '../../lib/apiFetch';
 import { senderNameColor } from '../../lib/inbox/senderColor';
-import { LineHealthDot } from '../inbox/LineHealthDot';
+import { LineHealthDot } from './inbox/LineHealthDot';
 import { MobileSheet } from './MobileSheet';
-import { EmojiPicker } from '../inbox/EmojiPicker';
+import { EmojiPicker } from './inbox/EmojiPicker';
 import { MobileConversationDetails } from './MobileConversationDetails';
 import { chatThemeStyle, chatThemeByKey } from '../../lib/inbox/chatThemes';
-import { EditMessageDialog, MessageInfoDialog } from '../inbox/MessageEditInfo';
+import { EditMessageDialog, MessageInfoDialog } from './inbox/MessageEditInfo';
 
 /* غرفة الاجتماع تُحمَّل كسولاً (LiveKit ثقيل) — تُستخدم لزرَّي
    المكالمة الصوتية/المرئية في الترويسة (W-02): اجتماع فوري عبر

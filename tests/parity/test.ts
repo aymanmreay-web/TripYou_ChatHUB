@@ -177,18 +177,18 @@ function ok(cond: boolean, label: string) {
   ok(read('apps/hub-web/src/app/api/conversation-lists/route.ts').includes('add_items'), 'مسار القوائم: إضافة عضويات');
   ok(read('apps/hub-web/src/app/api/groups/manage/route.ts').includes('toggleEphemeral'), 'إدارة المجموعات: الرسائل المؤقتة موصولة');
   ok(read('apps/hub-web/src/app/api/evolution/instances/[name]/edit/route.ts').includes('/chat/updateMessage'), 'مسار التعديل: updateMessage');
-  const bulkBar = read('apps/hub-web/src/components/inbox/BulkActionBar.tsx');
+  const bulkBar = read('apps/hub-web/src/components/desktop/inbox/BulkActionBar.tsx');
   ok(bulkBar.includes('onFavorite') && bulkBar.includes('onClearChats'), 'الشريط الجماعي: مفضلة + مسح');
   ok(read('apps/hub-web/src/lib/inbox/bulkActions.ts').includes('/api/conversations/clear'), 'التنفيذ الجماعي: مسح عبر نفس المسار الفردي');
-  const composer = read('apps/hub-web/src/components/inbox/Composer.tsx');
+  const composer = read('apps/hub-web/src/components/desktop/inbox/Composer.tsx');
   ok(composer.includes("capture=\"environment\"") && composer.includes('/api/polls'), 'مؤلّف سطح المكتب: كاميرا + استطلاع');
   const mobConv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
   ok(mobConv.includes('capture="environment"') && mobConv.includes('/api/polls'), 'مؤلّف الجوال: كاميرا + استطلاع');
-  const panel = read('apps/hub-web/src/components/inbox/ConversationInfoPanel.tsx');
+  const panel = read('apps/hub-web/src/components/desktop/inbox/ConversationInfoPanel.tsx');
   ok(panel.includes('MediaGallerySection') && panel.includes('GroupAdminSection'), 'اللوحة: المعرض + إدارة المجموعة');
-  const bubble = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+  const bubble = read('apps/hub-web/src/components/desktop/inbox/MessageBubble.tsx');
   ok(bubble.includes('onEditMessage') && bubble.includes('onMessageInfo') && bubble.includes('معدّلة'), 'الفقاعة: تعديل + معلومات + شارة معدّلة');
-  ok(read('apps/hub-web/src/components/inbox/NativeChatInbox.tsx').includes('ListsMenuButton'), 'سطح المكتب: زر القوائم موصول');
+  ok(read('apps/hub-web/src/components/desktop/inbox/NativeChatInbox.tsx').includes('ListsMenuButton'), 'سطح المكتب: زر القوائم موصول');
   ok(read('apps/hub-web/src/components/mobile/MobileConversationList.tsx').includes('parity'), 'الجوال: القوائم/قراءة الكل في قائمة الفلاتر');
 }
 
@@ -210,13 +210,13 @@ function ok(cond: boolean, label: string) {
   // معلومات الرسالة: الطوابع الثلاثة (بند H)
   const info = read('apps/hub-web/src/app/api/conversations/message-info/route.ts');
   ok(info.includes('delivered_at') && info.includes('read_at'), 'معلومات الرسالة: أعمدة التسليم والقراءة');
-  ok(read('apps/hub-web/src/components/inbox/MessageEditInfo.tsx').includes('سُلّمت'), 'معلومات الرسالة: صفوف الطوابع الثلاثة');
+  ok(read('apps/hub-web/src/components/desktop/inbox/MessageEditInfo.tsx').includes('سُلّمت'), 'معلومات الرسالة: صفوف الطوابع الثلاثة');
   // أثر الحذف (بند E)
   ok(read('apps/hub-web/src/lib/i18n/ar.ts').includes('حُذفت هذه الرسالة'), 'أثر الحذف: نص الفقاعة المعتمد');
   ok(read('apps/hub-web/src/lib/inbox/searchNormalize.ts').includes('is_deleted'), 'أثر الحذف: الاستبعاد من بحث المحادثة');
-  ok(read('apps/hub-web/src/components/inbox/MessageBubble.tsx').includes('quotedDeleted'), 'أثر الحذف: اقتباس المحذوفة');
+  ok(read('apps/hub-web/src/components/desktop/inbox/MessageBubble.tsx').includes('quotedDeleted'), 'أثر الحذف: اقتباس المحذوفة');
   // منتقي الإيموجي المعتمد عالمياً ببيانات محلية (بند G)
-  const picker = read('apps/hub-web/src/components/inbox/EmojiPicker.tsx');
+  const picker = read('apps/hub-web/src/components/desktop/inbox/EmojiPicker.tsx');
   ok(picker.includes('emoji-picker-element') && picker.includes("'/emoji-data/en.json'"), 'إيموجي: emoji-picker-element ببيانات محلية');
   ok(!picker.includes('cdn') && !picker.includes('jsdelivr'), 'إيموجي: لا مصدر CDN');
   const pkg = read('apps/hub-web/package.json');
@@ -225,15 +225,15 @@ function ok(cond: boolean, label: string) {
   const mob = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
   ok(mob.includes('pendingMedia') && mob.includes('معاينة قبل الإرسال'), 'معاينة الجوال: شاشة معاينة قبل الإرسال');
   ok(!mob.includes('const ok = await data.sendMediaFile(file, composerText.trim());'), 'معاينة الجوال: لا إرسال مباشر من الاختيار');
-  ok(read('apps/hub-web/src/components/inbox/NativeChatInbox.tsx').includes('handleExternalFiles'), 'معاينة سطح المكتب: سحب/لصق يمر بالمعاينة');
+  ok(read('apps/hub-web/src/components/desktop/inbox/NativeChatInbox.tsx').includes('handleExternalFiles'), 'معاينة سطح المكتب: سحب/لصق يمر بالمعاينة');
   // صحة الخط + إعادة المحاولة + المنجّمة (23:14)
-  ok(read('apps/hub-web/src/components/inbox/LineHealthDot.tsx').includes('متصل'), 'صحة الخط: مكوّن النقطة مع نص الحالة');
-  ok(read('apps/hub-web/src/components/inbox/useMessageActions.ts').includes('getLineConnectionStatus'), 'إعادة المحاولة: حارس حالة الخط');
-  ok(read('apps/hub-web/src/components/inbox/ConversationHeader.tsx').includes('onOpenStarred'), 'المنجّمة: مدخل من قائمة الترويسة');
+  ok(read('apps/hub-web/src/components/desktop/inbox/LineHealthDot.tsx').includes('متصل'), 'صحة الخط: مكوّن النقطة مع نص الحالة');
+  ok(read('apps/hub-web/src/components/desktop/inbox/useMessageActions.ts').includes('getLineConnectionStatus'), 'إعادة المحاولة: حارس حالة الخط');
+  ok(read('apps/hub-web/src/components/desktop/inbox/ConversationHeader.tsx').includes('onOpenStarred'), 'المنجّمة: مدخل من قائمة الترويسة');
   // اللودر المعتمد وحده في مواضع التحميل (23:13)
   ok(read('apps/hub-web/src/components/ui/TripYouLoader.tsx').includes('ty-seg'), 'اللودر: شعار TripYou المتحرك');
   ok(read('apps/hub-web/src/components/mobile/MobileConversationList.tsx').includes('TripYouLoader'), 'اللودر: قائمة الجوال تستخدمه');
-  ok(read('apps/hub-web/src/components/inbox/ConversationList.tsx').includes('TripYouLoader'), 'اللودر: قائمة سطح المكتب تستخدمه');
+  ok(read('apps/hub-web/src/components/desktop/inbox/ConversationList.tsx').includes('TripYouLoader'), 'اللودر: قائمة سطح المكتب تستخدمه');
   // قشرة الشريط السفلي (تصعيد 22:50)
   const css = read('apps/hub-web/src/app/globals.css');
   ok(css.includes('--bottom-inset') && css.includes('--tabbar-h'), 'القشرة: رمزا ارتفاع الشريط السفلي');
@@ -241,7 +241,7 @@ function ok(cond: boolean, label: string) {
   ok(read('apps/hub-web/src/components/mobile/MobileSheet.tsx').includes('--bottom-inset'), 'القشرة: الأوراق السفلية فوق الشريط');
   ok(read('apps/hub-web/src/components/overlay/Menu.tsx').includes('--bottom-inset'), 'القشرة: القوائم محدودة فوق الشريط');
   // رأس تبويب جهة الاتصال: الاسم والرقم على سطرين منفصلين (عيب 22:46)
-  const panel = read('apps/hub-web/src/components/inbox/ConversationInfoPanel.tsx');
+  const panel = read('apps/hub-web/src/components/desktop/inbox/ConversationInfoPanel.tsx');
   ok(panel.includes('leading-relaxed') && panel.includes('break-words'), 'رأس جهة الاتصال: اسم مكسّر الأسطر بلا تراكب');
   // مهام المحادثة: لا تجاوز أفقي (عيب 22:48)
   ok(read('apps/hub-web/src/components/tasks/TaskQuickCreate.tsx').includes('min-w-0'), 'مهام المحادثة: الحقول لا تتجاوز البطاقة');

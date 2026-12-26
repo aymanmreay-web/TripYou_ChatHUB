@@ -184,11 +184,11 @@ const conv = (id: string, chat_jid: string): ConversationItem =>
   ok(mobile.includes('stripChatDeepLinkParam()'), 'الجوال: حذف الباراميتر بعد الاستهلاك');
   ok(mobile.includes('chatsLoadCompletedRef.current = true'), 'الجوال: علامة اكتمال التحميل تُضبط في fetchChats');
 
-  const desktopHook = read('components/inbox/useInboxData.ts');
+  const desktopHook = read('components/desktop/inbox/useInboxData.ts');
   ok(desktopHook.includes('resolveChatDeepLink'), 'سطح المكتب: المستهلك يستخدم عقد الحسم الموحّد');
   ok(desktopHook.includes('chatsLoadCompletedRef.current = true'), 'سطح المكتب: علامة اكتمال التحميل تُضبط في fetchChats');
 
-  const desktopComp = read('components/inbox/NativeChatInbox.tsx');
+  const desktopComp = read('components/desktop/inbox/NativeChatInbox.tsx');
   ok(!desktopComp.includes('مهلة فشل'), 'سطح المكتب: تعليق مهلة الفشل القديم أُزيل');
   ok(!desktopComp.includes('}, 5000);'), 'سطح المكتب: مؤقّت الخمس ثوانٍ القاتل أُزيل من المراقب');
   ok(desktopComp.includes('pendingChatDeepLink'), 'سطح المكتب: التقاط/مراقبة الرابط ما زالت قائمة');

@@ -207,7 +207,7 @@ check('الهيكل: الشريط يختفي داخل المحادثة وأثن�
 });
 
 check('الهيكل: InboxRoot يبدّل بالعرض فقط ويبقي سطح المكتب كما هو', () => {
-  const root = read('apps/hub-web/src/components/inbox/InboxRoot.tsx');
+  const root = read('apps/hub-web/src/components/desktop/inbox/InboxRoot.tsx');
   assert.ok(root.includes('matchMedia'));
   assert.ok(root.includes('<MobileInbox />'));
   assert.ok(root.includes('<NativeChatInbox />'));
@@ -393,7 +393,7 @@ check('نصوص الجوال غير قابلة للتحديد — قاعدة CSS
 });
 
 check('نسخ الرسالة على الجوال عبر ورقة الضغط المطوّل فقط — لا تحديد خام', () => {
-  const bubble = read('apps/hub-web/src/components/inbox/MessageBubble.tsx');
+  const bubble = read('apps/hub-web/src/components/desktop/inbox/MessageBubble.tsx');
   assert.ok(bubble.includes('onLongPressMessage'), 'الفقاعة لا تقبل onLongPressMessage');
   assert.ok(bubble.includes('reactionPickerRequest'), 'لا إشارة خارجية لمنتقي التفاعل');
   const conv = read('apps/hub-web/src/components/mobile/MobileConversation.tsx');
@@ -431,7 +431,7 @@ check('أمانة التصميم: فقاعات المحادثة بسقف الت�
 });
 
 check('مشغّل الصوت: مدة غير منتهية لا تسرّب Infinity:NaN أبداً', () => {
-  const player = read('apps/hub-web/src/components/inbox/AudioMessagePlayer.tsx');
+  const player = read('apps/hub-web/src/components/desktop/inbox/AudioMessagePlayer.tsx');
   assert.ok(player.includes('Number.isFinite'), 'حارس المدة المنتهية مفقود');
 });
 

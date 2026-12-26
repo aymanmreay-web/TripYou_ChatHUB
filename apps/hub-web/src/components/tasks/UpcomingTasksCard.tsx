@@ -10,7 +10,7 @@ import { CreateActivityDialog } from './CreateActivityDialog';
 import { toast } from '../common/Toaster';
 
 /**
- * بطاقة «مهام قادمة» قابلة للتضمين في لوحة معلومات المحادثة (يربطها المنسق في components/inbox)
+ * بطاقة «مهام قادمة» قابلة للتضمين في لوحة معلومات المحادثة (يربطها المنسق في components/desktop/inbox)
  * أو في «مساحتي». عند تمرير conversationId تعرض مهام هذه المحادثة فقط.
  */
 export function UpcomingTasksCard({

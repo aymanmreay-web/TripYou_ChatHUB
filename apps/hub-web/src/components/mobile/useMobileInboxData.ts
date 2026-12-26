@@ -50,8 +50,8 @@ import {
 } from '../../lib/signatures/appearance';
 import { setDynamicStatuses, type DynamicStatusDef } from '../../lib/inbox/uiMaps';
 import type { TagCategoryDef } from '../../lib/tags/grouping';
-import { useConversationList } from '../inbox/useConversationList';
-import { useMessages } from '../inbox/useMessages';
+import { useConversationList } from '../../lib/inbox/useConversationList';
+import { useMessages } from '../../lib/inbox/useMessages';
 import { INBOX_NUDGE_CHANNEL, INBOX_NUDGE_EVENT, INBOX_TYPING_CHANNEL, INBOX_TYPING_EVENT, jidKey } from '../../lib/inboxNudge';
 import { IDLE_TYPING, parseTypingPayload, type TypingInfo } from '../../lib/inbox/typingLabel';
 import type { ConversationFilterTab } from '../../lib/inbox/conversationList';

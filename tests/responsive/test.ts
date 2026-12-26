@@ -19,12 +19,12 @@ const read = (rel: string): string => {
 
 const SRC = 'apps/hub-web/src';
 const globals = read(`${SRC}/app/globals.css`);
-const inbox = read(`${SRC}/components/inbox/NativeChatInbox.tsx`);
-const bubble = read(`${SRC}/components/inbox/MessageBubble.tsx`);
-const audio = read(`${SRC}/components/inbox/AudioMessagePlayer.tsx`);
-const composer = read(`${SRC}/components/inbox/Composer.tsx`);
-const convHeader = read(`${SRC}/components/inbox/ConversationHeader.tsx`);
-const infoPanel = read(`${SRC}/components/inbox/ConversationInfoPanel.tsx`);
+const inbox = read(`${SRC}/components/desktop/inbox/NativeChatInbox.tsx`);
+const bubble = read(`${SRC}/components/desktop/inbox/MessageBubble.tsx`);
+const audio = read(`${SRC}/components/desktop/inbox/AudioMessagePlayer.tsx`);
+const composer = read(`${SRC}/components/desktop/inbox/Composer.tsx`);
+const convHeader = read(`${SRC}/components/desktop/inbox/ConversationHeader.tsx`);
+const infoPanel = read(`${SRC}/components/desktop/inbox/ConversationInfoPanel.tsx`);
 const appShell = read(`${SRC}/components/layout/AppShell.tsx`);
 const sidebar = read(`${SRC}/components/navigation/Sidebar.tsx`);
 const login = read(`${SRC}/app/login/page.tsx`);
@@ -115,7 +115,7 @@ check('line filter pills scroll horizontally instead of clipping', () => {
   // WP4: التبويبات صارت مكوّن FilterChip الموحّد (WP3) — خاصية عدم
   // الالتفاف/الانكماش انتقلت إلى المكوّن نفسه، فيُعاد توجيه الفحص
   // إليه (العقد نفسه، موطنه الجديد) مع تثبيت استخدام المكوّن.
-  const list = read(`${SRC}/components/inbox/ConversationList.tsx`);
+  const list = read(`${SRC}/components/desktop/inbox/ConversationList.tsx`);
   assert.ok(list.includes('overflow-x-auto') && list.includes('scrollbar-none'));
   assert.ok(list.includes('FilterChip'), 'tabs render through the shared FilterChip component');
   const chip = read(`${SRC}/components/ui/FilterChip.tsx`);
@@ -174,7 +174,7 @@ check('sidebar drawer is capped at 86vw', () => {
 check('WP2: inbox top row is one 44px row above the list column', () => {
   // WP10: الصف العلوي استُخرج إلى InboxTopRow.tsx — أُعيد توجيه فحصَي
   // الارتفاع/العلامة إلى موطنه الجديد بنفس الصياغة والقصد.
-  const topRow = read(`${SRC}/components/inbox/InboxTopRow.tsx`);
+  const topRow = read(`${SRC}/components/desktop/inbox/InboxTopRow.tsx`);
   assert.ok(topRow.includes('data-inbox-top-row'));
   assert.ok(topRow.includes('h-[44px] shrink-0 flex items-center gap-1.5'), 'top row is exactly 44px (px, not rem — rem scales with the root font)');
   assert.ok(!inbox.includes('>الصندوق:<'), 'the old «الصندوق:» label row is gone');
@@ -194,14 +194,14 @@ check('FIX-INBOX-2: conversation header carries no status chip', () => {
 });
 
 check('FIX-INBOX-2: list rows show no group member count and no numeric unread badge', () => {
-  const row = read(`${SRC}/components/inbox/ConversationRow.tsx`);
+  const row = read(`${SRC}/components/desktop/inbox/ConversationRow.tsx`);
   assert.ok(!row.includes('participant_count'), 'member count must stay out of list rows');
   assert.ok(row.includes('overflow-hidden'), 'row must clip its content');
   assert.ok(!row.includes('min-w-[18px]'), 'the green numeric unread badge must stay deleted');
 });
 
 check('FIX-INBOX-2 item 13: unread 1:1 rows carry the animated Google ring on the avatar', () => {
-  const row = read(`${SRC}/components/inbox/ConversationRow.tsx`);
+  const row = read(`${SRC}/components/desktop/inbox/ConversationRow.tsx`);
   assert.ok(row.includes('unread && !conv.is_group'), 'ring condition: unread individual only, never groups');
   assert.ok(row.includes('avatar-ring inline-flex'), 'ring treatment mirrors the rail logo ring');
 });

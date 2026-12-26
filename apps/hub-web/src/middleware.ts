@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { resolveLegacyRedirect } from './lib/navigation/legacyRedirects';
+import { classifyDevice, DEVICE_COOKIE } from './lib/device/deviceClass';
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -14,7 +15,7 @@ export function middleware(req: NextRequest) {
   //    حسب الدور يحسمه العميل (الدور غير معروف هنا).
   const legacyTarget = resolveLegacyRedirect(pathname, req.nextUrl.searchParams);
   if (legacyTarget) {
-    return NextResponse.redirect(new URL(legacyTarget, req.url), 308);
+    return stampDevice(req, NextResponse.redirect(new URL(legacyTarget, req.url), 308));
   }
 
   // 1. حجب أدوات التطوير ومعاينة التصاميم في الإنتاج
@@ -47,15 +48,31 @@ export function middleware(req: NextRequest) {
     if (!hasAuthCookie && !hasAuthHeader) {
       const loginUrl = new URL('/login', req.url);
       loginUrl.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(loginUrl);
+      return stampDevice(req, NextResponse.redirect(loginUrl));
     }
   }
 
-  return NextResponse.next();
+  const res = NextResponse.next();
+  return stampDevice(req, res);
+}
+
+/**
+ * ختم فئة الجهاز على كل رد: كعكة يقرأها العميل وترويسة للخادم،
+ * وVary حتى لا يقدم رد جوال مخزن للابتوب أو العكس. الرابط الظاهر
+ * واحد ولا إعادة توجيه بحسب الجهاز.
+ */
+function stampDevice(req: NextRequest, res: NextResponse): NextResponse {
+  const cls = classifyDevice(req.headers.get('sec-ch-ua-mobile'), req.headers.get('user-agent'));
+  res.cookies.set(DEVICE_COOKIE, cls, { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 30 });
+  res.headers.set('x-device-class', cls);
+  res.headers.append('Vary', 'Sec-CH-UA-Mobile, User-Agent');
+  return res;
 }
 
 export const config = {
   matcher: [
+    '/',
+    '/login/:path*',
     '/dev/:path*',
     '/design-kit/:path*',
     '/inbox/:path*',

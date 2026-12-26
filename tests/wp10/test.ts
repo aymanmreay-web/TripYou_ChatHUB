@@ -44,10 +44,10 @@ function walkTsx(dir: string): string[] {
 }
 
 // ── 1) لا تراكبات يدوية في سطح الصندوق ──
-const inboxFiles = walkTsx(path.join(SRC, 'components/inbox'));
+const inboxFiles = walkTsx(path.join(SRC, 'components/desktop/inbox'));
 const groupFiles = walkTsx(path.join(SRC, 'components/groups'));
 
-check('WP10: لا خلفيات يدوية (fixed inset-0) في components/inbox و components/groups', () => {
+check('WP10: لا خلفيات يدوية (fixed inset-0) في components/desktop/inbox و components/groups', () => {
   for (const f of [...inboxFiles, ...groupFiles]) {
     const src = fs.readFileSync(f, 'utf8');
     assert.ok(!src.includes('fixed inset-0'), `${path.basename(f)} يحتوي fixed inset-0 يدوياً`);
@@ -62,7 +62,7 @@ check('WP10: لا z-index رقمياً صريحاً (z-[...]) في سطح الص
 });
 
 check('WP10: Modal القديم محذوف ولا أحد يستورده', () => {
-  assert.ok(!fs.existsSync(path.join(SRC, 'components/inbox/Modal.tsx')), 'Modal.tsx ما زال موجوداً');
+  assert.ok(!fs.existsSync(path.join(SRC, 'components/desktop/inbox/Modal.tsx')), 'Modal.tsx ما زال موجوداً');
   for (const f of walkTsx(SRC)) {
     const src = fs.readFileSync(f, 'utf8');
     assert.ok(!src.includes("inbox/Modal'") && !src.includes("from './Modal'"), `${f} يستورد Modal القديم`);
@@ -94,7 +94,7 @@ check('WP10: Menu يدعم وضع flush للمحتوى الغني (شبكة إي
 
 // ── 3) حجم الملف الأب ──
 check('WP10: NativeChatInbox.tsx لا يتجاوز 1500 سطر (كان 6168)', () => {
-  const lines = read('components/inbox/NativeChatInbox.tsx').split('\n').length;
+  const lines = read('components/desktop/inbox/NativeChatInbox.tsx').split('\n').length;
   assert.ok(lines <= 1500, `الملف ${lines} سطراً — فوق السقف`);
 });
 
@@ -106,7 +106,7 @@ const dialogWindows = [
 ];
 for (const w of dialogWindows) {
   check(`WP10: ${w} على Dialog الموحّد بترويسة WindowHeader`, () => {
-    const src = read(`components/inbox/${w}.tsx`);
+    const src = read(`components/desktop/inbox/${w}.tsx`);
     assert.ok(src.includes("from '../overlay/Dialog'"), 'لا يستورد Dialog');
     assert.ok(src.includes('WindowHeader'), 'لا يستخدم WindowHeader');
     assert.ok(!src.includes('fixed inset-0'), 'يحتوي تراكباً يدوياً');
@@ -114,25 +114,25 @@ for (const w of dialogWindows) {
 }
 
 check('WP10: FavoritesDrawer على Panel الموحّد بتبويباته', () => {
-  const src = read('components/inbox/FavoritesDrawer.tsx');
+  const src = read('components/desktop/inbox/FavoritesDrawer.tsx');
   assert.ok(src.includes("from '../overlay/Panel'"), 'لا يستورد Panel');
   assert.ok(src.includes('WindowHeader'), 'لا يستخدم WindowHeader');
   assert.ok(src.includes('tabs='), 'التبويبات غير مربوطة بـ Panel');
 });
 
 check('WP10: MediaLightbox على Lightbox الموحّد', () => {
-  const src = read('components/inbox/MediaLightbox.tsx');
+  const src = read('components/desktop/inbox/MediaLightbox.tsx');
   assert.ok(src.includes("from '../overlay/Lightbox'"), 'لا يستورد Lightbox');
 });
 
 check('WP10: محرر وسوم المحادثة (ConversationActions) على Menu الموحّد', () => {
-  const src = read('components/inbox/ConversationActions.tsx');
+  const src = read('components/desktop/inbox/ConversationActions.tsx');
   assert.ok(src.includes("from '../overlay/Menu'"), 'لا يستورد Menu');
   assert.ok(!src.includes('fixed inset-0'), 'ما زالت الخلفية اليدوية موجودة');
 });
 
 check('WP10: ترويسات BulkActionBar و NewChatDialog و CreateGroupModal على WindowHeader', () => {
-  for (const rel of ['components/inbox/BulkActionBar.tsx', 'components/inbox/NewChatDialog.tsx', 'components/groups/CreateGroupModal.tsx']) {
+  for (const rel of ['components/desktop/inbox/BulkActionBar.tsx', 'components/desktop/inbox/NewChatDialog.tsx', 'components/groups/CreateGroupModal.tsx']) {
     const src = read(rel);
     assert.ok(src.includes('WindowHeader'), `${rel} لا يستخدم WindowHeader`);
     assert.ok(!src.includes("inbox/Modal'") && !src.includes("from '../inbox/Modal'"), `${rel} ما زال على Modal القديم`);
@@ -160,8 +160,8 @@ const hooks = [
 ];
 for (const h of hooks) {
   check(`WP10: الخطاف ${h} موجود والأب يستخدمه`, () => {
-    assert.ok(fs.existsSync(path.join(SRC, `components/inbox/${h}.ts`)), `${h}.ts مفقود`);
-    const parent = read('components/inbox/NativeChatInbox.tsx');
+    assert.ok(fs.existsSync(path.join(SRC, `components/desktop/inbox/${h}.ts`)), `${h}.ts مفقود`);
+    const parent = read('components/desktop/inbox/NativeChatInbox.tsx');
     assert.ok(parent.includes(h), `الأب لا يستخدم ${h}`);
   });
 }

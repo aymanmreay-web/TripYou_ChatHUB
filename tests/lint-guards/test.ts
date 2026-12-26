@@ -13,7 +13,7 @@
  *    = فشل صلب، وتُطبع القيود المستهلَكة دائماً لتبقى مرئية.
  * 3) window.confirm/alert/prompt في src كله.
  * 4) scrollIntoView في مسارات صندوق الوارد.
- * 5) أزرار <button> خام في components/inbox/** — البديل Button
+ * 5) أزرار <button> خام في components/desktop/inbox/** — البديل Button
  *    وIconButton من components/ui.
  */
 import * as fs from 'node:fs';
@@ -134,7 +134,7 @@ const HEX_WHITELIST: Record<string, { max: number; reason: string }> = {
     max: 3,
     reason: 'لون وسم افتراضي يُستخدَم فقط عند غياب لون الوسم في البيانات',
   },
-  'components/inbox/ConversationInfoPanel.tsx': {
+  'components/desktop/inbox/ConversationInfoPanel.tsx': {
     max: 3,
     reason: 'لون وسم افتراضي يُستخدَم فقط عند غياب hex_color في البيانات',
   },
@@ -158,7 +158,7 @@ const HEX_WHITELIST: Record<string, { max: number; reason: string }> = {
     max: 2,
     reason: 'لونا توست التراجع عن الحذف في اللوحة المعتمدة (خلفية داكنة ثابتة + لون رابط التراجع) — سطح إشعار عائم لا يتبع ثيم الصفحة في اللوحة نفسها',
   },
-  'components/inbox/NativeChatInbox.tsx': {
+  'components/desktop/inbox/NativeChatInbox.tsx': {
     max: 1,
     reason: 'لون نقطة وسم افتراضي يُستخدَم فقط عند غياب لون الوسم في البيانات',
   },
@@ -217,7 +217,7 @@ const inboxFiles = [
 // 5) أزرار خام في مكوّنات الوارد — صفر صلب
 {
   const r = countIn(walk(path.join(SRC, 'components', 'inbox'), ['.tsx']), /<button[\s>]/g);
-  report('أزرار <button> خام في components/inbox', r.total, r.perFile);
+  report('أزرار <button> خام في components/desktop/inbox', r.total, r.perFile);
 }
 
 console.log(
