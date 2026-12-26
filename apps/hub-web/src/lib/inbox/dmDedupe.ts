@@ -46,3 +46,9 @@ export function mergeDmCopies(copies: ConversationItem[]): ConversationItem {
     is_locked: copies.some((c) => !!c.is_locked),
   } as ConversationItem;
 }
+
+/** اسم مرسل آمن للعرض: المعرف الخام لا يصل السطح أبداً. */
+export function safeSenderName(name: string | null | undefined, fallback = 'مشارك'): string {
+  const t = String(name || '').trim();
+  return isRawDisplayTitle(t) ? fallback : t;
+}

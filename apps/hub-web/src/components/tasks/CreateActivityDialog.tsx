@@ -42,7 +42,8 @@ export function CreateActivityDialog({
   const [kind, setKind] = useState<ActivityKind>('task');
   const [title, setTitle] = useState('');
   const [assigneeId, setAssigneeId] = useState('');
-  const [due, setDue] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [dueTime, setDueTime] = useState('11:00');
   const [staff, setStaff] = useState<{ id: string; full_name: string }[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -55,8 +56,9 @@ export function CreateActivityDialog({
     const d = new Date();
     d.setDate(d.getDate() + 1);
     d.setHours(11, 0, 0, 0);
-    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    setDue(local);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    setDueDate(`${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`);
+    setDueTime('11:00');
     fetch('/api/staff')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -68,15 +70,22 @@ export function CreateActivityDialog({
   const submit = async () => {
     const t = title.trim();
     if (!t || saving) return;
-    if (!due) {
-      notify({ title: 'حدّد موعد الاستحقاق', kind: 'error' });
+    const dm = dueDate.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const tm = dueTime.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!dm || !tm) {
+      notify({ title: 'حدّد موعد الاستحقاق بصيغة يوم/شهر/سنة وساعة', kind: 'error' });
       return;
     }
-    const dueIso = new Date(due).toISOString();
+    const dueLocal = new Date(Number(dm[3]), Number(dm[2]) - 1, Number(dm[1]), Number(tm[1]), Number(tm[2]));
+    if (Number.isNaN(dueLocal.getTime())) {
+      notify({ title: 'موعد الاستحقاق غير صالح', kind: 'error' });
+      return;
+    }
+    const dueIso = dueLocal.toISOString();
     setSaving(true);
     try {
       if (kind === 'meeting') {
-        const end = new Date(new Date(due).getTime() + 30 * 60000).toISOString();
+        const end = new Date(dueLocal.getTime() + 30 * 60000).toISOString();
         const r = await fetch('/api/meetings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -109,22 +118,19 @@ export function CreateActivityDialog({
   };
 
   const inputCls =
-    'w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-3 text-list text-[var(--text-main)] outline-none focus:border-[var(--primary)]';
+    'w-full min-h-[40px] rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-3 text-list text-[var(--text-main)] outline-none focus:border-[var(--primary)]';
 
   return (
     <Dialog open={open} onClose={onClose} ariaLabel="إنشاء نشاط" panelClassName="max-w-md rounded-3xl p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <WindowHeader title="إنشاء نشاط" />
-          <p className="mt-0.5 text-meta text-[var(--text-muted)]">
-            نافذة إنشاء واحدة لكل الأنواع — مهمة، اجتماع، مكالمة.
-          </p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="إغلاق"
-          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
+          className="flex min-h-[40px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-muted)]"
         >
           <X className="h-5 w-5" aria-hidden />
         </button>
@@ -160,26 +166,24 @@ export function CreateActivityDialog({
         </label>
         <label className="block">
           <span className="mb-1 block text-meta font-semibold text-[var(--text-muted)]">الاستحقاق</span>
-          <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className={inputCls} dir="ltr" />
+          <span className="flex gap-2">
+            <input value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={inputCls} dir="ltr" inputMode="numeric" placeholder="27/12/2026" aria-label="تاريخ الاستحقاق" />
+            <input value={dueTime} onChange={(e) => setDueTime(e.target.value)} className={`${inputCls} max-w-[110px]`} dir="ltr" inputMode="numeric" placeholder="11:00" aria-label="وقت الاستحقاق" />
+          </span>
         </label>
         {linkedLabel && (
           <div>
             <span className="mb-1 block text-meta font-semibold text-[var(--text-muted)]">مرتبط بـ</span>
-            <div className="flex min-h-[44px] items-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 text-list text-[var(--text-main)]">
+            <div className="flex min-h-[40px] items-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 text-list text-[var(--text-main)]">
               {linkedLabel}
             </div>
-            {kind === 'meeting' && (
-              <p className="mt-1 text-meta text-[var(--text-muted)]">
-                الاجتماعات تُنشأ في وحدة الاجتماعات — الربط هنا للسياق فقط.
-              </p>
-            )}
           </div>
         )}
         <div className="flex gap-2 pt-1">
-          <Button variant="primary" onClick={() => void submit()} disabled={!title.trim() || saving} className="flex-1 min-h-[44px]">
+          <Button variant="primary" onClick={() => void submit()} disabled={!title.trim() || saving} className="flex-1 min-h-[40px]">
             {saving ? 'جارٍ الإنشاء…' : 'إنشاء النشاط'}
           </Button>
-          <Button variant="secondary" onClick={onClose} disabled={saving} className="min-h-[44px]">
+          <Button variant="secondary" onClick={onClose} disabled={saving} className="min-h-[40px]">
             إلغاء
           </Button>
         </div>

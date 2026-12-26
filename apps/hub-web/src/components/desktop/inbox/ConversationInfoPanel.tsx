@@ -179,6 +179,7 @@ function SlaCard({ conv }: { conv: ConversationItem }) {
     levelClass = level === 'critical' ? 'bg-[var(--bad)]' : level === 'warning' ? 'bg-[var(--warn)]' : 'bg-[var(--ok)]';
   }
 
+  if (!active) return null;
   return (
     <SectionCard
       icon={<Clock className="w-4 h-4" />}
@@ -578,7 +579,7 @@ export function ConversationInfoPanel({
               <IconButton
                 onClick={onClose}
                 aria-label={T.close}
-                className="p-1.5 min-h-[44px] min-w-[44px] rounded-xl shrink-0"
+                className="p-1.5 min-h-[36px] min-w-[44px] rounded-xl shrink-0"
                 icon={<X className="w-4 h-4" />}
               />
             </div>
@@ -650,22 +651,9 @@ export function ConversationInfoPanel({
                     <div className="px-3.5 pt-3 pb-1">
                       <h3 className="text-list font-bold text-[var(--text-main)]">خصائص المحادثة</h3>
                     </div>
-                    <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label="الصندوق">
-                      {inboxName || '—'}
-                    </InfoRow>
-                    <InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label="عدد الرسائل">
-                      {activity.properties ? activity.properties.messageCount : '—'}
-                    </InfoRow>
-                    <InfoRow icon={<Clock className="w-3.5 h-3.5" />} label="مهلة الرد (SLA)">
-                      {conv.last_customer_message_timestamp && slaAppliesTo(conv.status)
-                        ? 'مهلة نشطة — بانتظار رد الفريق'
-                        : 'لا مهلة نشطة — آخر رسالة من الفريق'}
-                    </InfoRow>
-                    <InfoRow icon={<History className="w-3.5 h-3.5" />} label="آخر نشاط">
-                      {activity.properties?.lastActivityAt
-                        ? new Date(activity.properties.lastActivityAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-                        : '—'}
-                    </InfoRow>
+                    {inboxName ? (<InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label="الصندوق">{inboxName}</InfoRow>) : null}
+                    {activity.properties && activity.properties.messageCount > 0 ? (<InfoRow icon={<MessageSquare className="w-3.5 h-3.5" />} label="عدد الرسائل">{activity.properties.messageCount}</InfoRow>) : null}
+                    {activity.properties?.lastActivityAt ? (<InfoRow icon={<History className="w-3.5 h-3.5" />} label="آخر نشاط">{new Date(activity.properties.lastActivityAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</InfoRow>) : null}
                     <InfoRow icon={<Users className="w-3.5 h-3.5" />} label="النوع">
                       {conv.is_group ? 'مجموعة' : 'فردية'}
                     </InfoRow>
@@ -693,9 +681,7 @@ export function ConversationInfoPanel({
                     {/* فصل الخصائص (2026-12-01): المفضلة خاصية جهة
                         اتصال — انتقلت لتبويب «جهة الاتصال» كزرّ تبديل،
                         ولم تعد تظهر ضمن خصائص المحادثة. */}
-                    <InfoRow icon={<Lock className="w-3.5 h-3.5" />} label={AR.list.pinned}>
-                      {pinnedCount > 0 ? `${pinnedCount} / 5` : '—'}
-                    </InfoRow>
+                    {pinnedCount > 0 ? (<InfoRow icon={<Lock className="w-3.5 h-3.5" />} label={AR.list.pinned}>{`${pinnedCount} / 5`}</InfoRow>) : null}
                   </section>
 
                   {/* تصنيفات المحادثة — قوائم متسلسلة (محاكاة المالك):
@@ -720,7 +706,7 @@ export function ConversationInfoPanel({
                               <select
                                 value={current?.id || ''}
                                 onChange={(e) => void handleClassificationChange(cat.key, e.target.value)}
-                                className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-2.5 text-list text-[var(--text-main)] outline-none"
+                                className="w-full min-h-[36px] rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-2.5 text-list text-[var(--text-main)] outline-none"
                               >
                                 <option value="">— غير محدد —</option>
                                 {catTags.map((t) => (
@@ -944,7 +930,7 @@ export function ConversationInfoPanel({
                           <select
                             value={csatConfig.active || ''}
                             onChange={(e) => void handleCsatActivate(e.target.value)}
-                            className="w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-2.5 text-list text-[var(--text-main)] outline-none"
+                            className="w-full min-h-[36px] rounded-xl border border-[var(--border-subtle)] bg-[var(--card-surface)] px-2.5 text-list text-[var(--text-main)] outline-none"
                           >
                             {csatTemplates.map((t) => (
                               <option key={t.key} value={t.key}>{t.nameAr}</option>
@@ -1026,7 +1012,7 @@ export function ConversationInfoPanel({
                         <Button
                           key={m.participant_jid}
                           variant="ghost"
-                          className="flex w-full items-center gap-2.5 px-3.5 py-2 h-auto min-h-[44px] justify-start"
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2 h-auto min-h-[36px] justify-start"
                           onClick={(e) => {
                             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
                             setMemberMenu({
@@ -1039,7 +1025,7 @@ export function ConversationInfoPanel({
                           {rowInner}
                         </Button>
                       ) : (
-                        <div key={m.participant_jid} className="flex w-full items-center gap-2.5 px-3.5 py-2 min-h-[44px]">
+                        <div key={m.participant_jid} className="flex w-full items-center gap-2.5 px-3.5 py-2 min-h-[36px]">
                           {rowInner}
                         </div>
                       );
@@ -1119,7 +1105,7 @@ export function ConversationInfoPanel({
                     </small>
                     <Button
                       variant="secondary"
-                      className="mt-1.5 min-h-[44px] w-full"
+                      className="mt-1.5 min-h-[36px] w-full"
                       onClick={() =>
                         setCardTarget({
                           jid: conv.chat_jid,
@@ -1139,7 +1125,7 @@ export function ConversationInfoPanel({
                     {onToggleContactFavorite && (
                       <Button
                         variant={isFavoriteChat ? 'primary' : 'secondary'}
-                        className="mt-1.5 min-h-[44px] w-full"
+                        className="mt-1.5 min-h-[36px] w-full"
                         onClick={onToggleContactFavorite}
                         aria-pressed={isFavoriteChat}
                       >
@@ -1157,7 +1143,7 @@ export function ConversationInfoPanel({
                       </p>
                       <Button
                         variant="primary"
-                        className="mt-2 min-h-[44px] w-full"
+                        className="mt-2 min-h-[36px] w-full"
                         disabled={!onQuickSaveContact}
                         onClick={() => void onQuickSaveContact?.()}
                       >
@@ -1172,23 +1158,15 @@ export function ConversationInfoPanel({
                       <InfoRow icon={<UserPlus className="w-3.5 h-3.5" />} label={T.name}>
                         {displayName}
                       </InfoRow>
-                      {!conv.is_group && (
+                      {!conv.is_group && displayPhone ? (
                         <InfoRow icon={<Phone className="w-3.5 h-3.5" />} label={T.phone}>
-                          {displayPhone ? (
-                            <bdi dir="ltr" className="font-mono">{displayPhone}</bdi>
-                          ) : (
-                            T.lidAccount
-                          )}
+                          <bdi dir="ltr" className="font-mono">{displayPhone}</bdi>
                         </InfoRow>
-                      )}
+                      ) : null}
                       {effContact && (
                         <>
-                          <InfoRow icon={<Building2 className="w-3.5 h-3.5" />} label={T.company}>
-                            {effContact.company || <span className="text-[var(--text-muted)]">{T.notAdded}</span>}
-                          </InfoRow>
-                          <InfoRow icon={<MapPin className="w-3.5 h-3.5" />} label={T.city}>
-                            {effContact.city || <span className="text-[var(--text-muted)]">{T.notAdded}</span>}
-                          </InfoRow>
+                          {effContact.company ? (<InfoRow icon={<Building2 className="w-3.5 h-3.5" />} label={T.company}>{effContact.company}</InfoRow>) : null}
+                          {effContact.city ? (<InfoRow icon={<MapPin className="w-3.5 h-3.5" />} label={T.city}>{effContact.city}</InfoRow>) : null}
                           {effContact.district && (
                             <InfoRow icon={<MapPin className="w-3.5 h-3.5" />} label={T.district}>
                               {effContact.district}
@@ -1199,19 +1177,12 @@ export function ConversationInfoPanel({
                               <bdi dir="ltr">{effContact.email}</bdi>
                             </InfoRow>
                           )}
-                          <InfoRow icon={<NotebookPen className="w-3.5 h-3.5" />} label={T.notes}>
-                            {effContact.notes || <span className="text-[var(--text-muted)]">{T.notAdded}</span>}
-                          </InfoRow>
+                          {effContact.notes ? (<InfoRow icon={<NotebookPen className="w-3.5 h-3.5" />} label={T.notes}>{effContact.notes}</InfoRow>) : null}
                         </>
                       )}
                     </section>
                   )}
 
-                  {!effContact && !effSaved && (
-                    <p className="text-meta leading-relaxed text-[var(--text-muted)] text-center px-2">
-                      {T.saveDetailsHint}
-                    </p>
-                  )}
 
                   {effContact && contactTags && contactTags.length > 0 && (
                     <SectionCard icon={<Tag className="w-4 h-4" />} title={T.contactTags}>

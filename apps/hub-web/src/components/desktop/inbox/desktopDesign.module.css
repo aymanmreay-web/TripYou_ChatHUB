@@ -7,9 +7,9 @@
  * المظهر، فلا لون صلب هنا.
  */
 .root {
-  --list-w: 340px;
-  --info-w: 320px;
-  --row-h: 64px;
+  --list-w: min(var(--desktop-list-manual, 340px), 34vw);
+  --info-w: min(var(--desktop-info-manual, 320px), 32vw);
+  --row-h: var(--desktop-row-h, 64px);
   --ctl-h: 32px;
   --avatar-list: 42px;
   --fs-base: 14px;
@@ -78,24 +78,13 @@
 .root :global(a) {
   overflow-wrap: anywhere;
 }
-@media (max-width: 1279px) {
-  .root {
-    --list-w: 308px;
-    --info-w: 300px;
-  }
-}
-@media (max-width: 1100px) {
-  .root {
-    --list-w: 284px;
-  }
-}
 
 /* معايرة عرض لابتوب المالك: القائمة واللوحة لا تضغطان المحادثة */
 @media (max-width: 1599px) {
-  .root { --list-w: 300px; --info-w: 300px; --bubble-max: min(460px, 78%); }
+  .root { --list-w: min(var(--desktop-list-manual, 300px), 32vw); --info-w: min(var(--desktop-info-manual, 300px), 30vw); --bubble-max: min(460px, 78%); }
 }
 @media (max-width: 1279px) {
-  .root { --list-w: 280px; --info-w: 288px; }
+  .root { --list-w: min(var(--desktop-list-manual, 280px), 30vw); --info-w: min(var(--desktop-info-manual, 288px), 28vw); }
 }
 /* صور الرسائل داخل الفقاعة دائماً بلا قص عملاق */
 .root :global(.msg-img-frame), .root :global(.msg-body img) { max-width: 100%; }

@@ -74,7 +74,7 @@ import {
   signatureBoxStyle,
 } from '../../../lib/signatures/useAppearance';
 import { renderWhatsAppText } from '../../../lib/inbox/whatsappText';
-import { senderAvatarSrc } from '../../../lib/inbox/senderAvatar';
+import { senderAvatarSrc } from '../../../lib/inbox/senderAvatar'; import { safeSenderName } from '../../../lib/inbox/dmDedupe';
 import { AR } from '../../../lib/i18n/ar'; import { placeMenu } from '../../../lib/inbox/menuPlacement';
 import { AudioMessagePlayer } from './AudioMessagePlayer';
 import { EmojiPicker } from './EmojiPicker';
@@ -713,7 +713,7 @@ function MessageBubbleImpl({
                               title="انقر للانتقال إلى الرسالة الأصلية"
                             >
                               <div className="font-semibold text-[var(--accent)] text-[11px] flex items-center justify-between gap-1">
-                                <span>{msg.reply_to.sender_name}</span>
+                                <span>{safeSenderName(msg.reply_to.sender_name)}</span>
                                 <Reply className="w-3 h-3 text-[var(--accent)] opacity-60" />
                               </div>
                               <div className="text-n-300 truncate text-[10px] mt-0.5">{quotedDeleted ? AR.chat.quotedDeleted : msg.reply_to.body}</div>
@@ -746,7 +746,7 @@ function MessageBubbleImpl({
                                 style={mobileDesign ? { height: 'auto', minHeight: 0 } : undefined}
                                 aria-label="خيارات المرسل"
                               >
-                                {msg.sender_name}
+                                {safeSenderName(msg.sender_name)}
                                 {!mobileDesign && <ChevronDown className="w-3 h-3 inline" />}
                               </Button>
                             </div>

@@ -53,10 +53,10 @@ export function MediaGallerySection({
   const counts = gallery?.counts;
   const tabs = useMemo(
     () => [
-      { value: 'media', label: `وسائط${counts ? ` (${counts.media})` : ''}` },
-      { value: 'docs', label: `مستندات${counts ? ` (${counts.docs})` : ''}` },
-      { value: 'links', label: `روابط${counts ? ` (${counts.links})` : ''}` },
-      { value: 'audio', label: `صوتيات${counts ? ` (${counts.audio})` : ''}` },
+      { value: 'media', label: `وسائط${counts && counts.media > 0 ? ` (${counts.media})` : ''}` },
+      { value: 'docs', label: `مستندات${counts && counts.docs > 0 ? ` (${counts.docs})` : ''}` },
+      { value: 'links', label: `روابط${counts && counts.links > 0 ? ` (${counts.links})` : ''}` },
+      { value: 'audio', label: `صوتيات${counts && counts.audio > 0 ? ` (${counts.audio})` : ''}` },
     ],
     [counts]
   );

@@ -128,7 +128,7 @@ export function SlaTimer({ since, status, isGroup = false, showLabel = false, cl
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
-    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    return h > 0 ? `${h}:${pad(m)}` : `${pad(m)}:${pad(s)}`;
   };
   const countdownActive = !isGroup && level !== 'resolved';
   const remainingSec = targetSec - totalSec;

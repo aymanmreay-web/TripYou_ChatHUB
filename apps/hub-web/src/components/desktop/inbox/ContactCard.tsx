@@ -66,7 +66,7 @@ interface ContactCardProps {
 const T = AR.infoPanel;
 
 const inputCls =
-  'w-full min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-sm text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]';
+  'w-full min-h-[36px] rounded-xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2 text-sm text-[var(--text-main)] outline-none placeholder:text-[var(--text-muted)]';
 
 function DetailRow({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
@@ -342,11 +342,11 @@ export function ContactCard({
             />
           </div>
           <div className="flex items-center gap-2 pt-1">
-            <Button variant="primary" onClick={() => void saveEdit()} disabled={saving} className="flex-1 min-h-[44px]">
+            <Button variant="primary" onClick={() => void saveEdit()} disabled={saving} className="flex-1 min-h-[36px]">
               <Save className="w-4 h-4" aria-hidden />
               {T.save}
             </Button>
-            <Button variant="secondary" onClick={() => setMode('read')} disabled={saving} className="min-h-[44px]">
+            <Button variant="secondary" onClick={() => setMode('read')} disabled={saving} className="min-h-[36px]">
               {T.cancel}
             </Button>
           </div>
@@ -378,7 +378,7 @@ export function ContactCard({
           {!contact && (
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3.5 py-3 text-center">
               <p className="text-meta leading-relaxed text-[var(--text-muted)]">{T.unsavedHint}</p>
-              <Button variant="primary" onClick={() => void quickSave()} disabled={saving} className="mt-2 min-h-[44px] w-full">
+              <Button variant="primary" onClick={() => void quickSave()} disabled={saving} className="mt-2 min-h-[36px] w-full">
                 <Save className="w-4 h-4" aria-hidden />
                 {T.saveContact}
               </Button>
@@ -414,7 +414,7 @@ export function ContactCard({
           )}
 
           {contact && (
-            <Button variant="secondary" onClick={() => void startEdit()} className="min-h-[44px] w-full">
+            <Button variant="secondary" onClick={() => void startEdit()} className="min-h-[36px] w-full">
               {T.editDirect}
             </Button>
           )}

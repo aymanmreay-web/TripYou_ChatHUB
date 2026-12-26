@@ -202,7 +202,7 @@ export function ConversationRow({
       }
       aria-current={isSelected || undefined}
       aria-pressed={selectMode ? isChecked : undefined}
-      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:min-h-[var(--row-h)] [@media(hover:none)]:py-3 w-full touch-pan-y justify-start gap-3 overflow-hidden rounded-2xl border px-3.5 py-0 text-right font-normal transition-all duration-150 bg-[var(--card-bg)] ${
+      className={`relative h-[var(--row-h)] min-h-0 [@media(hover:none)]:h-auto [@media(hover:none)]:min-h-[var(--row-h)] [@media(hover:none)]:py-3 w-full touch-pan-y justify-start gap-2.5 overflow-hidden rounded-2xl border px-3 py-0 text-right font-normal transition-all duration-150 bg-[var(--card-bg)] ${
         isSelected
           ? 'bg-[color-mix(in_srgb,var(--accent)_12%,var(--card-bg))] border-[var(--border-glow)] shadow-[0_6px_20px_-10px_color-mix(in_srgb,var(--primary)_55%,transparent)]'
           : 'border-transparent hover:bg-[var(--card-elevated)] hover:border-[var(--border-subtle)]'
@@ -239,7 +239,7 @@ export function ConversationRow({
             <Avatar
               name={conv.title}
               seed={conv.chat_jid}
-              size={44}
+              size={42}
               src={avatarSrc}
               fallbackSrc={conv.avatar_url ? proxySrc : undefined}
               presenceColor={conv.available_lines && conv.available_lines.length > 1 ? undefined : lineBadgeColor}
@@ -249,7 +249,7 @@ export function ConversationRow({
           <Avatar
             name={conv.title}
             seed={conv.chat_jid}
-            size={44}
+            size={42}
             src={avatarSrc}
             fallbackSrc={conv.avatar_url ? proxySrc : undefined}
             presenceColor={conv.available_lines && conv.available_lines.length > 1 ? undefined : lineBadgeColor}

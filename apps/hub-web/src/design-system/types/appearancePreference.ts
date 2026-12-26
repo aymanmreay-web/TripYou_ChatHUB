@@ -59,6 +59,11 @@ export const DEFAULT_COMPANY_PREFERENCE: AppearancePreference = {
     avatar: 'ring',
     nav: 'full',
     primaryCustom: null,
+    listAutoFit: true,
+    listManualWidth: 340,
+    infoAutoFit: true,
+    infoManualWidth: 320,
+    rowHeight: 'standard',
     staffCan: { mode: true, preset: true, size: true, density: true, motion: true, bubble: false },
   },
 };
@@ -107,6 +112,14 @@ export function sanitizeConfigPatch(input: unknown): Partial<AppearanceConfig> {
   else if (typeof input.primaryCustom === 'string' && HEX_RE.test(input.primaryCustom)) {
     out.primaryCustom = input.primaryCustom;
   }
+  if (typeof input.listAutoFit === 'boolean') out.listAutoFit = input.listAutoFit;
+  const listManualWidth = clampNum(input.listManualWidth, 300, 440);
+  if (listManualWidth !== undefined) out.listManualWidth = Math.round(listManualWidth / 4) * 4;
+  if (typeof input.infoAutoFit === 'boolean') out.infoAutoFit = input.infoAutoFit;
+  const infoManualWidth = clampNum(input.infoManualWidth, 260, 400);
+  if (infoManualWidth !== undefined) out.infoManualWidth = Math.round(infoManualWidth / 4) * 4;
+  const rowHeight = oneOf(input.rowHeight, ['compact', 'standard', 'comfortable', 'spacious'] as const);
+  if (rowHeight) out.rowHeight = rowHeight;
   if (isObj(input.staffCan)) {
     const staffCan = { ...DEFAULT_COMPANY_PREFERENCE.config.staffCan };
     (Object.keys(staffCan) as (keyof typeof staffCan)[]).forEach((k) => {

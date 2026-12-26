@@ -32,6 +32,11 @@ export interface AppearanceConfig {
   avatar: 'ring' | 'solid' | 'name';   // صور المستخدمين
   nav: 'full' | 'rail';                // القائمة الجانبية
   primaryCustom: string | null;        // لون رئيسي مخصص (#rrggbb) أو null لاعتماد الثيم
+  listAutoFit: boolean;                // ملاءمة تلقائية لعرض قائمة المحادثات (لابتوب)
+  listManualWidth: number;             // عرض القائمة اليدوي 300-440 عند إطفاء الملاءمة
+  infoAutoFit: boolean;                // ملاءمة تلقائية لعرض تفاصيل المحادثة (لابتوب)
+  infoManualWidth: number;             // عرض التفاصيل اليدوي 260-400 عند إطفاء الملاءمة
+  rowHeight: 'compact' | 'standard' | 'comfortable' | 'spacious'; // ارتفاع صف المحادثة
   staffCan: {                          // ما يستطيع الموظف تغييره من ملفه
     mode: boolean;
     preset: boolean;
@@ -130,4 +135,23 @@ export function applyAppearance(cfg: AppearanceConfig): void {
   root.dataset.nav = cfg.nav;
   root.dataset.density = cfg.density;
   root.dataset.contrast = cfg.contrast ? '1' : '0';
+  // تخطيط اللابتوب الشخصي: اليدوي ينشر متغيره، والتلقائي يحذفه فتعود
+  // معايرة عرض النافذة في شجرة اللابتوب. أسماء خاصة باللابتوب فلا
+  // تتأثر واجهات الجوال ولا تتصارع مع تخصيصات شاشة الشركة.
+  if (cfg.listAutoFit) s.removeProperty('--desktop-list-manual');
+  else s.setProperty('--desktop-list-manual', `${cfg.listManualWidth}px`);
+  if (cfg.infoAutoFit) s.removeProperty('--desktop-info-manual');
+  else s.setProperty('--desktop-info-manual', `${cfg.infoManualWidth}px`);
+  s.setProperty('--desktop-row-h', `${ROW_HEIGHT_PX[cfg.rowHeight] ?? 64}px`);
+  root.dataset.listAutoFit = cfg.listAutoFit ? '1' : '0';
+  root.dataset.infoAutoFit = cfg.infoAutoFit ? '1' : '0';
+  root.dataset.rowHeight = cfg.rowHeight;
 }
+
+/** درجات ارتفاع صف المحادثة النظامية (قياسية 64 قياس التخيلية). */
+export const ROW_HEIGHT_PX: Record<AppearanceConfig['rowHeight'], number> = {
+  compact: 56,
+  standard: 64,
+  comfortable: 72,
+  spacious: 80,
+};

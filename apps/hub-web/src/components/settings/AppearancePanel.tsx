@@ -37,6 +37,7 @@ import {
 } from '../../lib/settings/inboxAppearance';
 import { toast } from '../../components/common/Toaster';
 import { subscribeAppearance } from '../../design-system/services/appearanceService';
+import { DesktopLayoutControls } from './DesktopLayoutControls';
 /* ───────────────────────── أدوات مساعدة ───────────────────────── */
 const SWATCH = ['#1A73E8', '#EA4335', '#F9AB00', '#188038', '#7C3AED', '#0369A1', '#C2410C', '#334155'];
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
@@ -223,11 +224,11 @@ export function AppearancePanel() {
           {/* مصغّر شاشة المحادثات (إضافة المالك): يعكس كل تخصيص فوراً —
               نسب العرض من القيم الحقيقية، والخطوط بأحجامها الفعلية */}
           {(() => {
-            const total = inboxCfg.listWidth + 700 + (inboxCfg.showInfoPanel ? inboxCfg.infoWidth : 0);
-            const listPct = (inboxCfg.listWidth / total) * 100;
-            const infoPct = (inboxCfg.infoWidth / total) * 100;
+            const effListW = cfg.listAutoFit ? 340 : cfg.listManualWidth; const effInfoW = cfg.infoAutoFit ? 320 : cfg.infoManualWidth; const total = effListW + 700 + (inboxCfg.showInfoPanel ? effInfoW : 0);
+            const listPct = (effListW / total) * 100;
+            const infoPct = (effInfoW / total) * 100;
             const avRadius = inboxCfg.avatarShape === 'circle' ? '50%' : '34%';
-            const rowH = cfg.density === 'compact' ? 42 : 52;
+            const rowH = ({ compact: 46, standard: 52, comfortable: 58, spacious: 64 } as const)[cfg.rowHeight];
             const chatBg =
               inboxCfg.chatBackground === 'dots'
                 ? { backgroundImage: 'radial-gradient(color-mix(in srgb, var(--text-muted) 20%, transparent) 1px, transparent 1.6px)', backgroundSize: '14px 14px' }
@@ -371,48 +372,33 @@ export function AppearancePanel() {
       {tab === 'inbox' && (
         <div className="flex flex-col gap-4">
           <p className="text-[0.85em] text-[var(--text-muted)] leading-relaxed px-1">
-            كل تخصيصات شاشة المحادثات في مكان واحد — تُحفَظ على الخادم (hub.app_settings) وتُنشَر رموزاً على التطبيق كله،
-            والمعاينة الحية أعلاه تعكسها فوراً.
             {inboxState === 'loading' && ' جارٍ تحميل القيم المحفوظة…'}
             {inboxState === 'saving' && ' جارٍ الحفظ…'}
             {inboxState === 'error' && ' تعذّر الوصول إلى الخادم — القيم المعروضة افتراضية أو محلية.'}
           </p>
           <Card>
-            <Gr title="حجم خط الرسائل" desc="يُنشَر كرمز --fs-msg؛ يُفعَّل في عرض المحادثة مع حزمة WP5">
+            <Gr title="حجم خط الرسائل">
               <Slider value={inboxCfg.msgFontSize} min={12} max={18} step={0.5} unit="px" onChange={(v) => patchInbox({ msgFontSize: v })} />
             </Gr>
-            <Gr title="حجم خط قائمة المحادثات" desc="رمز --fs-list القائم منذ WP1؛ تُفعّله قائمة المحادثات مع حزمة WP4">
+            <Gr title="حجم خط قائمة المحادثات">
               <Slider value={inboxCfg.listFontSize} min={12} max={16} step={0.5} unit="px" onChange={(v) => patchInbox({ listFontSize: v })} />
             </Gr>
-            <Gr title="تباعد أسطر الرسائل" desc="يُنشَر كرمز --msg-lh؛ يُفعَّل في عرض المحادثة مع حزمة WP5">
+            <Gr title="تباعد أسطر الرسائل">
               <Slider value={inboxCfg.msgLineHeight} min={1.3} max={1.9} step={0.05} unit="" onChange={(v) => patchInbox({ msgLineHeight: v })} />
             </Gr>
-            <Gr title="كثافة صفوف القائمة" desc="مفعّلة اليوم عبر محرك المظهر (--d و--row-h) — من تبويب «الأسطح والحركة» أيضاً">
-              <Segmented ariaLabel="كثافة صفوف القائمة" size="sm" options={[{ value: 'comfortable', label: 'مريحة' }, { value: 'compact', label: 'مضغوطة' }]} value={cfg.density} onChange={(v) => patch({ density: v })} />
-            </Gr>
           </Card>
+          <DesktopLayoutControls cfg={cfg} patch={patch} infoSide={inboxCfg.infoPanelSide} onInfoSide={(v) => patchInbox({ infoPanelSide: v })} />
           <Card>
-            <Gr title="عرض قائمة المحادثات" desc="رمز --list-w القائم منذ WP1؛ يُفعَّل في تخطيط الصندوق مع حزمة WP4">
-              <Slider value={inboxCfg.listWidth} min={300} max={440} step={4} unit="px" onChange={(v) => patchInbox({ listWidth: v })} />
-            </Gr>
-            <Gr title="عرض لوحة المعلومات" desc="رمز --info-w القائم منذ WP1؛ يُفعَّل مع لوحة المعلومات في حزمة WP7">
-              <Slider value={inboxCfg.infoWidth} min={260} max={400} step={4} unit="px" onChange={(v) => patchInbox({ infoWidth: v })} />
-            </Gr>
-            <Gr title="جهة لوحة المعلومات" desc="تُنشَر كسمة على التطبيق؛ تُفعَّل مع لوحة المعلومات في حزمة WP7">
-              <Segmented ariaLabel="جهة لوحة المعلومات" size="sm" options={[{ value: 'end', label: 'النهاية' }, { value: 'start', label: 'البداية' }]} value={inboxCfg.infoPanelSide} onChange={(v) => patchInbox({ infoPanelSide: v })} />
-            </Gr>
-          </Card>
-          <Card>
-            <Gr title="شكل الصور الرمزية" desc="يُنشَر كسمة على التطبيق؛ يُفعَّل في مكوّن الصورة مع قائمة WP4">
+            <Gr title="شكل الصور الرمزية">
               <Segmented ariaLabel="شكل الصور الرمزية" size="sm" options={[{ value: 'squircle', label: 'مربعة ناعمة' }, { value: 'circle', label: 'دائرية' }]} value={inboxCfg.avatarShape} onChange={(v) => patchInbox({ avatarShape: v })} />
             </Gr>
-            <Gr title="خلفية منطقة المحادثة" desc="تُنشَر كسمة على التطبيق؛ تُفعَّل في عرض المحادثة مع حزمة WP5">
+            <Gr title="خلفية منطقة المحادثة">
               <Segmented ariaLabel="خلفية منطقة المحادثة" size="sm" options={[{ value: 'flat', label: 'سادة' }, { value: 'dots', label: 'نقاط' }, { value: 'pattern', label: 'نقش خفيف' }]} value={inboxCfg.chatBackground} onChange={(v) => patchInbox({ chatBackground: v })} />
             </Gr>
-            <Gr title="لون خلفية المحادثة" desc="يُنشَر كسمة على التطبيق؛ يُفعَّل في عرض المحادثة مع حزمة WP5">
+            <Gr title="لون خلفية المحادثة">
               <Segmented ariaLabel="لون خلفية المحادثة" size="sm" options={[{ value: 'theme', label: 'الثيم' }, { value: 'warm', label: 'دافئ' }, { value: 'cool', label: 'بارد' }]} value={inboxCfg.chatTint} onChange={(v) => patchInbox({ chatTint: v })} />
             </Gr>
-            <Gr title="حجم الصورة في القائمة" desc="يُنشَر كرمز --avatar-list؛ يُفعَّل مع قائمة WP4">
+            <Gr title="حجم الصورة في القائمة">
               <Slider value={inboxCfg.listAvatarSize} min={30} max={44} step={1} unit="px" onChange={(v) => patchInbox({ listAvatarSize: v })} />
             </Gr>
             <Gr title="شكل الفقاعات" desc="مفعّل اليوم في المحادثات عبر محرك المظهر — من تبويب «الأسطح والحركة» أيضاً">
@@ -420,25 +406,25 @@ export function AppearancePanel() {
             </Gr>
           </Card>
           <Card>
-            <Gr title="مؤقتات SLA" desc="عدّادات الانتظار في قائمة المحادثات؛ تُفعَّل مع قائمة WP4">
+            <Gr title="مؤقتات SLA">
               <Switch checked={inboxCfg.showSla} onChange={(v) => patchInbox({ showSla: v })} ariaLabel="مؤقتات SLA" />
             </Gr>
-            <Gr title="شارات الحالة" desc="شارة «مفتوحة/قيد المعالجة» في القائمة وترويسة المحادثة؛ تُفعَّل مع WP4/WP5">
+            <Gr title="شارات الحالة">
               <Switch checked={inboxCfg.showStatusChips} onChange={(v) => patchInbox({ showStatusChips: v })} ariaLabel="شارات الحالة" />
             </Gr>
-            <Gr title="الصور الرمزية" desc="صور العملاء في القائمة والمحادثة ولوحة المعلومات؛ تُفعَّل مع WP4/WP5/WP7">
+            <Gr title="الصور الرمزية">
               <Switch checked={inboxCfg.showAvatars} onChange={(v) => patchInbox({ showAvatars: v })} ariaLabel="الصور الرمزية" />
             </Gr>
-            <Gr title="لوحة المعلومات" desc="اللوحة الجانبية بجانب المحادثة؛ تُفعَّل مع حزمة WP7">
+            <Gr title="لوحة المعلومات">
               <Switch checked={inboxCfg.showInfoPanel} onChange={(v) => patchInbox({ showInfoPanel: v })} ariaLabel="لوحة المعلومات" />
             </Gr>
-            <Gr title="أسطر معاينة آخر رسالة" desc="سطر واحد أو سطران في صف القائمة؛ تُفعَّل مع قائمة WP4">
+            <Gr title="أسطر معاينة آخر رسالة">
               <Segmented ariaLabel="أسطر معاينة آخر رسالة" size="sm" options={[{ value: '1', label: 'سطر' }, { value: '2', label: 'سطران' }]} value={`${inboxCfg.previewLines}`} onChange={(v) => patchInbox({ previewLines: v === '2' ? 2 : 1 })} />
             </Gr>
-            <Gr title="اسم المُرسل في المحادثة" desc="يُفعَّل في عرض المحادثة مع حزمة WP5">
+            <Gr title="اسم المُرسل في المحادثة">
               <Switch checked={inboxCfg.showSenderName} onChange={(v) => patchInbox({ showSenderName: v })} ariaLabel="اسم المُرسل في المحادثة" />
             </Gr>
-            <Gr title="وقت الصف في القائمة" desc="وقت آخر رسالة بجانب كل صف؛ يُفعَّل مع قائمة WP4">
+            <Gr title="وقت الصف في القائمة">
               <Switch checked={inboxCfg.showRowTime} onChange={(v) => patchInbox({ showRowTime: v })} ariaLabel="وقت الصف في القائمة" />
             </Gr>
           </Card>
