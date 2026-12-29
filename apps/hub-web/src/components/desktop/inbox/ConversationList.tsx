@@ -11,7 +11,7 @@
  * وقسم «المثبتة» يتصدّر القائمة عند وجود محادثات مثبتة (بيانات WP8 —
  * لا يُرسم أبداً بلا مثبتات)، وحالات الفراغ/التحميل/الخطأ بنصوص AR.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Search, ShieldAlert, ChevronDown, CloudOff, ListChecks, Pin, Check } from 'lucide-react';
 import { ConversationItem } from '../../../types';
 import type { ConversationFilterTab, ConversationCounts } from '../../../lib/inbox/conversationList';
@@ -101,6 +101,8 @@ export function ConversationList({
   lineCounts,
 }: ConversationListProps) {
   const [filterMenuPos, setFilterMenuPos] = useState<{ right: number; top: number } | null>(null);
+  const pillsWrapRef = useRef<HTMLDivElement | null>(null);
+  const [fitCount, setFitCount] = useState<number>(3);
 
   const FILTER_OPTIONS: { key: ConversationFilterTab; label: string; count?: number }[] = [
     { key: 'all', label: 'الكل', count: counts.all },
@@ -111,8 +113,49 @@ export function ConversationList({
     { key: 'direct', label: 'الفردية', count: counts.direct },
     { key: 'pinned', label: 'المثبتة', count: counts.pinned },
     { key: 'awaiting', label: 'بانتظار الرد', count: counts.awaiting },
-    { key: 'archived', label: AR.select.archivedTab, count: counts.archived }, { key: 'channels', label: 'القنوات والمجتمعات', count: counts.channels },
+    { key: 'archived', label: AR.select.archivedTab, count: counts.archived },
+    { key: 'channels', label: 'القنوات والمجتمعات', count: counts.channels },
   ];
+  const quickFilters = FILTER_OPTIONS.filter((o) => o.key !== 'all');
+
+  // حساب عدد الشرائح التي تتسع بالكامل دون قصّ آخر أيقونة
+  const recomputeFit = () => {
+    const el = pillsWrapRef.current;
+    if (!el) return;
+    const avail = el.clientWidth;
+    if (avail <= 0) return;
+    let used = 0;
+    let count = 0;
+    for (const opt of quickFilters) {
+      // تقدير آمن لعرض الشريحة بالبكسل: الحشوة + النص + العدّاد + الفجوة
+      const labelLen = opt.label.length;
+      const countLen = typeof opt.count === 'number' && opt.count > 0 ? String(opt.count).length + 1 : 0;
+      const est = Math.ceil(labelLen * 7.2 + countLen * 6.5 + 28) + 6;
+      if (used + est <= avail) {
+        used += est;
+        count++;
+      } else {
+        break;
+      }
+    }
+    setFitCount(Math.max(0, count));
+  };
+
+  useLayoutEffect(() => {
+    recomputeFit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [counts.unread, counts.unassigned, counts.mine, counts.groups, counts.direct, counts.pinned, counts.awaiting]);
+
+  useEffect(() => {
+    const el = pillsWrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => recomputeFit());
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const visibleQuickFilters = quickFilters.slice(0, fitCount);
   const currentFilterOpt = FILTER_OPTIONS.find((o) => o.key === filterTab) || FILTER_OPTIONS[0];
   // WP4: المثبتة أولاً (قسم مستقل بعنوان «المثبتة · n من 10») ثم الباقي،
   // والتقطيع التدريجي يعمل على القائمة المرتبة كلها كما كان.
@@ -173,10 +216,10 @@ export function ConversationList({
           </Button>
         </div>
 
-        {/* صف مرشحات أفقي: الخواص المتاحة بجانب «الكل»، وآخر عنصر هو «الكل» */}
+        {/* صف مرشحات أفقي بلا قصّ: يعرض فقط ما يتسع بالكامل، وآخر زر دائماً «الكل» */}
         <div className="flex items-center gap-1.5 min-w-0" dir="rtl">
-          <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
-            {FILTER_OPTIONS.filter((o) => o.key !== 'all').map((opt) => {
+          <div ref={pillsWrapRef} className="flex flex-1 min-w-0 items-center gap-1.5 overflow-hidden py-0.5">
+            {visibleQuickFilters.map((opt) => {
               const active = opt.key === filterTab;
               return (
                 <button
@@ -209,13 +252,15 @@ export function ConversationList({
             aria-expanded={!!filterMenuPos}
             aria-haspopup="menu"
             className={`shrink-0 inline-flex items-center gap-1 h-8 px-3 rounded-full text-[11.5px] font-bold shadow-sm hover:opacity-90 transition-opacity whitespace-nowrap ${
-              filterTab === 'all'
+              filterTab === 'all' || !visibleQuickFilters.some((o) => o.key === filterTab)
                 ? 'bg-[var(--text-main)] text-[var(--card-bg)]'
                 : 'bg-[var(--card-elevated)] text-[var(--text-main)] border border-[var(--border-subtle)]'
             }`}
           >
-            <span>الكل</span>
-            <bdi dir="ltr" className="opacity-80 font-mono text-[10.5px]">({counts.all})</bdi>
+            <span>{visibleQuickFilters.some((o) => o.key === filterTab) ? 'الكل' : currentFilterOpt.label}</span>
+            <bdi dir="ltr" className="opacity-80 font-mono text-[10.5px]">
+              ({visibleQuickFilters.some((o) => o.key === filterTab) ? counts.all : currentFilterOpt.count ?? counts.all})
+            </bdi>
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${filterMenuPos ? 'rotate-180' : ''}`} />
           </button>
         </div>

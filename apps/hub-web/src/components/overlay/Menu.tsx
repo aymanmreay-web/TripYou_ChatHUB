@@ -17,10 +17,6 @@ export interface MenuProps {
   /** موضع حرّ يحسبه المستدعي بجانب عنصر الفتح. */
   style?: React.CSSProperties;
   className?: string;
-  /**
-   * محتوى غني يدير حشوته وأهداف لمسه بنفسه (منتقي إيموجي، منتقي ردود
-   * جاهزة ببحث): يُسقِط حشوة القائمة القياسية وقاعدة أزرار 44px.
-   */
   flush?: boolean;
   /** تموضع نسبي فوق أو تحت زر الفتح داخل حاوية relative بدل fixed */
   anchored?: boolean | 'top' | 'bottom';
@@ -42,17 +38,22 @@ export function Menu({
   const ref = useRef<HTMLDivElement | null>(null);
   const [mounted, setMounted] = useState(false);
   const [clampedPos, setClampedPos] = useState<React.CSSProperties | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setClampedPos(null);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
     const onDown = (e: PointerEvent) => {
@@ -62,25 +63,27 @@ export function Menu({
         !ref.current.contains(target) &&
         !(anchorRef?.current && anchorRef.current.contains(target))
       ) {
-        onClose();
+        onCloseRef.current();
       }
     };
     document.addEventListener('keydown', onKey, true);
-    document.addEventListener('pointerdown', onDown, true);
+    // تأخير ربط مستمع النقر الخارجي لدورة واحدة حتى لا يُغلق القائمة
+    // نفس حدث النقر/اللمس الذي فتحها.
+    const timer = window.setTimeout(() => {
+      document.addEventListener('pointerdown', onDown, true);
+    }, 0);
     return () => {
+      window.clearTimeout(timer);
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onDown, true);
     };
-  }, [open, onClose, anchorRef]);
+  }, [open, anchorRef]);
 
   // إبقاء القائمة الثابتة داخل حدود الشاشة دائماً (لا قصّ يميناً أو يساراً أو أسفل)
   useLayoutEffect(() => {
-    if (!open || anchored || !ref.current) {
-      setClampedPos(null);
-      return;
-    }
-    const el = ref.current;
-    const rect = el.getBoundingClientRect();
+    if (!open || anchored || !ref.current) return;
+    const rect = ref.current.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const pad = 8;
@@ -102,11 +105,7 @@ export function Menu({
       next.bottom = 'auto';
     }
 
-    if (Object.keys(next).length > 0) {
-      setClampedPos(next);
-    } else {
-      setClampedPos(null);
-    }
+    setClampedPos(Object.keys(next).length > 0 ? next : null);
   }, [open, anchored, style?.top, style?.left, style?.right, style?.bottom]);
 
   if (!open) return null;
@@ -124,7 +123,12 @@ export function Menu({
       role="menu"
       aria-label={ariaLabel}
       dir="rtl"
-      style={{ zIndex: 9999, ...style, ...(clampedPos || {}) }}
+      style={{
+        zIndex: 9999,
+        backgroundColor: 'var(--card-bg, #ffffff)',
+        ...style,
+        ...(clampedPos || {}),
+      }}
       className={`overlay-dialog-in ${anchorClass} min-w-[200px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-var(--bottom-inset,0px)-16px)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-[0_18px_44px_rgba(10,20,40,0.28)] ${flush ? '' : 'p-1.5 [&_button]:min-h-[38px]'} ${className}`}
     >
       {children}
