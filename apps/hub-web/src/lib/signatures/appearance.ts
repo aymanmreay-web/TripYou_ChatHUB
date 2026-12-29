@@ -62,7 +62,10 @@ export function hasTextStyling(a: SignatureAppearance): boolean {
 
 /**
  * تطبيق المظهر على سطر التوقيع الخام فينتج شريحة التوقيع كما تُرسَل
- * في نص الرسالة/التعليق. الأسلوبان box/greenBox لا يغيّران النص.
+ * في نص الرسالة/التعليق باستخدام رموز واتساب الأصلية:
+ *   box      → تغليف بـ `…` (يظهر داخل مستطيل رمادي في واتساب)
+ *   greenBox → اقتباس واتساب `> …` (كتلة بارزة بحد جانبي داخل واتساب)
+ *   mono     → تغليف بـ ```…``` (خط أحادي داخل مستطيل)
  */
 export function styleSignatureText(plain: string, a: SignatureAppearance): string {
   const sig = (plain || '').trim();
@@ -70,6 +73,12 @@ export function styleSignatureText(plain: string, a: SignatureAppearance): strin
   let wrapped = sig;
   if (a.style === 'mono') {
     wrapped = '```' + sig + '```';
+  } else if (a.style === 'box') {
+    const inner = a.bold && a.italic ? '*_' + sig + '_*' : a.bold ? '*' + sig + '*' : a.italic ? '_' + sig + '_' : sig;
+    wrapped = '`' + inner + '`';
+  } else if (a.style === 'greenBox') {
+    const inner = a.bold && a.italic ? '*_' + sig + '_*' : a.bold ? '*' + sig + '*' : a.italic ? '_' + sig + '_' : sig;
+    wrapped = '> ' + inner;
   } else if (a.bold && a.italic) {
     wrapped = '*_' + sig + '_*';
   } else if (a.bold) {
@@ -98,5 +107,5 @@ export function stripSignatureMarkup(signature?: string | null): string {
     .map((l) => l.trim())
     .filter((l) => l && !isSeparatorLine(l));
   const line = lines.length ? lines[lines.length - 1] : '';
-  return line.replace(/^[*_`]+/, '').replace(/[*_`]+$/, '').trim();
+  return line.replace(/^>\s*/, '').replace(/^[*_`]+/, '').replace(/[*_`]+$/, '').trim();
 }

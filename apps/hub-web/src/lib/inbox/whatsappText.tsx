@@ -86,6 +86,24 @@ function parseInline(text: string, kp: string): React.ReactNode[] {
   };
   while (i < text.length) {
     const ch = text[i];
+    if (ch === '`') {
+      const close = text.indexOf('`', i + 1);
+      if (close > i + 1 && !text.slice(i + 1, close).includes('\n')) {
+        flush();
+        const key = `${kp}-ic${k++}`;
+        nodes.push(
+          <code
+            key={key}
+            dir="auto"
+            className="inline-block rounded-md bg-black/10 dark:bg-white/15 px-1.5 py-0.5 font-mono text-[0.9em] leading-snug"
+          >
+            {text.slice(i + 1, close)}
+          </code>
+        );
+        i = close + 1;
+        continue;
+      }
+    }
     if (ch === '*' || ch === '_' || ch === '~') {
       const close = findClosing(text, i, ch);
       if (close > i + 1) {
@@ -151,6 +169,34 @@ function splitCodeBlocks(content: string): TextBlock[] {
   return blocks;
 }
 
+/** رسم كتلة نصية مع دعم اقتباس واتساب (> سطر) داخل مستطيل رمادي */
+function renderTextBlock(text: string, kp: string): React.ReactNode[] {
+  const lines = text.split('\n');
+  const out: React.ReactNode[] = [];
+  lines.forEach((line, idx) => {
+    const qMatch = line.match(/^>\s?(.*)$/);
+    if (qMatch) {
+      out.push(
+        <span
+          key={`${kp}-q${idx}`}
+          dir="auto"
+          className="my-0.5 block rounded-lg border-s-2 border-[var(--text-muted)]/60 bg-black/5 dark:bg-white/10 px-2.5 py-1 text-[0.92em] leading-snug"
+        >
+          {renderWithLinks(qMatch[1], `${kp}-ql${idx}`)}
+        </span>
+      );
+    } else {
+      out.push(
+        <React.Fragment key={`${kp}-l${idx}`}>
+          {idx > 0 && '\n'}
+          {renderWithLinks(line, `${kp}-ll${idx}`)}
+        </React.Fragment>
+      );
+    }
+  });
+  return out;
+}
+
 /** المدخل الوحيد: نص خام ← عناصر منسّقة آمنة للعرض داخل فقاعة الرسالة */
 export function renderWhatsAppText(content: string): React.ReactNode {
   if (!content) return null;
@@ -160,12 +206,12 @@ export function renderWhatsAppText(content: string): React.ReactNode {
       <code
         key={`c${i}`}
         dir="auto"
-        className="my-0.5 block whitespace-pre-wrap rounded-md bg-black/15 px-2 py-1 font-mono text-[0.92em] leading-snug"
+        className="my-0.5 block whitespace-pre-wrap rounded-md bg-black/10 dark:bg-white/15 px-2.5 py-1 font-mono text-[0.92em] leading-snug"
       >
         {block.text}
       </code>
     ) : (
-      <React.Fragment key={`t${i}`}>{renderWithLinks(block.text, `b${i}`)}</React.Fragment>
+      <React.Fragment key={`t${i}`}>{renderTextBlock(block.text, `b${i}`)}</React.Fragment>
     )
   );
 }
