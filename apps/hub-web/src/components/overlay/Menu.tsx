@@ -2,10 +2,12 @@
 
 /**
  * Menu/Popover — تراكب الخيارات السريعة (وسوم، إيموجي، ردود جاهزة،
- * خط الإرسال). يطفو فوق التراكب الأولي ولا يستبدله، وطبقته --z-menu،
- * ويغلق بـEscape أو النقر خارجه، وأهداف لمسه 44px.
+ * خط الإرسال، قوائم الصفوف والصناديق).
+ * يُعرض غير المرساة (fixed) عبر React Portal إلى document.body حتى
+ * لا تُقصّ أي قائمة داخل أعمدة overflow-hidden أبداً.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface MenuProps {
   open: boolean;
@@ -17,9 +19,7 @@ export interface MenuProps {
   className?: string;
   /**
    * محتوى غني يدير حشوته وأهداف لمسه بنفسه (منتقي إيموجي، منتقي ردود
-   * جاهزة ببحث): يُسقِط حشوة القائمة القياسية وقاعدة أزرار 44px، وتبقى
-   * قشرة القائمة (الطبقة والإغلاق والحركة) كما هي. قوائم الخيارات
-   * القياسية لا تستخدمه — أهدافها 44px بمعيار النظام.
+   * جاهزة ببحث): يُسقِط حشوة القائمة القياسية وقاعدة أزرار 44px.
    */
   flush?: boolean;
   /** تموضع نسبي فوق أو تحت زر الفتح داخل حاوية relative بدل fixed */
@@ -40,6 +40,12 @@ export function Menu({
   anchorRef,
 }: MenuProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const [clampedPos, setClampedPos] = useState<React.CSSProperties | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -67,22 +73,67 @@ export function Menu({
     };
   }, [open, onClose, anchorRef]);
 
+  // إبقاء القائمة الثابتة داخل حدود الشاشة دائماً (لا قصّ يميناً أو يساراً أو أسفل)
+  useLayoutEffect(() => {
+    if (!open || anchored || !ref.current) {
+      setClampedPos(null);
+      return;
+    }
+    const el = ref.current;
+    const rect = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = 8;
+    const next: React.CSSProperties = {};
+
+    if (rect.left < pad) {
+      next.left = pad;
+      next.right = 'auto';
+    } else if (rect.right > vw - pad) {
+      next.right = pad;
+      next.left = 'auto';
+    }
+
+    if (rect.bottom > vh - pad) {
+      next.top = Math.max(pad, vh - rect.height - pad);
+      next.bottom = 'auto';
+    } else if (rect.top < pad) {
+      next.top = pad;
+      next.bottom = 'auto';
+    }
+
+    if (Object.keys(next).length > 0) {
+      setClampedPos(next);
+    } else {
+      setClampedPos(null);
+    }
+  }, [open, anchored, style?.top, style?.left, style?.right, style?.bottom]);
+
   if (!open) return null;
+
   const anchorClass =
     anchored === 'bottom'
       ? 'absolute top-full right-0 mt-2'
       : anchored
         ? 'absolute bottom-full right-0 mb-2'
         : 'fixed';
-  return (
+
+  const node = (
     <div
       ref={ref}
       role="menu"
       aria-label={ariaLabel}
-      style={{ zIndex: 'var(--z-menu)', ...style }}
-      className={`overlay-dialog-in ${anchorClass} min-w-[180px] max-h-[calc(100dvh-var(--bottom-inset)-16px)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-n-900 shadow-2xl ${flush ? '' : 'p-1.5 [&_button]:min-h-[44px]'} ${className}`}
+      dir="rtl"
+      style={{ zIndex: 9999, ...style, ...(clampedPos || {}) }}
+      className={`overlay-dialog-in ${anchorClass} min-w-[200px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-var(--bottom-inset,0px)-16px)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--border-subtle)] bg-[var(--card-bg)] shadow-[0_18px_44px_rgba(10,20,40,0.28)] ${flush ? '' : 'p-1.5 [&_button]:min-h-[38px]'} ${className}`}
     >
       {children}
     </div>
   );
+
+  // القوائم الثابتة تُنقل عبر Portal إلى body فلا يقصّها أي overflow: hidden
+  if (!anchored && mounted && typeof document !== 'undefined') {
+    return createPortal(node, document.body);
+  }
+  return node;
 }

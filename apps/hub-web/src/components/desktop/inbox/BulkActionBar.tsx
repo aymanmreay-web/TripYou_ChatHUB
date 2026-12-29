@@ -33,7 +33,7 @@ import { AR } from '../../../lib/i18n/ar';
 import type { MuteDuration } from '../../../lib/inbox/personalLists';
 import { TagPicker } from '../../tags/TagPicker';
 import type { CategorizedTag, TagCategoryDef } from '../../../lib/tags/grouping';
-import { Button, IconButton, Segmented } from '../../ui';
+import { Button, Segmented } from '../../ui';
 import { useWheelScrollX } from '../../../lib/pwa/useWheelScrollX';
 import { Dialog } from '../../overlay/Dialog';
 import { WindowHeader } from '../../overlay/WindowHeader';
@@ -134,18 +134,24 @@ export function BulkActionBar(props: BulkActionBarProps) {
     icon: React.ReactNode,
     label: string,
     fn: () => void,
-    opts?: { active?: boolean }
+    opts?: { active?: boolean; danger?: boolean }
   ) => (
-    <Button
-      variant="ghost"
+    <button
+      type="button"
       disabled={busy}
       onClick={fn}
       aria-pressed={opts?.active}
-      className="h-11 shrink-0 flex-col gap-0.5 px-2.5 text-micro font-semibold text-[var(--text-main)]"
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11.5px] font-semibold leading-none transition-colors disabled:opacity-45 whitespace-nowrap ${
+        opts?.danger
+          ? 'border-[color-mix(in_srgb,var(--bad)_35%,transparent)] bg-[color-mix(in_srgb,var(--bad)_10%,var(--card-bg))] text-[var(--bad)] hover:bg-[color-mix(in_srgb,var(--bad)_18%,var(--card-bg))]'
+          : opts?.active
+            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'border-[var(--border-subtle)] bg-[var(--card-bg)] text-[var(--text-main)] hover:border-[var(--accent)]/50 hover:bg-[var(--accent-soft)]/50'
+      }`}
     >
-      {icon}
+      <span className="shrink-0">{icon}</span>
       <span>{label}</span>
-    </Button>
+    </button>
   );
 
   const tagDraftTags = useMemo(
@@ -154,40 +160,43 @@ export function BulkActionBar(props: BulkActionBarProps) {
   );
 
   return (
-    <div className="relative border-b border-[var(--border-subtle)] bg-[var(--card-elevated)] px-2.5 py-2">
-      {/* صف العدّاد والتحكم بالتحديد */}
-      <div className="mb-1.5 flex items-center gap-1.5">
-        <IconButton
-          icon={<X className="h-[18px] w-[18px]" />}
-          aria-label={AR.select.exit}
+    <div dir="rtl" className="relative border-b border-[var(--border-subtle)] bg-[var(--card-elevated)] px-3 py-2.5">
+      {/* صف العدّاد والتحكم بالتحديد — نظيف وعصري */}
+      <div className="mb-2 flex items-center gap-2">
+        <button
+          type="button"
           onClick={onExit}
-          className="h-9 w-9"
-        />
-        <span className="text-list font-bold text-[var(--text-main)]">
-          {AR.select.selectedCount(count)}
+          aria-label={AR.select.exit}
+          title={AR.select.exit}
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[var(--border-subtle)] bg-[var(--card-bg)] text-[var(--text-muted)] transition-colors hover:border-[var(--bad)] hover:text-[var(--bad)]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[11.5px] font-bold text-[var(--ds-on-accent)]">
+          <bdi dir="ltr">{count}</bdi>
+          <span>محددة</span>
         </span>
         <span className="flex-1" />
-        <Button
-          variant="ghost"
+        <button
+          type="button"
           disabled={busy}
           onClick={onSelectAllVisible}
-          className="h-9 px-2 text-meta font-semibold text-[var(--accent)]"
+          className="rounded-lg px-2 py-1 text-[11.5px] font-bold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)] disabled:opacity-45"
         >
           {AR.select.selectAllVisible}
-        </Button>
-        <Button
-          variant="ghost"
+        </button>
+        <button
+          type="button"
           disabled={busy || count === 0}
           onClick={onClear}
-          className="h-9 px-2 text-meta font-semibold text-[var(--text-muted)]"
+          className="rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--text-muted)] transition-colors hover:bg-[var(--card-bg)] disabled:opacity-40"
         >
           {AR.select.clear}
-        </Button>
+        </button>
       </div>
 
-      {/* صف الإجراءات — تمرير أفقي بالماوس/اللمس كما في شريط التبويبات
-          (WP12: وبعجلة الفأرة عبر الخطاف، ب-8) */}
-      <div ref={actionRowRef} className="scrollbar-none flex items-start gap-0.5 overflow-x-auto" dir="rtl">
+      {/* صف الإجراءات — أزرار كبسولة أنيقة ملتفة بسلاسة بلا ازدحام */}
+      <div ref={actionRowRef} className="flex flex-wrap items-center gap-1.5" dir="rtl">
         {actionBtn(
           allPinned ? <PinOff className="h-[18px] w-[18px]" /> : <Pin className="h-[18px] w-[18px]" />,
           allPinned ? AR.select.unpin : AR.select.pin,
@@ -264,13 +273,13 @@ export function BulkActionBar(props: BulkActionBarProps) {
         {onFavorite &&
           actionBtn(<Star className="h-[18px] w-[18px]" />, 'المفضلة', act(onFavorite))}
         {(canTrash ?? isSuperAdmin) && onClearChats &&
-          actionBtn(<Eraser className="h-[18px] w-[18px]" />, 'مسح الرسائل', act(onClearChats))}
+          actionBtn(<Eraser className="h-[15px] w-[15px]" />, 'مسح الرسائل', act(onClearChats), { danger: true })}
 
         {/* القفل للمدير الأعلى فقط؛ السلة بصلاحية inbox.delete (افتراضياً المدير الأعلى) */}
         {isSuperAdmin &&
-          actionBtn(<Lock className="h-[18px] w-[18px]" />, AR.select.lock, act(onLock))}
+          actionBtn(<Lock className="h-[15px] w-[15px]" />, AR.select.lock, act(onLock))}
         {(canTrash ?? isSuperAdmin) &&
-          actionBtn(<Trash2 className="h-[18px] w-[18px]" />, AR.select.trash, act(onTrash))}
+          actionBtn(<Trash2 className="h-[15px] w-[15px]" />, AR.select.trash, act(onTrash), { danger: true })}
       </div>
 
       {busy && (

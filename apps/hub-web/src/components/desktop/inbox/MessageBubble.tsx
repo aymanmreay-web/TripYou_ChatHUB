@@ -1106,20 +1106,24 @@ function MessageBubbleImpl({
                             </p>
                           )}
 
-                          {/* التوقيع المنفصل ككتلة مستقلة في المحادثات الفردية الصادرة فقط.
-                              مظهر المدير (2026-12-01): الخط والمربع يُطبَّقان على
-                              هذه الكتلة — عرض المنصة فقط، واتساب يفرض خطه عند العميل */}
-                          {!convIsGroup && isOut && sigParts && (
+                          {/* التوقيع المنفصل ككتلة أنيقة تحت كل رسالة صادرة من فريقنا (فردية ومجموعة).
+                              مظهر المدير: الخط والمربع يُطبَّقان على هذه الكتلة */}
+                          {isOut && sigParts && (
                             <div
-                              className="mt-2 px-2.5 py-2 rounded-xl bg-[color-mix(in_srgb,var(--ds-on-accent)_15%,transparent)] border-t border-dashed border-[color-mix(in_srgb,var(--ds-on-accent)_40%,transparent)] text-[11.5px] leading-snug text-right"
+                              className="mt-2 px-2.5 py-1.5 rounded-xl bg-[color-mix(in_srgb,var(--accent)_10%,var(--card-bg))] border-t border-dashed border-[color-mix(in_srgb,var(--accent)_35%,transparent)] text-[11.5px] leading-snug text-right"
                               style={{ ...signatureFontStyle(sigAppearance), ...signatureBoxStyle(sigAppearance) }}
                             >
-                              <div className="flex items-center gap-1.5 font-bold text-[var(--ds-on-accent)]">
-                                <span>✓</span>
+                              <div className="flex items-center gap-1.5 font-bold text-[var(--accent)]">
+                            <span
+                              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]"
+                              aria-hidden
+                            >
+                              ✓
+                            </span>
                                 <span>{sigParts.name}</span>
                               </div>
                               {sigParts.lineLabel && (
-                                <div className="text-[11px] opacity-90 mt-0.5">{sigParts.lineLabel}</div>
+                                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{sigParts.lineLabel}</div>
                               )}
                             </div>
                           )}

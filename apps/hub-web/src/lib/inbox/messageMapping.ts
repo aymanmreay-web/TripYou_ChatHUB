@@ -495,7 +495,10 @@ export function mapEvolutionMessages(
             targetId,
             emoji: msgObj.reactionMessage.text || '',
             senderKey: fromMe ? 'me' : (m.key?.participant || m.key?.participantAlt || chatJid),
-            senderName: fromMe ? 'أنا' : (m.pushName || 'العميل'),
+            senderName: fromMe ? 'أنا' : (meaningfulName(m.pushName) || (() => {
+              const d = String((m.key as any)?.participantAlt || m.key?.participant || (m.key as any)?.remoteJidAlt || '').split('@')[0].replace(/\D/g, '');
+              return d.length >= 7 ? `+${d}` : 'مشارك';
+            })()),
             mine: fromMe,
           });
         }
@@ -621,7 +624,15 @@ export function mapEvolutionMessages(
       media_type: mediaType,
       media_url: undefined,
       file_name: docFileName,
-      sender_name: fromMe ? `أنا` : (meaningfulName(m.pushName) || `العميل`),
+      sender_name: fromMe
+        ? `أنا`
+        : (meaningfulName(m.pushName) ||
+          (() => {
+            const d = String((m.key as any)?.participantAlt || m.key?.participant || (m.key as any)?.remoteJidAlt || chatJid || '')
+              .split('@')[0]
+              .replace(/\D/g, '');
+            return d.length >= 7 ? `+${d}` : `مشارك`;
+          })()),
       // PLAYED = شُغّلت رسالة صوتية عند الطرف الآخر (WP5 — حالة الإيصال السادسة، عرض فقط)
       // P3: التحويل الكامل في mapEvolutionOutgoingStatus (sent/delivered/read/played متميزة)
       status: fromMe ? mapEvolutionOutgoingStatus(m.status) : `delivered`,
