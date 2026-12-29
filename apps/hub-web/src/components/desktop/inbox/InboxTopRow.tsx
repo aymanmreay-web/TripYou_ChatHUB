@@ -87,25 +87,35 @@ export function InboxTopRow({
     <>
       <div
         data-inbox-top-row
-        className="shrink-0 flex flex-col gap-2 px-3 pt-2.5 pb-2 bg-[var(--card-bg)] border-b border-l border-[var(--border-subtle)]"
+        className="shrink-0 flex flex-col gap-2 px-3 pt-2.5 pb-2 bg-[var(--card-bg)] border-b border-[var(--border-subtle)]"
         dir="rtl"
       >
-        {/* الصف الأول: عنوان الصندوق + زر محادثة جديدة + قائمة واحدة مجمّعة لكل الخواص (بلا دائرة TY وبلا صورة الموظف) */}
+        {/* صف واحد أنيق مدمج: مبدّل الصندوق + زر محادثة جديدة + زر القائمة الموحّدة */}
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex-1 min-w-0">
-            <div className="text-[13px] font-bold text-[var(--text-main)] truncate">
-              <bdi>TripYou</bdi> · صندوق المحادثات
-            </div>
-            <div className="text-[11px] text-[var(--text-muted)] truncate">
-              {user?.full_name || 'إدارة الحجوزات'}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setInboxMenuPos({
+                right: Math.max(8, window.innerWidth - r.right),
+                top: r.bottom + 6,
+                width: r.width,
+              });
+            }}
+            aria-expanded={!!inboxMenuPos}
+            aria-haspopup="menu"
+            className="flex-1 min-w-0 h-9 px-3 rounded-full border border-[var(--border-subtle)] bg-[var(--card-elevated)] text-[var(--text-main)] text-xs font-bold flex items-center gap-2 hover:border-[var(--primary)] transition-colors"
+          >
+            <Inbox className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden />
+            <span className="flex-1 text-right truncate">{currentInboxLabel}</span>
+            <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-[var(--text-muted)] transition-transform ${inboxMenuPos ? 'rotate-180' : ''}`} />
+          </button>
 
           <Button
             variant="primary"
             disabled={!can('chat.start')}
             onClick={() => setNewChatOpen(true)}
-            className="h-8 px-3 text-[var(--ds-on-accent)] text-[12px] font-bold gap-1 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl shrink-0"
+            className="h-9 px-3 text-[var(--ds-on-accent)] text-[12px] font-bold gap-1 disabled:opacity-60 disabled:cursor-not-allowed rounded-full shrink-0"
             title={can('chat.start') ? AR.newChat.title : AR.newChat.noPermission}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -118,7 +128,7 @@ export function InboxTopRow({
               const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
               setActionsMenuPos({ right: Math.max(8, window.innerWidth - r.right), top: r.bottom + 6 });
             }}
-            className={`relative w-8 h-8 rounded-xl border shrink-0 ${
+            className={`relative w-9 h-9 rounded-full border shrink-0 ${
               tagFilter || actionsMenuPos
                 ? 'bg-[var(--accent-soft)] border-[var(--border-glow)] text-[var(--primary)]'
                 : 'bg-[var(--card-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -216,26 +226,6 @@ export function InboxTopRow({
             </div>
           )}
         </Menu>
-
-        {/* الصف الثاني: مبدّل الصناديق المنسدل (منظور الاستقبال فقط — خطوط الصندوق داخل قائمته المنسدلة) */}
-        <button
-          type="button"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            setInboxMenuPos({
-              right: Math.max(8, window.innerWidth - r.right),
-              top: r.bottom + 6,
-              width: r.width,
-            });
-          }}
-          aria-expanded={!!inboxMenuPos}
-          aria-haspopup="menu"
-          className="w-full h-9 px-3 rounded-full border border-[var(--border-subtle)] bg-[var(--card-elevated)] text-[var(--text-main)] text-xs font-bold flex items-center gap-2 hover:border-[var(--primary)] transition-colors"
-        >
-          <Inbox className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden />
-          <span className="flex-1 text-right truncate">{currentInboxLabel}</span>
-          <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${inboxMenuPos ? 'rotate-180' : ''}`} />
-        </button>
       </div>
 
       {/* قائمة مبدّل الصناديق المنسدلة — خطوط كل صندوق تظهر هنا فقط ضمن عناصره */}
